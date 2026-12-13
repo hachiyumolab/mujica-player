@@ -8,6 +8,7 @@ mod mujica;
 mod local;
 mod backup_file;
 mod auto_backup;
+mod offline_folder;
 mod legacy;
 
 #[cfg(target_os = "macos")]
@@ -25,6 +26,39 @@ struct DownloadCancel(AtomicBool);
 
 // 起動時に保存場所を決め、全コマンドで同じ場所を使う。
 struct DataDirectory(std::path::PathBuf);
+
+// 保存した曲の置き場所を移している間は、保存・削除を受け付けない。保存が動いている間は、移さない
+#[derive(Default)]
+struct OfflineGate(std::sync::Mutex<GateState>);
+#[derive(Default)]
+struct GateState {
+    moving: bool,
+    downloads: usize,
+}
+// 保存が動いている間だけ持つ札（終わったら、自動で返す）
+struct DownloadTicket<'a>(&'a OfflineGate);
+impl Drop for DownloadTicket<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.0 .0.lock() {
+            state.downloads = state.downloads.saturating_sub(1);
+        }
+    }
+}
+const MOVING_MESSAGE: &str = "保存先を移しています。終わってから、もう一度お試しください。";
+impl OfflineGate {
+    fn start_download(&self) -> Result<DownloadTicket<'_>, String> {
+        let mut state = self.0.lock().map_err(|_| "保存の状態を読めません。".to_string())?;
+        if state.moving {
+            return Err(MOVING_MESSAGE.into());
+        }
+        state.downloads += 1;
+        Ok(DownloadTicket(self))
+    }
+    fn ensure_idle(&self) -> Result<(), String> {
+        let state = self.0.lock().map_err(|_| "保存の状態を読めません。".to_string())?;
+        if state.moving { Err(MOVING_MESSAGE.into()) } else { Ok(()) }
+    }
+}
 
 // WebView で音声を計測できるよう、音声の本文だけをバイナリで渡す。
 #[tauri::command]
@@ -46,7 +80,8 @@ async fn mujica_store_analysis(base_url: String, id: String, version: u32, body:
 
 // 保存した曲と一緒に、解析結果を端末に置く（電波が無くても、光の演出とつなぎを始められるように）
 #[tauri::command]
-fn mujica_keep_analysis(app: tauri::AppHandle, id: String, version: u32, body: String) -> Result<(), String> {
+fn mujica_keep_analysis(app: tauri::AppHandle, gate: tauri::State<'_, OfflineGate>, id: String, version: u32, body: String) -> Result<(), String> {
+    gate.ensure_idle()?;
     let dir = offline_dir(&app)?;
     mujica::keep_analysis(&dir, &id, version, &body)
 }
@@ -335,9 +370,139 @@ async fn local_set_playlist_tracks(
     .map_err(|e| format!("プレイリストの保存が中断されました: {e}"))?
 }
 
-// 端末の保存先（アプリのデータフォルダの中の offline。オフラインで聴く曲をここに置く）
+// 保存先を覚えておく設定ファイル（無ければ、アプリのデータフォルダ）
+fn offline_folder_config(app: &tauri::AppHandle) -> std::path::PathBuf {
+    app.state::<DataDirectory>().0.join("offline_folder.txt")
+}
+
+fn offline_root(app: &tauri::AppHandle) -> offline_folder::Root {
+    offline_folder::resolve(&app.state::<DataDirectory>().0, &offline_folder_config(app))
+}
+
+// 端末の保存先（根の中の offline。オフラインで聴く曲をここに置く）。
+// 選んだフォルダが見つからないときは、標準の場所に切り替えず、エラーにする（外付けのドライブが外れているときなど）
 fn offline_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app.state::<DataDirectory>().0.join("offline"))
+    match offline_root(app) {
+        offline_folder::Root::Missing(folder) => Err(format!(
+            "保存先のフォルダが見つかりません（{}）。外付けのドライブなどがつながっているか、確かめてください。",
+            folder.display()
+        )),
+        root => Ok(offline_folder::offline_in(root.path())),
+    }
+}
+
+// 設定の「保存先」に出す状態
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OfflineFolderInfo {
+    path: String,
+    /// 標準の場所か（選んだフォルダではないか）
+    is_default: bool,
+    /// フォルダが見つかるか
+    available: bool,
+}
+
+#[tauri::command]
+fn offline_folder_info(app: tauri::AppHandle) -> OfflineFolderInfo {
+    let root = offline_root(&app);
+    OfflineFolderInfo {
+        path: root.path().to_string_lossy().into_owned(),
+        is_default: matches!(root, offline_folder::Root::Default(_)),
+        available: !matches!(root, offline_folder::Root::Missing(_)),
+    }
+}
+
+// 移したあとの報告
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OfflineMoveReport {
+    path: String,
+    files: usize,
+    bytes: u64,
+    /// 元の場所に消せずに残ったファイルの数
+    left_behind: usize,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct OfflineMoveProgress {
+    done: usize,
+    total: usize,
+}
+
+// 保存した曲を、`target`（根）へ移して、保存先を覚える。`target` は、OS のダイアログ、または標準の場所だけ
+async fn move_offline_to(app: tauri::AppHandle, target: std::path::PathBuf, reset: bool) -> Result<OfflineMoveReport, String> {
+    let from = offline_root(&app);
+    let config = offline_folder_config(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let gate = app.state::<OfflineGate>();
+        {
+            let mut state = gate.0.lock().map_err(|_| "保存の状態を読めません。".to_string())?;
+            if state.moving {
+                return Err(MOVING_MESSAGE.to_string());
+            }
+            if state.downloads > 0 {
+                return Err("ダウンロード中は、保存先を変えられません。終わってから、もう一度お試しください。".to_string());
+            }
+            state.moving = true;
+        }
+        let result: Result<OfflineMoveReport, String> = (|| {
+            // 選んだフォルダが見つからないときは、移せるものが無い。覚えた場所だけを改める
+            let moved = if matches!(from, offline_folder::Root::Missing(_)) {
+                offline_folder::Moved { files: 0, bytes: 0, left_behind: 0 }
+            } else {
+                let mut last: Option<Instant> = None;
+                let mut progress = |done: usize, total: usize| {
+                    if done == total || last.map_or(true, |at| at.elapsed() >= Duration::from_millis(150)) {
+                        last = Some(Instant::now());
+                        let _ = app.emit("mujica-offline-move-progress", OfflineMoveProgress { done, total });
+                    }
+                };
+                offline_folder::move_library(from.path(), &target, &mut progress)?
+            };
+            if reset {
+                offline_folder::forget(&config).map_err(|e| format!("保存先を覚えられませんでした。{e}"))?;
+            } else {
+                offline_folder::remember(&config, &target).map_err(|e| format!("保存先を覚えられませんでした。{e}"))?;
+            }
+            // 新しい場所の曲を、プレーヤーが読めるようにする
+            app.asset_protocol_scope()
+                .allow_directory(offline_folder::offline_in(&target), true)
+                .map_err(|e| format!("新しい保存先を許可できませんでした。{e}"))?;
+            // 覚えたあとで、元を消す（途中で止まっても、曲が無くならないように）
+            let left_behind = if matches!(from, offline_folder::Root::Missing(_)) { 0 } else { offline_folder::remove_old(from.path()) };
+            Ok(OfflineMoveReport { path: target.to_string_lossy().into_owned(), files: moved.files, bytes: moved.bytes, left_behind })
+        })();
+        if let Ok(mut state) = gate.0.lock() {
+            state.moving = false;
+        }
+        result
+    })
+    .await
+    .map_err(|e| format!("保存先の変更が中断されました。{e}"))?
+}
+
+// 保存先のフォルダを、OS のダイアログで選ばせて、保存した曲をそこへ移す（選ばなければ None）。
+// 保存先は、このダイアログからだけ受け取る。画面から任意のパスを渡せる入口は作らない。
+#[tauri::command]
+async fn choose_offline_folder(app: tauri::AppHandle) -> Result<Option<OfflineMoveReport>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let picker = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        picker.dialog().file().set_title("保存した曲の保存先").blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| format!("保存先の選択が中断されました。{e}"))?;
+    let Some(selection) = picked else { return Ok(None) };
+    let folder = selection.into_path().map_err(|_| "保存先を読み取れません。".to_string())?;
+    move_offline_to(app, folder, false).await.map(Some)
+}
+
+// 保存先を、標準の場所（アプリのデータフォルダ）に戻して、保存した曲もそこへ移す
+#[tauri::command]
+async fn reset_offline_folder(app: tauri::AppHandle) -> Result<OfflineMoveReport, String> {
+    let default = app.state::<DataDirectory>().0.clone();
+    move_offline_to(app, default, true).await
 }
 
 // 曲を端末に保存する（保存したファイルのパスを返す）。
@@ -346,11 +511,13 @@ fn offline_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
 async fn mujica_download_track(
     app: tauri::AppHandle,
     cancel: tauri::State<'_, DownloadCancel>,
+    gate: tauri::State<'_, OfflineGate>,
     base_url: String,
     id: String,
     quality: Option<String>, // F25：original・standard・saver（無ければ元の音質）
     origin: Option<String>,  // manual（自分で保存）・smart（スマートダウンロード）。無ければ manual
 ) -> Result<String, String> {
+    let _ticket = gate.start_download()?; // 保存先を移している間は、始めない
     let dir = offline_dir(&app)?;
     let quality = quality.unwrap_or_else(|| mujica::QUALITY_ORIGINAL.to_owned());
     let origin = mujica::checked_origin(origin.as_deref().unwrap_or("manual"))?.to_owned();
@@ -384,7 +551,8 @@ fn mujica_offline_entries(app: tauri::AppHandle) -> Result<Vec<mujica::OfflineEn
 
 // 自動で保存した曲を、自分で保存した曲にする（自動では消されなくなる）。その逆も
 #[tauri::command]
-fn mujica_set_offline_origin(app: tauri::AppHandle, id: String, origin: String) -> Result<(), String> {
+fn mujica_set_offline_origin(app: tauri::AppHandle, gate: tauri::State<'_, OfflineGate>, id: String, origin: String) -> Result<(), String> {
+    gate.ensure_idle()?;
     mujica::checked_id(&id)?;
     let dir = offline_dir(&app)?;
     mujica::set_offline_origin(&dir, &id, &origin)
@@ -411,7 +579,8 @@ fn mujica_offline_files(app: tauri::AppHandle) -> Result<serde_json::Value, Stri
 
 // 端末の保存を消す（Mujica のライブラリや音楽フォルダには影響しない）
 #[tauri::command]
-fn mujica_delete_offline(app: tauri::AppHandle, id: String) -> Result<(), String> {
+fn mujica_delete_offline(app: tauri::AppHandle, gate: tauri::State<'_, OfflineGate>, id: String) -> Result<(), String> {
+    gate.ensure_idle()?;
     mujica::checked_id(&id)?;
     let dir = offline_dir(&app)?;
     mujica::remove_offline_files(&dir, &id)?;
@@ -690,7 +859,11 @@ pub fn run() {
             let current = app.path().app_data_dir()?;
             let data_dir = legacy::data_dir(&current)?;
             app.asset_protocol_scope().allow_directory(data_dir.join("offline"), true)?;
+            // 保存先を選んでいれば、そこの曲も読めるようにする（見つからなくても、つながったときのために許可しておく）
+            let custom = offline_folder::resolve(&data_dir, &data_dir.join("offline_folder.txt"));
+            app.asset_protocol_scope().allow_directory(offline_folder::offline_in(custom.path()), true)?;
             app.manage(DataDirectory(data_dir));
+            app.manage(OfflineGate::default());
             #[cfg(target_os = "macos")]
             if let Some(webview) = app.get_webview_window("main") {
                 trackpad::install(webview);
@@ -761,7 +934,10 @@ pub fn run() {
             choose_server_backup_folder,
             server_backup_folder,
             clear_server_backup_folder,
-            save_server_backup_auto
+            save_server_backup_auto,
+            offline_folder_info,
+            choose_offline_folder,
+            reset_offline_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
