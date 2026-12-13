@@ -77,6 +77,7 @@ import { PlaylistEditor } from "./PlaylistEditor";
 import { MyBoomCard } from "./MyBoomCard";
 import { AlbumStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
+import { isOwnerBusy, ownerKey } from "../library/downloadOwner";
 import { QUALITY_LABELS, getDownloadPreferences, useDownloadPreferences, type SavedEntry } from "../library/smartDownload";
 import { LibraryStatusBar } from "./LibraryStatusBar";
 import { GroupTable, type GroupColumn, type GroupRow } from "./GroupTable";
@@ -266,7 +267,11 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const cancelRequested = useRef(false); // 一括保存の「中止」を押したか
   const [batch, setBatch] = useState<DownloadBatch | null>(null); // 一括保存の進み具合（右下のパネル。終わっても、閉じるまで残す）
   const [batchOpen, setBatchOpen] = useState(false); // パネルの曲の一覧を開いているか
-  const [offlineWork, setOfflineWork] = useState<{ ids: ReadonlySet<string>; completed: number; total: number; downloading: boolean } | null>(null);
+  const [offlineWork, setOfflineWork] = useState<{ ids: ReadonlySet<string>; completed: number; total: number; downloading: boolean; owner: string } | null>(null);
+  // 動いている保存のあとに始める、順番待ちの保存（別の一覧のボタンを押したとき）
+  const [offlineQueue, setOfflineQueue] = useState<{ ids: string[]; options: { force?: boolean }; owner: string }[]>([]);
+  // その一覧（ids）の保存が、動いている・順番待ちのどちらかか。ボタンを止め、ぐるぐるを出すのに使う
+  const savingNow = (ids: readonly string[]) => isOwnerBusy(offlineWork, offlineQueue, ownerKey(ids));
   const [notice, setNotice] = useState<string | null>(null); // 操作の結果（少しすると消える）
   const [flashId, setFlashId] = useState<string | null>(null); // 場所を見せた曲（少しのあいだ光らせる）
   const pendingReveal = useRef<string | null>(null); // 一覧を切り替えてから見せる曲
@@ -1315,8 +1320,13 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 一括保存は１曲ずつ行い、途中で失敗しても保存済みの曲を使えるようにする。
   // 進み具合は、画面右下のパネル（DownloadPanel）に、曲ごとに出す。「中止」で、今の曲は途中でやめ、残りは始めない
   // force：保存済みの曲も、今の品質で入れ直す（設定の「データ」から。自分で保存したか自動かは、そのまま引き継ぐ）
-  async function saveOffline(ids: string[], options: { force?: boolean } = {}) {
-    if (offlineLock.current || !baseUrl) return;
+  async function saveOffline(ids: string[], options: { force?: boolean } = {}, owner = ownerKey(ids)) {
+    if (!baseUrl) return;
+    if (offlineLock.current) {
+      // ほかの保存が動いている。押した一覧は順番待ちにして、終わったら始める（同じ一覧を二重に入れない）
+      if (offlineWork?.owner !== owner) setOfflineQueue((queue) => queue.some((job) => job.owner === owner) ? queue : [...queue, { ids, options, owner }]);
+      return;
+    }
     const quality = getDownloadPreferences().quality;
     const pending = [...new Set(ids)].flatMap((id) => {
       const remoteId = options.force ? (downloadedIds.get(id)?.[0] ?? byId.get(id)?.server?.id) : downloadSources.get(id);
@@ -1327,7 +1337,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (!pending.length) return;
     offlineLock.current = true;
     cancelRequested.current = false;
-    const work = { ids: new Set(pending.map(({ id }) => id)), completed: 0, total: pending.length, downloading: true };
+    const work = { ids: new Set(pending.map(({ id }) => id)), completed: 0, total: pending.length, downloading: true, owner };
     setOfflineWork(work);
     setBatch(newBatch(pending));
     let completed = 0;
@@ -1363,6 +1373,14 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       setOfflineWork(null);
     }
   }
+
+  // 前の保存が終わったら、順番待ちの先頭を始める（終わったあとの最新の状態で、保存済みの曲を除いて数え直す）
+  useEffect(() => {
+    if (offlineWork || offlineLock.current || offlineQueue.length === 0) return;
+    const [next, ...rest] = offlineQueue;
+    setOfflineQueue(rest);
+    void saveOffline(next.ids, next.options, next.owner);
+  }, [offlineWork, offlineQueue]);
 
   // お気に入り・スター付きのリストの顔（ほかのプレイリストは null）。いろいろなアルバムの曲が入るので、
   // ホームのカードと同じように、何種類もあればジャケットを重ね、1 種類ならその絵、絵が無いときだけハートと星にする。
@@ -1562,6 +1580,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 一括保存を中止する（今の曲は途中でやめ、書きかけは消える。保存済みの曲は残る）
   async function cancelOffline() {
     cancelRequested.current = true;
+    setOfflineQueue([]); // 順番待ちの保存も、始めない
     setBatch((b) => b && { ...b, cancelling: true });
     await cancelDownloads().catch(() => {});
   }
@@ -1571,7 +1590,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const targets = trackIds.filter((id) => downloadedIds.get(id)?.length);
     if (offlineLock.current || !targets.length) return;
     offlineLock.current = true;
-    setOfflineWork({ ids: new Set(targets), completed: 0, total: targets.length, downloading: false });
+    setOfflineWork({ ids: new Set(targets), completed: 0, total: targets.length, downloading: false, owner: "" });
     try {
       for (const trackId of targets) {
         for (const id of downloadedIds.get(trackId) ?? []) await deleteOffline(id);
@@ -1813,7 +1832,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (downloadedIds.has(track.id)) {
       add({ kind: "item", label: t("lib.deleteDownload"), disabled: !!offlineWork, onSelect: () => void dropOffline([track.id]) });
     } else if (downloadSources.has(track.id)) {
-      add({ kind: "item", label: t("lib.saveToDevice"), disabled: !!offlineWork, onSelect: () => void saveOffline([track.id]) });
+      add({ kind: "item", label: t("lib.saveToDevice"), disabled: savingNow([track.id]), onSelect: () => void saveOffline([track.id]) });
     }
     if (!demo && !online) return done();
     add({
@@ -2005,13 +2024,13 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const ids = playlist.track_ids;
     const count = ids.filter((id) => downloadSources.has(id)).length;
     const saved = ids.every((id) => localPaths.has(id));
-    const working = offlineWork?.downloading && ids.some((id) => offlineWork.ids.has(id));
+    const working = savingNow(ids);
     const label = t(working ? "lib.downloading" : saved ? "lib.savedOnDevice" : "lib.download");
     const description = working || saved ? label
       : count > 0 ? t("lib.downloadUnsaved", { count })
       : t(online ? "lib.nothingToDownload" : "lib.connectToDownload");
     return (
-      <button type="button" className="btn" disabled={!count || !!offlineWork} title={description}
+      <button type="button" className="btn" disabled={!count || working} title={description}
         onClick={() => void saveOffline(ids)}>
         {working ? <span className="lib-download-spinner" aria-hidden="true" /> : saved ? <SavedOnDeviceIcon /> : <DownloadedIcon />}
         {label}
@@ -2078,7 +2097,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // ダウンロードは、右クリックのメニューと、開いたページの見出しで行う。全曲を保存済みなら、角に印を常に出す
   function cardActions(trackIds: string[], label: string) {
     const saved = !!baseUrl && trackIds.length > 0 && trackIds.every((id) => localPaths.has(id));
-    const working = offlineWork?.downloading && trackIds.some((id) => offlineWork.ids.has(id));
+    const working = savingNow(trackIds);
     return (
       <>
         {(saved || working) && (
@@ -2118,7 +2137,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (showDownloadColumn && (count > 0 || saved)) {
       entries.push({ kind: "divider" });
       entries.push(count > 0
-        ? { kind: "item", label: t("lib.saveToDeviceN", { count }), disabled: !!offlineWork, onSelect: () => void saveOffline(trackIds) }
+        ? { kind: "item", label: t("lib.saveToDeviceN", { count }), disabled: savingNow(trackIds), onSelect: () => void saveOffline(trackIds) }
         : { kind: "item", label: t("lib.allSaved"), disabled: true, onSelect: () => {} });
     }
     return entries;
@@ -2133,7 +2152,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (!bulkDownloadable) return null;
     const ids = shownIds;
     const count = ids.filter((id) => downloadSources.has(id)).length;
-    const working = offlineWork?.downloading && ids.some((id) => offlineWork.ids.has(id));
+    const working = savingNow(ids);
     if (working) return <span className="lib-track-storage" role="img" aria-label={t("lib.savingShort")} title={t("lib.savingShort")}><span className="lib-download-spinner" aria-hidden="true" /></span>;
     // この端末にだけある曲があれば、見出しからまとめてアップロードできる
     const unsent = ids.filter((id) => unsentIds.has(id));
@@ -2163,7 +2182,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (count > 0) {
       const label = t(count === ids.length ? "lib.downloadAll" : "lib.downloadRemaining", { count });
       return (
-        <button type="button" className="lib-track-download" disabled={!!offlineWork} aria-label={label} title={label}
+        <button type="button" className="lib-track-download" disabled={savingNow(ids)} aria-label={label} title={label}
           onClick={() => void saveOffline(ids)}>
           <DownloadedIcon />
         </button>
@@ -2218,7 +2237,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         aria-label={`「${track.title}」：${action}`}
         title={auto ? t("lib.autoSavedHint")
           : downloaded ? t("lib.deleteDownloadHint") : action}
-        disabled={!!offlineWork}
+        disabled={downloaded ? !!offlineWork : savingNow([track.id])}
         onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
         onDoubleClick={(event) => event.stopPropagation()}
         onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }}
@@ -3122,7 +3141,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                 <button
                   type="button"
                   className="btn"
-                  disabled={!!offlineWork || toDownload === 0}
+                  disabled={savingNow(selectedIds) || toDownload === 0}
                   title={toDownload === 0 ? t("lib.allOnDevice") : t("lib.downloadRemaining", { count: toDownload })}
                   onClick={() => { const ids = selectedIds; clearSelection(); void saveOffline(ids); }}
                 >
