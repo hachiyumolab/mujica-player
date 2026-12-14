@@ -293,3 +293,12 @@ test("ラブソング：本命の曲が 10 曲に足りないときだけ、足�
   assert.equal(scoreDetail(season("valentine"), "Chocolate Rain").rank, 0);
 });
 
+test("季語でない連想の言葉は入れない（paradise）。花火は、単数でも複数でも夏。さくらんぼは、桜ではない", () => {
+  assert.equal(scoreText(season("summer"), "Another Day in Paradise") >= 2, false);
+  assert.ok(scoreText(season("summer"), "Firework") >= 2);
+  assert.ok(scoreText(season("summer"), "Fireworks") >= 2);
+  assert.equal(scoreText(season("sakura"), "さくらんぼ") >= 2, false);
+  assert.equal(scoreText(season("spring"), "さくらんぼ") >= 2, false);
+  assert.equal(scoreText(season("summer"), "さくらんぼ") >= 2, false, "広い言葉なので、単独では当たらない");
+});
+

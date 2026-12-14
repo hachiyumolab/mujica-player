@@ -59,13 +59,13 @@ export const SEASONS: readonly Season[] = [
     id: "sakura", from: [3, 15], to: [4, 20], priority: 9,
     strong: ["桜", "さくら", "サクラ", "sakura", "cherry blossom*", "花見", "夜桜", "桜吹雪", "花吹雪", "벚꽃", "樱花", "櫻花", "hanami"],
     weak: ["花びら|はなびら|petal*", "blossom*|bloom*", "春風|春一番", "入学|新生活", "出会い", "舞う", "満開", "咲く|咲いた", "花|flower*"],
-    skip: ["桜木"],
+    skip: ["桜木", "さくらんぼ"],
   },
   {
     id: "spring", from: [3, 1], to: [5, 31], priority: 5,
     strong: ["春", "spring", "スノードロップ", "snowdrop", "春風", "春一番", "菜の花", "つぼみ", "蕾", "芽吹", "うららか", "봄", "primavera", "printemps", "frühling", "春天", "春日和"],
     weak: ["桜|さくら|サクラ|blossom*", "bloom*|flower*|花", "新緑|若葉|green", "陽だまり", "そよ風|breeze", "ピクニック|picnic", "チューリップ|tulip*", "蝶|butterfly", "新しい", "出会い", "旅立ち", "入学"],
-    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "桜木"],
+    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "桜木", "さくらんぼ"],
   },
   {
     id: "rainy", from: [5, 25], to: [7, 20], priority: 7,
@@ -87,9 +87,9 @@ export const SEASONS: readonly Season[] = [
   {
     id: "summer", from: [6, 25], to: [9, 5], priority: 5,
     strong: ["はなび", "夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
-      "summer*", "beach*", "seaside", "seashore", "fireworks", "sunflower*", "tropical", "bikini", "swimsuit", "paradise", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
+      "summer*", "beach*", "seaside", "seashore", "firework*", "sunflower*", "tropical", "bikini", "swimsuit", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
     vague: ["海", "sea", "ocean*"],
-    weak: ["太陽|sun|sunshine|sunny", "祭|festival*", "アイス|ice cream", "ラムネ|soda", "潮|tide", "島", "青空|blue sky", "渚|海岸", "ハワイ|hawaii*", "マリン|marine", "サーフ|surf*", "パラソル", "バカンス|vacation|holiday*", "波|wave*", "暑|heat|hot|熱", "汗|sweat", "蝉|cicada*", "スイカ|watermelon", "ビール|beer", "夕立"],
+    weak: ["さくらんぼ|桜桃", "太陽|sun|sunshine|sunny", "祭|festival*", "アイス|ice cream", "ラムネ|soda", "潮|tide", "島", "青空|blue sky", "渚|海岸", "ハワイ|hawaii*", "マリン|marine", "サーフ|surf*", "パラソル", "バカンス|vacation|holiday*", "波|wave*", "暑|heat|hot|熱", "汗|sweat", "蝉|cicada*", "スイカ|watermelon", "ビール|beer", "夕立"],
     skip: ["はなびら", "海外", "夏目", "夏樹", "海賊王", "海月", "海老", "海苔", "海馬", "夏川"],
   },
   {
