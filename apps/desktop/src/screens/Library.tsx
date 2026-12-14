@@ -64,11 +64,13 @@ import {
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
+import { SeasonShelf } from "./SeasonShelf";
+import { seasonalPick } from "./seasonalData";
 import { CollectionPlayback, type CollectionAction } from "./CollectionPlayback";
 import { Home } from "./Home";
 import { genreHue } from "./genreStyle";
 import type { ViewOptions } from "../App";
-import { albumKeyOf, loadRecent, pushRecent, saveRecent } from "./homeData";
+import { albumKeyOf, loadRecent, pushRecent, saveRecent, todayKey } from "./homeData";
 import { TrackInfo } from "./TrackInfo";
 import { ServerUnreachable } from "./ServerUnreachable";
 import { MarqueeLabel } from "../MarqueeLabel";
@@ -626,6 +628,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter(playable) : [], [discoveryAvailable, tracks, playable]);
   const discovery = useMemo(() => source === "home" && listening.ready ? homeDiscovery(playableForDiscovery, listening.listens) : null,
     [source, playableForDiscovery, listening.ready, listening.listens]);
+  // 季節・行事の曲の棚。今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。
+  // 同じ日は同じ並び、日が変わると並びが変わる
+  const seasonal = useMemo(() => source === "home" ? seasonalPick(playableForDiscovery, new Date(), todayKey()) : null,
+    [source, playableForDiscovery]);
   const mixBase = useMemo(() => source === "home" ? currentTracks
     : playlist?.scope === "personal" ? playlistTracks(tracks, playlist.track_ids) : [], [source, currentTracks, playlist, tracks]);
   const mixable = useMemo(() => listening.ready && mixBase.some(playable) && outsidePlaylist(playableForDiscovery, mixBase).length > 0,
@@ -2611,6 +2617,14 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             playFirst(list);
           }}
           onPlayTrack={playFrom}
+        />
+      )}
+      {gridKind === "home" && seasonal && (
+        <SeasonShelf
+          season={seasonal.season.id}
+          tracks={seasonal.tracks}
+          onPlayAll={() => playFirst(seasonal.tracks)}
+          onPlayFrom={(index) => playFrom(seasonal.tracks, index)}
         />
       )}
       {gridKind === "home" && discovery && (

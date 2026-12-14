@@ -142,3 +142,8 @@
   border-bottom-color: var(--accent);
   color: var(--text);
 }
+
+/* 季節・行事の曲の棚：曲が多いときの「すべて表示」ボタン */
+.season-shelf .season-more {
+  margin-top: var(--space-2);
+}
