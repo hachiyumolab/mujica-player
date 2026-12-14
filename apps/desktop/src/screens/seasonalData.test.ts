@@ -278,7 +278,7 @@ test("ラブソング：チョコなどの確かな言葉の曲が先、ラブ�
   const pick = (day: string) => seasonalPick([...loves, ...sweets], at(2, 10), day)!;
   const a = pick("2026-02-10");
   assert.equal(a.season.id, "valentine");
-  assert.equal(a.tracks.length, 40);
+  assert.equal(a.tracks.length, 3 + 8, "ラブソングは 8 曲まで。本命の 3 曲が、埋もれない");
   assert.deepEqual(a.tracks.slice(0, 3).map((t) => t.id).sort(), ["c1", "c2", "c3"]);
   assert.notEqual(a.tracks.slice(3).map((t) => t.id).join(), pick("2026-02-11").tracks.slice(3).map((t) => t.id).join());
   assert.equal(scoreDetail(season("valentine"), "Love Song 1").rank, 1);
