@@ -22,8 +22,10 @@ export type Season = {
   from: MonthDay; // この日から（その日を含む）
   to: MonthDay; // この日まで（その日を含む）。from より前なら、年をまたぐ
   priority: number; // 同じ日に複数が当てはまるとき、大きいほうを先に試す（細かい行事を、広い季節より先に）
-  strong: readonly string[];
-  weak: readonly string[];
+  strong: readonly string[]; // 確かな言葉：1 つで当たり。別の季節の確かな言葉と並んでも、消えない
+  vague?: readonly string[]; // あいまいな言葉：1 つで当たり。ただし、別の季節の確かな言葉が同じ曲名にあれば、数えない（雪・海・月夜など）
+  weak: readonly string[]; // 広い言葉：2 種類重なったときだけ当たり
+  soft?: readonly string[]; // ラブソングの言葉など：1 つで当たり。棚では、確かな言葉の曲より後ろに並ぶ
   skip?: readonly string[];
 };
 
@@ -42,7 +44,9 @@ export const SEASONS: readonly Season[] = [
   {
     id: "valentine", from: [2, 1], to: [2, 14], priority: 10,
     strong: ["ばれんたいん", "ちょこれーと", "ちょこれいと", "バレンタイン", "チョコ", "カカオ", "義理", "本命", "valentine*", "chocolate*", "cacao", "love letter", "ラブレター", "발렌타인", "情人节", "san valentín"],
-    weak: ["甘い|sweet*", "ハート|heart*", "告白|confession", "ビター|bitter", "キス|kiss*", "ダーリン|darling", "恋|crush"],
+    soft: ["恋", "愛", "love*", "ラブ", "キス", "kiss*", "好き", "ハート", "heart*", "ダーリン", "darling", "ビター", "bitter", "告白", "confession", "片思い", "片想い", "両思い", "会いたい", "lover*", "romance", "romantic", "ロマンス", "ロマンティック", "crush", "사랑", "爱", "amor", "amour", "liebe", "amore"],
+    weak: ["甘い|sweet*"],
+    skip: ["可愛", "愛知", "愛媛", "愛称", "愛犬", "愛車", "愛用"],
   },
   {
     id: "graduation", from: [2, 20], to: [3, 31], priority: 9,
@@ -80,8 +84,9 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "summer", from: [6, 25], to: [9, 5], priority: 5,
-    strong: ["はなび", "夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "海", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
-      "summer*", "beach*", "sea", "ocean*", "seaside", "seashore", "fireworks", "sunflower*", "tropical", "bikini", "swimsuit", "paradise", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
+    strong: ["はなび", "夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
+      "summer*", "beach*", "seaside", "seashore", "fireworks", "sunflower*", "tropical", "bikini", "swimsuit", "paradise", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
+    vague: ["海", "sea", "ocean*"],
     weak: ["太陽|sun|sunshine|sunny", "祭|festival*", "アイス|ice cream", "ラムネ|soda", "潮|tide", "島", "青空|blue sky", "渚|海岸", "ハワイ|hawaii*", "マリン|marine", "サーフ|surf*", "パラソル", "バカンス|vacation|holiday*", "波|wave*", "暑|heat|hot|熱", "汗|sweat", "蝉|cicada*", "スイカ|watermelon", "ビール|beer", "夕立"],
     skip: ["はなびら", "海外", "夏目", "夏樹", "海賊王", "海月", "海老", "海苔", "海馬", "夏川"],
   },
@@ -92,8 +97,9 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "tsukimi", from: [9, 5], to: [10, 10], priority: 9,
-    strong: ["月見", "十五夜", "中秋", "満月", "月光", "三日月", "moonlight", "moonlit", "crescent moon", "full moon", "harvest moon", "moon viewing", "추석", "中秋节", "中秋節", "luna llena", "pleine lune", "vollmond"],
-    weak: ["月夜|月影|月下", "月の|月が|月と|moon*|luna|달", "兎|うさぎ|bunny|rabbit*", "団子|すすき"],
+    strong: ["月見", "十五夜", "中秋", "満月", "full moon", "harvest moon", "moon viewing", "추석", "中秋节", "中秋節", "luna llena", "pleine lune", "vollmond"],
+    vague: ["月夜", "月影", "月下", "月光", "三日月", "moonlight", "moonlit", "crescent moon"],
+    weak: ["月の|月が|月と|moon*|luna|달", "兎|うさぎ|bunny|rabbit*", "団子|すすき"],
   },
   {
     id: "autumn", from: [9, 1], to: [11, 30], priority: 5,
@@ -109,7 +115,8 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "winter", from: [12, 1], to: [2, 28], priority: 4,
-    strong: ["冬", "雪", "吹雪", "白銀", "霜", "こたつ", "北風", "スノー", "ウィンター", "氷", "雪景色", "snow*", "winter*", "frozen", "frost*", "blizzard", "icicle*", "snowflake*", "snowfall", "겨울", "눈꽃", "冬天", "雪花", "invierno", "nieve", "hiver", "neige", "schnee", "inverno", "neve", "зима", "снег"],
+    strong: ["冬", "吹雪", "こたつ", "北風", "ウィンター", "雪景色", "winter*", "frozen", "frost*", "blizzard", "icicle*", "snowflake*", "snowfall", "겨울", "눈꽃", "冬天", "雪花", "invierno", "nieve", "hiver", "neige", "schnee", "inverno", "neve", "зима", "снег"],
+    vague: ["雪", "白銀", "霜", "スノー", "氷", "snow*"],
     weak: ["寒|冷|cold", "白い|white", "息|breath", "マフラー|scarf", "手袋|mitten*|glove*", "ストーブ|heater|暖炉|fireplace", "鍋", "みかん", "温|warm*|ぬくもり", "hibernat*|freez*", "北極|polar", "オーロラ|aurora", "ice*|icy"],
     skip: ["冬馬", "雪乃", "雪菜", "雪村", "雪平", "マリンスノー", "marine snow", "スノードロップ", "snowdrop", "スノーボード", "snowboard"],
   },
@@ -196,17 +203,28 @@ function matcherOf(word: string): (text: string) => boolean {
 
 // 当たった言葉 1 つ。concept は「同じ意味のまとまり」の名前（広い言葉は、| でつないだ全体。確かな言葉は、その言葉）、
 // shown は、実際に文に含まれていた言葉（入れ子の判定に使う）
-type Hit = { concept: string; shown: string; points: number };
+// 当たった言葉 1 つ。concept は「同じ意味のまとまり」の名前（広い言葉は、| でつないだ全体。ほかは、その言葉）、
+// shown は、実際に文に含まれていた言葉（入れ子の判定に使う）、kind は、どの段の言葉か
+type HitKind = "strong" | "vague" | "weak" | "soft";
+type Hit = { concept: string; shown: string; points: number; kind: HitKind };
 
-function hitsOf(season: Season, text: string, strongOnly = false): Hit[] {
+// どの段の言葉まで調べるか：strong＝確かな言葉だけ、vague＝確かな言葉とあいまいな言葉、all＝すべて
+type Level = "strong" | "vague" | "all";
+
+function hitsOf(season: Season, text: string, level: Level = "all"): Hit[] {
   let clean = normalizeText(text);
   for (const word of season.skip ?? []) clean = clean.split(normalizeText(word)).join(" ");
   const hits: Hit[] = [];
-  for (const word of [...season.strong, ...monthWordsOf(season)]) if (matcherOf(word)(clean)) hits.push({ concept: word, shown: normalizeText(word).replace("*", ""), points: 2 });
-  if (!strongOnly) {
+  const addWords = (words: readonly string[], kind: HitKind) => {
+    for (const word of words) if (matcherOf(word)(clean)) hits.push({ concept: word, shown: normalizeText(word).replace("*", ""), points: 2, kind });
+  };
+  addWords([...season.strong, ...monthWordsOf(season)], "strong");
+  if (level !== "strong") addWords(season.vague ?? [], "vague");
+  if (level === "all") {
+    addWords(season.soft ?? [], "soft");
     for (const group of season.weak) {
       const found = group.split("|").find((variant) => matcherOf(variant)(clean));
-      if (found) hits.push({ concept: group, shown: normalizeText(found).replace("*", ""), points: 1 });
+      if (found) hits.push({ concept: group, shown: normalizeText(found).replace("*", ""), points: 1, kind: "weak" });
     }
   }
   return hits;
@@ -216,27 +234,43 @@ function hitsOf(season: Season, text: string, strongOnly = false): Hit[] {
 const GROUP_OF: Record<string, string> = { endsummer: "summer", christmas: "winter", newyear: "winter", sakura: "spring", graduation: "spring", tsukimi: "autumn" };
 const groupOf = (season: Season) => GROUP_OF[season.id] ?? season.id;
 
-// ほかの組の季節で、確かな言葉として当たった言葉（複合語を優先するために使う。例：夏の「マリンスノー」があれば、冬の「スノー」は数えない）
-function rivalWords(season: Season, text: string): string[] {
-  return SEASONS.filter((other) => groupOf(other) !== groupOf(season)).flatMap((other) => hitsOf(other, text, true).map((hit) => hit.shown));
+// ほかの組の季節で、確かな言葉・あいまいな言葉として当たったもの
+function rivalHits(season: Season, text: string): Hit[] {
+  return SEASONS.filter((other) => groupOf(other) !== groupOf(season)).flatMap((other) => hitsOf(other, text, "vague"));
 }
 
 // 点数にする：同じまとまりは 1 回だけ。ある言葉が、より長い当たった言葉の一部なら、数えない（複合語を優先する）。
-// 「より長い言葉」は、同じ季節で当たったものと、ほかの組の季節で確かな言葉として当たったもの（rivals）。例：「魔」と「魔法」、「星」と「星空」、冬の「スノー」と夏の「マリンスノー」
-function pointsOf(hits: Hit[], rivals: string[] = []): number {
+// 「より長い言葉」は、同じ季節で当たったものと、ほかの組の季節で当たったもの（rivals）。例：「魔」と「魔法」、冬の「スノー」と夏の「マリンスノー」
+// rank は、並べる順。ラブソングの言葉だけで当たった曲は 1（確かな言葉の曲より後ろ）、それ以外は 0
+function pointsOf(hits: Hit[], rivals: string[] = []): { points: number; rank: number } {
   const unique = new Map<string, Hit>();
   for (const hit of hits) if (!unique.has(hit.concept) || unique.get(hit.concept)!.points < hit.points) unique.set(hit.concept, hit);
   const all = [...unique.values()];
   const inLonger = (word: string, longer: string) => longer.length > word.length && longer.includes(word);
-  return all
-    .filter((hit) => !all.some((other) => other !== hit && inLonger(hit.shown, other.shown)) && !rivals.some((rival) => inLonger(hit.shown, rival)))
-    .reduce((sum, hit) => sum + hit.points, 0);
+  const kept = all.filter((hit) => !all.some((other) => other !== hit && inLonger(hit.shown, other.shown)) && !rivals.some((rival) => inLonger(hit.shown, rival)));
+  return { points: kept.reduce((sum, hit) => sum + hit.points, 0), rank: kept.length > 0 && kept.every((hit) => hit.kind === "soft") ? 1 : 0 };
 }
 
-/** 文が、この季節の辞書でどれだけ当たるか。確かな言葉は 1 つで 2 点、広い言葉は、同じ意味のまとまりごとに 1 点 */
+/**
+ * 文が、この季節の辞書でどれだけ当たるか。確かな言葉は 1 つで 2 点、広い言葉は、同じ意味のまとまりごとに 1 点。
+ * 曲名に、別の季節の言葉もあるときの決まり（言葉の段）：
+ *   ・確かな言葉は、いつも数える
+ *   ・あいまいな言葉は、別の季節の確かな言葉があれば、数えない（「桜花ニ月夜」は、桜だけ。「真夏の雪」は、夏だけ）
+ *   ・広い言葉・ラブソングの言葉は、別の季節の確かな言葉かあいまいな言葉があれば、数えない（「雪に咲く花」は、冬だけ）
+ */
+export function scoreDetail(season: Season, text: string): { points: number; rank: number } {
+  let hits = hitsOf(season, text);
+  if (hits.length === 0) return { points: 0, rank: 0 };
+  const rivals = rivalHits(season, text);
+  if (rivals.length > 0) {
+    const strongRival = rivals.some((hit) => hit.kind === "strong");
+    hits = hits.filter((hit) => hit.kind === "strong" || (hit.kind === "vague" && !strongRival));
+  }
+  return pointsOf(hits, rivals.map((hit) => hit.shown));
+}
+
 export function scoreText(season: Season, text: string): number {
-  const hits = hitsOf(season, text);
-  return hits.length === 0 ? 0 : pointsOf(hits, rivalWords(season, text));
+  return scoreDetail(season, text).points;
 }
 
 export const MATCH_SCORE = 2; // この点数以上で、当たりとする（確かな言葉が 1 つ、または、広い言葉が 2 種類）
@@ -267,10 +301,11 @@ export type SeasonPick = { season: Season; tracks: Track[] };
 export function seasonalPick(tracks: Track[], now: Date, day: string): SeasonPick | null {
   for (const season of activeSeasons(now)) {
     const hits = tracks
-      .map((track) => ({ track, score: scoreTrack(season, track) }))
-      .filter((x) => x.score >= MATCH_SCORE);
+      .map((track) => ({ track, ...scoreDetail(season, track.title) }))
+      .filter((x) => x.points >= MATCH_SCORE);
     if (hits.length < SEASON_MIN_TRACKS) continue;
-    hits.sort((a, b) => b.score - a.score || hashOf(`${day}\u0000${a.track.id}`) - hashOf(`${day}\u0000${b.track.id}`));
+    // 確かな言葉の曲を先に、ラブソングの言葉だけの曲を後ろに。同じ段のなかでは、点数順、そのなかで日替わりの並び
+    hits.sort((a, b) => a.rank - b.rank || b.points - a.points || hashOf(`${day}\u0000${a.track.id}`) - hashOf(`${day}\u0000${b.track.id}`));
     return { season, tracks: hits.slice(0, SEASON_MAX_TRACKS).map((x) => x.track) };
   }
   return null;
