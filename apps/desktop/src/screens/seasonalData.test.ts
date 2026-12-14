@@ -188,3 +188,9 @@ test("冬の言葉を含む別の意味の言葉は、冬にしない（マリ�
   assert.ok(scoreText(season("winter"), "白い雪の夜") >= 2);
 });
 
+test("マリンスノーは、海の言葉として夏に当たり、冬には当たらない", () => {
+  assert.ok(scoreText(season("summer"), "マリンスノーの花束") >= 2);
+  assert.ok(scoreText(season("summer"), "Marine Snow") >= 2);
+  assert.equal(scoreText(season("winter"), "マリンスノーの花束") >= 2, false);
+});
+

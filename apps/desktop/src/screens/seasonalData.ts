@@ -79,7 +79,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "summer", from: [6, 25], to: [9, 5], priority: 5,
-    strong: ["夏", "真夏", "夏休み", "サマー", "海", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
+    strong: ["夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "海", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
       "summer*", "beach*", "sea", "ocean*", "seaside", "seashore", "fireworks", "sunflower*", "tropical", "bikini", "swimsuit", "paradise", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
     weak: ["太陽|sun|sunshine|sunny", "祭|festival*", "アイス|ice cream", "ラムネ|soda", "潮|tide", "島", "青空|blue sky", "渚|海岸", "ハワイ|hawaii*", "マリン|marine", "サーフ|surf*", "パラソル", "バカンス|vacation|holiday*", "波|wave*", "暑|heat|hot|熱", "汗|sweat", "蝉|cicada*", "スイカ|watermelon", "ビール|beer", "夕立"],
     skip: ["海外", "夏目", "夏樹", "海賊王", "海月", "海老", "海苔", "海馬", "夏川"],
