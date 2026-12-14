@@ -56,7 +56,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "spring", from: [3, 1], to: [5, 31], priority: 5,
-    strong: ["春", "spring", "春風", "春一番", "菜の花", "つぼみ", "蕾", "芽吹", "うららか", "봄", "primavera", "printemps", "frühling", "春天", "春日和"],
+    strong: ["春", "spring", "スノードロップ", "snowdrop", "春風", "春一番", "菜の花", "つぼみ", "蕾", "芽吹", "うららか", "봄", "primavera", "printemps", "frühling", "春天", "春日和"],
     weak: ["桜|さくら|サクラ|blossom*", "bloom*|flower*|花", "新緑|若葉|green", "陽だまり", "そよ風|breeze", "ピクニック|picnic", "チューリップ|tulip*", "蝶|butterfly", "新しい", "出会い", "旅立ち", "入学"],
     skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "秋桜", "桜木"],
   },
@@ -110,7 +110,7 @@ export const SEASONS: readonly Season[] = [
     id: "winter", from: [12, 1], to: [2, 28], priority: 4,
     strong: ["冬", "雪", "吹雪", "白銀", "霜", "こたつ", "北風", "スノー", "ウィンター", "氷", "雪景色", "snow*", "winter*", "frozen", "frost*", "blizzard", "icicle*", "snowflake*", "snowfall", "겨울", "눈꽃", "冬天", "雪花", "invierno", "nieve", "hiver", "neige", "schnee", "inverno", "neve", "зима", "снег"],
     weak: ["寒|冷|cold", "白い|white", "息|breath", "マフラー|scarf", "手袋|mitten*|glove*", "ストーブ|heater|暖炉|fireplace", "鍋", "みかん", "温|warm*|ぬくもり", "hibernat*|freez*", "北極|polar", "オーロラ|aurora", "ice*|icy"],
-    skip: ["冬馬", "雪乃", "雪菜", "雪村", "雪平"],
+    skip: ["冬馬", "雪乃", "雪菜", "雪村", "雪平", "マリンスノー", "marine snow", "スノードロップ", "snowdrop", "スノーボード", "snowboard"],
   },
 ];
 

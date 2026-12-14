@@ -178,3 +178,13 @@ test("名前や別の花に当たらない：秋桜（コスモス）・桜木�
   assert.ok(scoreText(season("tanabata"), "流れ星") >= 2);
   assert.equal(scoreText(season("autumn"), "花鳥風月") >= 2, false);
 });
+
+test("冬の言葉を含む別の意味の言葉は、冬にしない（マリンスノー・スノーボード）。スノードロップは春", () => {
+  assert.equal(scoreText(season("winter"), "マリンスノーの花束") >= 2, false);
+  assert.equal(scoreText(season("winter"), "Marine Snow") >= 2, false);
+  assert.equal(scoreText(season("winter"), "スノーボード") >= 2, false);
+  assert.equal(scoreText(season("winter"), "Snowdrop") >= 2, false);
+  assert.ok(scoreText(season("spring"), "Snowdrop") >= 2);
+  assert.ok(scoreText(season("winter"), "白い雪の夜") >= 2);
+});
+
