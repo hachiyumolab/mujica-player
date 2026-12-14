@@ -145,7 +145,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 - 端末に追加する曲は、アプリのデータフォルダの `music/` にコピーする（`add_copy`）。「この端末から削除」で消すのは、このコピーと `incoming/` のファイルだけ（`remove_track`）。
 - ドラッグ＆ドロップは画面側で受ける（`library/DropAdd.tsx`）。Tauri の `dragDropEnabled` は、アプリ内のドラッグのために切ったままにする。
 - アップロードの置き場所は、サーバーがタグから決める（`server/src/uploads.rs`）。
-- ゲームの記録は `POST /api/v1/sync/game` で足し合わせる（`game/gameSync.ts`）。
+- ゲームの記録は `POST /api/v1/sync/game` で足し合わせる（`game/gameSync.ts`）。リセットは `POST /api/v1/sync/game/reset` で、サーバーの記録を全部消して「世代」を新しくする。端末は、同期のたびに知っている世代を送り、世代が違う端末の記録は受け取らない（くわしくは [reset-spec.md](reset-spec.md)）。
 - サーバーの同期の一覧は `GET /api/v1/sync/manifest?after=&limit=` で分割して返す（`limit` は 1〜1000、既定 500）。`next_after` があれば続きを取る。プレイリストは最初のページだけに載る。Desktop は全ページを読んで結合する。
 
 ### 4-3b. 再生の振り返りと発見
@@ -202,7 +202,8 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | `/api/v1/playlists` | プレイリストの作成・取得・名前変更・削除と曲順の更新 |
 | `/api/v1/history` | クライアントからの再生開始を記録し、履歴を取得する |
 | `PUT /api/v1/library/upload?folder=&name=` | 音声を保存して登録する。`folder` が空なら、タグから置き場所を決める |
-| `POST /api/v1/sync/game` | ゲームの記録を足して、サーバーにある記録を返す |
+| `POST /api/v1/sync/game` | ゲームの記録を足して、サーバーにある記録と、いまの世代（`epoch`）を返す。リクエストの `epoch` が違うときは、記録を足さない |
+| `POST /api/v1/sync/game/reset` | ゲームの記録を全部消して、新しい世代を返す |
 
 タグ読み取りは Lofty が対応する ID3、Vorbis Comments、MP4/MP4 のメタデータ、RIFF INFO 等に依存する。初期カタログは曲名・アーティスト・アルバムアーティスト・アルバム・ジャンル・年・トラック番号・ディスク番号を保持し、タグが存在しない項目は空のままにする。
 

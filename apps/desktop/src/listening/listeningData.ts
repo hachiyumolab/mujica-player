@@ -54,6 +54,19 @@ export function emptyProfile(): ListeningProfile {
   return { revision: 0, currentSince: null, lists: { "personal-current": [], "personal-favorites": [] }, past: [] };
 }
 
+// お気に入り・スター付き（lists）と、過去の選曲（past）を、指定した分だけ空にする。何も消えなければ、渡されたものをそのまま返す
+export function clearedProfile(profile: ListeningProfile, parts: { lists?: boolean; past?: boolean }): ListeningProfile {
+  const hasLists = Object.values(profile.lists).some((tracks) => tracks.length > 0);
+  const clearLists = Boolean(parts.lists) && hasLists;
+  const clearPast = Boolean(parts.past) && profile.past.length > 0;
+  if (!clearLists && !clearPast) return profile;
+  return {
+    ...profile,
+    lists: clearLists ? { "personal-current": [], "personal-favorites": [] } : profile.lists,
+    past: clearPast ? [] : profile.past,
+  };
+}
+
 export function trackKey(track: TrackMemory): string {
   return track.contentHash ? `hash:${track.contentHash}` : `id:${track.id}`;
 }
