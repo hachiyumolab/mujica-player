@@ -2,10 +2,11 @@
 //   ・再生の音質：サーバーから流すときの品質
 //   ・ダウンロード品質（F25）：端末に保存するときの品質
 //   ・スマートダウンロード（F26）：続きの曲を先に保存し、聴かなくなった自動の保存を消す
-//   ・端末に保存した曲：件数と大きさ、すべて消す
+//   ・端末に保存した曲：件数と大きさ、保存先の変更、すべて消す
 // 数字の根拠は docs/download-spec.md。
 import { useEffect, useId, useState } from "react";
-import { deleteOffline, offlineEntries, type OfflineEntry } from "../qiDrive/client";
+import { chooseOfflineFolder, deleteOffline, offlineEntries, offlineFolderInfo, onOfflineMoveProgress, resetOfflineFolder, type OfflineEntry, type OfflineFolderInfo, type OfflineMoveReport } from "../qiDrive/client";
+import { usePlayer } from "../player/PlayerContext";
 import {
   QUALITY_LABELS,
   SMART_CAPS_GB,
@@ -39,9 +40,37 @@ export function DataSettings() {
   const [message, setMessage] = useState<string | null>(null);
   const [historyMessage, setHistoryMessage] = useState<string | null>(null);
   const id = useId();
+  const player = usePlayer();
+  const [folder, setFolder] = useState<OfflineFolderInfo | null>(null); // 保存先（読めない環境では null）
+  const [moving, setMoving] = useState<{ done: number; total: number } | null>(null); // 保存先を移している途中の進み具合
 
   async function reload() {
     setEntries(await offlineEntries().catch(() => null));
+    setFolder(await offlineFolderInfo().catch(() => null));
+  }
+
+  // 保存先を変える（choose：ダイアログで選ぶ。reset：標準の場所に戻す）。保存した曲は、新しい場所へ移る
+  async function relocate(mode: "choose" | "reset") {
+    setBusy(true);
+    setMessage(null);
+    let stop: (() => void) | null = null;
+    try {
+      // 再生中の曲のファイルも移るので、先に止める
+      player.pause();
+      stop = await onOfflineMoveProgress(setMoving).catch(() => null);
+      const report: OfflineMoveReport | null = mode === "choose" ? await chooseOfflineFolder() : await resetOfflineFolder();
+      if (!report) return; // 選ばなかった
+      const moved = report.files > 0 ? t("data.folderMoved", { count: report.files, size: sizeText(report.bytes) }) : t("data.folderChanged");
+      setMessage(report.leftBehind > 0 ? `${moved} ${t("data.folderLeft", { count: report.leftBehind })}` : moved);
+    } catch (e) {
+      setMessage(t("data.folderFailed", { error: describeError(String(e)) }));
+    } finally {
+      stop?.();
+      setMoving(null);
+      setBusy(false);
+      await reload();
+      announceChanged();
+    }
   }
   useEffect(() => {
     if (IS_PWA) return;
@@ -185,6 +214,23 @@ export function DataSettings() {
         <p className="set-note">
           {entries === null ? t("data.savedUnknown") : t("data.countSize", { count: entries.length, size: sizeText(total(entries)) })}
         </p>
+        {folder && (
+          <div className="set-pref-list">
+            <div className="set-pref-row">
+              <div className="set-switch-copy">
+                <span className="set-label">{t("data.folderLabel")}</span>
+                <span className="set-note">{t("data.folderNote")}</span>
+                <span className="set-note set-path">{folder.isDefault ? t("data.folderDefault") : folder.path}</span>
+                {!folder.available && <span className="set-msg ng" role="alert">{t("data.folderMissing")}</span>}
+                {moving && <span className="set-note" role="status">{t("data.folderMoving", { done: moving.done, total: moving.total })}</span>}
+              </div>
+            </div>
+            <div className="set-pref-row">
+              <button type="button" className="btn" disabled={busy} onClick={() => void relocate("choose")}>{t("data.folderChange")}</button>
+              {!folder.isDefault && <button type="button" className="btn" disabled={busy} onClick={() => void relocate("reset")}>{t("data.folderReset")}</button>}
+            </div>
+          </div>
+        )}
         {message && <p className="set-msg" role="status">{message}</p>}
       </section>}
 
