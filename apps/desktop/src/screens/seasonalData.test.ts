@@ -164,8 +164,8 @@ test("月の名前：数字・英語・昔の呼び名・韓国語で、その�
   assert.ok(scoreText(season("winter"), "December Song") >= 2);
   assert.ok(scoreText(season("christmas"), "December Song") >= 2);
   assert.ok(scoreText(season("sakura"), "弥生のうた") >= 2);
-  assert.ok(scoreText(season("halloween"), "October Sky") >= 2);
-  assert.ok(scoreText(season("halloween"), "10월의 밤") >= 2);
+  assert.ok(scoreText(season("autumn"), "October Sky") >= 2);
+  assert.ok(scoreText(season("autumn"), "10월의 밤") >= 2);
   assert.ok(scoreText(season("winter"), "師走の街") >= 2);
 });
 
@@ -302,3 +302,24 @@ test("季語でない連想の言葉は入れない（paradise）。花火は、
   assert.equal(scoreText(season("summer"), "さくらんぼ") >= 2, false, "広い言葉なので、単独では当たらない");
 });
 
+test("月の名前：その月が中心でない季節では、広い言葉（1 点）。10 月だけで、ハロウィン・お月見にならない", () => {
+  assert.equal(scoreText(season("halloween"), "October Sky") >= 2, false);
+  assert.equal(scoreText(season("tsukimi"), "10月の夜") >= 2, false);
+  assert.ok(scoreText(season("halloween"), "10月の魔女") >= 2, "ほかの言葉と重なれば当たる");
+  assert.ok(scoreText(season("autumn"), "10月の夜") >= 2);
+  assert.equal(scoreText(season("summer"), "9月のうた") >= 2, false);
+  assert.ok(scoreText(season("endsummer"), "9月のうた") >= 2);
+});
+
+test("rain の活用：rains・rained も当たり、rainbow は当たらない", () => {
+  assert.ok(scoreText(season("rainy"), "When It Rains It Pours") >= 2);
+  assert.ok(scoreText(season("rainy"), "It Rained All Night") >= 2);
+  assert.equal(scoreText(season("rainy"), "Over the Rainbow") >= 2, false);
+});
+
+test("連想の言葉：1 つで当たるが、別の季節の確かな言葉があれば、数えない（Tropical・Monster）", () => {
+  assert.ok(scoreText(season("summer"), "Tropical Night") >= 2);
+  assert.ok(scoreText(season("halloween"), "Monster") >= 2);
+  assert.equal(scoreText(season("halloween"), "Winter Monster") >= 2, false);
+  assert.ok(scoreText(season("winter"), "Winter Monster") >= 2);
+});
