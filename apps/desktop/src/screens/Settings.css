@@ -570,3 +570,9 @@
 .set-mix .set-switch-copy {
   flex: 1 1 240px;
 }
+
+/* 保存先のパス：長くても、画面からはみ出さずに折り返す */
+.set-path {
+  overflow-wrap: anywhere;
+  user-select: text;
+}

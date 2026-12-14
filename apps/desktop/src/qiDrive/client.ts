@@ -307,6 +307,31 @@ export function onDownloadProgress(handler: (progress: DownloadProgress) => void
   return listen<DownloadProgress>("mujica-download-progress", (event) => handler(event.payload));
 }
 
+// 保存した曲の置き場所の状態（path は、保存の根のフォルダ。見つからないときは available が false）
+export type OfflineFolderInfo = { path: string; isDefault: boolean; available: boolean };
+
+export function offlineFolderInfo(): Promise<OfflineFolderInfo> {
+  return invoke<OfflineFolderInfo>("offline_folder_info");
+}
+
+// 移したあとの報告（leftBehind は、元の場所に消せずに残ったファイルの数）
+export type OfflineMoveReport = { path: string; files: number; bytes: number; leftBehind: number };
+
+// 保存先のフォルダを、OS のダイアログで選んで、保存した曲を移す（選ばなければ null）
+export function chooseOfflineFolder(): Promise<OfflineMoveReport | null> {
+  return invoke<OfflineMoveReport | null>("choose_offline_folder");
+}
+
+// 保存先を、標準の場所に戻して、保存した曲も移す
+export function resetOfflineFolder(): Promise<OfflineMoveReport> {
+  return invoke<OfflineMoveReport>("reset_offline_folder");
+}
+
+// 移している途中の進み具合
+export function onOfflineMoveProgress(handler: (progress: { done: number; total: number }) => void): Promise<() => void> {
+  return listen<{ done: number; total: number }>("mujica-offline-move-progress", (event) => handler(event.payload));
+}
+
 // 端末に保存済みの曲（曲 ID → ファイルのパス）。
 export function offlineFiles(): Promise<Record<string, string>> {
   return invoke<Record<string, string>>("mujica_offline_files");
