@@ -323,3 +323,17 @@ test("連想の言葉：1 つで当たるが、別の季節の確かな言葉が
   assert.equal(scoreText(season("halloween"), "Winter Monster") >= 2, false);
   assert.ok(scoreText(season("winter"), "Winter Monster") >= 2);
 });
+
+test("韓国語の 1 音節の言葉：비（雨）は、비밀・비행기に当たらない。助詞のついた形には当たる", () => {
+  assert.equal(scoreText(season("rainy"), "비밀") >= 2, false);
+  assert.equal(scoreText(season("rainy"), "비행기") >= 2, false);
+  assert.ok(scoreText(season("rainy"), "비가 오는 날") >= 2);
+  assert.ok(scoreText(season("rainy"), "장마") >= 2);
+});
+
+test("別の意味の並び：傘下・春巻きは、梅雨・春にしない", () => {
+  assert.equal(scoreText(season("rainy"), "傘下に入る") >= 2, false);
+  assert.equal(scoreText(season("spring"), "春巻きの歌") >= 2, false);
+  assert.ok(scoreText(season("rainy"), "傘をさして") >= 2);
+});
+

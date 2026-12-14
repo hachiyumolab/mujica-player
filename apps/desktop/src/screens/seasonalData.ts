@@ -65,14 +65,14 @@ export const SEASONS: readonly Season[] = [
     id: "spring", from: [3, 1], to: [5, 31], priority: 5,
     strong: ["春", "spring", "スノードロップ", "snowdrop", "春風", "春一番", "菜の花", "つぼみ", "蕾", "芽吹", "うららか", "봄", "primavera", "printemps", "frühling", "春天", "春日和"],
     weak: ["桜|さくら|サクラ|blossom*", "bloom*|flower*|花", "新緑|若葉|green", "陽だまり", "そよ風|breeze", "ピクニック|picnic", "チューリップ|tulip*", "蝶|butterfly", "新しい", "出会い", "旅立ち", "入学"],
-    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "桜木", "さくらんぼ"],
+    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "桜木", "さくらんぼ", "春巻"],
   },
   {
     id: "rainy", from: [5, 25], to: [7, 20], priority: 7,
-    strong: ["あじさい", "梅雨", "あじさい", "紫陽花", "雨", "雨音", "雨上がり", "傘", "rain", "rains", "rained", "rainy", "raining", "raindrop*", "rainfall", "drizzle", "umbrella*", "monsoon", "puddle*", "水たまり", "雫", "しずく",
-      "비", "雨天", "lluvia", "pluie", "regen", "pioggia", "chuva"],
+    strong: ["あじさい", "梅雨", "紫陽花", "雨", "雨音", "雨上がり", "傘", "rain", "rains", "rained", "rainy", "raining", "raindrop*", "rainfall", "drizzle", "umbrella*", "monsoon", "puddle*", "水たまり", "雫", "しずく",
+      "비가", "비를", "비는", "비의", "비도", "비에", "장마", "우산", "雨天", "lluvia", "pluie", "regen", "pioggia", "chuva"],
     weak: ["虹|rainbow", "雲|cloud*", "雷|thunder*|storm*", "濡れ|ぬれ|wet", "水|water", "レイン"],
-    skip: ["雨宮", "雨森", "雨瀬"],
+    skip: ["雨宮", "雨森", "雨瀬", "傘下"],
   },
   {
     id: "junebride", from: [6, 1], to: [6, 30], priority: 6,
