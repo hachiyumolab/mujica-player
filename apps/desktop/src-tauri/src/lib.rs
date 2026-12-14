@@ -623,6 +623,12 @@ async fn mujica_sync_game(base_url: String, body: serde_json::Value) -> Result<s
     mujica::sync_game(&base_url, &body).await
 }
 
+// ゲームの記録をサーバーから全部消す（リセット。Mujica API 経由）
+#[tauri::command]
+async fn mujica_reset_game(base_url: String) -> Result<serde_json::Value, String> {
+    mujica::reset_game(&base_url).await
+}
+
 // サーバーのバックアップを書き出す（Mujica API 経由）。JSON の本文を返し、保存は画面が行う
 #[tauri::command]
 async fn mujica_backup_download(base_url: String, passphrase: Option<String>) -> Result<String, String> {
@@ -889,6 +895,7 @@ pub fn run() {
             mujica_sync_manifest,
             mujica_sync_listening,
             mujica_sync_game,
+            mujica_reset_game,
             mujica_backup_download,
             mujica_backup_restore,
             mujica_create_playlist,

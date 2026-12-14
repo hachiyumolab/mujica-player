@@ -1,7 +1,5 @@
-import { emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
+import { clearedProfile, emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
 import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, type SyncRecord, type SyncState } from "./syncData";
-import { mergeBackupProfile } from "../deviceBackup/merge";
-import type { BackupListen, DesktopBackup } from "../deviceBackup/format";
 import { t } from "../i18n";
 
 const DATABASE = "mujica-listening";
@@ -97,66 +95,18 @@ export async function resetListeningHistory(): Promise<void> {
   notify({ historyReset: true });
 }
 
-export async function readListeningBackup(scope: string): Promise<{ profile: ListeningProfile; listens: Listen[] }> {
-  const db = await openDatabase();
-  const tx = db.transaction(["profiles", "listens"]);
-  const [profile, listens] = await Promise.all([
-    read<ListeningProfile | undefined>(tx.objectStore("profiles").get(scope)),
-    read<Listen[]>(tx.objectStore("listens").index("scope").getAll(scope)),
-  ]);
-  return { profile: profile ?? emptyProfile(), listens };
-}
-
-// 履歴と個人リストは一度に書く。中断した場合はどちらも元の状態に戻る。
-export async function restoreListeningBackup(
-  scope: string, profile: DesktopBackup["profile"], listens: readonly BackupListen[],
-): Promise<{ added: number; updated: number }> {
-  const db = await openDatabase();
-  const tx = db.transaction(["profiles", "listens"], "readwrite");
-  const done = committed(tx);
-  const profiles = tx.objectStore("profiles");
-  const events = tx.objectStore("listens");
-  const currentProfile = profiles.get(scope);
-  const currentEvents = events.index("scope").getAll(scope);
-  let added = 0;
-  let updated = 0;
-  let applied = false;
-  let failure: unknown;
-  function restore() {
-    if (applied || currentProfile.readyState !== "done" || currentEvents.readyState !== "done") return;
-    applied = true;
-    try {
-      const current: ListeningProfile = currentProfile.result ?? emptyProfile();
-      const next = mergeBackupProfile(current, profile);
-      if (next !== current) profiles.put(next, scope);
-      const previous = new Map<string, Listen>((currentEvents.result as Listen[]).map((row) => [row.id, row]));
-      for (const row of listens) {
-        const saved = previous.get(row.id);
-        if (saved && (saved.counted || !row.counted)) continue;
-        // ID が同じ履歴は元の曲と時刻を保ち、集計済みの印だけを足す。
-        const next: Listen = saved ? { ...saved, counted: true } : { ...row, scope };
-        events.put(next);
-        previous.set(next.id, next);
-        if (saved) updated += 1;
-        else added += 1;
-      }
-    } catch (error) {
-      failure = error;
-      tx.abort();
-    }
-  }
-  currentProfile.onsuccess = restore;
-  currentEvents.onsuccess = restore;
-  try {
-    await done;
-  } catch (error) {
-    throw failure ?? error;
-  }
-  notify({ scope, restored: true });
-  return { added, updated };
-}
-
 // 同じトランザクションで現在のリストを読み、更新する。アプリを閉じても切り替えの途中は残らない。
+// すべての接続先・端末のプロフィールから、指定した部分を空にする（お気に入り・スター付き／過去の選曲）。
+// 同期では、1 曲ずつ「消した」という記録になり、同じサーバーにつないだほかの端末からも消える
+export async function resetProfileData(parts: { lists?: boolean; past?: boolean }): Promise<void> {
+  const db = await openDatabase();
+  const scopes = await read<IDBValidKey[]>(db.transaction("profiles").objectStore("profiles").getAllKeys());
+  for (const scope of scopes) {
+    if (typeof scope !== "string") continue;
+    await updateProfile(scope, (profile) => clearedProfile(profile, parts));
+  }
+}
+
 export async function updateProfile(scope: string, change: (profile: ListeningProfile) => ListeningProfile): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction("profiles", "readwrite");

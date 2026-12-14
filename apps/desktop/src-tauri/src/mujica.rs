@@ -107,6 +107,13 @@ pub async fn sync_game(base: &str, body: &Value) -> Result<Value, String> {
     read_json(response).await
 }
 
+/// ゲームの記録を、サーバーから全部消す（`POST /api/v1/sync/game/reset`）。新しい世代の印が返る。
+pub async fn reset_game(base: &str) -> Result<Value, String> {
+    let url = build_url(base, "/api/v1/sync/game/reset", &[])?;
+    let response = client(SHORT_TIMEOUT)?.post(url).send().await.map_err(transport_error)?;
+    read_json(response).await
+}
+
 /// パスフレーズを渡すヘッダー（サーバーと同じ名前）。値は、画面が base64 にしたものを、そのまま転送する。
 /// URL に載せるとアクセスの記録に残るので、ヘッダーで渡す。
 const PASSPHRASE_HEADER: &str = "x-mujica-passphrase";
