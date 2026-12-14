@@ -19,7 +19,6 @@ import {
 import { setStreamQuality, useStreamQuality } from "../library/streamQuality";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ChoiceSelect } from "./ChoiceSelect";
-import { BackupSettings } from "./BackupSettings";
 import { ServerBackupSettings } from "./ServerBackupSettings";
 import { resetListeningHistory } from "../listening/listeningStore";
 import { t } from "../i18n";
@@ -235,7 +234,6 @@ export function DataSettings() {
         {message && <p className="set-msg" role="status">{message}</p>}
       </section>}
 
-      {!IS_PWA && <BackupSettings />}
       <ServerBackupSettings />
 
       <section className="set-section">
