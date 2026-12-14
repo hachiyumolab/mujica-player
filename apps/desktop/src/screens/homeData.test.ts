@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Album, Track } from "./libraryData";
-import { albumKeyOf, albumOfTheDay, newestAlbums, pushRecent, recentAlbums, todayKey } from "./homeData";
+import { albumKeyOf, albumOfTheDay, bulkDays, freshAlbums, pushRecent, recentAlbums, rediscoverAlbums, todayKey } from "./homeData";
 
 // テスト用の曲（必要な項目だけ変えて使う）
 function track(id: string, over: Partial<Track> = {}): Track {
@@ -53,24 +53,77 @@ test("最近聴いたアルバム：ライブラリに無い曲は飛ばし、�
   assert.equal(recentAlbums(albums, tracks, ["1", "2"], 1).length, 1);
 });
 
-test("最近追加したアルバム：登録日時が新しい順。日時が無いものは出さない", () => {
-  const tracks = [
-    track("1", { addedAt: "2026-11-01 10:00:00" }),
-    track("2", { addedAt: "2026-11-26 15:52:13" }),
-    track("3", { addedAt: "" }),
-  ];
-  const albums = [album("old", ["1"]), album("new", ["2"]), album("none", ["3"])];
-  assert.deepEqual(newestAlbums(albums, tracks, 10).map((a) => a.key), ["new", "old"]);
+const NOW = Date.parse("2026-12-14T12:00:00Z");
+const day = (n: number) => new Date(NOW - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace("T", " "); // n 日前の登録日時
+
+// 一括の取り込みの日を作る（200 曲を同じ日に入れた、大きなライブラリ）
+const bulkLibrary = (): Track[] => Array.from({ length: 200 }, (_, i) => track(`b${i}`, { album: `B${i}`, addedAt: "2026-12-07 03:00:00" }));
+
+test("新着：追加から 30 日以内のものだけを、新しい順に並べる", () => {
+  const tracks = [track("1", { addedAt: day(40) }), track("2", { addedAt: day(5) }), track("3", { addedAt: day(1) }), track("4", { addedAt: "" })];
+  const albums = [album("old", ["1"]), album("mid", ["2"]), album("new", ["3"]), album("none", ["4"])];
+  assert.deepEqual(freshAlbums(albums, tracks, new Map(), NOW, 10).map((a) => a.key), ["new", "mid"]);
 });
 
-test("最近追加したアルバム：アルバムの中でいちばん新しい曲の日時で比べる", () => {
-  const tracks = [
-    track("1", { addedAt: "2026-11-01 10:00:00" }),
-    track("2", { addedAt: "2026-11-27 09:00:00" }),
-    track("3", { addedAt: "2026-11-20 09:00:00" }),
-  ];
+test("新着：アルバムの中でいちばん新しい曲の日で比べる（あとから 1 曲足したアルバムも新着）", () => {
+  const tracks = [track("1", { addedAt: day(90) }), track("2", { addedAt: day(2) }), track("3", { addedAt: day(10) })];
   const albums = [album("a", ["1", "2"]), album("b", ["3"])];
-  assert.deepEqual(newestAlbums(albums, tracks, 10).map((a) => a.key), ["a", "b"]);
+  assert.deepEqual(freshAlbums(albums, tracks, new Map(), NOW, 10).map((a) => a.key), ["a", "b"]);
+});
+
+test("新着：一括で取り込まれた日の曲は、30 日以内でも新着にしない", () => {
+  const tracks = [...bulkLibrary(), track("new", { album: "N", addedAt: day(2) })];
+  const albums = [...tracks.map((t) => album(`k-${t.id}`, [t.id]))];
+  assert.deepEqual(freshAlbums(albums, tracks, new Map(), NOW, 10).map((a) => a.key), ["k-new"]);
+  assert.equal(bulkDays(tracks).has("2026-12-07"), true);
+  assert.equal(bulkDays(tracks).size, 1);
+});
+
+test("新着：小さなライブラリでの、同じ日の追加は、一括とみなさない", () => {
+  const tracks = Array.from({ length: 10 }, (_, i) => track(`s${i}`, { addedAt: day(3) }));
+  assert.equal(bulkDays(tracks).size, 0);
+  assert.equal(freshAlbums([album("a", tracks.map((t) => t.id))], tracks, new Map(), NOW, 10).length, 1);
+});
+
+test("新着：アルバムの曲をすべて聴いたら外れる。1 曲でも残っていれば、残る", () => {
+  const tracks = [track("1", { album: "P", addedAt: day(3) }), track("2", { album: "P", addedAt: day(3) })];
+  const albums = [album("p", ["1", "2"])];
+  const heard = (...ids: string[]) => new Map(ids.map((id) => [`id:${id}`, NOW - 1000] as const));
+  assert.equal(freshAlbums(albums, tracks, heard("1"), NOW, 10).length, 1);
+  assert.equal(freshAlbums(albums, tracks, heard("1", "2"), NOW, 10).length, 0);
+});
+
+test("新着：当てはまるものが無ければ空（古いもので穴埋めしない）", () => {
+  const tracks = bulkLibrary();
+  const albums = tracks.map((t) => album(`k-${t.id}`, [t.id]));
+  assert.deepEqual(freshAlbums(albums, tracks, new Map(), NOW, 10), []);
+  assert.deepEqual(freshAlbums([], [], new Map(), NOW, 10), []);
+});
+
+test("新着：数の上限を守る", () => {
+  const tracks = Array.from({ length: 5 }, (_, i) => track(`n${i}`, { addedAt: day(i + 1) }));
+  const albums = tracks.map((t) => album(`k-${t.id}`, [t.id]));
+  assert.deepEqual(freshAlbums(albums, tracks, new Map(), NOW, 2).map((a) => a.key), ["k-n0", "k-n1"]);
+});
+
+test("しばらく聴いていない：前に聴いたことがあり、60 日以上聴いていないものだけ", () => {
+  const tracks = [track("1"), track("2"), track("3"), track("4")];
+  const albums = tracks.map((t) => album(`k-${t.id}`, [t.id]));
+  const ms = (n: number) => NOW - n * 24 * 60 * 60 * 1000;
+  const heard = new Map([["id:1", ms(100)], ["id:2", ms(10)], ["id:3", ms(61)]]); // 4 は、まだ聴いていない
+  const keys = rediscoverAlbums(albums, tracks, heard, NOW, "2026-12-14", 10).map((a) => a.key).sort();
+  assert.deepEqual(keys, ["k-1", "k-3"]);
+});
+
+test("しばらく聴いていない：同じ日は同じ並び、日が変わると並びが変わる。無ければ空", () => {
+  const tracks = Array.from({ length: 30 }, (_, i) => track(`r${i}`));
+  const albums = tracks.map((t) => album(`k-${t.id}`, [t.id]));
+  const heard = new Map(tracks.map((t) => [`id:${t.id}`, NOW - 200 * 24 * 60 * 60 * 1000] as const));
+  const pick = (d: string) => rediscoverAlbums(albums, tracks, heard, NOW, d, 8).map((a) => a.key).join();
+  assert.equal(pick("2026-12-14"), pick("2026-12-14"));
+  assert.notEqual(pick("2026-12-14"), pick("2026-12-15"));
+  assert.equal(pick("2026-12-14").split(",").length, 8);
+  assert.deepEqual(rediscoverAlbums(albums, tracks, new Map(), NOW, "2026-12-14", 8), []);
 });
 
 test("きょうの 1 枚：同じ日は同じアルバム、アルバムが無ければ null", () => {

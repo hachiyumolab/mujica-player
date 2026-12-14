@@ -10,7 +10,7 @@ import { drawLimitRibbons, themedCenter } from "./dopagakiCenter";
 import { createDrifters, drawDrifter } from "./dopagakiDrifters";
 import { useArtworkTint } from "./dopagakiTint";
 import { beamsAt, HIT_AGE, LASER_PATTERNS, scanBeam, segment, veilEnvelope, type LaserPattern } from "./dopagakiLaser";
-import { dopaLevels, dropEnvelope, FLARE_MS, LASER_MS, projectPoint, sphereDrift, springStep, stretchOf, viewAngles, type ViewAngles } from "./dopagakiSpace";
+import { dopaLevels, dropEnvelope, FLARE_MS, LASER_MS, floatOffset, projectPoint, sphereDrift, springStep, stretchOf, viewAngles, type ViewAngles } from "./dopagakiSpace";
 import { SPECTRUM_BANDS } from "./player/spectrum";
 import { usePlayer } from "./player/PlayerContext";
 import { appHidden, watchAppVisibility } from "./appVisibility";
@@ -73,6 +73,7 @@ export function DopagakiGalaxy({ nowOpen }: { nowOpen: boolean }) {
     let waves: { start: number; strength: number }[] = [];
     let burst = 0;
     let clock = 0;
+    let floatMs = 0; // ふわふわ漂う動きの時計。曲の再生とは関係なく、いつも進む
     const driftersAt = createDrifters();
     let beat = false;
     let kick = 0; // 次に使う拍の強さ
@@ -137,6 +138,7 @@ export function DopagakiGalaxy({ nowOpen }: { nowOpen: boolean }) {
       // 曲のノリ：ドンシャン系は大きく速く、しんみり系はゆったり控えめに
       drive += (driveTarget - drive) * (1 - Math.exp(-dt / 1500));
       const groove = 0.25 + 0.75 * drive;
+      floatMs += dt;
       clock += dt * (playing ? (0.4 + power * (0.5 + mid)) * (0.65 + 0.6 * drive) : 0.34);
       const kicked = playing && beat;
       const hit = groove * (0.45 + 0.55 * kick); // この拍の効き（ノリと拍の強さで決まる）
@@ -183,7 +185,7 @@ export function DopagakiGalaxy({ nowOpen }: { nowOpen: boolean }) {
       const home = art
         ? { x: art.left - box.left + art.width / 2, y: art.top - box.top + art.height / 2, radius: art.width * 0.82 }
         : { x: main.left - box.left + main.width * 0.7, y: main.top - box.top + main.height * 0.6, radius: Math.min(width, height) * 0.18 };
-      const offset = sphereDrift(view, clock, levelsNow.drift, Boolean(art));
+      const offset = sphereDrift(view, clock, levelsNow.drift, Boolean(art), floatOffset(floatMs));
       const goal = { x: home.x + offset.x * home.radius, y: home.y + offset.y * home.radius, radius: home.radius };
       const follow = place.radius ? 1 - Math.exp(-dt / 200) : 1;
       if (!place.radius) {
