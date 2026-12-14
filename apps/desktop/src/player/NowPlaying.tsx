@@ -24,6 +24,7 @@ import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
 import { TOUCH } from "../screens/useLongPress";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
+import { useEscape } from "../useEscape";
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
@@ -227,16 +228,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     }
   }, [playlistRequest, onPlaylistRequestHandled]);
 
-  // Esc で閉じる
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault(); // この Esc は使った（ほかの「Esc で閉じる・外す」に重ねて効かせない）
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose, "window");
 
   // 指の端末：再生画面を、下から出るシートとして扱う。
   //   ・縦に動かすと、画面そのものが指に付いて下がる（スクロールの途中や、一覧・バーの上からは始めない）

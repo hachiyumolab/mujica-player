@@ -5,7 +5,7 @@ import { usePlayer } from "./player/PlayerContext";
 import { addSpectrumAt } from "./player/spectrum";
 import { publishDopaFrame, silentFrame } from "./dopagakiBus";
 import { effectSource } from "./library/savingStream";
-import { mixPressKind, normalizeIntensity, pressKindOf, MAX_DOPAGAKI_INTENSITY, MIN_DOPAGAKI_INTENSITY } from "./dopagakiSpace";
+import { mixPressKind, normalizeIntensity, pressKindOf, DEFAULT_DOPAGAKI_INTENSITY, MAX_DOPAGAKI_INTENSITY, MIN_DOPAGAKI_INTENSITY } from "./dopagakiSpace";
 import "./Dopagaki.css";
 import { burstDopaGlitter, lastDopaNav } from "./dopagakiBus";
 import { deckLevel } from "./player/djfxGraph";
@@ -14,7 +14,6 @@ import { appHidden, watchAppVisibility } from "./appVisibility";
 const KEY = "mujica.dopagaki";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const CHARGE_SECONDS = 0.7; // 盛り上がりの入りの、この秒数前から溜める
-const DEFAULT_INTENSITY = 65;
 const EXIT_MS = 360; // フェードを終えてから描画を外す
 export { MAX_DOPAGAKI_INTENSITY, MIN_DOPAGAKI_INTENSITY };
 
@@ -22,7 +21,7 @@ type DopagakiPreferences = { enabled: boolean; intensity: number };
 const listeners = new Set<() => void>();
 
 function loadPreferences(): DopagakiPreferences {
-  const fallback = { enabled: false, intensity: DEFAULT_INTENSITY };
+  const fallback = { enabled: false, intensity: DEFAULT_DOPAGAKI_INTENSITY };
   try {
     const saved = localStorage.getItem(KEY);
     // 以前の3段階は近い強さに引き継ぐ。

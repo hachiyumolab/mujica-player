@@ -196,7 +196,7 @@ pub(crate) async fn upload_track(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -227,7 +227,7 @@ mod tests {
     }
 
     // 無音の WAV（8kHz・8bit・モノラル）。タグ読み取りが通る最小の音声として使う。
-    fn silent_wav(seconds: u32) -> Vec<u8> {
+    pub(crate) fn silent_wav(seconds: u32) -> Vec<u8> {
         let frames = 8000 * seconds;
         let mut bytes = Vec::with_capacity(44 + frames as usize);
         bytes.extend_from_slice(b"RIFF");

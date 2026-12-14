@@ -6,6 +6,7 @@ import { formatTime } from "./playback";
 import { CheckIcon } from "../icons";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
+import { useEscape } from "../useEscape";
 
 type Props = {
   track: Track;
@@ -21,17 +22,9 @@ export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refr
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
 
-  // 開いたら「閉じる」にフォーカスし、Esc で閉じる
-  useEffect(() => {
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault(); // この Esc は使った（ほかの「Esc で閉じる・外す」に重ねて効かせない）
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // 開いたら「閉じる」にフォーカスする
+  useEffect(() => closeRef.current?.focus(), []);
+  useEscape(onClose, "window");
 
   // 場所をクリップボードにコピーする（コピーできない環境では何もしない）
   async function copyPath() {

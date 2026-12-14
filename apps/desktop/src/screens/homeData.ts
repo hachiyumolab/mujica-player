@@ -4,6 +4,7 @@
 //   ・きょうの 1 枚（同じ日は同じアルバム、日が変わると変わる）
 import type { Album, Track } from "./libraryData";
 import { trackKey } from "../listening/listeningData";
+import { hashOf } from "./genreStyle";
 
 export const RECENT_MAX = 30; // 覚えておく「最近聴いた曲」の数
 
@@ -113,16 +114,6 @@ export function rediscoverAlbums(albums: Album[], tracks: Track[], heard: LastHe
     .sort((x, y) => x.rank - y.rank)
     .slice(0, max)
     .map((x) => x.album);
-}
-
-// 日付（「2026-11-27」の形）から、いつも同じ数を作る（日付が同じなら同じ、変わると別の数）
-function hashOf(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
 }
 
 // きょうの 1 枚。ジャケットのあるアルバムの中から選ぶ（無ければ全部の中から）。アルバムが無ければ null

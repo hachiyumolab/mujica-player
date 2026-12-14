@@ -1,11 +1,11 @@
 // 「季節の曲に追加…」の窓。曲を入れる季節・行事を選ぶ（複数でもよい）。
 // 曲名から自動で入る季節は、選べない（すでに入っているため）。
-import { useEffect } from "react";
 import { t } from "../i18n";
 import { trackKey } from "../listening/listeningData";
 import { SEASONS, MATCH_SCORE, scoreTrack, type SeasonPins } from "./seasonalData";
 import { SEASON_TITLE } from "./seasonTitles";
 import type { Track } from "./libraryData";
+import { useEscape } from "../useEscape";
 
 type Props = {
   track: Track;
@@ -15,15 +15,7 @@ type Props = {
 };
 
 export function SeasonPicker({ track, pins, onToggle, onClose }: Props) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

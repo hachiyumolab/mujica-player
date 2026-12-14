@@ -1,6 +1,6 @@
 // プレイリストの編集：曲の並べ替え（≡ のドラッグか ↑↓ キー）・削除・追加をまとめて行い、「保存」で反映する。
 // 指で使う端末でも同じ操作になるように、ドラッグはポインターの動きで作った並び替えを使う。
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useScrollTopOnFilter } from "./listScroll";
 import { t } from "../i18n";
 import { CloseIcon, NoteIcon, PlusIcon } from "../icons";
@@ -9,6 +9,7 @@ import { QueueGrip } from "../player/QueueGrip";
 import { useQueueReorder } from "../player/useQueueReorder";
 import { appendTrackId, formatArtists, matchTracks, moveTrackIdTo, withoutTrackId, type Track } from "./libraryData";
 import "./PlaylistEditor.css";
+import { useEscape } from "../useEscape";
 
 const PAGE = 100; // 追加する曲の一覧で、一度に描く数
 
@@ -49,16 +50,10 @@ export function PlaylistEditor({ name, trackIds, tracks, art, onSave, onClose }:
   });
 
   // Esc：追加の画面なら戻る。変更が無ければ閉じる（変更があるときは、うっかり捨てないようにする）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      if (adding) setAdding(false);
-      else if (!changed) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [adding, changed, onClose]);
+  useEscape(useCallback(() => {
+    if (adding) setAdding(false);
+    else if (!changed) onClose();
+  }, [adding, changed, onClose]));
 
   async function save() {
     if (!changed) return onClose();

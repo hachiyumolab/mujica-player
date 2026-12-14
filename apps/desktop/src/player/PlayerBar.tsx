@@ -15,6 +15,7 @@ import { PlayerTrackInfo, type TrackSlide } from "./PlayerTrackInfo";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import type { OpenTrackDetail } from "./TrackMetadataLink";
 import { useSeekDrag } from "./useSeekDrag";
+import { REPEAT_LABEL, SeekRange } from "./SeekRange";
 import { commandKey, playerLetterOf } from "../keyboard";
 import { describeError } from "../qiDrive/errors";
 import { useLibrary } from "../library/LibraryContext";
@@ -33,13 +34,6 @@ const VOLUME_FIXED = (() => {
     return false;
   }
 })();
-
-// リピートの状態の説明（ボタンのヒントに出す）
-const REPEAT_LABEL = {
-  off: "player.repeatOff",
-  all: "player.repeatAll",
-  one: "player.repeatOne",
-} as const;
 
 type Props = {
   onReveal: (id: string) => void; // 曲名を押したとき、ライブラリのその曲の場所を見せる
@@ -73,8 +67,6 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
   const closeQueue = useCallback(() => setQueueOpen(false), []);
 
   const shownAt = dragAt ?? elapsed;
-  const max = Math.max(duration, 0.1);
-  const pct = Math.min(100, (shownAt / max) * 100);
 
   function toggleMute() {
     if (volume > 0) {
@@ -202,19 +194,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
         </div>
         <div className="pl-progress">
           <span className="pl-time">{formatTime(shownAt)}</span>
-          <input
-            type="range"
-            className="pl-range pl-seek"
-            min={0}
-            max={max}
-            step={0.1}
-            value={Math.min(shownAt, max)}
-            disabled={!p.current}
-            style={{ "--pct": `${pct}%` } as CSSProperties}
-            {...seekProps}
-            aria-label={t("player.position")}
-            aria-valuetext={`${formatTime(shownAt)} / ${formatTime(duration)}`}
-          />
+          <SeekRange at={shownAt} duration={duration} drag={seekProps} disabled={!p.current} />
           <span className="pl-time">{formatTime(duration)}</span>
         </div>
       </div>

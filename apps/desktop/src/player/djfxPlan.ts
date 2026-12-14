@@ -5,7 +5,7 @@
 import type { Impact } from "./audioProfile";
 import type { Beat } from "./beat";
 import type { FxTimeline, Technique } from "./djfxEngine";
-import { tempoMultiple } from "./remix";
+import { MAX_TEMPO_GAP, tempoMultiple } from "./remix";
 import { SHORT_RING, boostFor, quietEntry, tailOf } from "./tail";
 
 /** 画面や説明に出す名前 */
@@ -28,7 +28,6 @@ const BEAT_CONFIDENCE = 0.35; // 拍に合わせる技は、これより拍が�
 // ディスクの技を打つ瞬間を拍に寄せるのは、これ以上（外しても、ずれるのは半拍ほどなので、少し緩くてよい）
 const SNAP_CONFIDENCE = 0.25;
 const FADING_RING = 3; // 余韻がこれ以上なら「だんだん消える」
-const MAX_TEMPO_GAP = 0.04; // フィルターで重ねてよいテンポの違い（割合。倍・半分のテンポは合わせて比べる）
 // 前の曲の終わりを刻む・かぶせて落とす技は、すっと終わる曲にだけ掛ける。余韻の長い曲に掛けると、
 // 聞いている途中の余韻が断ち切られて、不具合のように聞こえる
 const NEEDS_SHORT_ENDING = new Set<Technique>(["buildup", "impact"]); // ディスクの技は、掛ける位置を音の大きさで決めるので、曲を選ばない

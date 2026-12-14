@@ -1,7 +1,7 @@
 // 全画面の再生画面（スマホ幅）の操作：再生位置・シャッフル／前／再生／次／リピート・再生キュー・D.P.G.K. の強さ。
 // スマホのミニプレーヤーは「再生」と「次の曲」だけなので、残りの操作はここに集める。
 import { useCallback, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { t } from "../i18n";
 import { DopagakiQuick } from "../DopagakiQuick";
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RepeatIcon, ShuffleIcon } from "../icons";
@@ -11,12 +11,7 @@ import { usePlayer, usePlayerLive } from "./PlayerContext";
 import { commandKey } from "../keyboard";
 import { QueuePanel } from "./QueuePanel";
 import { useSeekDrag } from "./useSeekDrag";
-
-const REPEAT_LABEL = {
-  off: "player.repeatOff",
-  all: "player.repeatAll",
-  one: "player.repeatOne",
-} as const;
+import { REPEAT_LABEL, SeekRange } from "./SeekRange";
 
 // extra：下の列に足すボタン（スマホでは「プレイリストに追加」をここに並べ、画面の高さに収める）
 export function NowControls({ extra }: { extra?: ReactNode } = {}) {
@@ -28,23 +23,10 @@ export function NowControls({ extra }: { extra?: ReactNode } = {}) {
   const closeQueue = useCallback(() => setQueueOpen(false), []);
 
   const shownAt = dragAt ?? elapsed;
-  const max = Math.max(duration, 0.1);
-  const pct = Math.min(100, (shownAt / max) * 100);
   return (
     <div className="now-controls">
       <div className="now-seek">
-        <input
-          type="range"
-          className="pl-range pl-seek"
-          min={0}
-          max={max}
-          step={0.1}
-          value={Math.min(shownAt, max)}
-          style={{ "--pct": `${pct}%` } as CSSProperties}
-          {...seekProps}
-          aria-label={t("player.position")}
-          aria-valuetext={`${formatTime(shownAt)} / ${formatTime(duration)}`}
-        />
+        <SeekRange at={shownAt} duration={duration} drag={seekProps} />
         <div className="now-seek-times" aria-hidden="true">
           <span>{formatTime(shownAt)}</span>
           <span>{formatTime(duration)}</span>

@@ -48,11 +48,7 @@ async fn sync(State(state): State<AppState>, Json(request): Json<GameSync>) -> R
     let path = state.database_path.clone();
     let records = tokio::task::spawn_blocking(move || {
         let mut connection = database::open(&path)?;
-        let epoch = current_epoch(&connection)?;
-        // 世代が違う端末は、リセットを知らない。その端末の記録は受け取らない
-        if accepts(request.epoch.as_deref(), &epoch) {
-            add(&mut connection, &request.records)?;
-        }
+        let epoch = add_if_current(&mut connection, request.epoch.as_deref(), &request.records)?;
         Ok::<_, ApiError>((all(&connection)?, epoch))
     })
     .await
@@ -134,8 +130,27 @@ pub fn validate(records: &[GameRecord]) -> Result<(), ApiError> {
 pub fn add(connection: &mut Connection, records: &[GameRecord]) -> Result<(), ApiError> {
     validate(records)?;
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+    insert(&transaction, records)?;
+    transaction.commit().map_err(failed)
+}
+
+// 端末の記録を、世代が合うときだけ足して、いまの世代を返す。世代が違う端末は、リセットを知らないので受け取らない。
+// 世代を確かめるのと足すのを 1 つのトランザクションで行う（間にリセットが入って、消した記録が戻らないように）
+fn add_if_current(connection: &mut Connection, known: Option<&str>, records: &[GameRecord]) -> Result<String, ApiError> {
+    validate(records)?;
+    ensure_meta(connection)?;
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+    let epoch = current_epoch(&transaction)?;
+    if accepts(known, &epoch) {
+        insert(&transaction, records)?;
+    }
+    transaction.commit().map_err(failed)?;
+    Ok(epoch)
+}
+
+fn insert(connection: &Connection, records: &[GameRecord]) -> Result<(), ApiError> {
     for r in records {
-        transaction
+        connection
             .execute(
                 "INSERT OR IGNORE INTO game_records(board, at, correct, answered, planned, total_sec, cleared, speed)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
@@ -143,7 +158,7 @@ pub fn add(connection: &mut Connection, records: &[GameRecord]) -> Result<(), Ap
             )
             .map_err(failed)?;
     }
-    transaction.commit().map_err(failed)
+    Ok(())
 }
 
 pub fn all(connection: &Connection) -> Result<Vec<GameRecord>, ApiError> {
@@ -229,5 +244,17 @@ mod tests {
         assert!(add(&mut c, &[record("a", 1, 5), record("", 2, 1)]).is_err());
         assert!(add(&mut c, &[record("a", 3, 11)]).is_err());
         assert!(all(&c).unwrap().is_empty());
+    }
+
+    #[test]
+    fn 世代を確かめてから足す_違う世代の記録は書かない() {
+        let (_dir, mut c) = db();
+        let epoch = reset_records(&mut c).unwrap();
+        assert_eq!(add_if_current(&mut c, Some("0"), &[record("a", 1, 5)]).unwrap(), epoch);
+        assert!(all(&c).unwrap().is_empty(), "リセットを知らない端末の記録は書かない");
+        add_if_current(&mut c, Some(&epoch), &[record("a", 2, 5)]).unwrap();
+        add_if_current(&mut c, None, &[record("b", 3, 5)]).unwrap();
+        assert_eq!(all(&c).unwrap(), vec![record("a", 2, 5), record("b", 3, 5)]);
+        assert!(add_if_current(&mut c, Some(&epoch), &[record("", 4, 1)]).is_err(), "形がおかしい記録は断る");
     }
 }

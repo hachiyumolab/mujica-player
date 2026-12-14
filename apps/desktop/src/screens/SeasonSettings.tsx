@@ -1,14 +1,23 @@
 // 設定の「季節の棚」：棚に足した曲と、棚から外した曲の一覧。1 曲ずつ、または、まとめて元に戻せる。
+import { useState } from "react";
 import { t } from "../i18n";
+import { describeError } from "../qiDrive/errors";
 import { useLibrary } from "../library/LibraryContext";
 import { updateProfile } from "../listening/listeningStore";
 import { pinKey, pinsOf, withoutPin, withoutPins } from "../listening/seasonPins";
+import type { ListeningProfile } from "../listening/listeningData";
 import { formatArtists } from "./libraryData";
 import { isSeasonId, SEASON_TITLE } from "./seasonTitles";
 
 export function SeasonSettings() {
   const { listening, listeningScope } = useLibrary();
-  const pins = pinsOf(listening.profile).filter((pin) => isSeasonId(pin.season));
+  const [error, setError] = useState<string | null>(null);
+  // 季節の名前が分かるものだけ並べる（新しいバージョンで増えた季節は、名前が無いので出さない）
+  const pins = pinsOf(listening.profile).flatMap((pin) => (isSeasonId(pin.season) ? [{ ...pin, season: pin.season }] : []));
+  const change = (edit: (profile: ListeningProfile) => ListeningProfile) => {
+    setError(null);
+    updateProfile(listeningScope, edit).catch((e: unknown) => setError(t("lib.changeFailed", { error: describeError(String(e)) })));
+  };
   return (
     <section className="set-section" aria-labelledby="season-settings-heading">
       <div className="set-section-heading">
@@ -25,21 +34,22 @@ export function SeasonSettings() {
                 <span className="set-switch-copy">
                   <span className="set-label">{pin.track.title}</span>
                   <span className="set-switch-description">
-                    {[formatArtists(pin.track.artist), t(isSeasonId(pin.season) ? SEASON_TITLE[pin.season] : "season.winter"),
+                    {[formatArtists(pin.track.artist), t(SEASON_TITLE[pin.season]),
                       t(pin.mode === "add" ? "season.settings.added" : "season.settings.hidden")].filter(Boolean).join(" ・ ")}
                   </span>
                 </span>
-                <button type="button" className="btn" onClick={() => void updateProfile(listeningScope, (current) => withoutPin(current, pin.season, pin.track))}>
+                <button type="button" className="btn" onClick={() => change((current) => withoutPin(current, pin.season, pin.track))}>
                   {t("season.undo")}
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" className="btn" onClick={() => void updateProfile(listeningScope, withoutPins)}>
+          <button type="button" className="btn" onClick={() => change(withoutPins)}>
             {t("season.settings.undoAll")}
           </button>
         </>
       )}
+      {error && <p className="set-msg ng" role="status">{error}</p>}
     </section>
   );
 }

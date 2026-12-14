@@ -28,8 +28,8 @@ function normalize(genre: string): string {
   return genre.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-// 名前から数を作る（同じ名前なら、いつも同じ数）
-function hashOf(text: string): number {
+// 文字列から数を作る（同じ文字列なら、いつも同じ数。ジャンルの色、日替わりの並びに使う）
+export function hashOf(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

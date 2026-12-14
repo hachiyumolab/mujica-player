@@ -70,6 +70,7 @@ import { SeasonPicker } from "./SeasonPicker";
 import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback, type CollectionAction } from "./CollectionPlayback";
 import { Home } from "./Home";
+import { IS_MAC } from "../keyboard";
 import { genreHue } from "./genreStyle";
 import type { ViewOptions } from "../App";
 import { albumKeyOf, loadRecent, pushRecent, saveRecent, todayKey } from "./homeData";
@@ -166,8 +167,6 @@ const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待
 const NOTICE_MS = 4000; // 操作の結果を出しておく時間
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
-// Mac かどうか（キーの割り当てを、Mac と Windows で分ける）
-const IS_MAC = /Mac/i.test(navigator.platform);
 // プレイリストのページの、下の段（自分で作ったプレイリスト）の見出し
 // 読むたびに今の言語にするため、関数にしてある
 const madePlaylistsLabel = () => t("lib.myPlaylists");

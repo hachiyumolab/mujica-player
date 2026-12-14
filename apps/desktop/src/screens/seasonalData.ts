@@ -12,6 +12,7 @@
 //   ・月の名前（1 月・January・睦月など）は、その月を含む季節・行事の確かな言葉になる（SEASON_MONTHS）。
 import { trackKey } from "../listening/listeningData";
 import type { SeasonPin } from "../listening/seasonPins";
+import { hashOf } from "./genreStyle";
 import type { Track } from "./libraryData";
 
 export type SeasonId =
@@ -299,16 +300,6 @@ export const SEASON_MAX_TRACKS = 40; // 棚に並べる曲の最大数
 /** 曲の点数。曲名だけを見る（アルバム名は見ない。同じアルバムの曲が、まとめて当たってしまうため） */
 export function scoreTrack(season: Season, track: Pick<Track, "title">): number {
   return scoreText(season, track.title);
-}
-
-// 日付から、いつも同じ数を作る（同じ日は同じ並び）
-function hashOf(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
 }
 
 // manual は、利用者が手で足した曲の ID（棚から外すとき、「足した」を取り消すか、「外した」を記録するかを分ける）
