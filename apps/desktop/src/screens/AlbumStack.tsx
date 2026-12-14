@@ -1,4 +1,4 @@
-// ジャケットが何種類もあるアルバムの、重ねた絵（アルバムの一覧とホームで同じものを使う）。
+// ジャケットが何種類もあるアルバムやプレイリストの、重ねた絵（アルバムの一覧・プレイリスト・ホームで同じものを使う）。
 // 置く場所は呼ぶ側のボタンで、そのボタンに stack のクラスを付ける。見た目は Library.css の lib-stack-card
 import type { CSSProperties } from "react";
 import { stackLayout } from "./coverStack";
@@ -12,8 +12,9 @@ export function albumStackOf(album: Album, seed: number, artOf: (id: string, has
   return urls.length > 1 ? urls : [];
 }
 
-export function AlbumStack({ album, stack, seed }: { album: Album; stack: string[]; seed: number }) {
-  const layout = stackLayout(stack.length, seed, album.key);
+// 重ねた絵。stack の先頭が表の 1 枚。salt は、並びのばらつき方を決める名前（アルバムやプレイリストごとに違う並びにする）
+export function CoverStack({ stack, seed, salt }: { stack: string[]; seed: number; salt: string }) {
+  const layout = stackLayout(stack.length, seed, salt);
   return (
     <>
       {/* 奥から手前の順に描く。depth 0 が表の 1 枚 */}
@@ -29,6 +30,14 @@ export function AlbumStack({ album, stack, seed }: { album: Album; stack: string
           <img src={src} alt="" loading="lazy" draggable={false} />
         </span>
       ))}
+    </>
+  );
+}
+
+export function AlbumStack({ album, stack, seed }: { album: Album; stack: string[]; seed: number }) {
+  return (
+    <>
+      <CoverStack stack={stack} seed={seed} salt={album.key} />
       <span className="lib-stack-count" aria-hidden="true">{t("lib.kindsBadge", { kinds: album.coverTrackIds.length })}</span>
     </>
   );

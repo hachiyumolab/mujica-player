@@ -948,4 +948,5 @@ export const en: Messages = {
   "season.settings.added": "Added",
   "season.settings.hidden": "Removed",
   "season.settings.undoAll": "Undo All",
+  "work.queued": { one: "{count} item is waiting. It starts when the current task finishes", other: "{count} items are waiting. They start when the current task finishes" },
 };

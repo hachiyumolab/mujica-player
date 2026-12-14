@@ -948,4 +948,5 @@ export const zhHans: Messages = {
   "season.settings.added": "已添加",
   "season.settings.hidden": "已移除",
   "season.settings.undoAll": "全部撤销",
+  "work.queued": "{count} 项正在等待，当前任务完成后开始",
 };
