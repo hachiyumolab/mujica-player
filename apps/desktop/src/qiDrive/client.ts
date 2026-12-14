@@ -375,11 +375,18 @@ export type ServerGameRecord = {
   total_sec: number; cleared: boolean; speed?: number;
 };
 
-// ゲームの記録の同期。こちらの記録を足して、サーバーにある記録を全部受け取る
-export function syncGameRecords(baseUrl: string, records: ServerGameRecord[]): Promise<{ records: ServerGameRecord[] }> {
-  const body = { records };
+// ゲームの記録の同期。こちらの記録を足して、サーバーにある記録を全部受け取る。
+// epoch は、この端末が知っている「リセットの世代」。サーバーの世代と違うと、こちらの記録は受け取られない。返事の epoch が、いまの世代
+export function syncGameRecords(baseUrl: string, records: ServerGameRecord[], epoch?: string): Promise<{ records: ServerGameRecord[]; epoch?: string }> {
+  const body = epoch === undefined ? { records } : { records, epoch };
   if (IS_PWA) return webRequest("/sync/game", "POST", body);
   return invoke("mujica_sync_game", { baseUrl, body });
+}
+
+// ゲームの記録を、サーバーから全部消す。新しい世代の印が返る
+export function resetGameRecords(baseUrl: string): Promise<{ records: ServerGameRecord[]; epoch?: string }> {
+  if (IS_PWA) return webRequest("/sync/game/reset", "POST", {});
+  return invoke("mujica_reset_game", { baseUrl });
 }
 
 // 端末のライブラリの曲（サーバーを使わない。id は内容のハッシュ、path は端末のファイルの場所）。

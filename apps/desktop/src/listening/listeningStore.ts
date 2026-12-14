@@ -1,4 +1,4 @@
-import { emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
+import { clearedProfile, emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
 import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, type SyncRecord, type SyncState } from "./syncData";
 import { t } from "../i18n";
 
@@ -96,6 +96,17 @@ export async function resetListeningHistory(): Promise<void> {
 }
 
 // 同じトランザクションで現在のリストを読み、更新する。アプリを閉じても切り替えの途中は残らない。
+// すべての接続先・端末のプロフィールから、指定した部分を空にする（お気に入り・スター付き／過去の選曲）。
+// 同期では、1 曲ずつ「消した」という記録になり、同じサーバーにつないだほかの端末からも消える
+export async function resetProfileData(parts: { lists?: boolean; past?: boolean }): Promise<void> {
+  const db = await openDatabase();
+  const scopes = await read<IDBValidKey[]>(db.transaction("profiles").objectStore("profiles").getAllKeys());
+  for (const scope of scopes) {
+    if (typeof scope !== "string") continue;
+    await updateProfile(scope, (profile) => clearedProfile(profile, parts));
+  }
+}
+
 export async function updateProfile(scope: string, change: (profile: ListeningProfile) => ListeningProfile): Promise<void> {
   const db = await openDatabase();
   const tx = db.transaction("profiles", "readwrite");

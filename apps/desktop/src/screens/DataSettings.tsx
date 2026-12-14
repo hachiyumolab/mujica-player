@@ -20,7 +20,7 @@ import { setStreamQuality, useStreamQuality } from "../library/streamQuality";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { ServerBackupSettings } from "./ServerBackupSettings";
-import { resetListeningHistory } from "../listening/listeningStore";
+import { ResetSettings } from "./ResetSettings";
 import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
@@ -35,10 +35,9 @@ export function DataSettings() {
   const prefs = useDownloadPreferences();
   const stream = useStreamQuality();
   const [entries, setEntries] = useState<OfflineEntry[] | null>(null); // 保存した曲（読めない環境では null）
-  const [confirm, setConfirm] = useState<"redownload" | "clear-smart" | "clear-all" | "reset-history" | null>(null);
+  const [confirm, setConfirm] = useState<"redownload" | "clear-smart" | "clear-all" | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [historyMessage, setHistoryMessage] = useState<string | null>(null);
   const id = useId();
   const player = usePlayer();
   const [folder, setFolder] = useState<OfflineFolderInfo | null>(null); // 保存先（読めない環境では null）
@@ -99,20 +98,6 @@ export function DataSettings() {
       setConfirm(null);
       await reload();
       announceChanged();
-    }
-  }
-
-  async function resetHistory() {
-    setConfirm(null);
-    setBusy(true);
-    setHistoryMessage(null);
-    try {
-      await resetListeningHistory();
-      setHistoryMessage(t("data.historyReset"));
-    } catch {
-      setHistoryMessage(t("data.historyResetFailed"));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -236,26 +221,7 @@ export function DataSettings() {
 
       <ServerBackupSettings />
 
-      <section className="set-section">
-        <div className="set-section-heading">
-          <h2>{t("data.history")}</h2>
-          <button type="button" className="link" disabled={busy} onClick={() => setConfirm("reset-history")}>
-            {t("data.historyResetBtn")}
-          </button>
-        </div>
-        <p className="set-note">{t("data.historyNote")}</p>
-        {historyMessage && <p className="set-msg" role="status">{historyMessage}</p>}
-      </section>
-
-      {confirm === "reset-history" && (
-        <ConfirmDialog
-          title={t("data.historyConfirmTitle")}
-          message={t("data.historyConfirmMsg")}
-          confirmLabel={t("data.reset")}
-          onConfirm={() => void resetHistory()}
-          onCancel={() => setConfirm(null)}
-        />
-      )}
+      <ResetSettings />
 
       {confirm === "redownload" && (
         <ConfirmDialog

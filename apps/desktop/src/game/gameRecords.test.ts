@@ -1,7 +1,7 @@
 // ゲームの自己ベストの保存を確かめる
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addToBoard, BOARD_KEY, BOARD_SIZE, loadBoard, loadRecords, mergeRecords, parseRecords, recordKey, recordsToSend, saveIfBest, RECORDS_KEY } from "./gameRecords";
+import { addToBoard, clearRecords, loadEpoch, saveEpoch, BOARD_KEY, BOARD_SIZE, loadBoard, loadRecords, mergeRecords, parseRecords, recordKey, recordsToSend, saveIfBest, RECORDS_KEY } from "./gameRecords";
 import type { RunResult } from "./quizCore";
 
 // テスト用の、メモリの中だけの localStorage（Node には無い）
@@ -153,4 +153,38 @@ test("同期：一覧は上位 10 件まで", () => {
   const list = loadBoard(`server:many\u0001${board}`);
   assert.equal(list.length, BOARD_SIZE);
   assert.equal(list[0].correct, BOARD_SIZE + 3);
+});
+
+test("リセット：ライブラリを指定すると、そのライブラリの記録だけが消える。指定しなければ全部", () => {
+  store.clear();
+  const a = recordKey("server:a", "intro", "easy", null);
+  const b = recordKey("server:b", "intro", "easy", null);
+  addToBoard(a, result({}), 1000); // 一覧に入れてから、自己ベストに保存する（逆だと二重になる）
+  addToBoard(b, result({}), 2000);
+  saveIfBest(a, result({}), 1000);
+  saveIfBest(b, result({}), 2000);
+  assert.equal(loadBoard(a).length, 1);
+  clearRecords("server:a");
+  assert.deepEqual(loadBoard(a), []);
+  assert.equal(loadRecords()[a], undefined);
+  assert.equal(loadBoard(b).length, 1, "ほかのライブラリは残る");
+  assert.ok(loadRecords()[b]);
+  clearRecords();
+  assert.deepEqual(loadBoard(b), []);
+  assert.equal(store.has(RECORDS_KEY) || store.has(BOARD_KEY), false);
+});
+
+test("リセットの世代：接続先ごとに覚える。壊れた保存は、知らないことにする", () => {
+  store.clear();
+  assert.equal(loadEpoch("server:a"), undefined);
+  saveEpoch("server:a", "x1");
+  saveEpoch("server:b", "y2");
+  assert.equal(loadEpoch("server:a"), "x1");
+  assert.equal(loadEpoch("server:b"), "y2");
+  saveEpoch("server:a", "x3");
+  assert.equal(loadEpoch("server:a"), "x3");
+  store.set("mujica.game.epoch", "壊れている");
+  assert.equal(loadEpoch("server:a"), undefined);
+  saveEpoch("server:a", "x4"); // 壊れていても、書き直せる
+  assert.equal(loadEpoch("server:a"), "x4");
 });

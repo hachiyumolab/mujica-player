@@ -171,6 +171,50 @@ export function recordsToSend(scope: string): ServerGameRecord[] {
   return [...out.values()];
 }
 
+// ---- リセット ----
+
+const EPOCH_KEY = "mujica.game.epoch"; // サーバーごとの、知っている「リセットの世代」
+
+/** この端末が知っている、サーバー（接続先）の世代。まだ知らなければ undefined */
+export function loadEpoch(scope: string): string | undefined {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(EPOCH_KEY) ?? "{}");
+    const value = typeof all === "object" && all !== null ? (all as Record<string, unknown>)[scope] : undefined;
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveEpoch(scope: string, epoch: string): void {
+  try {
+    let raw: unknown = {};
+    try { raw = JSON.parse(localStorage.getItem(EPOCH_KEY) ?? "{}"); } catch { /* 壊れていたら、作り直す */ }
+    const all = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, string>) : {};
+    all[scope] = epoch;
+    localStorage.setItem(EPOCH_KEY, JSON.stringify(all));
+  } catch {
+    // 保存できなければ、次の同期でもう一度合わせる
+  }
+}
+
+/** このライブラリ（scope）の記録だけを、端末から消す（上位 10 件と自己ベストの両方）。scope を渡さなければ、全部 */
+export function clearRecords(scope?: string): void {
+  try {
+    if (scope === undefined) {
+      localStorage.removeItem(RECORDS_KEY);
+      localStorage.removeItem(BOARD_KEY);
+      return;
+    }
+    const prefix = `${scope}${SEPARATOR}`;
+    const keep = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => !key.startsWith(prefix)));
+    localStorage.setItem(BOARD_KEY, JSON.stringify(keep(loadBoardAll())));
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(keep(loadRecords())));
+  } catch {
+    // 保存領域が使えないときは、消せない
+  }
+}
+
 /** 置き場所の名前から、順位の決め方（遊び方）を読む */
 const ruleOf = (key: string) => key.split(SEPARATOR)[1] as Rule;
 

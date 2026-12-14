@@ -1,8 +1,14 @@
 // ゲーム（クイズ）の記録を、端末の間で合わせる（F25）。
 // 記録は「どの一覧か（board。形式・難易度・アーティスト）」と「出した時刻（at）」で見分け、足し合わせるだけで消さない。
 // 順位の決め方は端末側が持つので、サーバーは中身を解釈しない。
+//
+// 記録を消す（リセット）ときは、サーバーの記録を全部消して、「世代」の印を新しくする。
+// 端末は、同期のたびに、知っている世代を一緒に送る。世代が違う端末（リセットを知らない端末）の記録は、
+// 受け取らない。その端末は、返事の世代を見て、自分の記録を捨て、サーバーの状態に合わせる。
+// こうしないと、ほかの端末が持っている古い記録が、リセットのあとにまたサーバーへ戻ってしまう。
 use crate::{api::AppState, database, error::ApiError};
 use axum::{extract::State, routing::post, Json, Router};
+use uuid::Uuid;
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
@@ -25,10 +31,13 @@ pub struct GameRecord {
 pub struct GameSync {
     #[serde(default)]
     pub records: Vec<GameRecord>,
+    // 端末が知っている世代。無いとき（初めて同期する端末・前のバージョンのアプリ）は、そのまま受け取る
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epoch: Option<String>,
 }
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/v1/sync/game", post(sync))
+    Router::new().route("/api/v1/sync/game", post(sync)).route("/api/v1/sync/game/reset", post(reset))
 }
 
 // 端末の記録を足して、サーバーにある記録を全部返す
@@ -39,12 +48,64 @@ async fn sync(State(state): State<AppState>, Json(request): Json<GameSync>) -> R
     let path = state.database_path.clone();
     let records = tokio::task::spawn_blocking(move || {
         let mut connection = database::open(&path)?;
-        add(&mut connection, &request.records)?;
-        all(&connection)
+        let epoch = current_epoch(&connection)?;
+        // 世代が違う端末は、リセットを知らない。その端末の記録は受け取らない
+        if accepts(request.epoch.as_deref(), &epoch) {
+            add(&mut connection, &request.records)?;
+        }
+        Ok::<_, ApiError>((all(&connection)?, epoch))
     })
     .await
     .map_err(|e| ApiError::internal(format!("同期が中断されました: {e}")))??;
-    Ok(Json(GameSync { records }))
+    Ok(Json(GameSync { records: records.0, epoch: Some(records.1) }))
+}
+
+// 端末の記録を受け取ってよいか。世代を知らない端末（初めて・前のバージョン）は受け取り、知っている端末は、いまの世代と同じときだけ受け取る
+pub fn accepts(known: Option<&str>, current: &str) -> bool {
+    known.is_none_or(|known| known == current)
+}
+
+// 記録を全部消して、世代を新しくする。ほかの端末は、次の同期で、世代が変わったことを知る
+async fn reset(State(state): State<AppState>) -> Result<Json<GameSync>, ApiError> {
+    let path = state.database_path.clone();
+    let epoch = tokio::task::spawn_blocking(move || {
+        let mut connection = database::open(&path)?;
+        reset_records(&mut connection)
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("リセットが中断されました: {e}")))??;
+    Ok(Json(GameSync { records: Vec::new(), epoch: Some(epoch) }))
+}
+
+// 世代の印を入れる表。無ければ作る（表を足すだけで、今あるデータは変えない）
+fn ensure_meta(connection: &Connection) -> Result<(), ApiError> {
+    connection
+        .execute_batch("CREATE TABLE IF NOT EXISTS game_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);")
+        .map_err(failed)
+}
+
+// いまの世代。まだ一度もリセットしていなければ "0"
+pub fn current_epoch(connection: &Connection) -> Result<String, ApiError> {
+    ensure_meta(connection)?;
+    let found: rusqlite::Result<String> = connection.query_row("SELECT value FROM game_meta WHERE key = 'epoch'", [], |row| row.get(0));
+    match found {
+        Ok(epoch) => Ok(epoch),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok("0".to_string()),
+        Err(e) => Err(failed(e)),
+    }
+}
+
+// 記録を全部消して、新しい世代を返す。消すのと世代を変えるのは、同時に行う
+pub fn reset_records(connection: &mut Connection) -> Result<String, ApiError> {
+    ensure_meta(connection)?;
+    let epoch = Uuid::new_v4().to_string();
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+    transaction.execute("DELETE FROM game_records", []).map_err(failed)?;
+    transaction
+        .execute("INSERT INTO game_meta(key, value) VALUES ('epoch', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![epoch])
+        .map_err(failed)?;
+    transaction.commit().map_err(failed)?;
+    Ok(epoch)
 }
 
 fn failed(e: rusqlite::Error) -> ApiError {
@@ -128,6 +189,38 @@ mod tests {
         add(&mut c, &[record("a", 1, 5)]).unwrap();
         add(&mut c, &[record("a", 1, 5), record("a", 2, 7), record("b", 1, 3)]).unwrap();
         assert_eq!(all(&c).unwrap(), vec![record("a", 1, 5), record("a", 2, 7), record("b", 1, 3)]);
+    }
+
+    #[test]
+    fn 世代は_リセットで変わり_消えるのは記録だけ() {
+        let (_dir, mut c) = db();
+        assert_eq!(current_epoch(&c).unwrap(), "0");
+        add(&mut c, &[record("a", 1, 5), record("b", 2, 3)]).unwrap();
+        let first = reset_records(&mut c).unwrap();
+        assert!(all(&c).unwrap().is_empty());
+        assert_eq!(current_epoch(&c).unwrap(), first);
+        assert_ne!(first, "0");
+        // もう一度リセットすると、また別の世代になる
+        assert_ne!(reset_records(&mut c).unwrap(), first);
+    }
+
+    #[test]
+    fn 世代を知らない端末と_同じ世代の端末の記録だけ受け取る() {
+        assert!(accepts(None, "0"));
+        assert!(accepts(None, "abc"));
+        assert!(accepts(Some("abc"), "abc"));
+        assert!(!accepts(Some("0"), "abc")); // リセットを知らない端末
+        assert!(!accepts(Some("abc"), "0"));
+    }
+
+    #[test]
+    fn リセットのあとは_足すのも読むのも_新しい世代で動く() {
+        let (_dir, mut c) = db();
+        add(&mut c, &[record("a", 1, 5)]).unwrap();
+        let epoch = reset_records(&mut c).unwrap();
+        add(&mut c, &[record("a", 9, 8)]).unwrap();
+        assert_eq!(all(&c).unwrap(), vec![record("a", 9, 8)]);
+        assert_eq!(current_epoch(&c).unwrap(), epoch);
     }
 
     #[test]
