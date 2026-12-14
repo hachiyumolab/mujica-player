@@ -948,4 +948,5 @@ export const it: Messages = {
   "season.settings.added": "Aggiunto",
   "season.settings.hidden": "Rimosso",
   "season.settings.undoAll": "Annulla tutto",
+  "work.queued": { one: "{count} elemento in attesa. Inizierà al termine dell'operazione in corso", other: "{count} elementi in attesa. Inizieranno al termine dell'operazione in corso" },
 };

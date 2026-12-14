@@ -948,4 +948,5 @@ export const es: Messages = {
   "season.settings.added": "Añadida",
   "season.settings.hidden": "Quitada",
   "season.settings.undoAll": "Deshacer todo",
+  "work.queued": { one: "{count} elemento en espera. Empezará cuando termine la tarea actual", other: "{count} elementos en espera. Empezarán cuando termine la tarea actual" },
 };

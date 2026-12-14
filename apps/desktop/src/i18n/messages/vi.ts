@@ -948,4 +948,5 @@ export const vi: Messages = {
   "season.settings.added": "Đã thêm",
   "season.settings.hidden": "Đã gỡ",
   "season.settings.undoAll": "Hoàn tác tất cả",
+  "work.queued": "{count} mục đang chờ. Sẽ bắt đầu khi tác vụ hiện tại hoàn tất",
 };

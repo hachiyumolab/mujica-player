@@ -948,4 +948,5 @@ export const id: Messages = {
   "season.settings.added": "Ditambahkan",
   "season.settings.hidden": "Dihapus",
   "season.settings.undoAll": "Urungkan semua",
+  "work.queued": "{count} item menunggu. Akan dimulai setelah tugas saat ini selesai",
 };

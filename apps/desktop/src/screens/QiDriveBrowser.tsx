@@ -23,6 +23,7 @@ import {
   WarningIcon,
 } from "../icons";
 import { t } from "../i18n";
+import { enqueueWork, isWorking } from "../library/workQueue";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
 
@@ -45,6 +46,7 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
   const [error, setError] = useState<string | null>(null); // 一覧の読み込みエラー
   const [notice, setNotice] = useState<Notice | null>(null); // 登録などの結果
   const [busy, setBusy] = useState(false); // 通信中（二重操作を防ぐ）
+  const [sending, setSending] = useState(0); // 送っている、または送る順番を待っているアップロードの数
   const [reload, setReload] = useState(0); // 増えると、一覧を読み直す
   const [registered, setRegistered] = useState<Set<string>>(new Set()); // この画面で登録したファイル（パス）
   const { reload: reloadLibrary } = useLibrary(); // 登録・アップロードのあと、ライブラリに新しい曲を出す
@@ -74,10 +76,10 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
 
   // 操作の結果は、少しすると消す（アップロードの途中経過は、終わるまで出しておく）
   useEffect(() => {
-    if (!notice || busy) return;
+    if (!notice || busy || sending > 0) return;
     const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
     return () => window.clearTimeout(timer);
-  }, [notice, busy]);
+  }, [notice, busy, sending]);
 
   // 端末の音声ファイルを選んで、今のフォルダにアップロードする（音楽フォルダに保存して登録する）
   async function uploadHere() {
@@ -93,29 +95,32 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
     await uploadAll(files.map((file) => ({ name: file, send: () => uploadFile(baseUrl, path, file) })));
   }
 
-  // 今いるフォルダに、1 曲ずつ送る（音楽フォルダの直下にいるときは、サーバーがアーティスト／アルバムに分ける）
+  // 今いるフォルダに、1 曲ずつ送る（音楽フォルダの直下にいるときは、サーバーがアーティスト／アルバムに分ける）。
+  // 送っている途中なら、断らずに列に並べて、前の分が終わってから送る
   async function uploadAll(files: { name: string; send: () => Promise<unknown> }[]) {
-    setBusy(true);
-    setNotice(null);
-    const failed: string[] = [];
-    for (const [i, file] of files.entries()) {
-      setNotice({ text: t("qd.uploading", { i: i + 1, n: files.length }) });
-      try {
-        await file.send();
-      } catch (e) {
-        failed.push(`${file.name}：${String(e)}`);
+    setSending((n) => n + 1);
+    setNotice(isWorking() ? { text: t("work.queued", { count: files.length }) } : null);
+    await enqueueWork(async () => {
+      const failed: string[] = [];
+      for (const [i, file] of files.entries()) {
+        setNotice({ text: t("qd.uploading", { i: i + 1, n: files.length }) });
+        try {
+          await file.send();
+        } catch (e) {
+          failed.push(`${file.name}：${String(e)}`);
+        }
       }
-    }
-    setNotice({
-      text:
-        failed.length === 0
-          ? t("qd.uploaded", { count: files.length })
-          : t("qd.savedSome", { count: files.length - failed.length, failed: failed.join("/") }),
+      setNotice({
+        text:
+          failed.length === 0
+            ? t("qd.uploaded", { count: files.length })
+            : t("qd.savedSome", { count: files.length - failed.length, failed: failed.join("/") }),
+      });
+      setReload((r) => r + 1); // 新しいファイルを一覧に出すため、読み直す
+      // アップロードした曲はサーバーに登録されるので、ライブラリにも出す
+      if (failed.length < files.length) reloadLibrary();
     });
-    setBusy(false);
-    setReload((r) => r + 1); // 新しいファイルを一覧に出すため、読み直す
-    // アップロードした曲はサーバーに登録されるので、ライブラリにも出す
-    if (failed.length < files.length) reloadLibrary();
+    setSending((n) => n - 1);
   }
 
   // フォルダの中の音声をまとめて取り込む（進みは「取り込み状況」の画面で見られる）

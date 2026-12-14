@@ -948,4 +948,5 @@ export const ptBR: Messages = {
   "season.settings.added": "Adicionada",
   "season.settings.hidden": "Removida",
   "season.settings.undoAll": "Desfazer tudo",
+  "work.queued": { one: "{count} item na fila. Começa quando a tarefa atual terminar", other: "{count} itens na fila. Começam quando a tarefa atual terminar" },
 };

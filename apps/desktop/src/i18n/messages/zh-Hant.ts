@@ -948,4 +948,5 @@ export const zhHant: Messages = {
   "season.settings.added": "已加入",
   "season.settings.hidden": "已移除",
   "season.settings.undoAll": "全部復原",
+  "work.queued": "{count} 項正在等待，目前的工作完成後開始",
 };

@@ -948,4 +948,5 @@ export const th: Messages = {
   "season.settings.added": "เพิ่มแล้ว",
   "season.settings.hidden": "นำออกแล้ว",
   "season.settings.undoAll": "เลิกทำทั้งหมด",
+  "work.queued": "{count} รายการกำลังรอ จะเริ่มเมื่องานปัจจุบันเสร็จ",
 };

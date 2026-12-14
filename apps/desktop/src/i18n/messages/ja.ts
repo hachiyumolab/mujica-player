@@ -958,4 +958,5 @@ export const ja = {
   "season.settings.added": "棚に追加",
   "season.settings.hidden": "棚から除外",
   "season.settings.undoAll": "すべて元に戻す",
+  "work.queued": "{count} 曲を待機中です。今の処理が終わると始まります",
 } as const satisfies Record<string, string>;

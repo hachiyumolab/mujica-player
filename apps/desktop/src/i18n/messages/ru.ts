@@ -963,4 +963,5 @@ export const ru: Messages = {
   "season.settings.added": "Добавлена",
   "season.settings.hidden": "Убрана",
   "season.settings.undoAll": "Отменить всё",
+  "work.queued": { one: "В очереди: {count}. Начнётся после текущей задачи", few: "В очереди: {count}. Начнётся после текущей задачи", many: "В очереди: {count}. Начнётся после текущей задачи", other: "В очереди: {count}. Начнётся после текущей задачи" },
 };

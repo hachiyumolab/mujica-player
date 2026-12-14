@@ -948,4 +948,5 @@ export const de: Messages = {
   "season.settings.added": "Hinzugefügt",
   "season.settings.hidden": "Entfernt",
   "season.settings.undoAll": "Alle rückgängig machen",
+  "work.queued": { one: "{count} Eintrag wartet. Er startet, sobald der aktuelle Vorgang fertig ist", other: "{count} Einträge warten. Sie starten, sobald der aktuelle Vorgang fertig ist" },
 };

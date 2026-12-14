@@ -155,6 +155,7 @@ import {
   WarningIcon,
 } from "../icons";
 import { describeError } from "../qiDrive/errors";
+import { enqueueWork, isWorking } from "../library/workQueue";
 
 // 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
@@ -264,7 +265,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [confirmDropOffline, setConfirmDropOffline] = useState<string[] | null>(null);
   const [confirmRemoveLocal, setConfirmRemoveLocal] = useState<string[] | null>(null); // 端末から削除する前の確認（未アップロードの曲を含むとき）
   const [uploading, setUploading] = useState<Set<string>>(new Set()); // サーバーに送っている曲
-  const uploadLock = useRef(false);
+  const uploadingIds = useRef(new Set<string>()); // 送っている曲と、送る順番を待っている曲（二重に送らない）
   const bulkOfflineButton = useRef<HTMLButtonElement>(null);
   const offlineRead = useRef(0);
   const offlineLock = useRef(false);
@@ -1630,46 +1631,53 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   async function uploadTracks(trackIds: string[]) {
     const targets = trackIds.flatMap((id) => {
       const entry = byId.get(id);
-      return entry?.device && !entry.server ? [{ id, path: entry.device.path }] : [];
+      return entry?.device && !entry.server && !uploadingIds.current.has(id) ? [{ id, path: entry.device.path }] : [];
     });
-    if (uploadLock.current || !online || !baseUrl || !targets.length) return;
-    uploadLock.current = true;
-    setUploading(new Set(targets.map(({ id }) => id)));
-    let sent = 0;
-    let failed = 0;
-    for (const [i, target] of targets.entries()) {
-      setNotice(t("qd.uploading", { i: i + 1, n: targets.length }));
-      try {
-        await uploadFile(baseUrl, "", target.path);
-        sent += 1;
-      } catch {
-        failed += 1;
+    if (!online || !baseUrl || !targets.length) return;
+    const url = baseUrl;
+    for (const { id } of targets) uploadingIds.current.add(id);
+    setUploading(new Set(uploadingIds.current));
+    // 送っている途中なら、断らずに列に並べる
+    if (isWorking()) setNotice(t("work.queued", { count: targets.length }));
+    await enqueueWork(async () => {
+      let sent = 0;
+      let failed = 0;
+      for (const [i, target] of targets.entries()) {
+        setNotice(t("qd.uploading", { i: i + 1, n: targets.length }));
+        try {
+          await uploadFile(url, "", target.path);
+          sent += 1;
+        } catch {
+          failed += 1;
+        }
       }
-    }
-    setNotice(failed === 0 ? t("qd.uploaded", { count: sent }) : t("add.uploadedPartial", { count: sent, failed }));
-    uploadLock.current = false;
-    setUploading(new Set());
-    if (sent > 0) reloadCatalog();
+      setNotice(failed === 0 ? t("qd.uploaded", { count: sent }) : t("add.uploadedPartial", { count: sent, failed }));
+      for (const { id } of targets) uploadingIds.current.delete(id);
+      setUploading(new Set(uploadingIds.current));
+      if (sent > 0) reloadCatalog();
+    });
   }
 
   // この端末のライブラリに追加した曲を削除する（アップロード済みの曲は、ストリーミングで聴ける）
   async function removeFromDevice(trackIds: string[]) {
     const targets = trackIds.flatMap((id) => byId.get(id)?.device?.id ?? []);
-    if (uploadLock.current || !targets.length) return;
-    uploadLock.current = true;
-    let removed = 0;
-    try {
-      for (const id of targets) {
-        await removeLocalTrack(id);
-        removed += 1;
+    if (!targets.length) return;
+    // アップロードの途中なら、送り終わってから消す（送っている途中のファイルを消さない）
+    if (isWorking()) setNotice(t("work.queued", { count: targets.length }));
+    await enqueueWork(async () => {
+      let removed = 0;
+      try {
+        for (const id of targets) {
+          await removeLocalTrack(id);
+          removed += 1;
+        }
+        setNotice(t("data.clearAllDone", { count: removed }));
+      } catch (e) {
+        setNotice(t("lib.deleteFailed", { error: describeError(String(e)) }));
+      } finally {
+        reloadCatalog();
       }
-      setNotice(t("data.clearAllDone", { count: removed }));
-    } catch (e) {
-      setNotice(t("lib.deleteFailed", { error: describeError(String(e)) }));
-    } finally {
-      uploadLock.current = false;
-      reloadCatalog();
-    }
+    });
   }
 
   // アップロードしていない曲は、削除するとアプリで聴けなくなるので、確認する
@@ -1842,9 +1850,9 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (supportsDownloads && entry?.device) {
       add({ kind: "divider" });
       if (!entry.server && baseUrl) {
-        add({ kind: "item", label: t("lib.upload"), disabled: !online || uploading.size > 0, onSelect: () => void uploadTracks([track.id]) });
+        add({ kind: "item", label: t("lib.upload"), disabled: !online || uploading.has(track.id), onSelect: () => void uploadTracks([track.id]) });
       }
-      add({ kind: "item", label: t("lib.removeLocal"), danger: true, disabled: uploading.size > 0, onSelect: () => askRemoveFromDevice([track.id]) });
+      add({ kind: "item", label: t("lib.removeLocal"), danger: true, disabled: uploading.has(track.id), onSelect: () => askRemoveFromDevice([track.id]) });
     }
 
     // ここから下はサーバーの曲だけの操作（端末のライブラリでは使えない）
@@ -2181,7 +2189,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (supportsDownloads && unsent.length > 0 && count === 0) {
       const label = t("lib.uploadN", { count: unsent.length });
       return (
-        <button type="button" className="lib-track-download" disabled={uploading.size > 0} aria-label={label} title={label}
+        <button type="button" className="lib-track-download" disabled={unsent.every((id) => uploading.has(id))} aria-label={label} title={label}
           onClick={() => void uploadTracks(unsent)}>
           <UploadIcon />
         </button>
@@ -2227,7 +2235,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       <button type="button" className={`lib-track-download${sent ? " saved" : ""}`}
         aria-label={`「${track.title}」：${action}`}
         title={sent ? t("lib.removeLocalHint") : online ? action : t("lib.uploadOffline")}
-        disabled={uploading.size > 0 || (!sent && !online)}
+        disabled={working || (!sent && !online)}
         onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
         onDoubleClick={(event) => event.stopPropagation()}
         onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }}
@@ -3102,11 +3110,11 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           const unsent = selectedIds.filter((id) => unsentIds.has(id));
           const onDevice = selectedIds.filter((id) => byId.get(id)?.device);
           if (unsent.length > 0) {
-            moreEntries.push({ kind: "item", label: t("lib.uploadN", { count: unsent.length }), disabled: uploading.size > 0,
+            moreEntries.push({ kind: "item", label: t("lib.uploadN", { count: unsent.length }), disabled: unsent.every((id) => uploading.has(id)),
               onSelect: () => { clearSelection(); void uploadTracks(unsent); } });
           }
           if (onDevice.length > 0) {
-            moreEntries.push({ kind: "item", label: t("lib.removeLocalN", { count: onDevice.length }), danger: true, disabled: uploading.size > 0,
+            moreEntries.push({ kind: "item", label: t("lib.removeLocalN", { count: onDevice.length }), danger: true,
               onSelect: () => { clearSelection(); askRemoveFromDevice(onDevice); } });
           }
         }

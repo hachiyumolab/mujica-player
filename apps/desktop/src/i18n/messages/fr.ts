@@ -948,4 +948,5 @@ export const fr: Messages = {
   "season.settings.added": "Ajouté",
   "season.settings.hidden": "Retiré",
   "season.settings.undoAll": "Tout annuler",
+  "work.queued": { one: "{count} élément en attente. Il démarrera à la fin de la tâche en cours", other: "{count} éléments en attente. Ils démarreront à la fin de la tâche en cours" },
 };

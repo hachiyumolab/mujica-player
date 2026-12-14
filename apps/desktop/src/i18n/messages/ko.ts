@@ -948,4 +948,5 @@ export const ko: Messages = {
   "season.settings.added": "추가함",
   "season.settings.hidden": "뺌",
   "season.settings.undoAll": "모두 되돌리기",
+  "work.queued": "{count}건이 대기 중입니다. 현재 작업이 끝나면 시작됩니다",
 };

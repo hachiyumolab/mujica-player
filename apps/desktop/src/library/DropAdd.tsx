@@ -3,7 +3,7 @@
 //   ブラウザ版：端末のライブラリが無いので、確認のあと、そのままサーバーにアップロードする
 import "./DropAdd.css";
 import { isTauri } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { UploadIcon } from "../icons";
 import { IS_PWA } from "../pwa";
@@ -11,34 +11,34 @@ import { addLocalFile, uploadWebFile } from "../qiDrive/client";
 import { ConfirmDialog } from "../screens/ConfirmDialog";
 import { droppedAudioFiles } from "./fileIntake";
 import { useLibrary } from "./LibraryContext";
+import { enqueueWork, isWorking } from "./workQueue";
 
 export function DropAdd({ notify }: { notify: (text: string) => void }) {
   const { reload, online } = useLibrary();
   const [over, setOver] = useState(false); // ファイルを持って、画面の上にいる
   const [waiting, setWaiting] = useState<File[] | null>(null); // 送る前の確認を待っている曲（ブラウザ版）
-  const busy = useRef(false);
   const enabled = IS_PWA || isTauri();
 
-  // 1 曲ずつ処理して、失敗があっても残りは続ける
+  // 1 曲ずつ処理して、失敗があっても残りは続ける。処理中に落とした分は、列に並べて、あとで流す
   const run = useCallback(async (files: File[]) => {
-    if (busy.current) return;
-    busy.current = true;
-    let done = 0;
-    let failed = 0;
-    for (const [i, file] of files.entries()) {
-      notify(t(IS_PWA ? "qd.uploading" : "add.adding", { i: i + 1, n: files.length }));
-      try {
-        await (IS_PWA ? uploadWebFile("", file) : addLocalFile(file));
-        done += 1;
-      } catch {
-        failed += 1;
+    if (isWorking()) notify(t("work.queued", { count: files.length }));
+    await enqueueWork(async () => {
+      let done = 0;
+      let failed = 0;
+      for (const [i, file] of files.entries()) {
+        notify(t(IS_PWA ? "qd.uploading" : "add.adding", { i: i + 1, n: files.length }));
+        try {
+          await (IS_PWA ? uploadWebFile("", file) : addLocalFile(file));
+          done += 1;
+        } catch {
+          failed += 1;
+        }
       }
-    }
-    busy.current = false;
-    notify(failed === 0
-      ? t(IS_PWA ? "qd.uploaded" : "add.added", { count: done })
-      : t(IS_PWA ? "add.uploadedPartial" : "add.addedPartial", { count: done, failed }));
-    if (done > 0) reload();
+      notify(failed === 0
+        ? t(IS_PWA ? "qd.uploaded" : "add.added", { count: done })
+        : t(IS_PWA ? "add.uploadedPartial" : "add.addedPartial", { count: done, failed }));
+      if (done > 0) reload();
+    });
   }, [notify, reload]);
 
   useEffect(() => {
