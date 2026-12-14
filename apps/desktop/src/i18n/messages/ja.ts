@@ -878,6 +878,7 @@ export const ja = {
   "home.openAlbum": "アルバムを開く",
   "home.today": "今日の 1 枚",
   "home.newest": "最近追加したアルバム",
+  "home.rediscover": "しばらく聴いていないアルバム",
   "home.recent": "最近聴いたアルバム",
   "app.toLight": "ライトに切り替え",
   "app.toDark": "ダークに切り替え",

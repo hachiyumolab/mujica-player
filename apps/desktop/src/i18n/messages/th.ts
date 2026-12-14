@@ -868,6 +868,7 @@ export const th: Messages = {
   "home.openAlbum": "เปิดอัลบั้ม",
   "home.today": "อัลบั้มประจำวัน",
   "home.newest": "อัลบั้มที่เพิ่มล่าสุด",
+  "home.rediscover": "อัลบั้มที่ไม่ได้ฟังมานาน",
   "home.recent": "อัลบั้มที่ฟังล่าสุด",
   "app.toLight": "สลับเป็นโหมดสว่าง",
   "app.toDark": "สลับเป็นโหมดมืด",

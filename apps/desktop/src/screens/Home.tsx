@@ -1,7 +1,8 @@
 // ホーム画面。開いてすぐ聴き始められる入口。
 //   ・続きから（最後に聴いていた曲を、そのアルバムの続きと一緒に流す）
 //   ・きょうの 1 枚（日替わりのアルバム。忘れていた曲との出会い）
-//   ・最近追加したアルバム／最近聴いたアルバム
+//   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「しばらく聴いていないアルバム」の棚（日替わり）にする
+//   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
 import { useMemo } from "react";
 import "./Home.css";
@@ -10,7 +11,7 @@ import { NoteIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
-import { albumKeyOf, albumOfTheDay, newestAlbums, recentAlbums, todayKey } from "./homeData";
+import { albumKeyOf, albumOfTheDay, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
 import { TOUCH } from "./useLongPress";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
@@ -22,6 +23,7 @@ type Props = {
   albums: Album[]; // 全アルバム
   tracks: Track[]; // 全曲
   recentIds: string[]; // 最近聴いた曲（新しい順）
+  lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着としばらく聴いていないアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
   onOpenAlbum: (key: string) => void;
@@ -29,7 +31,7 @@ type Props = {
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
   // 続きから：最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
     const byId = new Map(tracks.map((t) => [t.id, t]));
@@ -43,7 +45,13 @@ export function Home({ albums, tracks, recentIds, artOf, coverSeed, onOpenAlbum,
   }, [tracks, recentIds]);
 
   const today = useMemo(() => albumOfTheDay(albums, todayKey()), [albums]);
-  const newest = useMemo(() => newestAlbums(albums, tracks, ROW_MAX), [albums, tracks]);
+  // 新着の棚。追加から日が浅く、まだ聴き終えていないアルバムだけ。無ければ空で、棚ごと出さない
+  const fresh = useMemo(() => (lastHeard ? freshAlbums(albums, tracks, lastHeard, Date.now(), ROW_MAX) : []), [albums, tracks, lastHeard]);
+  // 新着が無いときの、空いた場所の棚。長く聴いていないアルバムを、日替わりで入れ替える
+  const rediscover = useMemo(
+    () => (lastHeard && fresh.length === 0 ? rediscoverAlbums(albums, tracks, lastHeard, Date.now(), todayKey(), ROW_MAX) : []),
+    [albums, tracks, lastHeard, fresh.length],
+  );
   // 「続きから」のカードに出ているアルバム。同じアルバムを、きょうの 1 枚と、最近聴いた帯に、重ねて出さないために使う
   const resumeKey = resume ? albumKeyOf(resume.track) : null;
   // きょうの 1 枚を再生すると、「続きから」も同じアルバムになる。そのときは、カードを 1 枚にまとめる
@@ -125,7 +133,8 @@ export function Home({ albums, tracks, recentIds, artOf, coverSeed, onOpenAlbum,
         )}
       </section>
 
-      <AlbumRow title={t("home.newest")} albums={newest} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />
+      {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
+      {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
       <AlbumRow title={t("home.recent")} albums={recent} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />
     </div>
   );

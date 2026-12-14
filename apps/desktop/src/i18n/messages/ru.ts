@@ -883,6 +883,7 @@ export const ru: Messages = {
   "home.openAlbum": "Открыть альбом",
   "home.today": "Альбом дня",
   "home.newest": "Недавно добавленные альбомы",
+  "home.rediscover": "Давно не слушанные альбомы",
   "home.recent": "Недавно слушанные альбомы",
   "app.toLight": "Включить светлую тему",
   "app.toDark": "Включить тёмную тему",

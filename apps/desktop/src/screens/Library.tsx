@@ -2602,6 +2602,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           albums={albums}
           tracks={visible}
           recentIds={recentIds}
+          lastHeard={listening.ready ? lastHeard : null}
           artOf={artOf}
           coverSeed={coverSeed.seed}
           onOpenAlbum={openAlbumFromHome}

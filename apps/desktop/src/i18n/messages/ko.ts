@@ -868,6 +868,7 @@ export const ko: Messages = {
   "home.openAlbum": "앨범 열기",
   "home.today": "오늘의 한 장",
   "home.newest": "최근 추가한 앨범",
+  "home.rediscover": "오랫동안 듣지 않은 앨범",
   "home.recent": "최근 들은 앨범",
   "app.toLight": "라이트로 전환",
   "app.toDark": "다크로 전환",

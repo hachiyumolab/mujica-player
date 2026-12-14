@@ -868,6 +868,7 @@ export const zhHant: Messages = {
   "home.openAlbum": "開啟專輯",
   "home.today": "今日一張",
   "home.newest": "最近加入的專輯",
+  "home.rediscover": "很久沒播放的專輯",
   "home.recent": "最近播放的專輯",
   "app.toLight": "切換到淺色",
   "app.toDark": "切換到深色",

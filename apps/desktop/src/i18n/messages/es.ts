@@ -868,6 +868,7 @@ export const es: Messages = {
   "home.openAlbum": "Abrir álbum",
   "home.today": "Álbum de hoy",
   "home.newest": "Álbumes añadidos recientemente",
+  "home.rediscover": "Álbumes sin escuchar desde hace tiempo",
   "home.recent": "Álbumes escuchados recientemente",
   "app.toLight": "Cambiar a claro",
   "app.toDark": "Cambiar a oscuro",
