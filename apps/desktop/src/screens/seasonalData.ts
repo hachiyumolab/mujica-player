@@ -52,13 +52,13 @@ export const SEASONS: readonly Season[] = [
     id: "sakura", from: [3, 15], to: [4, 20], priority: 9,
     strong: ["桜", "さくら", "サクラ", "sakura", "cherry blossom*", "花見", "夜桜", "桜吹雪", "花吹雪", "벚꽃", "樱花", "櫻花", "hanami"],
     weak: ["花びら|petal*", "blossom*|bloom*", "春風|春一番", "入学|新生活", "出会い", "舞う", "満開", "咲く|咲いた", "花|flower*"],
-    skip: ["秋桜", "桜木"],
+    skip: ["桜木"],
   },
   {
     id: "spring", from: [3, 1], to: [5, 31], priority: 5,
     strong: ["春", "spring", "スノードロップ", "snowdrop", "春風", "春一番", "菜の花", "つぼみ", "蕾", "芽吹", "うららか", "봄", "primavera", "printemps", "frühling", "春天", "春日和"],
     weak: ["桜|さくら|サクラ|blossom*", "bloom*|flower*|花", "新緑|若葉|green", "陽だまり", "そよ風|breeze", "ピクニック|picnic", "チューリップ|tulip*", "蝶|butterfly", "新しい", "出会い", "旅立ち", "入学"],
-    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "秋桜", "桜木"],
+    skip: ["春日", "春樹", "春奈", "春香", "春菜", "青春", "春雨", "桜木"],
   },
   {
     id: "rainy", from: [5, 25], to: [7, 20], priority: 7,
@@ -96,7 +96,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "autumn", from: [9, 1], to: [11, 30], priority: 5,
-    strong: ["秋", "紅葉", "もみじ", "落ち葉", "枯葉", "コスモス", "金木犀", "彼岸花", "銀杏", "木枯らし", "autumn*", "harvest*", "fall foliage", "autumn leaves", "falling leaves", "가을", "단풍", "秋天", "otoño", "automne", "herbst", "autunno", "outono"],
+    strong: ["秋", "秋桜", "紅葉", "もみじ", "落ち葉", "枯葉", "コスモス", "金木犀", "彼岸花", "銀杏", "木枯らし", "autumn*", "harvest*", "fall foliage", "autumn leaves", "falling leaves", "가을", "단풍", "秋天", "otoño", "automne", "herbst", "autunno", "outono"],
     weak: ["夕焼け|夕暮れ|黄昏|twilight|dusk|sunset*|茜", "読書|食欲", "栗|chestnut*|マロン", "柿", "芋", "leaves|leaf", "寂しさ|lonely", "涼|cool", "セーター|sweater", "コート|coat"],
     skip: ["秋葉", "秋元", "秋田", "秋月", "秋山"],
   },
@@ -177,19 +177,31 @@ function hitsOf(season: Season, text: string, strongOnly = false): Hit[] {
   return hits;
 }
 
-// 点数にする：同じまとまりは 1 回だけ。ある言葉が、ほかの当たった言葉の一部（「魔」と「魔法」、「星」と「星空」）なら、数えない
-function pointsOf(hits: Hit[]): number {
+// 近い季節（夏と夏の終わり、冬とクリスマス、など）の組。同じ組の中では、お互いの言葉を消さない
+const GROUP_OF: Record<string, string> = { endsummer: "summer", christmas: "winter", newyear: "winter", sakura: "spring", graduation: "spring", tsukimi: "autumn" };
+const groupOf = (season: Season) => GROUP_OF[season.id] ?? season.id;
+
+// ほかの組の季節で、確かな言葉として当たった言葉（複合語を優先するために使う。例：夏の「マリンスノー」があれば、冬の「スノー」は数えない）
+function rivalWords(season: Season, text: string): string[] {
+  return SEASONS.filter((other) => groupOf(other) !== groupOf(season)).flatMap((other) => hitsOf(other, text, true).map((hit) => hit.shown));
+}
+
+// 点数にする：同じまとまりは 1 回だけ。ある言葉が、より長い当たった言葉の一部なら、数えない（複合語を優先する）。
+// 「より長い言葉」は、同じ季節で当たったものと、ほかの組の季節で確かな言葉として当たったもの（rivals）。例：「魔」と「魔法」、「星」と「星空」、冬の「スノー」と夏の「マリンスノー」
+function pointsOf(hits: Hit[], rivals: string[] = []): number {
   const unique = new Map<string, Hit>();
   for (const hit of hits) if (!unique.has(hit.concept) || unique.get(hit.concept)!.points < hit.points) unique.set(hit.concept, hit);
   const all = [...unique.values()];
+  const inLonger = (word: string, longer: string) => longer.length > word.length && longer.includes(word);
   return all
-    .filter((hit) => !all.some((other) => other !== hit && other.shown.length > hit.shown.length && other.shown.includes(hit.shown)))
+    .filter((hit) => !all.some((other) => other !== hit && inLonger(hit.shown, other.shown)) && !rivals.some((rival) => inLonger(hit.shown, rival)))
     .reduce((sum, hit) => sum + hit.points, 0);
 }
 
 /** 文が、この季節の辞書でどれだけ当たるか。確かな言葉は 1 つで 2 点、広い言葉は、同じ意味のまとまりごとに 1 点 */
 export function scoreText(season: Season, text: string): number {
-  return pointsOf(hitsOf(season, text));
+  const hits = hitsOf(season, text);
+  return hits.length === 0 ? 0 : pointsOf(hits, rivalWords(season, text));
 }
 
 export const MATCH_SCORE = 2; // この点数以上で、当たりとする（確かな言葉が 1 つ、または、広い言葉が 2 種類）
@@ -204,10 +216,17 @@ export const SEASON_MAX_TRACKS = 40; // 棚に並べる曲の最大数
  */
 export function scoreTrack(season: Season, track: Pick<Track, "title" | "album"> & { artist?: string }): number {
   const hits = hitsOf(season, track.title);
+  const rivals = hits.length > 0 ? rivalWords(season, track.title) : [];
   const album = normalizeText(track.album);
   const namedAfterArtist = album !== "" && !!track.artist && normalizeText(track.artist).includes(album);
-  if (!namedAfterArtist) hits.push(...hitsOf(season, track.album, true));
-  return pointsOf(hits);
+  if (!namedAfterArtist) {
+    const albumHits = hitsOf(season, track.album, true);
+    if (albumHits.length > 0) {
+      hits.push(...albumHits);
+      rivals.push(...rivalWords(season, track.album));
+    }
+  }
+  return hits.length === 0 ? 0 : pointsOf(hits, rivals);
 }
 
 // 日付から、いつも同じ数を作る（同じ日は同じ並び）

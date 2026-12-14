@@ -194,3 +194,22 @@ test("マリンスノーは、海の言葉として夏に当たり、冬には�
   assert.equal(scoreText(season("winter"), "マリンスノーの花束") >= 2, false);
 });
 
+test("複合語を優先する：ほかの季節の確かな言葉の一部は、数えない（季節をまたぐ）", () => {
+  // 夏の「マリンスノー」があれば、冬の「スノー」は数えない。手で除く言葉を足さなくても、規則で外れる
+  assert.equal(scoreText(season("winter"), "マリンスノー") >= 2, false);
+  // 秋の「秋桜」があれば、桜の「桜」は数えない
+  assert.equal(scoreText(season("sakura"), "秋桜") >= 2, false);
+  assert.equal(scoreText(season("spring"), "秋桜") >= 2, false);
+  assert.ok(scoreText(season("autumn"), "秋桜") >= 2);
+  // 単独の「スノー」「桜」は、いつもどおり当たる
+  assert.ok(scoreText(season("winter"), "スノー") >= 2);
+  assert.ok(scoreText(season("sakura"), "桜") >= 2);
+});
+
+test("近い季節どうしは、お互いの言葉を消さない：夏の終わりの曲は、夏にも出る", () => {
+  assert.ok(scoreText(season("endsummer"), "夏の終わりに") >= 2);
+  assert.ok(scoreText(season("summer"), "夏の終わりに") >= 2);
+  assert.ok(scoreText(season("winter"), "Silent Night Snow") >= 2);
+  assert.ok(scoreText(season("christmas"), "Silent Night Snow") >= 2);
+});
+
