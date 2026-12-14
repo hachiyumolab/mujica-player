@@ -6,7 +6,7 @@ import { useCatalog } from "./useCatalog";
 import type { LibraryPlaylist } from "./catalog";
 import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, trackKey, withoutTrack, type PersonalListId, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
-import { pinsBySeason, pinsOf, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
+import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
 import type { SeasonPins } from "../screens/seasonalData";
 import { useListening } from "../listening/useListening";
 import { useListeningSync } from "../listening/useListeningSync";
@@ -178,7 +178,8 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     return on;
   }
 
-  const seasonPins = useMemo(() => pinsBySeason(pinsOf(profile)), [profile]);
+  // 季節の調整が変わったときだけ作り直す（お気に入りの付け外しのたびに、棚を全曲で選び直さないため）
+  const seasonPins = useMemo(() => pinsBySeason(profile.seasonPins ?? []), [profile.seasonPins]);
   async function setSeasonPin(season: string, trackId: string, mode: SeasonMode | null) {
     const memory = memoryOf(trackId);
     if (!memory) throw new Error(t("err.playlistNotFound"));

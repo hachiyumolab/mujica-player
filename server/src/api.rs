@@ -618,7 +618,7 @@ fn file_stream(
 /// iPhone は、Range に応えない音声を再生できない。`If-Range` が今のファイルと合わないときは、全体を返す
 async fn original_response(path: &Path, request_headers: &HeaderMap) -> Result<Response, ApiError> {
     let read_error = |e: std::io::Error| ApiError::from(SourceError::from(e));
-    let mut file = tokio::fs::File::open(path).await.map_err(read_error)?;
+    let file = tokio::fs::File::open(path).await.map_err(read_error)?;
     let meta = file.metadata().await.map_err(read_error)?;
     let length = meta.len();
     let modified = meta
@@ -638,11 +638,24 @@ async fn original_response(path: &Path, request_headers: &HeaderMap) -> Result<R
         })
         .and_then(|value| value.to_str().ok())
         .and_then(|value| byte_range(value, length));
-    let mut response = Response::builder()
+    let response = Response::builder()
         .header(header::CONTENT_TYPE, audio_mime(path))
-        .header(header::ACCEPT_RANGES, "bytes")
         .header(header::ETAG, &etag)
         .header(QUALITY_HEADER, Quality::Original.as_str());
+    ranged_response(response, file, length, range, read_error).await
+}
+
+/// ファイルを流して返す。range が有効なら、その部分だけ（206）。満たせない範囲なら 416。
+/// ファイル全体をメモリに読まずに、少しずつ流す（変換したファイルは数百 MB になることがある）
+async fn ranged_response(
+    mut response: axum::http::response::Builder,
+    mut file: tokio::fs::File,
+    length: u64,
+    range: Option<Result<(u64, u64), ()>>,
+    read_error: impl Fn(std::io::Error) -> ApiError,
+) -> Result<Response, ApiError> {
+    let built = |e: axum::http::Error| ApiError::internal(format!("音声応答を作成できません: {e}"));
+    response = response.header(header::ACCEPT_RANGES, "bytes");
     let (start, size) = match range {
         None => (0, length),
         Some(Ok((start, end))) => {
@@ -656,16 +669,13 @@ async fn original_response(path: &Path, request_headers: &HeaderMap) -> Result<R
                 .status(StatusCode::RANGE_NOT_SATISFIABLE)
                 .header(header::CONTENT_RANGE, format!("bytes */{length}"))
                 .body(Body::empty())
-                .map_err(|e| ApiError::internal(format!("音声応答を作成できません: {e}")));
+                .map_err(built);
         }
     };
     if start > 0 {
         file.seek(std::io::SeekFrom::Start(start)).await.map_err(read_error)?;
     }
-    response
-        .header(header::CONTENT_LENGTH, size)
-        .body(Body::from_stream(file_stream(file, size)))
-        .map_err(|e| ApiError::internal(format!("音声応答を作成できません: {e}")))
+    response.header(header::CONTENT_LENGTH, size).body(Body::from_stream(file_stream(file, size))).map_err(built)
 }
 
 // 変換したファイル（カタログの隣の transcode/ に置く）を用意する。元の音声は、音楽フォルダのファイルをそのまま使う
@@ -689,7 +699,7 @@ async fn transcoded_audio(state: &AppState, track: &Track, kbps: u32) -> Result<
 // 再生にも使うので、途中からの読み込み（Range）に応える。iPhone は、Range に応えない音声を再生できない
 async fn transcoded_response(path: &Path, quality: Quality, request_headers: &HeaderMap) -> Result<Response, ApiError> {
     let read_error = |e: std::io::Error| ApiError::internal(format!("変換したファイルを読めません: {e}"));
-    let mut file = tokio::fs::File::open(path).await.map_err(read_error)?;
+    let file = tokio::fs::File::open(path).await.map_err(read_error)?;
     let length = file.metadata().await.map_err(read_error)?.len();
     // 変換し直したファイルの続きと混ぜないように、If-Range 付きは全体を返す（こちらは ETag を出していない）
     let range = request_headers
@@ -697,33 +707,10 @@ async fn transcoded_response(path: &Path, quality: Quality, request_headers: &He
         .filter(|_| !request_headers.contains_key(header::IF_RANGE))
         .and_then(|value| value.to_str().ok())
         .and_then(|value| byte_range(value, length));
-    let mut response = Response::builder()
+    let response = Response::builder()
         .header(header::CONTENT_TYPE, "audio/mp4")
-        .header(header::ACCEPT_RANGES, "bytes")
         .header(QUALITY_HEADER, quality.as_str());
-    let (start, size) = match range {
-        None => (0, length),
-        Some(Ok((start, end))) => {
-            response = response
-                .status(StatusCode::PARTIAL_CONTENT)
-                .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{length}"));
-            (start, end - start + 1)
-        }
-        Some(Err(())) => {
-            return Response::builder()
-                .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                .header(header::CONTENT_RANGE, format!("bytes */{length}"))
-                .body(Body::empty())
-                .map_err(|e| ApiError::internal(format!("音声応答を作成できません: {e}")));
-        }
-    };
-    file.seek(std::io::SeekFrom::Start(start)).await.map_err(read_error)?;
-    let mut data = Vec::new();
-    file.take(size).read_to_end(&mut data).await.map_err(read_error)?;
-    response
-        .header(header::CONTENT_LENGTH, data.len())
-        .body(Body::from(data))
-        .map_err(|e| ApiError::internal(format!("音声応答を作成できません: {e}")))
+    ranged_response(response, file, length, range, read_error).await
 }
 
 // 構文が分からない指定や複数範囲は無視し、有効な単一範囲だけを扱う。
@@ -1158,31 +1145,12 @@ mod tests {
         assert!(!database::get(&db, "dir").unwrap().unwrap().source_missing);
     }
 
-    // 1 秒の無音の WAV（8kHz・8bit・モノラル）。タグ読み取りが通る最小の音声
-    fn silent_wav_one_second() -> Vec<u8> {
-        let frames: u32 = 8000;
-        let mut bytes = Vec::with_capacity(44 + frames as usize);
-        bytes.extend_from_slice(b"RIFF");
-        bytes.extend_from_slice(&(36 + frames).to_le_bytes());
-        bytes.extend_from_slice(b"WAVEfmt ");
-        bytes.extend_from_slice(&16u32.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&8000u32.to_le_bytes());
-        bytes.extend_from_slice(&8000u32.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&8u16.to_le_bytes());
-        bytes.extend_from_slice(b"data");
-        bytes.extend_from_slice(&frames.to_le_bytes());
-        bytes.resize(bytes.len() + frames as usize, 128);
-        bytes
-    }
 
     #[tokio::test]
     async fn relink_moves_the_track_to_the_new_path_and_keeps_its_id() {
         use super::*;
         let (_temp, music, db) = workspace();
-        place(&music, "moved/a.wav", &silent_wav_one_second());
+        place(&music, "moved/a.wav", &crate::uploads::tests::silent_wav(1));
         register(&db, "INSERT INTO tracks(id, source_path, duration_ms, format, file_size) VALUES ('one', 'a.wav', 0, 'Wav', 10)");
         let state = stream_state(&music, &db);
 
@@ -1219,7 +1187,7 @@ mod tests {
     async fn rescan_reads_the_file_again_and_keeps_the_id() {
         use super::*;
         let (_temp, music, db) = workspace();
-        let wav = silent_wav_one_second();
+        let wav = crate::uploads::tests::silent_wav(1);
         place(&music, "a.wav", &wav);
         // 登録時には長さが 0 のまま（読み直すと、実際の長さと内容の指紋が入る）
         register(&db, "INSERT INTO tracks(id, source_path, duration_ms, format, file_size) VALUES ('one', 'a.wav', 0, 'Wav', 10)");

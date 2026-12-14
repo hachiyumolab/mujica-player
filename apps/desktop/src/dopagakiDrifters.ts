@@ -1,6 +1,6 @@
 // ドリフター：拍とは別の時計で、スキンごとにふわっと現れて、漂って、消えるもの（魚・鳥・音符など）。
 // 曲や再生の有無とは関係なく、いつも出る。数と間隔は、D.P.G.K. の強さのゲージに合わせて増える。
-import { MAX_DOPAGAKI_INTENSITY, intensityRatio } from "./dopagakiSpace";
+import { DEFAULT_DOPAGAKI_INTENSITY, MAX_DOPAGAKI_INTENSITY, intensityRatio } from "./dopagakiSpace";
 
 export type DrifterKind = "fish" | "bird" | "leaf" | "rocket" | "ufo" | "meteor" | "quarter" | "eighth" | "beamed" | "clef" | "bean" | "biscuit" | "heart" | "steam" | "jellyfish" | "brace" | "tilde" | "prompt";
 export type Drifter = {
@@ -28,7 +28,6 @@ const DURATION: Record<DrifterKind, number> = {
 };
 // 下からふわっと昇りながら揺れて消えるもの（音符・ラテのもの・クラゲ・ターミナルのもの）
 const FLOATING: readonly DrifterKind[] = ["quarter", "eighth", "beamed", "clef", "bean", "biscuit", "heart", "steam", "jellyfish", "brace", "tilde", "prompt"];
-const DEFAULT_INTENSITY = 65; // D.P.G.K. の強さの初期値
 
 // ゲージに合わせた出方。強いほど、同時に出る数が増え、次が出るまでの間が短くなる。
 // 35 で 1 つずつ約 2.6 秒おき、100 で 4 つまで約 0.65 秒おき、限界突破で 6 つまで約 0.4 秒おき。
@@ -44,7 +43,7 @@ export function createDrifters(random = Math.random) {
   let nextKind = 0;
   let scenes: Drifter[] = [];
 
-  return (theme: string | undefined, time: number, intensity: number = DEFAULT_INTENSITY): readonly Drifter[] => {
+  return (theme: string | undefined, time: number, intensity: number = DEFAULT_DOPAGAKI_INTENSITY): readonly Drifter[] => {
     if (theme !== currentTheme) {
       currentTheme = theme;
       scenes = [];

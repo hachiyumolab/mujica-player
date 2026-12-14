@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { sameWord } from "./confirmWord";
+import { useEscape } from "../useEscape";
 
 type Props = {
   title: string; // 問いかけ（例：「『お気に入り』を削除しますか？」）
@@ -26,18 +27,9 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone 
   const [typed, setTyped] = useState("");
   const allowed = typeWord === undefined || sameWord(typed, typeWord);
 
-  useEffect(() => {
-    // 入力が要るときは入力欄から。そうでなければ、はじめは［キャンセル］
-    (typeWord === undefined ? cancelRef : inputRef).current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault(); // 選択の解除など、ほかの Esc の処理に渡さない
-      onCancel();
-    };
-    // 再生画面が window で Esc を受け取る前に、まず確認画面を閉じる。
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel, typeWord]);
+  // 入力が要るときは入力欄から。そうでなければ、はじめは［キャンセル］
+  useEffect(() => (typeWord === undefined ? cancelRef : inputRef).current?.focus(), [typeWord]);
+  useEscape(onCancel);
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>

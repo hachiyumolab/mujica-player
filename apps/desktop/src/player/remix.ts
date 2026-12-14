@@ -7,7 +7,7 @@ import type { Beat } from "./beat";
 import { SHORT_RING, tailOf } from "./tail";
 
 export const MIN_CONFIDENCE = 0.25; // これより拍がはっきりしない曲は、拍を読んでつながない
-const MAX_TEMPO_GAP = 0.04; // 重ねてよいテンポの違い（割合）
+export const MAX_TEMPO_GAP = 0.04; // 重ねてよいテンポの違い（割合。フィルターの切り替え（djfxPlan）も同じ値を使う）
 const MAX_DRIFT_SECONDS = 0.035; // 重ねている間に許す、拍のずれ
 const MAX_BLEND_BARS = 4;
 export const CUT_SECONDS = 0.25; // 切り替えの短いフェード

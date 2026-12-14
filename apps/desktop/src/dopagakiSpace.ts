@@ -4,6 +4,7 @@ import type { MessageKey } from "./i18n/messages";
 
 export const MIN_DOPAGAKI_INTENSITY = 35;
 export const MAX_DOPAGAKI_INTENSITY = 100;
+export const DEFAULT_DOPAGAKI_INTENSITY = 65; // 強さの初期値
 export const LIMIT_BREAK_INTENSITY = 101; // 限界突破（100 で、さらに右へ押し込むと切り替わる）
 export const LIMIT_BREAK_PUSH = 72; // 限界突破に必要な押し込み（スライダーの右端から px）
 const RUBBER_MAX = 28; // 押し込んだときに伸びる上限（px）

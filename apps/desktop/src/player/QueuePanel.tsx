@@ -10,6 +10,7 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
+import { useEscape } from "../useEscape";
 
 const MAX_ROWS = 100; // 一度に並べる数（キューが長くても重くならないように）
 
@@ -29,18 +30,10 @@ export function QueuePanel({ onClose }: Props) {
       const el = e.target as HTMLElement;
       if (!ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault(); // この Esc は使った（ほかの「Esc で閉じる・外す」に重ねて効かせない）
-      onClose();
-    };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDown);
   }, [onClose]);
+  useEscape(onClose);
 
   return (
     <aside ref={ref} className="queue" aria-label={t("player.queue")} data-swipe-ignore="">
