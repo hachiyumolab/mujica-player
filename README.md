@@ -1,60 +1,92 @@
 # Muj¡c@
 
-自宅サーバーの音楽フォルダに保存した音楽を、Windows / macOS / Android / iPhone / iPad から聴くことを目指す個人用音楽アプリです。Even G2 / R1 をスマートフォンに接続し、再生を操作する機能も Android・iOS アプリに含めます。
+自分のサーバーに保存した音楽を、パソコンとスマートフォンで再生する音楽アプリです。
+音声ファイルはサーバーのフォルダに保存したまま、アプリから参照して再生します。
 
-## リポジトリ構成
+![ホーム画面](docs/images/pc-home.jpg)
 
-```text
-apps/
-├─ desktop/   # Tauri + React + TypeScript + Rust。Windows / macOS
-├─ android/   # Kotlin。Android と Even G2 / R1 の操作
-├─ ios/       # Swift。iPhone / iPad と Even G2 / R1 の操作
-└─ server/    # Linux 上の Muj¡c@ ライブラリ API とカタログ DB
-docs/         # 要件・設計・デザイン
+<p align="right"><sub>※ 画面の曲名・アーティスト名・ジャケットは架空のものです。</sub></p>
+
+## 主な機能
+
+| 機能 | 概要 |
+|---|---|
+| ライブラリ再生 | アルバム、アーティスト、ジャンル、曲の一覧から再生。プレイリスト、お気に入り、再生履歴は端末間で共有 |
+| 画面演出（D.P.G.K.モード） | 拍と曲の盛り上がりに連動して、光と模様を描画 |
+| オフライン再生 | 曲を端末に保存し、通信なしで再生 |
+| 音楽クイズ | イントロクイズ、曲当てクイズ、アーティスト検定 |
+
+| 再生画面 | D.P.G.K.モード |
+|---|---|
+| ![再生画面](docs/images/pc-now.jpg) | ![D.P.G.K.モードの再生画面](docs/images/dpgk-standard.jpg) |
+
+<p>
+  <img src="docs/images/phone-home.jpg" width="240" alt="スマートフォンのホーム画面">
+  <img src="docs/images/phone-albums.jpg" width="240" alt="スマートフォンのアルバム一覧">
+  <img src="docs/images/phone-now.jpg" width="240" alt="スマートフォンの再生画面">
+</p>
+
+## システム構成
+
+```mermaid
+flowchart LR
+  subgraph host["サーバー（Linux）"]
+    music[("音楽フォルダ")]
+    server["Muj¡c@ サーバー"]
+    db[("カタログ<br>曲の情報・プレイリスト・記録")]
+    music <--> server
+    server <--> db
+  end
+  server <-->|VPN| desktop["Windows・Mac アプリ"]
+  server <-->|VPN| android["Android アプリ"]
+  server <-->|VPN| pwa["ブラウザー版（PWA）"]
 ```
 
-Even G2 / R1 専用の独立アプリは作らず、接続するスマートフォンの Android または iOS アプリから操作します。iPad は iOS アプリの対応デバイスとして扱います。
+サーバーにはユーザー認証がありません。インターネットに公開せず、VPN 内で使用してください。
 
-Desktop アプリで、サーバー機の音楽フォルダにある音声ファイルを選んでライブラリに登録します。音声データは音楽フォルダに置いたまま、Muj¡c@ はファイルへの参照と音声タグを含むカタログ情報を管理します。ライブラリから削除しても、音楽フォルダの実ファイルは削除しません。
+## 対応端末
 
-デスクトップ版はほぼ完成し、PWA はモバイル版の基準になりました。Android 版では PWA に合わせた画面と再生操作に加え、バックグラウンド再生やオフライン保存を用意しています。残る機能と実機での確認項目は [Android 版の案内](apps/android/README.md) にまとめています。続いて iPhone / iPad 版を実装します。
+| 端末 | 提供形態 | 状況 |
+|---|---|---|
+| Windows・Mac | デスクトップアプリ | 提供中 |
+| iPhone・iPad・Android | ブラウザー版（PWA） | 提供中 |
+| Android | ネイティブアプリ | 開発中（[PWA との違い](apps/android/README.md)） |
+| iPhone・iPad | ネイティブアプリ | 未着手 |
 
-## デスクトップアプリの開発
+## セットアップ
+
+| 手順 | 作業 | 参照 |
+|---|---|---|
+| 1 | サーバーを構築する | [サーバー構築ガイド](docs/server-setup.md) |
+| 2 | アプリをインストールする | [インストーラー](docs/installer.md)、[スマートフォンからの利用](docs/server-setup.md#6-スマートフォンからの利用) |
+| 3 | サーバーに接続し、曲を取り込む | [使い方マニュアル](docs/manual.md) |
+
+## ドキュメント
+
+| 文書 | 内容 |
+|---|---|
+| [使い方マニュアル](docs/manual.md) | アプリの操作方法 |
+| [サーバー構築ガイド](docs/server-setup.md) | サーバーの構築と運用 |
+| [機能詳細](docs/features.md) | 各機能の仕様 |
+| [エフェクト一覧](docs/effects.md) | 曲間の処理と画面演出 |
+| [Muj¡c@ の特長](docs/highlights.md) | 製品の特長 |
+| [ドキュメント一覧](docs/README.md) | 設計書と開発資料 |
+| [変更履歴](CHANGELOG.md) | バージョンごとの変更内容 |
+
+## 開発
+
+| ディレクトリ | 内容 | 使用技術 |
+|---|---|---|
+| `apps/desktop` | デスクトップアプリ、ブラウザー版 | Tauri v2、React、TypeScript、Rust |
+| `apps/android` | Android アプリ | Kotlin、Jetpack Compose、Media3 |
+| `apps/ios` | iOS アプリ（予定） | Swift |
+| `server` | API サーバー、カタログ | Rust、SQLite |
 
 ```bash
 cd apps/desktop
 npm install
-npm run tauri dev
+npm run tauri dev   # アプリの起動
+npm test            # テストの実行
 ```
 
-Desktop は端末の曲と接続先の曲を一つのライブラリに表示します。サーバーを使う場合は「設定 → 一般」で Muj¡c@ の URL を確認して保存し、端末の音声は「設定 → この端末と同期」から取り込めます。画面だけを確認する場合は `npm run dev` でブラウザーからデモを開けます。
-
-```bash
-cd apps/desktop
-npm run tauri build
-```
-
-Tauri の開発前提ツールは公式の [Prerequisites](https://tauri.app/start/prerequisites/) を参照してください。
-
-## Linux バックエンド
-
-```bash
-MUJICA_BIND=100.x.y.z:3920 \
-MUJICA_MUSIC_DIR=/path/to/music \
-cargo run --manifest-path server/Cargo.toml
-```
-
-`MUJICA_BIND` には Linux ホストの Tailscale IP を、`MUJICA_MUSIC_DIR` には音楽が入っているフォルダを指定します。設定項目は [server/README.md](server/README.md) を参照してください。
-
-## ドキュメント
-
-- [こだわりと自慢ポイント（Desktop 版）](docs/highlights.md)
-- [ドキュメント案内](docs/README.md)
-- [モバイル PWA の起動と配信](docs/pwa.md)
-- [要件](docs/requirements.md)
-- [アーキテクチャ](docs/architecture.md)
-- [バックエンド実装リファレンス](docs/backend.md)
-- [デザイン](docs/design.md)
-- [教科書](docs/textbook/README.md)
-- [用語集](docs/glossary.md)
-- [変更履歴](CHANGELOG.md)
+開発環境の要件は、Tauri の [Prerequisites](https://tauri.app/start/prerequisites/) を参照してください。
