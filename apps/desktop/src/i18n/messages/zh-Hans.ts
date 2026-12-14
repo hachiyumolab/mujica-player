@@ -868,7 +868,7 @@ export const zhHans: Messages = {
   "home.openAlbum": "打开专辑",
   "home.today": "今日一张",
   "home.newest": "最近添加的专辑",
-  "home.rediscover": "很久没播放的专辑",
+  "home.rediscover": "以前播放过的专辑",
   "home.recent": "最近播放的专辑",
   "app.toLight": "切换到浅色",
   "app.toDark": "切换到深色",

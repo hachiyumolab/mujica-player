@@ -1,6 +1,6 @@
 // ホーム画面のためのデータの計算（画面から切り離して、テストできるようにしている）。
 //   ・最近聴いた曲の記録（端末のブラウザ側の保存領域に、参照先ごとに残す。サーバーには送らない）
-//   ・新着のアルバム（追加から日が浅く、まだ聴き終えていないもの）／しばらく聴いていないアルバム／最近聴いたアルバム
+//   ・新着のアルバム（追加から日が浅く、まだ聴き終えていないもの）／以前聴いたアルバム／最近聴いたアルバム
 //   ・きょうの 1 枚（同じ日は同じアルバム、日が変わると変わる）
 import type { Album, Track } from "./libraryData";
 import { trackKey } from "../listening/listeningData";
@@ -95,7 +95,7 @@ export function freshAlbums(albums: Album[], tracks: Track[], heard: LastHeard, 
     .map((x) => x.album);
 }
 
-// しばらく聴いていないアルバム：前に聴いたことがあり、最後に聴いてから REDISCOVER_DAYS 日以上たったもの。
+// 以前聴いたアルバム：前に聴いたことがあり、最後に聴いてから REDISCOVER_DAYS 日以上たったもの。
 // 日付ごとに並びが変わる（同じ日は同じ並び）。当てはまるものが無ければ空
 export function rediscoverAlbums(albums: Album[], tracks: Track[], heard: LastHeard, now: number, day: string, max: number): Album[] {
   const trackById = new Map(tracks.map((t) => [t.id, t]));

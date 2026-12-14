@@ -868,7 +868,7 @@ export const vi: Messages = {
   "home.openAlbum": "Mở album",
   "home.today": "Album hôm nay",
   "home.newest": "Album thêm gần đây",
-  "home.rediscover": "Album lâu chưa nghe",
+  "home.rediscover": "Album đã nghe trước đây",
   "home.recent": "Album nghe gần đây",
   "app.toLight": "Chuyển sang sáng",
   "app.toDark": "Chuyển sang tối",

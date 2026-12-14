@@ -868,7 +868,7 @@ export const id: Messages = {
   "home.openAlbum": "Buka Album",
   "home.today": "Album Hari Ini",
   "home.newest": "Album yang Baru Ditambahkan",
-  "home.rediscover": "Album yang Lama Tidak Diputar",
+  "home.rediscover": "Album yang Pernah Diputar",
   "home.recent": "Album yang Baru Diputar",
   "app.toLight": "Beralih ke Terang",
   "app.toDark": "Beralih ke Gelap",

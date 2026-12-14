@@ -868,7 +868,7 @@ export const ptBR: Messages = {
   "home.openAlbum": "Abrir álbum",
   "home.today": "Álbum de hoje",
   "home.newest": "Álbuns adicionados recentemente",
-  "home.rediscover": "Álbuns não ouvidos há muito tempo",
+  "home.rediscover": "Álbuns ouvidos anteriormente",
   "home.recent": "Álbuns ouvidos recentemente",
   "app.toLight": "Mudar para claro",
   "app.toDark": "Mudar para escuro",
