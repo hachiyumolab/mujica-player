@@ -1,4 +1,4 @@
-// 季節・行事に合う曲のおすすめ（ホームの棚）。曲名・アルバム名の言葉と、今日の日付から選ぶ。
+// 季節・行事に合う曲のおすすめ（ホームの棚）。曲名の言葉と、今日の日付から選ぶ。
 // 画面から切り離して、テストできるようにしている。
 //
 // 辞書の考え方：
@@ -8,7 +8,8 @@
 //     広い言葉は、同じ意味の言葉を `|` でつないで 1 つのまとまりにする（「ベル|bell*」は、どちらが見つかっても 1 点）。
 //   ・`*` で終わる英単語は、語尾の変化も拾う（`snow*` は snowy・snowing・snowman に当たる。`rain*` は rainbow にも当たる）。
 //   ・skip は、先に取り除く言葉（「海外」の「海」、「夏目」の「夏」のように、季節の意味ではない並び）。
-//   ・曲名とアルバム名の両方を見る。当たった曲の数が足りなければ、棚は出さない。
+//   ・見るのは曲名だけ（アルバム名は見ない。同じアルバムの曲が、まとめて当たってしまうため）。当たった曲の数が足りなければ、棚は出さない。
+//   ・月の名前（1 月・January・睦月など）は、その月を含む季節・行事の確かな言葉になる（SEASON_MONTHS）。
 import type { Track } from "./libraryData";
 
 export type SeasonId =
@@ -29,7 +30,7 @@ export type Season = {
 export const SEASONS: readonly Season[] = [
   {
     id: "christmas", from: [12, 1], to: [12, 25], priority: 10,
-    strong: ["クリスマス", "聖夜", "聖なる夜", "サンタ", "トナカイ", "ジングル", "ノエル", "xmas", "x'mas", "christmas", "santa*", "noel", "silent night", "jingle*", "reindeer*", "mistletoe", "ヤドリギ",
+    strong: ["くりすます", "さんたくろーす", "クリスマス", "聖夜", "聖なる夜", "サンタ", "トナカイ", "ジングル", "ノエル", "xmas", "x'mas", "christmas", "santa*", "noel", "silent night", "jingle*", "reindeer*", "mistletoe", "ヤドリギ",
       "navidad", "weihnacht*", "natale", "크리스마스", "圣诞", "聖誕"],
     weak: ["雪|snow*", "ベル|bell*", "ホワイト|white", "キャンドル|candle*", "ツリー", "プレゼント|present*|gift*", "merry", "holly", "天使|angel*", "星に願い|wish upon"],
   },
@@ -40,7 +41,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "valentine", from: [2, 1], to: [2, 14], priority: 10,
-    strong: ["バレンタイン", "チョコ", "カカオ", "義理", "本命", "valentine*", "chocolate*", "cacao", "love letter", "ラブレター", "발렌타인", "情人节", "san valentín"],
+    strong: ["ばれんたいん", "ちょこれーと", "ちょこれいと", "バレンタイン", "チョコ", "カカオ", "義理", "本命", "valentine*", "chocolate*", "cacao", "love letter", "ラブレター", "발렌타인", "情人节", "san valentín"],
     weak: ["甘い|sweet*", "ハート|heart*", "告白|confession", "ビター|bitter", "キス|kiss*", "ダーリン|darling", "恋|crush"],
   },
   {
@@ -51,7 +52,7 @@ export const SEASONS: readonly Season[] = [
   {
     id: "sakura", from: [3, 15], to: [4, 20], priority: 9,
     strong: ["桜", "さくら", "サクラ", "sakura", "cherry blossom*", "花見", "夜桜", "桜吹雪", "花吹雪", "벚꽃", "樱花", "櫻花", "hanami"],
-    weak: ["花びら|petal*", "blossom*|bloom*", "春風|春一番", "入学|新生活", "出会い", "舞う", "満開", "咲く|咲いた", "花|flower*"],
+    weak: ["花びら|はなびら|petal*", "blossom*|bloom*", "春風|春一番", "入学|新生活", "出会い", "舞う", "満開", "咲く|咲いた", "花|flower*"],
     skip: ["桜木"],
   },
   {
@@ -62,7 +63,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "rainy", from: [5, 25], to: [7, 20], priority: 7,
-    strong: ["梅雨", "あじさい", "紫陽花", "雨", "雨音", "雨上がり", "傘", "rain", "rainy", "raining", "raindrop*", "rainfall", "drizzle", "umbrella*", "monsoon", "puddle*", "水たまり", "雫", "しずく",
+    strong: ["あじさい", "梅雨", "あじさい", "紫陽花", "雨", "雨音", "雨上がり", "傘", "rain", "rainy", "raining", "raindrop*", "rainfall", "drizzle", "umbrella*", "monsoon", "puddle*", "水たまり", "雫", "しずく",
       "비", "雨天", "lluvia", "pluie", "regen", "pioggia", "chuva"],
     weak: ["虹|rainbow", "雲|cloud*", "雷|thunder*|storm*", "濡れ|ぬれ|wet", "水|water", "レイン"],
     skip: ["雨宮", "雨森", "雨瀬"],
@@ -79,10 +80,10 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "summer", from: [6, 25], to: [9, 5], priority: 5,
-    strong: ["夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "海", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
+    strong: ["はなび", "夏", "真夏", "マリンスノー", "marine snow", "夏休み", "サマー", "海", "ビーチ", "砂浜", "花火", "浴衣", "向日葵", "ひまわり", "入道雲", "かき氷", "麦わら", "水着", "プール", "トロピカル", "南国", "常夏",
       "summer*", "beach*", "sea", "ocean*", "seaside", "seashore", "fireworks", "sunflower*", "tropical", "bikini", "swimsuit", "paradise", "island*", "summertime", "여름", "바다", "夏天", "夏日", "海边", "verano", "playa", "été", "plage", "sommer", "strand", "estate", "spiaggia", "verão", "praia"],
     weak: ["太陽|sun|sunshine|sunny", "祭|festival*", "アイス|ice cream", "ラムネ|soda", "潮|tide", "島", "青空|blue sky", "渚|海岸", "ハワイ|hawaii*", "マリン|marine", "サーフ|surf*", "パラソル", "バカンス|vacation|holiday*", "波|wave*", "暑|heat|hot|熱", "汗|sweat", "蝉|cicada*", "スイカ|watermelon", "ビール|beer", "夕立"],
-    skip: ["海外", "夏目", "夏樹", "海賊王", "海月", "海老", "海苔", "海馬", "夏川"],
+    skip: ["はなびら", "海外", "夏目", "夏樹", "海賊王", "海月", "海老", "海苔", "海馬", "夏川"],
   },
   {
     id: "endsummer", from: [8, 10], to: [9, 10], priority: 8,
@@ -91,8 +92,8 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "tsukimi", from: [9, 5], to: [10, 10], priority: 9,
-    strong: ["月見", "十五夜", "中秋", "満月", "月夜", "月光", "月影", "月下", "三日月", "moonlight", "moonlit", "crescent moon", "full moon", "harvest moon", "moon viewing", "추석", "中秋节", "中秋節", "luna llena", "pleine lune", "vollmond"],
-    weak: ["月の|月が|月と|moon*|luna|달", "兎|うさぎ|bunny|rabbit*", "団子|すすき"],
+    strong: ["月見", "十五夜", "中秋", "満月", "月光", "三日月", "moonlight", "moonlit", "crescent moon", "full moon", "harvest moon", "moon viewing", "추석", "中秋节", "中秋節", "luna llena", "pleine lune", "vollmond"],
+    weak: ["月夜|月影|月下", "月の|月が|月と|moon*|luna|달", "兎|うさぎ|bunny|rabbit*", "団子|すすき"],
   },
   {
     id: "autumn", from: [9, 1], to: [11, 30], priority: 5,
@@ -102,7 +103,7 @@ export const SEASONS: readonly Season[] = [
   },
   {
     id: "halloween", from: [10, 1], to: [10, 31], priority: 10,
-    strong: ["ハロウィン", "ハロウィーン", "かぼちゃ", "カボチャ", "パンプキン", "お化け", "ゴースト", "魔女", "ゾンビ", "ヴァンパイア", "ドラキュラ", "仮装", "幽霊", "骸骨", "妖怪", "ホラー",
+    strong: ["ぱんぷきん", "はろうぃん", "はろうぃーん", "おばけ", "ぞんび", "ごーすと", "がいこつ", "ハロウィン", "ハロウィーン", "かぼちゃ", "カボチャ", "パンプキン", "お化け", "ゴースト", "魔女", "ゾンビ", "ヴァンパイア", "ドラキュラ", "仮装", "幽霊", "骸骨", "妖怪", "ホラー",
       "halloween", "pumpkin*", "ghost*", "ghoul*", "witch*", "zombie*", "vampire*", "dracula", "trick or treat", "haunt*", "spooky", "skeleton*", "skull*", "monster*", "werewolf", "coffin", "graveyard", "할로윈", "万圣节", "萬聖節", "calabaza", "fantasma", "citrouille", "kürbis", "zucca", "abóbora"],
     weak: ["悪魔|devil*|demon*", "魔法|magic*|spell*", "呪|curse*", "悪夢|nightmare*", "闇|dark*", "影|shadow*", "ファントム|phantom*", "ホラー|horror|恐怖|fear*|scary", "creep*", "蝙蝠|bat", "血|blood*", "墓|grave*", "wicked|evil*", "仮面|マスク|mask*"],
   },
@@ -127,6 +128,40 @@ export function isInSeason(season: Season, now: Date): boolean {
 /** 今日の期間に入っている季節・行事。細かい行事（priority が大きい）から先に並べる */
 export function activeSeasons(now: Date): Season[] {
   return SEASONS.filter((s) => isInSeason(s, now)).sort((a, b) => b.priority - a.priority);
+}
+
+// ---- 月の名前 ----
+
+// 季節・行事ごとの、含まれる月。その月の名前（1 月・January・睦月 など）が曲名にあれば、確かな言葉として当たる
+const SEASON_MONTHS: Record<SeasonId, readonly number[]> = {
+  christmas: [12], newyear: [12, 1], valentine: [2], graduation: [3], sakura: [3, 4], spring: [3, 4, 5],
+  rainy: [5, 6, 7], junebride: [6], tanabata: [7], summer: [6, 7, 8, 9], endsummer: [8, 9],
+  tsukimi: [9, 10], autumn: [9, 10, 11], halloween: [10], winter: [12, 1, 2],
+};
+const MONTH_NAMES: readonly (readonly string[])[] = [
+  // 1 月から 12 月まで：数字・漢数字・昔の呼び名・韓国語・英語。
+  // 英語の March と May は、「行進」「かもしれない」の意味で広く使われるので入れない
+  ["1月", "一月", "睦月", "1월", "january"],
+  ["2月", "二月", "如月", "2월", "february"],
+  ["3月", "三月", "弥生", "3월"],
+  ["4月", "四月", "卯月", "4월", "april"],
+  ["5月", "五月", "皐月", "5월"],
+  ["6月", "六月", "水無月", "6월", "june"],
+  ["7月", "七月", "文月", "7월", "july"],
+  ["8月", "八月", "葉月", "8월", "august"],
+  ["9月", "九月", "長月", "9월", "september"],
+  ["10月", "十月", "神無月", "10월", "october"],
+  ["11月", "十一月", "霜月", "11월", "november"],
+  ["12月", "十二月", "師走", "12월", "december"],
+];
+const monthWordsCache = new Map<SeasonId, string[]>();
+function monthWordsOf(season: Season): string[] {
+  let words = monthWordsCache.get(season.id);
+  if (!words) {
+    words = SEASON_MONTHS[season.id].flatMap((month) => MONTH_NAMES[month - 1]);
+    monthWordsCache.set(season.id, words);
+  }
+  return words;
 }
 
 // ---- 言葉の判定 ----
@@ -167,7 +202,7 @@ function hitsOf(season: Season, text: string, strongOnly = false): Hit[] {
   let clean = normalizeText(text);
   for (const word of season.skip ?? []) clean = clean.split(normalizeText(word)).join(" ");
   const hits: Hit[] = [];
-  for (const word of season.strong) if (matcherOf(word)(clean)) hits.push({ concept: word, shown: normalizeText(word).replace("*", ""), points: 2 });
+  for (const word of [...season.strong, ...monthWordsOf(season)]) if (matcherOf(word)(clean)) hits.push({ concept: word, shown: normalizeText(word).replace("*", ""), points: 2 });
   if (!strongOnly) {
     for (const group of season.weak) {
       const found = group.split("|").find((variant) => matcherOf(variant)(clean));
@@ -208,25 +243,9 @@ export const MATCH_SCORE = 2; // この点数以上で、当たりとする（�
 export const SEASON_MIN_TRACKS = 3; // 当たった曲がこの数に届かなければ、棚を出さない
 export const SEASON_MAX_TRACKS = 40; // 棚に並べる曲の最大数
 
-/**
- * 曲の点数。曲名の言葉に、アルバム名の言葉を足す。
- *   ・アルバム名は、確かな言葉だけを数える（広い言葉は、アルバムの全曲に効いてしまうので、数えない）
- *   ・アルバム名が、アーティスト名の一部のとき（自分の名前を付けたアルバム）は、数えない
- *   ・曲名とアルバム名に同じ言葉があっても、1 回だけ数える
- */
-export function scoreTrack(season: Season, track: Pick<Track, "title" | "album"> & { artist?: string }): number {
-  const hits = hitsOf(season, track.title);
-  const rivals = hits.length > 0 ? rivalWords(season, track.title) : [];
-  const album = normalizeText(track.album);
-  const namedAfterArtist = album !== "" && !!track.artist && normalizeText(track.artist).includes(album);
-  if (!namedAfterArtist) {
-    const albumHits = hitsOf(season, track.album, true);
-    if (albumHits.length > 0) {
-      hits.push(...albumHits);
-      rivals.push(...rivalWords(season, track.album));
-    }
-  }
-  return hits.length === 0 ? 0 : pointsOf(hits, rivals);
+/** 曲の点数。曲名だけを見る（アルバム名は見ない。同じアルバムの曲が、まとめて当たってしまうため） */
+export function scoreTrack(season: Season, track: Pick<Track, "title">): number {
+  return scoreText(season, track.title);
 }
 
 // 日付から、いつも同じ数を作る（同じ日は同じ並び）

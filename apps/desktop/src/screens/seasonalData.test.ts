@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Track } from "./libraryData";
-import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreText, scoreTrack, seasonalPick, type Season } from "./seasonalData";
+import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreText, seasonalPick, type Season } from "./seasonalData";
 
 // テスト用の曲（曲名とアルバム名だけを変えて使う。名前は、実在しない架空のもの）
 function track(id: string, title: string, album = "アルバム"): Track {
@@ -131,11 +131,9 @@ test("おすすめ：期間の外では出さない。同じ日は同じ並び�
   assert.notEqual(order("2026-08-01"), order("2026-08-02"));
 });
 
-test("おすすめ：アルバム名の確かな言葉は、その中の曲に効くが、広い言葉 1 つでは足りない", () => {
+test("おすすめ：アルバム名は見ない（曲名に言葉がなければ、同じアルバムの曲がまとめて出ない）", () => {
   const xmasAlbum = [track("1", "Track A", "Christmas Collection"), track("2", "Track B", "Christmas Collection"), track("3", "Track C", "Christmas Collection")];
-  assert.equal(seasonalPick(xmasAlbum, at(12, 5), "2026-12-05")?.season.id, "christmas");
-  const weak = [track("1", "Track A", "Angel Album"), track("2", "Track B", "Angel Album"), track("3", "Track C", "Angel Album")];
-  assert.equal(seasonalPick(weak, at(12, 5), "2026-12-05"), null);
+  assert.equal(seasonalPick(xmasAlbum, at(12, 5), "2026-12-05"), null);
 });
 
 test("同じ意味の言葉は 1 点：日本語と英語の両方があっても、2 点にならない", () => {
@@ -160,15 +158,37 @@ test("季節ではない並びは除く（青春・春奈・リフレイン・�
   assert.equal(scoreText(season("rainy"), "雨宮さん") >= 2, false);
 });
 
-test("アルバム名：アーティスト名と同じ名前のアルバムは、数えない。曲名と同じ言葉は 1 回だけ", () => {
-  const rainy = season("rainy");
-  const album = { title: "Track A", album: "Rain Band", artist: "Rain Band; Guest" };
-  assert.equal(scoreTrack(rainy, album), 0, "アーティスト名のアルバム");
-  assert.ok(scoreTrack(rainy, { ...album, artist: "別の人" }) >= 2, "別の人のアルバムなら、アルバム名の確かな言葉は効く");
-  // 曲名とアルバム名に、同じ広い言葉があっても、2 点にならない
-  assert.equal(scoreTrack(season("valentine"), { title: "This Kiss", album: "Kiss", artist: "A" }), 1);
-  // アルバム名の広い言葉は、数えない
-  assert.equal(scoreTrack(season("halloween"), { title: "Inevitabilis", album: "魔法少女の魔法", artist: "A" }), 0);
+test("月の名前：数字・英語・昔の呼び名・韓国語で、その月を含む季節に当たる", () => {
+  assert.ok(scoreText(season("summer"), "8月、昼の流れ星") >= 2);
+  assert.ok(scoreText(season("endsummer"), "８月の終わり") >= 2, "全角の数字も、そろえて比べる");
+  assert.ok(scoreText(season("winter"), "December Song") >= 2);
+  assert.ok(scoreText(season("christmas"), "December Song") >= 2);
+  assert.ok(scoreText(season("sakura"), "弥生のうた") >= 2);
+  assert.ok(scoreText(season("halloween"), "October Sky") >= 2);
+  assert.ok(scoreText(season("halloween"), "10월의 밤") >= 2);
+  assert.ok(scoreText(season("winter"), "師走の街") >= 2);
+});
+
+test("月の名前：12 月の中の「2 月」は、2 月として数えない。ほかの月や、英語の March・May は入れない", () => {
+  assert.equal(scoreText(season("valentine"), "12月の夜") >= 2, false);
+  assert.equal(scoreText(season("winter"), "11月の雨") >= 2, false);
+  assert.ok(scoreText(season("autumn"), "11月の雨") >= 2);
+  assert.equal(scoreText(season("spring"), "Radetzky March") >= 2, false);
+  assert.equal(scoreText(season("spring"), "Maybe Baby") >= 2, false);
+  assert.equal(scoreText(season("summer"), "3月のうた") >= 2, false);
+});
+
+test("お月見：月夜は、ほかの言葉と重なったときだけ当たる（桜花ニ月夜のような曲を、お月見にしない）", () => {
+  assert.equal(scoreText(season("tsukimi"), "桜花ニ月夜ト袖シグレ") >= 2, false);
+  assert.ok(scoreText(season("sakura"), "桜花ニ月夜ト袖シグレ") >= 2);
+  assert.ok(scoreText(season("tsukimi"), "満月の夜") >= 2);
+});
+
+test("ひらがなの言葉：ぱんぷきん・ばれんたいん・はなびなども当たる", () => {
+  assert.ok(scoreText(season("halloween"), "Crazy Party Night ～ぱんぷきんの逆襲～") >= 2);
+  assert.ok(scoreText(season("valentine"), "ばれんたいんの夜") >= 2);
+  assert.ok(scoreText(season("summer"), "はなびの夜") >= 2);
+  assert.equal(scoreText(season("summer"), "はなびら") >= 2, false, "花びらは、花火ではない");
 });
 
 test("名前や別の花に当たらない：秋桜（コスモス）・桜木は、桜ではない。七夕は、星の言葉 1 つで当たる", () => {
