@@ -9,7 +9,10 @@ use serde_json::Value;
 
 const MAX_CHANGES: usize = 1000;
 const PAGE: i64 = 2000;
-const KINDS: &[&str] = &["like", "star", "order", "past", "since", "listen"];
+const KINDS: &[&str] = &["like", "star", "order", "past", "since", "listen", "season"];
+// 古いバージョンのアプリは、知らない種類の記録を「再生の記録」として取り込んでしまう。
+// そこで、この種類は、受け取れると申告した端末（`accepts`）にだけ返す
+const NEW_KINDS: &[&str] = &["season"];
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 pub struct Record {
@@ -24,6 +27,14 @@ pub struct SyncRequest {
     since: i64,
     #[serde(default)]
     changes: Vec<Record>,
+    // この端末が受け取れる、新しい種類（NEW_KINDS）。申告のない端末には、その種類の記録を返さない
+    #[serde(default)]
+    accepts: Vec<String>,
+}
+
+// この端末に返してよい記録か
+fn visible(record: &Record, accepts: &[String]) -> bool {
+    !NEW_KINDS.contains(&record.kind.as_str()) || accepts.iter().any(|kind| *kind == record.kind)
 }
 
 #[derive(Serialize)]
@@ -105,7 +116,7 @@ pub fn validate_records(records: &[Record]) -> Result<(), ApiError> {
 pub fn restore_records(connection: &mut Connection, records: Vec<Record>) -> Result<usize, ApiError> {
     let total = records.len();
     for chunk in records.chunks(MAX_CHANGES) {
-        exchange(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec() })?;
+        exchange(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec(), accepts: Vec::new() })?;
     }
     Ok(total)
 }
@@ -161,11 +172,12 @@ pub fn exchange(connection: &mut Connection, request: SyncRequest) -> Result<Syn
         (rows.into_iter().map(|(record, _)| record).collect::<Vec<_>>(), last)
     };
     let more = changes.len() as i64 == PAGE;
+    changes.retain(|record| visible(record, &request.accepts));
     for (kind, key) in kept {
         if changes.iter().any(|c| c.kind == kind && c.key == key) {
             continue;
         }
-        if let Some(record) = find(&transaction, &kind, &key).map_err(failed)? {
+        if let Some(record) = find(&transaction, &kind, &key).map_err(failed)?.filter(|record| visible(record, &request.accepts)) {
             changes.push(record);
         }
     }
@@ -191,7 +203,7 @@ mod tests {
     }
 
     fn send(connection: &mut Connection, since: i64, changes: Vec<Record>) -> SyncResponse {
-        exchange(connection, SyncRequest { since, changes }).unwrap()
+        exchange(connection, SyncRequest { since, changes, accepts: Vec::new() }).unwrap()
     }
 
     #[test]
@@ -230,6 +242,30 @@ mod tests {
         let rest = send(&mut c, first.seq, vec![]);
         assert!(!rest.more);
         assert_eq!((rest.changes.len(), rest.seq), (1000, 3000));
-        assert!(exchange(&mut c, SyncRequest { since: 0, changes: vec![record("other", "k", None, 1)] }).is_err());
+        assert!(exchange(&mut c, SyncRequest { since: 0, changes: vec![record("other", "k", None, 1)], accepts: Vec::new() }).is_err());
+    }
+
+    #[test]
+    fn 季節の記録は_対応を申告した端末にだけ返す() {
+        let (_dir, mut c) = db();
+        let season = record("season", "bay:sakura", Some(json!({"mode": "add"})), 10);
+        send(&mut c, 0, vec![season.clone(), record("like", "k", Some(json!({"id": "a"})), 10)]);
+        // 申告のない端末（古いバージョンのアプリ）には、季節の記録を返さない
+        let old = send(&mut c, 0, vec![]);
+        assert!(old.changes.iter().all(|r| r.kind != "season"));
+        assert_eq!(old.changes.len(), 1);
+        // 申告した端末には返す
+        let new = exchange(&mut c, SyncRequest { since: 0, changes: vec![], accepts: vec!["season".into()] }).unwrap();
+        assert!(new.changes.contains(&season));
+    }
+
+    #[test]
+    fn 季節の記録は_古い端末が受け取らなくても_サーバーに残る() {
+        let (_dir, mut c) = db();
+        // 申告のない端末から送られた古い記録が負けたとき、季節の記録を「今の値」として返し直さない
+        send(&mut c, 0, vec![record("season", "k", Some(json!({"mode": "add"})), 20)]);
+        let response = send(&mut c, 0, vec![record("season", "k", Some(json!({"mode": "hide"})), 10)]);
+        assert!(response.changes.is_empty());
+        assert_eq!(all_records(&c).unwrap().len(), 1);
     }
 }

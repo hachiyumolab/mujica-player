@@ -65,7 +65,9 @@ import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import { SeasonShelf } from "./SeasonShelf";
-import { seasonalPick } from "./seasonalData";
+import { seasonalPick, type SeasonId } from "./seasonalData";
+import { SeasonPicker } from "./SeasonPicker";
+import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback, type CollectionAction } from "./CollectionPlayback";
 import { Home } from "./Home";
 import { genreHue } from "./genreStyle";
@@ -162,6 +164,7 @@ function TrackSelectionMark() {
 
 const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
 const NOTICE_MS = 4000; // 操作の結果を出しておく時間
+const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 // Mac かどうか（キーの割り当てを、Mac と Windows で分ける）
 const IS_MAC = /Mac/i.test(navigator.platform);
@@ -203,7 +206,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   useI18n(); // 言語が変わったら描き直す
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
-    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, reload: reloadCatalog } = useLibrary();
+    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, seasonPins, setSeasonPin, reload: reloadCatalog } = useLibrary();
   const supportsDownloads = !demo && !IS_PWA;
   const error = serverError ?? deviceError;
   // 「検索」のページは、曲の一覧に検索欄を付けたもの。検索語を入れるまでは、曲を並べない
@@ -349,6 +352,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [pendingReorder, setPendingReorder] = useState<{ playlistId: string; ids: string[] } | null>(null);
   useEffect(() => () => stopReorder.current?.(), [active, source]);
   const [info, setInfo] = useState<Track | null>(null); // 「曲の情報」で見ている曲
+  const [seasonTrack, setSeasonTrack] = useState<Track | null>(null); // 「季節の曲に追加…」で見ている曲
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null); // 棚から外したあと、元に戻すための通知
   // 表の下端の目印（見えてきたら続きを描く）。ref ではなく state に持つ：
   // ホームなど、表が無い画面から曲の一覧へ移ったときに、目印が現れたことを知って、見張りを作れるようにするため
   const [moreEl, setMoreEl] = useState<HTMLElement | null>(null);
@@ -437,6 +442,11 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
 
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
@@ -630,8 +640,26 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     [source, playableForDiscovery, listening.ready, listening.listens]);
   // 季節・行事の曲の棚。今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。
   // 同じ日は同じ並び、日が変わると並びが変わる
-  const seasonal = useMemo(() => source === "home" ? seasonalPick(playableForDiscovery, new Date(), todayKey()) : null,
-    [source, playableForDiscovery]);
+  const seasonal = useMemo(() => source === "home" ? seasonalPick(playableForDiscovery, new Date(), todayKey(), seasonPins) : null,
+    [source, playableForDiscovery, seasonPins]);
+
+  // 季節の棚から 1 曲を外す。手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する。通知から元に戻せる
+  function removeFromSeason(track: Track) {
+    if (!seasonal) return;
+    const season = seasonal.season.id;
+    const manual = seasonal.manual.has(track.id);
+    const failed = (error: unknown) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }));
+    void setSeasonPin(season, track.id, manual ? null : "hide").then(() => setUndo({
+      text: t("season.removed", { title: track.title }),
+      run: () => { setUndo(null); void setSeasonPin(season, track.id, manual ? "add" : null).catch(failed); },
+    })).catch(failed);
+  }
+  // 「季節の曲に追加…」の窓で、チェックを付け外ししたとき
+  function toggleSeason(track: Track, season: SeasonId, on: boolean) {
+    void setSeasonPin(season, track.id, on ? "add" : null)
+      .then(() => setNotice(t(on ? "season.addedTo" : "season.removedFrom", { title: track.title, season: t(SEASON_TITLE[season]) })))
+      .catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) })));
+  }
   const mixBase = useMemo(() => source === "home" ? currentTracks
     : playlist?.scope === "personal" ? playlistTracks(tracks, playlist.track_ids) : [], [source, currentTracks, playlist, tracks]);
   const mixable = useMemo(() => listening.ready && mixBase.some(playable) && outsidePlaylist(playableForDiscovery, mixBase).length > 0,
@@ -1820,6 +1848,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
     add({ kind: "divider" });
     add({ kind: "item", label: t("lib.trackInfo"), onSelect: () => setInfo(track) });
+    add({ kind: "item", label: t("season.menuAdd"), disabled: !canMark, onSelect: () => setSeasonTrack(track) });
 
     // この端末のライブラリに追加した曲の操作
     const entry = byId.get(track.id);
@@ -2625,6 +2654,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           tracks={seasonal.tracks}
           onPlayAll={() => playFirst(seasonal.tracks)}
           onPlayFrom={(index) => playFrom(seasonal.tracks, index)}
+          onRemove={removeFromSeason}
         />
       )}
       {gridKind === "home" && discovery && (
@@ -3261,6 +3291,16 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         <div className="toast" role="status">
           {notice}
         </div>
+      )}
+      {/* 棚から外したあとの通知。押すと元に戻す */}
+      {undo && !notice && (
+        <div className="toast" role="status">
+          {undo.text}
+          <button type="button" className="link" onClick={undo.run}>{t("season.undo")}</button>
+        </div>
+      )}
+      {seasonTrack && (
+        <SeasonPicker track={seasonTrack} pins={seasonPins} onToggle={(season, on) => toggleSeason(seasonTrack, season as SeasonId, on)} onClose={() => setSeasonTrack(null)} />
       )}
 
       {/* 一括ダウンロードの進み具合（画面右下。^ / ⌄ で曲の一覧を開閉） */}

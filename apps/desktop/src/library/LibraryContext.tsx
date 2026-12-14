@@ -6,6 +6,8 @@ import { useCatalog } from "./useCatalog";
 import type { LibraryPlaylist } from "./catalog";
 import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, trackKey, withoutTrack, type PersonalListId, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
+import { pinsBySeason, pinsOf, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
+import type { SeasonPins } from "../screens/seasonalData";
 import { useListening } from "../listening/useListening";
 import { useListeningSync } from "../listening/useListeningSync";
 import { startAutoServerBackup } from "../deviceBackup/serverBackupAuto";
@@ -54,6 +56,9 @@ type Library = ReturnType<typeof useCatalog> & {
   marks: Record<TrackMark, Set<string>>; // 印の付いた曲の ID
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
   toggleMark: (mark: TrackMark, trackId: string) => Promise<boolean>; // 付けたら true、外したら false
+  seasonPins: SeasonPins; // 季節の棚への調整（利用者が足した曲・外した曲）
+  // 季節の棚への調整を変える。mode が null なら、調整を取り消す（自動の判定に戻す）
+  setSeasonPin: (season: string, trackId: string, mode: SeasonMode | null) => Promise<void>;
 };
 
 const LibraryContext = createContext<Library | null>(null);
@@ -173,8 +178,16 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     return on;
   }
 
+  const seasonPins = useMemo(() => pinsBySeason(pinsOf(profile)), [profile]);
+  async function setSeasonPin(season: string, trackId: string, mode: SeasonMode | null) {
+    const memory = memoryOf(trackId);
+    if (!memory) throw new Error(t("err.playlistNotFound"));
+    await updateProfile(listeningScope, (current) =>
+      mode === null ? withoutPin(current, season, memory) : withPin(current, season, memory, mode));
+  }
+
   return (
-    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark: ready, toggleMark }}>
+    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark: ready, toggleMark, seasonPins, setSeasonPin }}>
       {children}
     </LibraryContext.Provider>
   );

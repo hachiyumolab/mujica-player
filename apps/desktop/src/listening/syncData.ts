@@ -2,14 +2,17 @@
 // 端末の記録（お気に入り・スター付き・過去のリスト・再生の記録）を小さな項目に分け、
 // 前回の同期との差を「変更」として送り、ほかの端末の変更を取り込む。
 // 書き込みの入口（印の付け外し、再生の記録、復元、履歴の消去）は変えず、差から変更を見つける。
+import { pinKey, pinsOf, type SeasonPin } from "./seasonPins";
 import { trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMemory } from "./listeningData";
 
-export type SyncKind = "like" | "star" | "order" | "past" | "since" | "listen";
+export type SyncKind = "like" | "star" | "order" | "past" | "since" | "listen" | "season";
 export type SyncRecord = { kind: SyncKind; key: string; value: unknown; at: number };
 
 // sig は中身が変わったかを見分ける短い印（null は「外した」）。at は操作した時刻。dirty はまだ送っていないもの
 type Entry = { sig: string | null; at: number; dirty: boolean };
-export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry> };
+// seasons は、季節の調整を受け取れる状態で同期したか。古いバージョンのアプリのときに進んだ位置では、
+// 季節の記録を受け取りそこねているので、一度だけ最初から取り直す
+export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry>; seasons?: true };
 
 export function emptySyncState(): SyncState {
   return { seq: 0, started: false, entries: {} };
@@ -37,6 +40,7 @@ function localRecords(profile: ListeningProfile, listens: Iterable<Listen>): Map
     if (keys.length) add("order", kind, hash(keys.join("\n")), keys);
   }
   for (const past of profile.past) add("past", past.id, "1", past);
+  for (const pin of pinsOf(profile)) add("season", pinKey(pin.season, pin.track), pin.mode, pin);
   if (profile.currentSince !== null) add("since", "current", String(profile.currentSince), { at: profile.currentSince });
   for (const { id, track, startedAt, counted } of listens) add("listen", id, counted ? "1" : "0", { track, startedAt, counted });
   return records;
@@ -54,7 +58,7 @@ export function detectChanges(state: SyncState, profile: ListeningProfile, liste
   for (const [id, entry] of Object.entries(entries)) {
     if (entry.sig !== null && !records.has(id)) entries[id] = { sig: null, at, dirty: true };
   }
-  return { seq: state.seq, started: true, entries };
+  return { ...state, started: true, entries };
 }
 
 export function pendingChanges(state: SyncState, profile: ListeningProfile, listens: Iterable<Listen>): SyncRecord[] {
@@ -96,6 +100,7 @@ export function applyRemote(
   const lists = { "personal-current": [...profile.lists["personal-current"]], "personal-favorites": [...profile.lists["personal-favorites"]] };
   let past = profile.past;
   let currentSince = profile.currentSince;
+  let seasonPins = pinsOf(profile);
   let changed = false;
   const events = new Map(listens.map((listen) => [listen.id, listen]));
   const put = new Map<string, Listen>();
@@ -114,6 +119,13 @@ export function applyRemote(
       const exists = past.some((row) => row.id === key);
       if (value === null && exists) { past = past.filter((row) => row.id !== key); changed = true; }
       if (value !== null && !exists) { past = [...past, value as PastList].sort((a, b) => b.endedAt - a.endedAt); changed = true; }
+    } else if (kind === "season") {
+      const exists = seasonPins.find((pin) => pinKey(pin.season, pin.track) === key);
+      if (value === null && exists) { seasonPins = seasonPins.filter((pin) => pin !== exists); changed = true; }
+      if (value !== null && exists?.mode !== (value as SeasonPin).mode) {
+        seasonPins = [...seasonPins.filter((pin) => pin !== exists), value as SeasonPin];
+        changed = true;
+      }
     } else if (kind === "since") {
       const next = (value as { at: number } | null)?.at ?? null;
       if (next !== currentSince) { currentSince = next; changed = true; }
@@ -138,7 +150,7 @@ export function applyRemote(
     if (sorted.some((track, i) => track !== lists[list][i])) { lists[list] = sorted; changed = true; }
   }
 
-  const next = changed ? { revision: profile.revision + 1, currentSince, lists, past } : profile;
+  const next = changed ? { revision: profile.revision + 1, currentSince, lists, past, seasonPins } : profile;
   const records = localRecords(next, events.values());
   const entries = { ...state.entries };
   for (const { kind, key, at } of accepted) {

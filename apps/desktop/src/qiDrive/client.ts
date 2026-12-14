@@ -483,7 +483,8 @@ export function importFromServer(baseUrl: string, id: string, contentHash: strin
 export function syncListening(
   baseUrl: string, since: number, changes: SyncRecord[],
 ): Promise<{ seq: number; more: boolean; changes: SyncRecord[] }> {
-  const body = { since, changes };
+  // accepts は、この端末が受け取れる新しい種類。古いバージョンのアプリは申告しないので、サーバーはその種類を返さない
+  const body = { since, changes, accepts: ["season"] };
   if (IS_PWA) return webRequest("/sync/listening", "POST", body);
   return invoke("mujica_sync_listening", { baseUrl, body });
 }

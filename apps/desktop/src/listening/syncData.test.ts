@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { withPin, withoutPin, pinsOf } from "./seasonPins";
 import { emptyProfile, type Listen, type ListeningProfile, type TrackMemory } from "./listeningData";
 import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, type SyncRecord, type SyncState } from "./syncData";
 
@@ -122,4 +123,27 @@ test("何も変わっていなければ、何も送らない", () => {
   phone.sync(10);
   phone.sync(20);
   assert.deepEqual(pendingChanges(detectChanges(phone.state, phone.profile, [], 30), phone.profile, []), []);
+});
+
+test("季節の調整は、ほかの端末に伝わり、取り消しも伝わる", () => {
+  const exchange = server();
+  const phone = device(exchange);
+  const pc = device(exchange);
+  phone.sync(5);
+  pc.sync(6);
+  phone.profile = withPin(phone.profile, "summer", track("a"), "add");
+  phone.profile = withPin(phone.profile, "winter", track("b"), "hide");
+  phone.sync(10);
+  pc.sync(20);
+  assert.deepEqual(pinsOf(pc.profile).map((p) => `${p.season}:${p.track.id}:${p.mode}`).sort(), ["summer:a:add", "winter:b:hide"]);
+  // 取り消すと、相手からも消える
+  phone.profile = withoutPin(phone.profile, "summer", track("a"));
+  phone.sync(30);
+  pc.sync(40);
+  assert.deepEqual(pinsOf(pc.profile).map((p) => p.track.id), ["b"]);
+  // 同じ曲を、片方が足し・もう片方が外すと、新しい操作が勝つ
+  pc.profile = withPin(pc.profile, "winter", track("b"), "add");
+  pc.sync(50);
+  phone.sync(60);
+  assert.deepEqual(pinsOf(phone.profile).map((p) => p.mode), ["add"]);
 });

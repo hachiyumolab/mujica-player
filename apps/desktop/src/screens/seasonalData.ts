@@ -10,6 +10,8 @@
 //   ・skip は、先に取り除く言葉（「海外」の「海」、「夏目」の「夏」のように、季節の意味ではない並び）。
 //   ・見るのは曲名だけ（アルバム名は見ない。同じアルバムの曲が、まとめて当たってしまうため）。当たった曲の数が足りなければ、棚は出さない。
 //   ・月の名前（1 月・January・睦月など）は、その月を含む季節・行事の確かな言葉になる（SEASON_MONTHS）。
+import { trackKey } from "../listening/listeningData";
+import type { SeasonPin } from "../listening/seasonPins";
 import type { Track } from "./libraryData";
 
 export type SeasonId =
@@ -309,24 +311,37 @@ function hashOf(text: string): number {
   return h >>> 0;
 }
 
-export type SeasonPick = { season: Season; tracks: Track[] };
+// manual は、利用者が手で足した曲の ID（棚から外すとき、「足した」を取り消すか、「外した」を記録するかを分ける）
+export type SeasonPick = { season: Season; tracks: Track[]; manual: Set<string> };
+
+// 季節ごとの、利用者の調整（季節の ID → 曲のキー → 印）
+export type SeasonPins = ReadonlyMap<string, ReadonlyMap<string, SeasonPin>>;
 
 /**
  * 今日に合う曲。今日の期間に入っている季節・行事を、細かいほうから順に試し、当たった曲が SEASON_MIN_TRACKS 曲以上ある最初のものを返す。
- * 曲は、当たりの強い順に並べ、同じ点数のなかでは、日付ごとに並びを入れ替える。どれも当てはまらなければ null
+ * 曲は、当たりの強い順に並べ、同じ点数のなかでは、日付ごとに並びを入れ替える。どれも当てはまらなければ null。
+ * 利用者の調整（pins）を重ねる。手で足した曲は先頭に並べ、棚から外した曲は、当たっていても入れない
  */
-export function seasonalPick(tracks: Track[], now: Date, day: string): SeasonPick | null {
+export function seasonalPick(tracks: Track[], now: Date, day: string, pins?: SeasonPins): SeasonPick | null {
   for (const season of activeSeasons(now)) {
+    const mine = pins?.get(season.id);
+    const modeOf = (track: Track) => mine?.get(trackKey(track))?.mode;
+    const added = tracks.filter((track) => modeOf(track) === "add");
     const hits = tracks
+      .filter((track) => modeOf(track) === undefined)
       .map((track) => ({ track, ...scoreDetail(season, track.title) }))
       .filter((x) => x.points >= MATCH_SCORE);
-    if (hits.length < SEASON_MIN_TRACKS) continue;
+    if (hits.length + added.length < SEASON_MIN_TRACKS) continue;
     // 確かな言葉の曲を先に、ラブソングの言葉だけの曲を後ろに。同じ段のなかでは、点数順、そのなかで日替わりの並び
     hits.sort((a, b) => a.rank - b.rank || b.points - a.points || hashOf(`${day}\u0000${a.track.id}`) - hashOf(`${day}\u0000${b.track.id}`));
     // ラブソングの言葉だけで当たった曲は、本命の曲が softFill 曲に足りないときだけ、足りない分を足す
-    const main = hits.filter((x) => x.rank === 0);
+    const main = [...added.map((track) => ({ track })), ...hits.filter((x) => x.rank === 0)];
     const soft = hits.filter((x) => x.rank === 1).slice(0, Math.max(0, (season.softFill ?? SEASON_MAX_TRACKS) - main.length));
-    return { season, tracks: [...main, ...soft].slice(0, SEASON_MAX_TRACKS).map((x) => x.track) };
+    return {
+      season,
+      tracks: [...main, ...soft].slice(0, SEASON_MAX_TRACKS).map((x) => x.track),
+      manual: new Set(added.map((track) => track.id)),
+    };
   }
   return null;
 }
