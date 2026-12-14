@@ -4,7 +4,7 @@ import type { DragEvent, ReactNode } from "react";
 import { appendTrackIds, toTrack } from "../screens/libraryData";
 import { useCatalog } from "./useCatalog";
 import type { LibraryPlaylist } from "./catalog";
-import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, trackKey, withoutTrack, type PersonalListId, type TrackMark, type TrackMemory } from "../listening/listeningData";
+import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, shownIds, trackKey, withUnseen, withoutTrack, type PersonalListId, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
 import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
 import type { SeasonPins } from "../screens/seasonalData";
@@ -92,7 +92,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
       const list = {
         id,
         name: PERSONAL_LISTS[id],
-        track_ids: [...new Set(profile.lists[id].map((track) => resolveMemory(track) ?? track.id))],
+        track_ids: shownIds(profile.lists[id], resolveMemory),
         created_at: "",
         updated_at: String(profile.revision),
       };
@@ -117,7 +117,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
         return {
           ...current,
           currentSince: id === "personal-current" && next.length ? current.currentSince ?? Date.now() : current.currentSince,
-          lists: { ...current.lists, [id]: next },
+          lists: { ...current.lists, [id]: withUnseen(next, current.lists[id], resolveMemory) },
         };
       });
     },

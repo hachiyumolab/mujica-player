@@ -30,7 +30,6 @@ import { TrackMarks } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import { silentWavBytes } from "./silentWav";
 import { getStreamQuality } from "../library/streamQuality";
-import { stackLayout } from "./coverStack";
 import {
   appendTrackId,
   appendTrackIds,
@@ -80,7 +79,7 @@ import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PlaylistEditor } from "./PlaylistEditor";
 import { MyBoomCard } from "./MyBoomCard";
-import { AlbumStack, albumStackOf } from "./AlbumStack";
+import { AlbumStack, CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
 import { isOwnerBusy, ownerKey } from "../library/downloadOwner";
 import { QUALITY_LABELS, getDownloadPreferences, useDownloadPreferences, type SavedEntry } from "../library/smartDownload";
@@ -157,7 +156,8 @@ import {
 } from "../icons";
 import { describeError } from "../qiDrive/errors";
 
-// 選択の印は、再生の印と別に描く。再生中の曲を選んでも両方が見える。
+// 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
+// 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
 function TrackSelectionMark() {
   const label = tr("select.songs", { count: 1 });
   return <span className="lib-track-selected-mark" role="img" aria-label={label} title={label}><CheckIcon /></span>;
@@ -286,6 +286,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
   // ⌘ / Shift を押しながらのクリックで選んだ曲（まとめて操作する）。anchor は Shift での範囲選択の起点
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const multiSelected = selected.size > 1; // 選択の印は、2 曲以上を選んでいるときだけ出す
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number } | null>(null); // 選んだ曲を足すプレイリストの選択肢
   const [selMenu, setSelMenu] = useState<{ kind: "queue" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「…」のメニュー
@@ -1415,38 +1416,26 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     void saveOffline(next.ids, next.options, next.owner);
   }, [offlineWork, offlineQueue]);
 
-  // お気に入り・スター付きのリストの顔（ほかのプレイリストは null）。いろいろなアルバムの曲が入るので、
-  // ホームのカードと同じように、何種類もあればジャケットを重ね、1 種類ならその絵、絵が無いときだけハートと星にする。
+  // プレイリストの顔。いろいろなアルバムの曲が入るので、アルバムの一覧と同じように、ジャケットが何種類もあれば重ね、
+  // 1 種類ならその絵にする。絵が無いときは、お気に入り・スター付きはハートと星、ほかは null（呼ぶ側の印を出す）。
   // small は表の行の小さな絵（重ねると見えないので 1 枚にする）
-  function markCover(id: string, trackIds: string[], small = false) {
+  function playlistCover(id: string, trackIds: string[], small = false) {
     const mark = id === MARK_LISTS.like ? "like" : id === MARK_LISTS.star ? "star" : null;
-    if (!mark) return null;
     const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
     for (const trackId of trackIds) {
       const track = trackById.get(trackId);
       if (track?.hasCover && !kinds.has(track.coverHash ?? track.id)) kinds.set(track.coverHash ?? track.id, track.id);
     }
-    const covers = pickCovers([...kinds.values()], coverSeed.seed, mark).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
+    const covers = pickCovers([...kinds.values()], coverSeed.seed, mark ?? id).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
     if (!covers.length) {
-      return { stacked: false, node: <span className={`mark-art mark-${mark}`}>{mark === "like" ? <HeartIcon filled /> : <StarIcon filled />}</span> };
+      if (mark) return { stacked: false, node: <span className={`mark-art mark-${mark}`}>{mark === "like" ? <HeartIcon filled /> : <StarIcon filled />}</span> };
+      const art = playlistArt(trackIds); // 絵の印が無い曲（端末の曲など）でも、読める絵があれば出す
+      return art ? { stacked: false, node: <img src={coverAt(art, small ? 160 : 480)} alt="" loading="lazy" draggable={false} /> } : null;
     }
     if (small || covers.length === 1) {
       return { stacked: false, node: <img src={coverAt(covers[0], small ? 160 : 480)} alt="" loading="lazy" draggable={false} /> };
     }
-    const layout = stackLayout(covers.length, coverSeed.seed, mark);
-    return {
-      stacked: true,
-      node: covers.map((src, depth) => ({ src, depth, card: layout[depth] })).reverse().map(({ src, depth, card }) => (
-        <span key={src} className={depth === 0 ? "lib-stack-card front" : "lib-stack-card"}
-          style={{
-            "--depth": depth,
-            "--left": `${card.left * 100}%`, "--bottom": `${card.bottom * 100}%`, "--size": `${card.size * 100}%`,
-            "--tilt": `${card.tilt}deg`,
-          } as CSSProperties}>
-          <img src={coverAt(src, 480)} alt="" loading="lazy" draggable={false} />
-        </span>
-      )),
-    };
+    return { stacked: true, node: <CoverStack stack={covers.map((src) => coverAt(src, 480))} seed={coverSeed.seed} salt={mark ?? id} /> };
   }
 
   // プレイリストの見出しの「…」のメニュー（管理の操作。押すと窓が出るものには「…」を付ける）
@@ -1531,9 +1520,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         // 効く範囲のすぐ上に置く。ページ名の横だと、最初からある 2 つも並べ替わるように見える）
         dividerBefore: madePlaylists.length ? { key: madePlaylists[0].id, label: madePlaylistsLabel(), extra: sortControl } : undefined,
         rows: [...pinnedPlaylists, ...madePlaylists].map((p) => {
-          const art = playlistArt(p.track_ids);
           return { key: p.id, title: p.name, trackIds: p.track_ids,
-            thumb: markCover(p.id, p.track_ids, true)?.node ?? (art ? <img src={coverAt(art, 160)} alt="" loading="lazy" draggable={false} /> : <PlaylistIcon />),
+            thumb: playlistCover(p.id, p.track_ids, true)?.node ?? <PlaylistIcon />,
             cells: { ...common(p.track_ids), added: p.created_at.slice(0, 10).replace(/-/g, "/") } };
         }),
       };
@@ -2006,21 +1994,21 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       </form>
     </div>
   );
+  const headCover = playlist ? playlistCover(playlist.id, playlist.track_ids) : null; // 開いたプレイリストの見出しの絵
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
   const cols = trackColumns(tableWidth);
   // プレイリストのタイル 1 枚（プレイリストのページの、上の段と下の段で使う）
   function playlistTile(p: LibraryPlaylist) {
-    const art = playlistArt(p.track_ids);
-    const mark = markCover(p.id, p.track_ids);
+    const cover = playlistCover(p.id, p.track_ids);
     return (
       <div key={p.id} data-tile-key={p.id} className={selectedTiles.has(p.id) ? "lib-album selected" : "lib-album"}
         onClickCapture={(e) => toggleTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
         onPointerDown={(e) => holdCard(e, p.track_ids, p.name)}>
         <div className="lib-album-art" draggable={!TOUCH && p.track_ids.length > 0}
           onDragStart={(e) => startTrackDrag(e, p.track_ids, p.name)}>
-          <button type="button" className={mark?.stacked ? "lib-album-cover stack" : "lib-album-cover"} aria-label={t("lib.open", { name: p.name })} onClick={() => openPlaylist(p.id)}>
-            {mark?.node ?? (art ? <img src={art} alt="" loading="lazy" draggable={false} /> : <PlaylistIcon />)}
+          <button type="button" className={cover?.stacked ? "lib-album-cover stack" : "lib-album-cover"} aria-label={t("lib.open", { name: p.name })} onClick={() => openPlaylist(p.id)}>
+            {cover?.node ?? <PlaylistIcon />}
           </button>
           {p.track_ids.length > 0 && cardActions(p.track_ids, p.name)}
         </div>
@@ -2357,13 +2345,13 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             <BackIcon />
           </button>
           <div
-            className={markCover(playlist.id, playlist.track_ids)?.stacked ? "lib-head-art pl stack" : "lib-head-art pl"}
+            className={headCover?.stacked ? "lib-head-art pl stack" : "lib-head-art pl"}
             aria-hidden="true"
             draggable={!TOUCH && shownIds.length > 0}
             onDragStart={(e) => startTrackDrag(e, shownIds, playlist?.name ?? "")}
             title={TOUCH ? undefined : t("lib.dragToAdd")}
           >
-            {markCover(playlist.id, playlist.track_ids)?.node ?? (playlistArt(playlist.track_ids) ? <img src={playlistArt(playlist.track_ids)!} alt="" draggable={false} /> : <NoteIcon />)}
+            {headCover?.node ?? <NoteIcon />}
           </div>
           <div className="lib-head-info">
             <div className="lib-head-kind">{t("nav.playlists")}</div>
@@ -2450,7 +2438,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               ? (playingHere ? [ids[0], ...pickCovers(ids.slice(1), coverSeed.seed, album.key, MAX_STACKED_COVERS - 1)] : pickCovers(ids, coverSeed.seed, album.key))
               : [];
             const stack = picked.map((id) => artOf(id, true)).filter((url): url is string => url !== null);
-            const layout = stack.length > 1 ? stackLayout(stack.length, coverSeed.seed, album.key) : [];
             return (
               <div
                 className={stack.length > 1 ? "lib-head-art stack" : "lib-head-art"}
@@ -2461,16 +2448,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               >
                 {stack.length > 1 ? (
                   <>
-                    {stack.map((src, depth) => ({ src, depth, card: layout[depth] })).reverse().map(({ src, depth, card }) => (
-                      <span key={src} className={depth === 0 ? "lib-stack-card front" : "lib-stack-card"}
-                        style={{
-                          "--depth": depth,
-                          "--left": `${card.left * 100}%`, "--bottom": `${card.bottom * 100}%`, "--size": `${card.size * 100}%`,
-                          "--tilt": `${card.tilt}deg`,
-                        } as CSSProperties}>
-                        <img src={src} alt="" draggable={false} />
-                      </span>
-                    ))}
+                    <CoverStack stack={stack} seed={coverSeed.seed} salt={album.key} />
                     <span className="lib-stack-count">{t("lib.kindsBadge", { kinds })}</span>
                   </>
                 ) : album.coverTrackId && artOf(album.coverTrackId, true) ? (
@@ -2896,7 +2874,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                         <EqIcon playing={player.isPlaying} />
                       </span>
                     )}
-                    {isSelected && <TrackSelectionMark />}
+                    {isSelected && multiSelected && <TrackSelectionMark />}
                     {(marks.like.has(t.id) || marks.star.has(t.id)) && (
                       <span className="tile-marks" aria-hidden="true">
                         {marks.like.has(t.id) && <HeartIcon filled className="mark-like-icon" />}
@@ -2989,7 +2967,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     onContextMenu={(e) => (TOUCH ? e.preventDefault() : openMenu(e, t.id))}
                   >
                     {cols.num && <td className="c-num">
-                      {playing ? <EqIcon playing={player.isPlaying} className="lib-eq" /> : <span className="num">{i + 1}</span>}
+                      {isSelected && multiSelected ? <TrackSelectionMark />
+                        : playing ? <EqIcon playing={player.isPlaying} className="lib-eq" /> : <span className="num">{i + 1}</span>}
                     </td>}
                     <td className="c-title">
                       <div className="title-cell">
@@ -3006,9 +2985,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                         <div className="title-body">
                           <div className="title-line">
                             {/* 切れている文字は、乗せたセルだけ横に流して読めるようにする（表では、いつも流すと探すのをじゃまするため） */}
+                            {/* 番号の列が無い幅では、選択の印は曲名の左に出す */}
+                            {isSelected && multiSelected && !cols.num && <TrackSelectionMark />}
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
-                            {playing && !cols.num && <EqIcon playing={player.isPlaying} className="lib-eq" />}
-                            {isSelected && <TrackSelectionMark />}
+                            {playing && (!cols.num || (isSelected && multiSelected)) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
                             {canMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
                             {t.missing && !localPaths.has(t.id) && (
                               <span className="badge warn" title={tr("lib.missingBadgeTitle")}>

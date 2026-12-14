@@ -4,8 +4,7 @@
 //   右下：最近入れた曲を 4 曲まで（押すと、その曲からリストを流す）
 // 曲が無いときは、絵の代わりにリストの印を出し、曲の一覧へ行くボタンだけを置く（説明の文は書かない）。
 import "./MyBoomCard.css";
-import type { CSSProperties } from "react";
-import { stackLayout } from "./coverStack";
+import { CoverStack } from "./AlbumStack";
 import { HeartIcon, NoteIcon, PlayIcon, ShuffleIcon } from "../icons";
 import type { Track } from "./libraryData";
 import { t, t as tr } from "../i18n";
@@ -36,23 +35,13 @@ export function MyBoomCard({ tracks, artOf, totalText, mixable, playable, onPlay
   const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
   for (const song of tracks) if (song.hasCover && !kinds.has(song.coverHash ?? song.id)) kinds.set(song.coverHash ?? song.id, song.id);
   const stack = pickCovers([...kinds.values()], seed, "like").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
-  const layout = stack.length > 1 ? stackLayout(stack.length, seed, "like") : [];
 
   return (
     <section className="myboom" aria-label={t("personal.current")}>
       {/* リストの顔は、中の曲のジャケット。何種類もあれば重ね、絵が 1 枚も無いときだけハートにする */}
       <button type="button" className={stack.length > 1 ? "myboom-art stack" : "myboom-art"} onClick={onOpen} aria-label={t("lib.open", { name: t("personal.current") })} title={t("lib.open", { name: t("personal.current") })}>
         {stack.length > 1 ? (
-          stack.map((src, depth) => ({ src, depth, card: layout[depth] })).reverse().map(({ src, depth, card }) => (
-            <span key={src} className={depth === 0 ? "lib-stack-card front" : "lib-stack-card"}
-              style={{
-                "--depth": depth,
-                "--left": `${card.left * 100}%`, "--bottom": `${card.bottom * 100}%`, "--size": `${card.size * 100}%`,
-                "--tilt": `${card.tilt}deg`,
-              } as CSSProperties}>
-              <img src={coverAt(src, 480)} alt="" draggable={false} />
-            </span>
-          ))
+          <CoverStack stack={stack.map((src) => coverAt(src, 480))} seed={seed} salt="like" />
         ) : stack.length === 1 ? (
           <img src={coverAt(stack[0], 480)} alt="" draggable={false} />
         ) : (

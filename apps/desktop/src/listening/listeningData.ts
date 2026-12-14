@@ -69,6 +69,18 @@ export function clearedProfile(profile: ListeningProfile, parts: { lists?: boole
   };
 }
 
+// 個人リストで、画面に出す曲の ID（ライブラリで見つかる曲だけ。同じ曲は 1 つ）。
+// 見つからない曲（消えた曲など）まで数えると、件数と一覧が合わなくなる
+export function shownIds(tracks: TrackMemory[], resolve: (track: TrackMemory) => string | undefined): string[] {
+  return [...new Set(tracks.flatMap((track) => resolve(track) ?? []))];
+}
+
+// 画面で並べ直した個人リストに、画面に出ていない曲（ライブラリで見つからない曲）を後ろに足して戻す。
+// 並べ替えや削除で、見えない曲まで消さないため（曲がライブラリに戻れば、また出る）
+export function withUnseen(next: TrackMemory[], current: TrackMemory[], resolve: (track: TrackMemory) => string | undefined): TrackMemory[] {
+  return [...next, ...current.filter((track) => resolve(track) === undefined)];
+}
+
 export function trackKey(track: Pick<TrackMemory, "id" | "contentHash">): string {
   return track.contentHash ? `hash:${track.contentHash}` : `id:${track.id}`;
 }
