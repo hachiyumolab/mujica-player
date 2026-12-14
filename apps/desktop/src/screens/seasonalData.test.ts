@@ -272,15 +272,23 @@ test("ラブソング：バレンタインに、恋・愛・love などの曲が
   assert.ok(scoreText(season("summer"), "Summer Love") >= 2);
 });
 
-test("ラブソング：チョコなどの確かな言葉の曲が先、ラブソングが後ろ。ラブソングは日替わり", () => {
-  const sweets = [track("c1", "Chocolate Rain"), track("c2", "ばれんたいんの夜"), track("c3", "チョコレート工場")];
+test("ラブソング：本命の曲が 10 曲に足りないときだけ、足りない分を足す。本命が足りていれば、入れない", () => {
   const loves = Array.from({ length: 50 }, (_, i) => track(`l${i}`, `Love Song ${i}`));
-  const pick = (day: string) => seasonalPick([...loves, ...sweets], at(2, 10), day)!;
-  const a = pick("2026-02-10");
-  assert.equal(a.season.id, "valentine");
-  assert.equal(a.tracks.length, 3 + 8, "ラブソングは 8 曲まで。本命の 3 曲が、埋もれない");
-  assert.deepEqual(a.tracks.slice(0, 3).map((t) => t.id).sort(), ["c1", "c2", "c3"]);
-  assert.notEqual(a.tracks.slice(3).map((t) => t.id).join(), pick("2026-02-11").tracks.slice(3).map((t) => t.id).join());
+  const sweets = (n: number) => Array.from({ length: n }, (_, i) => track(`c${i}`, `Chocolate ${i}`));
+  const pick = (n: number, day = "2026-02-10") => seasonalPick([...loves, ...sweets(n)], at(2, 10), day)!;
+  // 本命が 3 曲：先頭に 3 曲、残り 7 曲がラブソング（日替わり）
+  const few = pick(3);
+  assert.equal(few.season.id, "valentine");
+  assert.equal(few.tracks.length, 10);
+  assert.deepEqual(few.tracks.slice(0, 3).map((t) => t.id).sort(), ["c0", "c1", "c2"]);
+  assert.notEqual(few.tracks.slice(3).map((t) => t.id).join(), pick(3, "2026-02-11").tracks.slice(3).map((t) => t.id).join());
+  // 本命が 12 曲：ラブソングは入らない
+  const many = pick(12);
+  assert.equal(many.tracks.length, 12);
+  assert.ok(many.tracks.every((t) => t.id.startsWith("c")));
+  // 本命が 0 曲でも、ラブソングだけで棚が出る
+  const none = seasonalPick(loves, at(2, 10), "2026-02-10")!;
+  assert.equal(none.tracks.length, 10);
   assert.equal(scoreDetail(season("valentine"), "Love Song 1").rank, 1);
   assert.equal(scoreDetail(season("valentine"), "Chocolate Rain").rank, 0);
 });

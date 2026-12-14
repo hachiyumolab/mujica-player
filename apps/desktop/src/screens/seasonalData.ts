@@ -25,8 +25,8 @@ export type Season = {
   strong: readonly string[]; // 確かな言葉：1 つで当たり。別の季節の確かな言葉と並んでも、消えない
   vague?: readonly string[]; // あいまいな言葉：1 つで当たり。ただし、別の季節の確かな言葉が同じ曲名にあれば、数えない（雪・海・月夜など）
   weak: readonly string[]; // 広い言葉：2 種類重なったときだけ当たり
-  soft?: readonly string[]; // ラブソングの言葉など：1 つで当たり。棚では、確かな言葉の曲より後ろに並び、softMax 曲までしか入らない
-  softMax?: number; // soft の言葉だけで当たった曲を、棚に入れる最大数（本命の曲を、埋もれさせないため）
+  soft?: readonly string[]; // ラブソングの言葉など：1 つで当たり。棚では、確かな言葉の曲より後ろに並ぶ
+  softFill?: number; // soft の言葉だけで当たった曲は、確かな言葉の曲がこの数に足りないときだけ、足りない分を足す（本命の曲を、埋もれさせないため）
   skip?: readonly string[];
 };
 
@@ -46,7 +46,7 @@ export const SEASONS: readonly Season[] = [
     id: "valentine", from: [2, 1], to: [2, 14], priority: 10,
     strong: ["ばれんたいん", "ちょこれーと", "ちょこれいと", "バレンタイン", "チョコ", "カカオ", "義理", "本命", "valentine*", "chocolate*", "cacao", "love letter", "ラブレター", "발렌타인", "情人节", "san valentín"],
     soft: ["恋", "愛", "love*", "ラブ", "キス", "kiss*", "好き", "ダーリン", "darling", "ビター", "bitter", "告白", "confession", "片思い", "片想い", "両思い", "会いたい", "lover*", "crush", "사랑", "amor", "amour", "liebe", "amore"],
-    softMax: 8,
+    softFill: 10,
     weak: ["甘い|sweet*", "ハート|heart*", "ロマンス|romance|romantic|ロマンティック"],
     skip: ["可愛", "愛知", "愛媛", "愛称", "愛犬", "愛車", "愛用", "慈愛"],
   },
@@ -308,10 +308,9 @@ export function seasonalPick(tracks: Track[], now: Date, day: string): SeasonPic
     if (hits.length < SEASON_MIN_TRACKS) continue;
     // 確かな言葉の曲を先に、ラブソングの言葉だけの曲を後ろに。同じ段のなかでは、点数順、そのなかで日替わりの並び
     hits.sort((a, b) => a.rank - b.rank || b.points - a.points || hashOf(`${day}\u0000${a.track.id}`) - hashOf(`${day}\u0000${b.track.id}`));
-    // ラブソングの言葉だけで当たった曲は、softMax 曲まで（本命の曲より多くならないように）
-    const softMax = season.softMax ?? SEASON_MAX_TRACKS;
+    // ラブソングの言葉だけで当たった曲は、本命の曲が softFill 曲に足りないときだけ、足りない分を足す
     const main = hits.filter((x) => x.rank === 0);
-    const soft = hits.filter((x) => x.rank === 1).slice(0, softMax);
+    const soft = hits.filter((x) => x.rank === 1).slice(0, Math.max(0, (season.softFill ?? SEASON_MAX_TRACKS) - main.length));
     return { season, tracks: [...main, ...soft].slice(0, SEASON_MAX_TRACKS).map((x) => x.track) };
   }
   return null;
