@@ -104,14 +104,24 @@ export function projectPoint(phi: number, theta: number, length: number, angles:
   return { x: x * perspective, y: y * perspective, depth: length > 0 ? z / length : 0 };
 }
 
-// 球体を、本来の場所からどれだけ動かすか（球体の半径に対する割合）。
-// マウスの方へ寄り、演出の時計（ミリ秒）に合わせてゆっくり漂う。
-// 再生画面はジャケットの後ろに置くので、控えめにする
-export function sphereDrift(angles: ViewAngles, clock: number, drift: number, behindArt: boolean) {
-  const reach = drift * (behindArt ? 0.45 : 1);
+// ふわふわ漂う動き（球体の半径に対する割合）。操作しなくても、再生していなくても、いつも動く。
+// 周期の違う 2 つの波を重ねて、同じ道を行き来して見えないようにする（横は約 18 秒と 11 秒、縦は約 16 秒と 9 秒）。
+// ms は、画面を開いてからの経過ミリ秒（曲の再生とは関係なく進める）。0 のときは、本来の場所
+export function floatOffset(ms: number) {
   return {
-    x: ((angles.yaw / MAX_YAW) * 0.9 + Math.sin(clock / 3100) * 0.45) * reach,
-    y: ((angles.pitch / MAX_PITCH) * 0.6 + Math.sin(clock / 2300) * 0.3) * reach,
+    x: 0.62 * Math.sin(ms / 2900) + 0.38 * Math.sin(ms / 1800),
+    y: 0.5 * Math.sin(ms / 2500) + 0.3 * Math.sin(ms / 1500),
+  };
+}
+
+// 球体を、本来の場所からどれだけ動かすか（球体の半径に対する割合）。
+// マウスの方へ寄り、演出の時計（ミリ秒）に合わせて揺れ、さらに、ふわふわ漂う（floating）。
+// 再生画面はジャケットの後ろに置くので、少し控えめにする。それでも、ジャケットの横にはみ出して見える幅は残す
+export function sphereDrift(angles: ViewAngles, clock: number, drift: number, behindArt: boolean, floating = { x: 0, y: 0 }) {
+  const reach = drift * (behindArt ? 0.8 : 1);
+  return {
+    x: ((angles.yaw / MAX_YAW) * 0.9 + Math.sin(clock / 3100) * 0.3 + floating.x * 0.8) * reach,
+    y: ((angles.pitch / MAX_PITCH) * 0.6 + Math.sin(clock / 2300) * 0.2 + floating.y * 0.6) * reach,
   };
 }
 

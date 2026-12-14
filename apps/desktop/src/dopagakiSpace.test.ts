@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mixPressKind, pressKindOf, normalizeIntensity, intensityFromShown, shownIntensity, rubberBand, LIMIT_BREAK_INTENSITY, clampIntensity, dropEnvelope, laserAngles, dopaLevels, panelOpacity, projectPoint, sphereDrift, springStep, stretchOf, viewAngles } from "./dopagakiSpace";
+import { mixPressKind, pressKindOf, normalizeIntensity, intensityFromShown, shownIntensity, rubberBand, LIMIT_BREAK_INTENSITY, clampIntensity, dropEnvelope, laserAngles, dopaLevels, panelOpacity, projectPoint, floatOffset, sphereDrift, springStep, stretchOf, viewAngles } from "./dopagakiSpace";
 
 test("強さは 35〜100 の 5 刻みにそろえる（以前の低い値は 35 になる）", () => {
   assert.equal(clampIntensity(10), 35);
@@ -53,6 +53,33 @@ test("球体はマウスの方へ寄り、時間で漂う。再生画面では�
   const behind = sphereDrift({ yaw: 0.9, pitch: -0.65 }, 0, 1, true);
   assert.ok(behind.x < right.x && behind.x > 0);
   assert.notEqual(sphereDrift({ yaw: 0, pitch: 0 }, 4000, 1, false).x, 0);
+});
+
+test("ふわふわ漂う動き：0 のときは本来の場所。範囲内で、同じ場所に居続けず、急には動かない", () => {
+  assert.deepEqual(floatOffset(0), { x: 0, y: 0 });
+  let far = 0;
+  let fastest = 0;
+  let prev = floatOffset(0);
+  const xs: number[] = [];
+  for (let ms = 100; ms <= 120000; ms += 100) {
+    const now = floatOffset(ms);
+    assert.ok(Math.abs(now.x) <= 1 && Math.abs(now.y) <= 0.8, `範囲を超えた ${ms}`);
+    far = Math.max(far, Math.hypot(now.x, now.y));
+    fastest = Math.max(fastest, Math.hypot(now.x - prev.x, now.y - prev.y) / 0.1); // 半径に対する、1 秒あたりの動き
+    xs.push(now.x);
+    prev = now;
+  }
+  assert.ok(far > 0.8, "本来の場所から、半径の 0.8 倍以上は離れる");
+  assert.ok(fastest < 0.6, `速すぎる ${fastest}`);
+  // 左右の両方へ、十分に動く（片側に偏らない）
+  assert.ok(Math.min(...xs) < -0.5 && Math.max(...xs) > 0.5);
+});
+
+test("ふわふわ漂う動きは、再生画面でも、ジャケットの横にはみ出して見える幅がある", () => {
+  // 再生画面（behindArt）では、球体の半径がジャケットの幅の 0.82 倍。球体の中心が、ジャケットの縁（幅の 0.5 倍）まで動けば、はみ出して見える
+  let widest = 0;
+  for (let ms = 0; ms <= 120000; ms += 100) widest = Math.max(widest, Math.abs(sphereDrift({ yaw: 0, pitch: 0 }, 0, 1, true, floatOffset(ms)).x));
+  assert.ok(widest * 0.82 > 0.4, `動く幅が足りない ${widest}`);
 });
 
 test("ばねは、行きすぎてから目標に落ち着く", () => {
