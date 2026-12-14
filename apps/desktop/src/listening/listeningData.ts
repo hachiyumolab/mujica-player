@@ -1,5 +1,6 @@
 import { compareText, t } from "../i18n";
 import { isUnsetLabel } from "../screens/libraryData";
+import type { SeasonPin } from "./seasonPins";
 // 画面と保存の双方で使う曲の参照。曲を外した後も、当時の名前を表示できる。
 export type TrackMemory = {
   id: string;
@@ -48,6 +49,7 @@ export type ListeningProfile = {
   currentSince: number | null;
   lists: Record<PersonalListId, TrackMemory[]>;
   past: PastList[];
+  seasonPins?: SeasonPin[]; // 季節の棚への調整（足した曲・外した曲）。古い記録には無い
 };
 
 export function emptyProfile(): ListeningProfile {
@@ -67,7 +69,7 @@ export function clearedProfile(profile: ListeningProfile, parts: { lists?: boole
   };
 }
 
-export function trackKey(track: TrackMemory): string {
+export function trackKey(track: Pick<TrackMemory, "id" | "contentHash">): string {
   return track.contentHash ? `hash:${track.contentHash}` : `id:${track.id}`;
 }
 

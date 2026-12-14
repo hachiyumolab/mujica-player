@@ -21,6 +21,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { ServerBackupSettings } from "./ServerBackupSettings";
 import { ResetSettings } from "./ResetSettings";
+import { SeasonSettings } from "./SeasonSettings";
 import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
@@ -221,6 +222,7 @@ export function DataSettings() {
 
       <ServerBackupSettings />
 
+      <SeasonSettings />
       <ResetSettings />
 
       {confirm === "redownload" && (

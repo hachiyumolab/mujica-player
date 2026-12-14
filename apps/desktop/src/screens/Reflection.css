@@ -147,3 +147,45 @@
 .season-shelf .season-more {
   margin-top: var(--space-2);
 }
+
+/* 季節の棚：1 曲を外すボタンと、追加先を選ぶ窓 */
+.season-shelf .season-remove {
+  padding: var(--space-1);
+  color: var(--text-muted);
+}
+
+.season-picker-track {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.season-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-1) var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.season-picker-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.season-picker-list input {
+  accent-color: var(--accent);
+}
+
+.season-picker-list label:has(input:disabled) {
+  cursor: default;
+}
+
+.season-picker-list small {
+  color: var(--text-muted);
+}

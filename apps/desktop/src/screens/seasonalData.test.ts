@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { SeasonPin } from "../listening/seasonPins";
 import type { Track } from "./libraryData";
 import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreDetail, scoreText, seasonalPick, type Season } from "./seasonalData";
 
@@ -337,3 +338,39 @@ test("別の意味の並び：傘下・春巻きは、梅雨・春にしない",
   assert.ok(scoreText(season("rainy"), "傘をさして") >= 2);
 });
 
+
+// 利用者の調整（足した曲・外した曲）
+const pinsOf = (...pins: [string, string, "add" | "hide"][]) => {
+  const bySeason = new Map<string, Map<string, SeasonPin>>();
+  for (const [seasonId, id, mode] of pins) {
+    const inner = bySeason.get(seasonId) ?? new Map<string, SeasonPin>();
+    inner.set(`id:${id}`, { season: seasonId, mode, track: { id, title: id, artist: "A", album: "" } });
+    bySeason.set(seasonId, inner);
+  }
+  return bySeason;
+};
+
+test("おすすめ：外した曲は入れず、足した曲は先頭に並べる", () => {
+  const library = [track("1", "Snow Song"), track("2", "冬の朝"), track("3", "ふつうの曲"), track("4", "Winter Rain"), track("5", "Winter Song")];
+  const base = seasonalPick(library, at(1, 20), "2026-01-20");
+  assert.deepEqual(base?.tracks.map((t) => t.id).sort(), ["1", "2", "4", "5"]);
+  // 当たっている曲を外す
+  const hidden = seasonalPick(library, at(1, 20), "2026-01-20", pinsOf(["winter", "2", "hide"]));
+  assert.deepEqual(hidden?.tracks.map((t) => t.id).sort(), ["1", "4", "5"]);
+  assert.equal(hidden?.manual.size, 0);
+  // 当たっていない曲を足す。先頭に並び、手で足した曲として分かる
+  const added = seasonalPick(library, at(1, 20), "2026-01-20", pinsOf(["winter", "3", "add"]));
+  assert.equal(added?.tracks[0].id, "3");
+  assert.deepEqual([...(added?.manual ?? [])], ["3"]);
+  // 別の季節への調整は、この棚に影響しない
+  const other = seasonalPick(library, at(1, 20), "2026-01-20", pinsOf(["summer", "3", "add"], ["summer", "1", "hide"]));
+  assert.deepEqual(other?.tracks.map((t) => t.id).sort(), ["1", "2", "4", "5"]);
+});
+
+test("おすすめ：足した曲も 3 曲の数に入り、外して足りなくなれば棚を出さない", () => {
+  const two = [track("1", "Snow Song"), track("2", "冬の朝"), track("3", "ふつうの曲")];
+  assert.equal(seasonalPick(two, at(1, 20), "2026-01-20"), null);
+  assert.equal(seasonalPick(two, at(1, 20), "2026-01-20", pinsOf(["winter", "3", "add"]))?.season.id, "winter");
+  const three = [...two, track("4", "Winter Rain")];
+  assert.equal(seasonalPick(three, at(1, 20), "2026-01-20", pinsOf(["winter", "1", "hide"])), null);
+});
