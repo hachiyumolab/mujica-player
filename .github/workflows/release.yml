@@ -23,6 +23,7 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "apps/desktop/src-tauri/tauri.conf.json"
+      - "apps/desktop/src-tauri/windows/**"
       - "apps/desktop/src-tauri/Cargo.lock"
       - "apps/desktop/package-lock.json"
 
@@ -79,7 +80,7 @@ jobs:
           args: ${{ matrix.args }} ${{ (github.event_name == 'push' || inputs.publish) && '--config src-tauri/tauri.updater.conf.json' || '' }}
           # タグ名が空なら、ビルドだけ行い、リリースは作らない
           tagName: ${{ (github.event_name == 'push' || inputs.publish) && 'v__VERSION__' || '' }}
-          releaseName: Muj¡c@ v__VERSION__
+          releaseName: Mujica v__VERSION__
           releaseDraft: true
           # 配るファイルの名前には記号を使わない。GitHub が「¡」を別の文字に変えるため、
           # アプリ名のままだと、道具が置いたファイルを見つけられず、latest.json が作られない
@@ -87,7 +88,7 @@ jobs:
           releaseBody: |
             署名のないインストーラーです。最初に開くとき、OS が警告を出します（手順は docs/installer.md）。
             - Windows：`.exe` を開き、「WindowsによってPCが保護されました」と出たら、「詳細情報」→「実行」。
-            - Mac：`.dmg` を開いて、アプリを Applications へ入れる。最初は、アプリを右クリックして「開く」。「壊れている」と出たら、ターミナルで `xattr -cr "/Applications/Muj¡c@.app"` を実行する。
+            - Mac：`.dmg` を開いて、アプリを Applications へ入れる。最初は、アプリを右クリックして「開く」。「壊れている」と出たら、ターミナルで `xattr -cr "/Applications/Mujica.app"` を実行する。
             アプリの識別子を変えたあとの初回の更新は、設定と再生履歴を、先にバックアップして復元する必要があります（docs/desktop-backup-spec.md）。
       - name: Windows のインストール先を確かめる
         if: matrix.os == 'windows-latest'
@@ -108,6 +109,29 @@ jobs:
             Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
           }
+          # アプリ名を Muj¡c@ から Mujica に変えたあとの更新：1.0.4（Muj¡c@）を入れてから、この版をアプリの中からの更新と同じ形（/P）で入れる。
+          # 同じ場所に上書きされ、古い名前のショートカットとアンインストールの登録が残らないこと
+          $uninst = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          $state = { "登録 $((Get-ChildItem $uninst | Where-Object PSChildName -like 'Muj*').PSChildName -join ', ') / スタートメニュー $((Get-ChildItem $menu -Filter 'Muj*.lnk').Name -join ', ') / デスクトップ $((Get-ChildItem $desktop -Filter 'Muj*.lnk' -ErrorAction SilentlyContinue).Name -join ', ')" }
+          $old = Join-Path $env:RUNNER_TEMP 'mujica_1.0.4_x64-setup.exe'
+          Invoke-WebRequest 'https://github.com/${{ github.repository }}/releases/download/v1.0.4/mujica_1.0.4_x64-setup.exe' -OutFile $old
+          Start-Process $old -ArgumentList '/P' -Wait
+          if (-not (Test-Path "$dir\uninstall.exe")) { throw "1.0.4 が mujica に入っていない" }
+          Write-Output "1.0.4：$(& $state)"
+          Start-Process $setup -ArgumentList '/P' -Wait
+          Write-Output "更新後：$(& $state)"
+          $keys = @((Get-ChildItem $uninst | Where-Object PSChildName -like 'Muj*').PSChildName)
+          $links = @((Get-ChildItem $menu -Filter 'Muj*.lnk').Name) + @((Get-ChildItem $desktop -Filter 'Muj*.lnk' -ErrorAction SilentlyContinue).Name)
+          if ($keys.Count -ne 1 -or $keys[0] -ne 'Mujica') { throw "アンインストールの登録が Mujica の 1 つだけになっていない" }
+          if ($links | Where-Object { $_ -ne 'Mujica.lnk' }) { throw "古い名前のショートカットが残っている" }
+          $bin = (Get-ItemProperty "$uninst\Mujica").MainBinaryName
+          if (-not (Test-Path "$dir\$bin")) { throw "実行ファイル $bin が mujica に無い" }
+          $names = (Get-ChildItem $env:LOCALAPPDATA -Directory | Where-Object Name -like 'Muj*').Name
+          if ($names -ne 'mujica') { throw "想定外のフォルダがある：$($names -join ', ')" }
+          Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
+          Write-Output "アンインストール後：$(& $state)"
       - name: 成果物として残す
         uses: actions/upload-artifact@v4
         with:

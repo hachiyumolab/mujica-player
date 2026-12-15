@@ -22,6 +22,7 @@ export function pwaBuild() {
           // iPhone のホーム画面から開いたとき、時計や電池の帯は透かさない。透かす指定（black-translucent）だと、
           // 画面の高さが帯の分だけ短くなって下に空白が残る iOS がある。帯の色は theme-color（src/pwa.ts）で地に合わせる
           { tag: "meta", attrs: { name: "apple-mobile-web-app-capable", content: "yes" } },
+          { tag: "meta", attrs: { name: "apple-mobile-web-app-title", content: "Mujica" } }, // ホーム画面に追加したときの名前
           { tag: "meta", attrs: { name: "apple-mobile-web-app-status-bar-style", content: "default" } },
         ],
       };
@@ -31,8 +32,9 @@ export function pwaBuild() {
       handler(_options, bundle) {
         const manifest = JSON.stringify({
           id: "/",
-          name: "Muj¡c@",
-          short_name: "Muj¡c@",
+          // OS に見せる名前は、記号の無い Mujica（端末の検索で「mujica」と打って見つかるように）。画面の中の表記は Muj¡c@ のまま
+          name: "Mujica",
+          short_name: "Mujica",
           start_url: "/",
           scope: "/",
           display: "standalone",
