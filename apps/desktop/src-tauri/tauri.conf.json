@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Muj¡c@",
+  "productName": "Mujica",
   "version": "1.0.4",
   "identifier": "com.hachiyumolab.mujica",
   "build": {

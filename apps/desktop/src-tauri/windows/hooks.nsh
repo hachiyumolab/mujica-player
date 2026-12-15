@@ -18,6 +18,21 @@ Function MujicaGuiInit
   !insertmacro MUJICA_DEFAULT_DIR
 FunctionEnd
 
+; アプリ名（OS に見せる名前）を Muj¡c@ から Mujica に変えた。前の名前で作ったショートカットと登録を消して、
+; 同じアプリが 2 つ並ばないようにする（インストール先・実行ファイル・データは同じなので、そのまま使える）。
+; ¡ は、このファイルの文字コードに左右されないよう、文字の番号から作る。名前の後ろに c@ があるので、登録の親は消さない
+!macro NSIS_HOOK_POSTINSTALL
+  IntFmt $R7 "%c" 0xA1
+  StrCpy $R7 "Muj$R7c@"
+  ${If} "$R7" != "${PRODUCTNAME}"
+    Delete "$SMPROGRAMS\$R7.lnk"
+    Delete "$SMPROGRAMS\$AppStartMenuFolder\$R7.lnk"
+    Delete "$DESKTOP\$R7.lnk"
+    DeleteRegKey SHCTX "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R7"
+    DeleteRegKey SHCTX "${MANUKEY}\$R7"
+  ${EndIf}
+!macroend
+
 ; 画面を出さないとき（/S）：上の関数が呼ばれないので、ファイルを置く直前に変える
 !macro NSIS_HOOK_PREINSTALL
   ${If} ${Silent}
