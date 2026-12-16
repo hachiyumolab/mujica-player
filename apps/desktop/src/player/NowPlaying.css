@@ -301,8 +301,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 「前の曲」の見出しでは削除のボタンを隠す。高さが変わって一覧がずれないように、場所は残す */
-.now-next-label[data-passed] .queue-clear {
+/* 「再生済み」の見出しでは削除のボタンを隠す。高さが変わって一覧がずれないように、場所は残す */
+.now-next-label[data-played] .queue-clear {
   visibility: hidden;
 }
 .now-next ol .now-next-label {
@@ -313,7 +313,7 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
-.now-next-passed .now-next-title,
+.now-next-played .now-next-title,
 .now-next-artist,
 .now-next-time {
   color: var(--text-muted);

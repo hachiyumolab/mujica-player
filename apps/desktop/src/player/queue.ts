@@ -68,6 +68,12 @@ export function hasHandPicked<T>(queue: T[], order: number[], pos: number, picke
   return order.slice(pos + 1).some((i) => picked.has(queue[i]));
 }
 
+// 今の曲より前にあって、実際に再生した曲（流す順。最後がいちばん新しい）。
+// アルバムの途中から再生したときの、飛ばした曲は含めない
+export function playedBefore<T>(queue: T[], order: number[], pos: number, played: ReadonlySet<T>): { item: T; pos: number; id: number }[] {
+  return order.slice(0, Math.max(0, pos)).map((id, at) => ({ item: queue[id], pos: at, id })).filter(({ item }) => played.has(item));
+}
+
 // 今の曲より後ろを、キューから取り除く（「次に再生」をすべて削除）。流し終えた曲と今の曲は残す。
 // 取り除いた曲が、シャッフルの切り替えやリピートで戻ってこないように、曲の一覧そのものからも外す
 export function dropUpcoming<T>(queue: T[], order: number[], pos: number): { queue: T[]; order: number[] } {

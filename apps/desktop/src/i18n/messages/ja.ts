@@ -300,7 +300,7 @@ export const ja = {
   "queueChoice.appendNote": "再生キューの最後に追加します",
   "queue.repeatOne": "1 曲リピート",
   "queue.repeat": "リピート",
-  "queue.previous": "前の曲",
+  "queue.played": "再生済み",
   "queue.nowPlaying": "再生中",
   "queue.end": "次に再生する曲はありません。",
   "queue.loop": "最後まで再生すると、最初に戻ります。",

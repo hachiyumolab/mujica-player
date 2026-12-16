@@ -1,5 +1,5 @@
-// 前の曲を上に並べた一覧を、「現在」の位置（data-queue-now を付けた行）に合わせる。再生キューと再生画面で共通。
-// 開いたときは「現在」が先頭に来て、上へスクロールすると前の曲が見える。
+// 再生済みの曲を上に並べた一覧を、「現在」の位置（data-queue-now を付けた行）に合わせる。再生キューと再生画面で共通。
+// 開いたときは「現在」が先頭に来て、上へスクロールすると再生済みの曲が見える。
 // 曲が変わったときは、「現在」を見ていれば付いていき、ほかの場所を見ていれば動かさない。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -8,7 +8,7 @@ const NEAR_PX = 4; // この差までは、同じ位置とみなす
 export function useQueueScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const following = useRef(true);
-  const [above, setAbove] = useState(false); // 「現在」より上（前の曲）が見えているか
+  const [above, setAbove] = useState(false); // 「現在」より上（再生済みの曲）が見えているか
 
   const measure = useCallback(() => {
     const el = ref.current;
@@ -27,13 +27,13 @@ export function useQueueScroll<T extends HTMLElement>() {
   }, [measure]);
 
   useLayoutEffect(align); // 曲や並びが変わって描き直したら、表示の前に合わせる
-  // 画面の幅が変わって、隠れていた一覧が出てきたときにも合わせる
+  // 画面の幅が変わって、隠れていた一覧が出てきたときにも合わせる（一覧はあとから出ることもあるので、描くたびに見張り直す）
   useEffect(() => {
     if (!ref.current) return;
     const watch = new ResizeObserver(align);
     watch.observe(ref.current);
     return () => watch.disconnect();
-  }, [align]);
+  });
 
   const onScroll = () => {
     const at = measure();

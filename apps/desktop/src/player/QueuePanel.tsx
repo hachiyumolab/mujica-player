@@ -1,5 +1,5 @@
 // 再生キューの一覧（プレーヤーの「キュー」ボタンで開く）。
-// 「再生中」の下に「次に再生」の曲を順番どおりに並べ、押すとその曲へ飛ぶ。上へスクロールすると、前の曲が見える。
+// 「再生中」の下に「次に再生」の曲を順番どおりに並べ、押すとその曲へ飛ぶ。上へスクロールすると、再生済みの曲が見える。
 import { useEffect, useRef } from "react";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { t } from "../i18n";
@@ -23,7 +23,7 @@ export function QueuePanel({ onClose }: Props) {
   const p = usePlayer();
   const ref = useRef<HTMLElement>(null);
   const upcoming = p.upcoming();
-  const passed = p.passed();
+  const played = p.played();
   const reorder = useQueueReorder(p.move);
   const scroll = useQueueScroll<HTMLDivElement>();
   const row = (item: QueueItem, pos: number) => (
@@ -78,14 +78,14 @@ export function QueuePanel({ onClose }: Props) {
       </div>
 
       <div className="queue-body" ref={scroll.ref} onScroll={scroll.onScroll}>
-        {passed.length > 0 && (
+        {played.length > 0 && (
           <>
             <div className="queue-label">
-              {t("queue.previous")}<span className="queue-count">{t("common.songCount", { count: passed.length })}</span>
+              {t("queue.played")}<span className="queue-count">{t("common.songCount", { count: played.length })}</span>
             </div>
-            {passed.length > MAX_ROWS && <p className="queue-more">{t("queue.more", { count: passed.length - MAX_ROWS })}</p>}
-            <ol className="queue-list queue-passed">
-              {passed.slice(-MAX_ROWS).map(({ item, pos, id }) => <li key={id}>{row(item, pos)}</li>)}
+            {played.length > MAX_ROWS && <p className="queue-more">{t("queue.more", { count: played.length - MAX_ROWS })}</p>}
+            <ol className="queue-list queue-played">
+              {played.slice(-MAX_ROWS).map(({ item, pos, id }) => <li key={id}>{row(item, pos)}</li>)}
             </ol>
           </>
         )}

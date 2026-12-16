@@ -518,8 +518,8 @@
   text-align: left;
   cursor: pointer;
 }
-/* 前の曲は控えめにする */
-.queue-passed .queue-title {
+/* 再生済みの曲は控えめにする */
+.queue-played .queue-title {
   color: var(--text-muted);
 }
 button.queue-row:hover {

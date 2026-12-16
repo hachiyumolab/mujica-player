@@ -290,7 +290,7 @@ export const ptBR: Messages = {
   "queueChoice.appendNote": "Adicionada depois das músicas na fila",
   "queue.repeatOne": "Repetir uma",
   "queue.repeat": "Repetir",
-  "queue.previous": "Músicas anteriores",
+  "queue.played": "Já tocadas",
   "queue.nowPlaying": "Tocando agora",
   "queue.end": "Não há mais músicas depois desta.",
   "queue.loop": "Ao chegar ao fim, volta ao começo.",

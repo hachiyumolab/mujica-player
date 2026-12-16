@@ -29,7 +29,7 @@ import { useEscape } from "../useEscape";
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
-const PASSED_MAX = 100; // 「前の曲」に並べる数（新しいほうから）
+const PLAYED_MAX = 100; // 「再生済み」に並べる数（新しいほうから）
 const NEXT_PAGE = 50;
 const NEXT_MORE_PX = 240; // 下の端からこの距離まで来たら、続きを描く
 
@@ -203,15 +203,15 @@ const TAP_SLOP_PX = 12; // これより指が動いたら、タップではな�
 const TAP_MAX_MS = 300; // これより長く触れていたら、タップではない
 const SKIPPED_MS = 700; // 「+10」を出しておく時間
 
-// 「次に再生」の一覧。上へスクロールすると、前の曲が見える
+// 「次に再生」の一覧。上へスクロールすると、再生済みの曲が見える
 function QueueList() {
   const p = usePlayer();
   const [nextLimit, setNextLimit] = useState(NEXT_PAGE);
   const upcoming = p.upcoming();
-  const passed = p.passed();
+  const played = p.played();
   const reorder = useQueueReorder(p.move);
   const scroll = useQueueScroll<HTMLOListElement>();
-  if (!upcoming.length && !passed.length) return null;
+  if (!upcoming.length && !played.length) return null;
 
   const row = (item: QueueItem, pos: number) => (
     <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}>
@@ -223,8 +223,8 @@ function QueueList() {
   const clear = upcoming.length > 0 && <button type="button" className="queue-clear" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
   return (
     <div className="now-next">
-      {/* この一覧だけがスクロールする。見出しは動かず、前の曲が見えている間だけ「前の曲」に変わる */}
-      <div className="now-next-label" data-passed={scroll.above || undefined}>{t(scroll.above ? "queue.previous" : "now.upNext")}{clear}</div>
+      {/* この一覧だけがスクロールする。見出しは動かず、再生済みの曲が見えている間だけ「再生済み」に変わる */}
+      <div className="now-next-label" data-played={scroll.above || undefined}>{t(scroll.above ? "queue.played" : "now.upNext")}{clear}</div>
       <ol
         ref={scroll.ref}
         onScroll={(e) => {
@@ -235,9 +235,9 @@ function QueueList() {
           }
         }}
       >
-        {passed.length > PASSED_MAX && <li className="now-next-note">{t("queue.more", { count: passed.length - PASSED_MAX })}</li>}
-        {passed.slice(-PASSED_MAX).map(({ item, pos, id }) => <li key={id} className="now-next-passed">{row(item, pos)}</li>)}
-        {passed.length > 0 && <li className="now-next-label"><span>{t("now.upNext")}</span>{clear}</li>}
+        {played.length > PLAYED_MAX && <li className="now-next-note">{t("queue.more", { count: played.length - PLAYED_MAX })}</li>}
+        {played.slice(-PLAYED_MAX).map(({ item, pos, id }) => <li key={id} className="now-next-played">{row(item, pos)}</li>)}
+        {played.length > 0 && <li className="now-next-label"><span>{t("now.upNext")}</span>{clear}</li>}
         {upcoming.length === 0 && <li className="now-next-note" data-queue-now="">{t(p.repeat === "all" ? "queue.loop" : "queue.end")}</li>}
         {upcoming.slice(0, nextLimit).map(({ item, pos, id }, i) => (
           <li key={id} data-queue-now={i === 0 ? "" : undefined} {...reorder.rowProps(id)}>

@@ -290,7 +290,7 @@ export const fr: Messages = {
   "queueChoice.appendNote": "Ajoutée après les morceaux en attente",
   "queue.repeatOne": "Répéter un morceau",
   "queue.repeat": "Répéter",
-  "queue.previous": "Morceaux précédents",
+  "queue.played": "Déjà écoutés",
   "queue.nowPlaying": "En cours de lecture",
   "queue.end": "Aucun morceau ne suit.",
   "queue.loop": "À la fin, la lecture recommence au début.",
