@@ -290,6 +290,7 @@ export const zhHant: Messages = {
   "queueChoice.appendNote": "加到待播歌曲之後",
   "queue.repeatOne": "單曲重複",
   "queue.repeat": "重複",
+  "queue.played": "已播放",
   "queue.nowPlaying": "正在播放",
   "queue.end": "之後沒有要播放的歌曲。",
   "queue.loop": "播放到最後後，會回到開頭。",

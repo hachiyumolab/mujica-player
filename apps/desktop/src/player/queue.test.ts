@@ -1,7 +1,7 @@
 // 再生の順番（シャッフル・リピート）のテスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropUpcoming, hasHandPicked, moveInOrder, insertAfter, nextRepeat, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
+import { dropUpcoming, hasHandPicked, moveInOrder, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
 
 // 決まった数を順に返す「乱数」（テストの結果を毎回同じにするため）
 function fixedRandom(values: number[]) {
@@ -100,4 +100,13 @@ test("次に再生をすべて削除：今の曲までを、元の並びのま�
   const rest = dropUpcoming(["a", "b", "c", "d"], [2, 0, 3, 1], 1);
   assert.deepEqual(rest.queue, ["a", "c"]);
   assert.deepEqual(rest.order.map((i) => rest.queue[i]), ["c", "a"]);
+});
+
+test("再生済み：今の曲より前で、実際に再生した曲だけを、流した順に並べる", () => {
+  const queue = ["a", "b", "c", "d", "e"];
+  // c から再生して d へ進んだ。飛ばした a・b は出さない
+  assert.deepEqual(playedBefore(queue, [0, 1, 2, 3, 4], 3, new Set(["c", "d"])), [{ item: "c", pos: 2, id: 2 }]);
+  // シャッフル中は、流した順
+  assert.deepEqual(playedBefore(queue, [4, 0, 2, 1, 3], 2, new Set(["e", "a", "c"])).map((row) => row.item), ["e", "a"]);
+  assert.deepEqual(playedBefore(queue, [0, 1, 2, 3, 4], -1, new Set(["a"])), [], "何も流れていない");
 });

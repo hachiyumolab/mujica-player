@@ -1,7 +1,7 @@
 // 再生キューの一覧（プレーヤーの「キュー」ボタンで開く）。
-// 上に「再生中」、下に「次に再生」の曲を順番どおりに並べ、押すとその曲へ飛ぶ。
+// 「再生中」の下に「次に再生」の曲を順番どおりに並べ、押すとその曲へ飛ぶ。上へスクロールすると、再生済みの曲が見える。
 import { useEffect, useRef } from "react";
-import { usePlayer } from "./PlayerContext";
+import { usePlayer, type QueueItem } from "./PlayerContext";
 import { t } from "../i18n";
 import { formatTime } from "../screens/playback";
 import { MIX_MODES, mixModeDescription, mixModeLabel } from "./playbackPreferences";
@@ -10,6 +10,7 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
+import { useQueueScroll } from "./useQueueScroll";
 import { useEscape } from "../useEscape";
 
 const MAX_ROWS = 100; // 一度に並べる数（キューが長くても重くならないように）
@@ -22,7 +23,22 @@ export function QueuePanel({ onClose }: Props) {
   const p = usePlayer();
   const ref = useRef<HTMLElement>(null);
   const upcoming = p.upcoming();
+  const played = p.played();
   const reorder = useQueueReorder(p.move);
+  const scroll = useQueueScroll<HTMLDivElement>();
+  const row = (item: QueueItem, pos: number) => (
+    <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}>
+      <span className="queue-art" aria-hidden="true">
+        {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
+      </span>
+      <span className="queue-meta">
+        <span className="queue-title">{item.title}</span>
+        <span className="queue-sub">{formatArtists(item.artist)}</span>
+        {item.discoveryReason && <span className="queue-sub">{item.discoveryReason}</span>}
+      </span>
+      <span className="queue-time">{formatTime(item.durationSec)}</span>
+    </button>
+  );
 
   // 外側をクリック・Esc で閉じる（キューのボタンそのものは、ボタンの側で開閉する）
   useEffect(() => {
@@ -61,8 +77,19 @@ export function QueuePanel({ onClose }: Props) {
         </div>
       </div>
 
-      <div className="queue-body">
-        <div className="queue-label">{t("queue.nowPlaying")}</div>
+      <div className="queue-body" ref={scroll.ref} onScroll={scroll.onScroll}>
+        {played.length > 0 && (
+          <>
+            <div className="queue-label">
+              {t("queue.played")}<span className="queue-count">{t("common.songCount", { count: played.length })}</span>
+            </div>
+            {played.length > MAX_ROWS && <p className="queue-more">{t("queue.more", { count: played.length - MAX_ROWS })}</p>}
+            <ol className="queue-list queue-played">
+              {played.slice(-MAX_ROWS).map(({ item, pos, id }) => <li key={id}>{row(item, pos)}</li>)}
+            </ol>
+          </>
+        )}
+        <div className="queue-label" data-queue-now="">{t("queue.nowPlaying")}</div>
         {p.current ? (
           <div className="queue-row is-current">
             <span className="queue-art" aria-hidden="true">
@@ -91,17 +118,7 @@ export function QueuePanel({ onClose }: Props) {
           <ol className="queue-list">
             {upcoming.slice(0, MAX_ROWS).map(({ item, pos, id }) => (
               <li key={id} {...reorder.rowProps(id)}>
-                <button type="button" className="queue-row" onClick={() => p.playAt(pos)} title={t("queue.jump")}>
-                  <span className="queue-art" aria-hidden="true">
-                    {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
-                  </span>
-                  <span className="queue-meta">
-                    <span className="queue-title">{item.title}</span>
-                    <span className="queue-sub">{formatArtists(item.artist)}</span>
-                    {item.discoveryReason && <span className="queue-sub">{item.discoveryReason}</span>}
-                  </span>
-                  <span className="queue-time">{formatTime(item.durationSec)}</span>
-                </button>
+                {row(item, pos)}
                 <QueueGrip id={id} title={item.title} reorder={reorder} />
               </li>
             ))}

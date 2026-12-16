@@ -290,6 +290,7 @@ export const vi: Messages = {
   "queueChoice.appendNote": "Thêm sau các bài đang chờ",
   "queue.repeatOne": "Lặp một bài",
   "queue.repeat": "Lặp lại",
+  "queue.played": "Đã phát",
   "queue.nowPlaying": "Đang phát",
   "queue.end": "Không còn bài nào phía sau.",
   "queue.loop": "Khi phát hết sẽ quay lại từ đầu.",

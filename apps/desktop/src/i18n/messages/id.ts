@@ -290,6 +290,7 @@ export const id: Messages = {
   "queueChoice.appendNote": "Ditambahkan setelah lagu di antrean",
   "queue.repeatOne": "Ulangi satu",
   "queue.repeat": "Ulangi",
+  "queue.played": "Sudah diputar",
   "queue.nowPlaying": "Sedang diputar",
   "queue.end": "Tidak ada lagu berikutnya.",
   "queue.loop": "Setelah selesai, pemutaran kembali ke awal.",

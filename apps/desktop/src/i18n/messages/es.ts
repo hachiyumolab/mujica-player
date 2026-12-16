@@ -290,6 +290,7 @@ export const es: Messages = {
   "queueChoice.appendNote": "Se añade tras las canciones en espera",
   "queue.repeatOne": "Repetir una",
   "queue.repeat": "Repetir",
+  "queue.played": "Ya reproducidas",
   "queue.nowPlaying": "Reproduciendo",
   "queue.end": "No hay más canciones después.",
   "queue.loop": "Al llegar al final, vuelve a empezar.",

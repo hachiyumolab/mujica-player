@@ -577,7 +577,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const resumeChecked = useRef(false);
   useEffect(() => {
     if (resumeChecked.current || loading || serverError || deviceError || player.current) return;
-    let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown };
+    let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown };
     try {
       saved = JSON.parse(localStorage.getItem("mujica.resume") ?? "null");
     } catch {
@@ -595,8 +595,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const restored = saved.ids.map((id) => byTrackId.get(id));
     if (restored.some((track) => !track || !playable(track))) return;
     resumeChecked.current = true;
-    const picked = Array.isArray(saved.picked) ? saved.picked.filter((i): i is number => Number.isInteger(i)) : [];
-    player.restoreQueue(toQueue(restored as Track[]), saved.index, saved.position, saved.shuffled === true, picked);
+    const indices = (value: unknown) => (Array.isArray(value) ? value.filter((i): i is number => Number.isInteger(i)) : []);
+    player.restoreQueue(toQueue(restored as Track[]), saved.index, saved.position, saved.shuffled === true, indices(saved.picked), indices(saved.played));
   }, [loading, serverError, deviceError, listeningScope, tracks, playable, player.current, player.restoreQueue, toQueue]);
 
   // 一覧の i 番目から再生する（同じ曲を選び直したときも、頭から流し直す）

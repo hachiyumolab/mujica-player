@@ -58,6 +58,11 @@ li[data-queue-id][data-drop="after"]::after {
   stroke-width: 2;
   stroke-linecap: round;
 }
+/* 並び替えできない「再生済み」も、つまみの幅を空けて、時間の列をそろえる */
+.queue-played li,
+.now-next-played {
+  padding-right: 32px;
+}
 /* 「次に再生」の見出しの右端：すべて削除 */
 .queue-clear {
   margin-left: auto;

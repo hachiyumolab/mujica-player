@@ -290,6 +290,7 @@ export const th: Messages = {
   "queueChoice.appendNote": "เพิ่มต่อจากเพลงที่รอเล่น",
   "queue.repeatOne": "เล่นซ้ำเพลงเดียว",
   "queue.repeat": "เล่นซ้ำ",
+  "queue.played": "เล่นแล้ว",
   "queue.nowPlaying": "กำลังเล่น",
   "queue.end": "ไม่มีเพลงถัดจากนี้",
   "queue.loop": "เมื่อเล่นจบ จะกลับไปเริ่มต้นใหม่",

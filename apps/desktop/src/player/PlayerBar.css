@@ -483,6 +483,7 @@
 }
 .queue-body {
   overflow-y: auto;
+  overflow-anchor: none; /* 曲が変わったときの位置は、useQueueScroll が決める */
   padding: 0 var(--space-2) var(--space-3);
 }
 .queue-label {
@@ -516,6 +517,10 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+/* 再生済みの曲は控えめにする */
+.queue-played .queue-title {
+  color: var(--text-muted);
 }
 button.queue-row:hover {
   background: var(--hover);
