@@ -290,6 +290,7 @@ export const en: Messages = {
   "queueChoice.appendNote": "Adds after the songs in the queue",
   "queue.repeatOne": "Repeat One",
   "queue.repeat": "Repeat",
+  "queue.previous": "Previous Songs",
   "queue.nowPlaying": "Now Playing",
   "queue.end": "No more songs after this.",
   "queue.loop": "When the end is reached, playback starts over.",

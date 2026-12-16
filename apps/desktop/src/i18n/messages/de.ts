@@ -290,6 +290,7 @@ export const de: Messages = {
   "queueChoice.appendNote": "Wird hinter die wartenden Songs gestellt",
   "queue.repeatOne": "Einen wiederholen",
   "queue.repeat": "Wiederholen",
+  "queue.previous": "Vorherige Songs",
   "queue.nowPlaying": "Läuft gerade",
   "queue.end": "Danach folgen keine Songs mehr.",
   "queue.loop": "Am Ende geht es von vorn los.",

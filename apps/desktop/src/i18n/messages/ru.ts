@@ -305,6 +305,7 @@ export const ru: Messages = {
   "queueChoice.appendNote": "Добавляется после треков в очереди",
   "queue.repeatOne": "Повтор трека",
   "queue.repeat": "Повтор",
+  "queue.previous": "Предыдущие треки",
   "queue.nowPlaying": "Сейчас играет",
   "queue.end": "Дальше треков нет.",
   "queue.loop": "В конце воспроизведение начнётся сначала.",

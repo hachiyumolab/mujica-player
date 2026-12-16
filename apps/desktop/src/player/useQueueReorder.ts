@@ -51,7 +51,10 @@ export function useQueueReorder(move: (id: number, target: number, after: boolea
       const scroller = scrollerOf(list);
       if (scroller) {
         const box = scroller.getBoundingClientRect();
-        const step = y < box.top + EDGE_PX ? -SCROLL_PX : y > box.bottom - EDGE_PX ? SCROLL_PX : 0;
+        let step = y < box.top + EDGE_PX ? -SCROLL_PX : y > box.bottom - EDGE_PX ? SCROLL_PX : 0;
+        // 上へ送るのは、並び替えられる先頭の行が見えるまで（その上の「前の曲」までは送らない）
+        const first = list.querySelector("li[data-queue-id]");
+        if (step < 0 && first) step = Math.max(step, Math.min(0, first.getBoundingClientRect().top - box.top));
         if (step) {
           scroller.scrollTop += step;
           locate();

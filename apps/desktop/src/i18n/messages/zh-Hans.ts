@@ -290,6 +290,7 @@ export const zhHans: Messages = {
   "queueChoice.appendNote": "添加到待播歌曲之后",
   "queue.repeatOne": "单曲循环",
   "queue.repeat": "循环",
+  "queue.previous": "之前的歌曲",
   "queue.nowPlaying": "正在播放",
   "queue.end": "之后没有要播放的歌曲。",
   "queue.loop": "播放到最后后，会回到开头。",

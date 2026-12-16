@@ -66,6 +66,7 @@ type Player = {
   toggleShuffle: () => void;
   cycleRepeat: () => void; // オフ → すべて → 1 曲 → オフ
   upcoming: () => { item: QueueItem; pos: number; id: number }[]; // これから流れる曲（今の曲の次から、順番どおり）。id は並び替えても変わらない番号
+  passed: () => { item: QueueItem; pos: number; id: number }[]; // 今の曲より前の曲（順番どおり。最後が 1 つ前の曲）
   clearUpcoming: () => void; // 「次に再生」の曲を、すべてキューから外す
   move: (id: number, target: number, after: boolean) => void; // 次に再生の id の曲を、target の曲の前か後ろへ動かす
   playAt: (pos: number) => void; // 順番の pos 番目へ飛ぶ（キューの一覧から選んだとき）
@@ -616,6 +617,12 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
     [],
   );
 
+  // 今の曲より前の曲（順番どおり）
+  const passed = useCallback(
+    () => orderRef.current.slice(0, Math.max(0, posRef.current)).map((i, pos) => ({ item: queueRef.current[i], pos, id: i })),
+    [],
+  );
+
   const playAt = useCallback((p: number) => loadAt(p), [loadAt]);
 
   const move = useCallback((id: number, target: number, after: boolean) => {
@@ -871,6 +878,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
       toggleShuffle,
       cycleRepeat,
       upcoming,
+      passed,
       clearUpcoming,
       playAt,
       move,
@@ -883,7 +891,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
       setMixMode,
     }),
     // queueLength はキューの中身が変わったことを、キューの一覧に知らせるために入れている
-    [current, isPlaying, error, reconnecting, pos, queueLength, hasNext, mode, queueShuffle, playQueue, requestQueue, restoreQueue, setIdleQueue, toggle, pause, next, prev, previousTrack, seek, seekBy, setVolume, toggleShuffle, cycleRepeat, upcoming, clearUpcoming, playAt, move, orderVersion, playNext, addToQueue, forget, clearError, preferences, setMixMode],
+    [current, isPlaying, error, reconnecting, pos, queueLength, hasNext, mode, queueShuffle, playQueue, requestQueue, restoreQueue, setIdleQueue, toggle, pause, next, prev, previousTrack, seek, seekBy, setVolume, toggleShuffle, cycleRepeat, upcoming, passed, clearUpcoming, playAt, move, orderVersion, playNext, addToQueue, forget, clearError, preferences, setMixMode],
   );
   const live: PlayerLive = useMemo(() => ({ elapsed, duration, volume }), [elapsed, duration, volume]);
 

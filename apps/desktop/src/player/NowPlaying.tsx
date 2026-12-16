@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
 import "./NowPlaying.css";
-import { usePlayer } from "./PlayerContext";
+import { usePlayer, type QueueItem } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
 import { BackIcon, NoteIcon, PlusIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
@@ -22,12 +22,14 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
+import { useQueueScroll } from "./useQueueScroll";
 import { TOUCH } from "../screens/useLongPress";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
 import { useEscape } from "../useEscape";
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
+const PASSED_MAX = 100; // 「前の曲」に並べる数（新しいほうから）
 const NEXT_PAGE = 50;
 const NEXT_MORE_PX = 240; // 下の端からこの距離まで来たら、続きを描く
 
@@ -201,6 +203,54 @@ const TAP_SLOP_PX = 12; // これより指が動いたら、タップではな�
 const TAP_MAX_MS = 300; // これより長く触れていたら、タップではない
 const SKIPPED_MS = 700; // 「+10」を出しておく時間
 
+// 「次に再生」の一覧。上へスクロールすると、前の曲が見える
+function QueueList() {
+  const p = usePlayer();
+  const [nextLimit, setNextLimit] = useState(NEXT_PAGE);
+  const upcoming = p.upcoming();
+  const passed = p.passed();
+  const reorder = useQueueReorder(p.move);
+  const scroll = useQueueScroll<HTMLOListElement>();
+  if (!upcoming.length && !passed.length) return null;
+
+  const row = (item: QueueItem, pos: number) => (
+    <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}>
+      <span className="now-next-title">{item.title}</span>
+      <span className="now-next-artist">{formatArtists(item.artist)}</span>
+      <span className="now-next-time">{formatTime(item.durationSec)}</span>
+    </button>
+  );
+  const clear = upcoming.length > 0 && <button type="button" className="queue-clear" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
+  return (
+    <div className="now-next">
+      {/* この一覧だけがスクロールする。見出しは動かず、前の曲が見えている間だけ「前の曲」に変わる */}
+      <div className="now-next-label" data-passed={scroll.above || undefined}>{t(scroll.above ? "queue.previous" : "now.upNext")}{clear}</div>
+      <ol
+        ref={scroll.ref}
+        onScroll={(e) => {
+          scroll.onScroll();
+          const el = e.currentTarget;
+          if (nextLimit < upcoming.length && el.scrollHeight - el.scrollTop - el.clientHeight < NEXT_MORE_PX) {
+            setNextLimit((n) => n + NEXT_PAGE);
+          }
+        }}
+      >
+        {passed.length > PASSED_MAX && <li className="now-next-note">{t("queue.more", { count: passed.length - PASSED_MAX })}</li>}
+        {passed.slice(-PASSED_MAX).map(({ item, pos, id }) => <li key={id} className="now-next-passed">{row(item, pos)}</li>)}
+        {passed.length > 0 && <li className="now-next-label"><span>{t("now.upNext")}</span>{clear}</li>}
+        {upcoming.length === 0 && <li className="now-next-note" data-queue-now="">{t(p.repeat === "all" ? "queue.loop" : "queue.end")}</li>}
+        {upcoming.slice(0, nextLimit).map(({ item, pos, id }, i) => (
+          <li key={id} data-queue-now={i === 0 ? "" : undefined} {...reorder.rowProps(id)}>
+            {row(item, pos)}
+            <QueueGrip id={id} title={item.title} reorder={reorder} />
+          </li>
+        ))}
+        <OverlayScrollbar as="li" />
+      </ol>
+    </div>
+  );
+}
+
 export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, playlistRequest, onPlaylistRequestHandled }: Props) {
   const p = usePlayer();
   const screenRef = useRef<HTMLElement>(null);
@@ -214,10 +264,6 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   };
   const swipe = usePlayerSwipe(screenRef, p);
   const { byId } = useLibrary();
-  const [nextLimit, setNextLimit] = useState(NEXT_PAGE);
-  const allUpcoming = p.upcoming();
-  const upcoming = allUpcoming.slice(0, nextLimit);
-  const reorder = useQueueReorder(p.move);
 
   // P でこの画面を開いたあとは、通常の追加ボタンと同じメニューを出す。
   useLayoutEffect(() => {
@@ -488,35 +534,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
               onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
           )}
 
-          {upcoming.length > 0 && (
-            <div className="now-next">
-              <div className="now-next-label">
-                {t("now.upNext")}
-                <button type="button" className="queue-clear" onClick={p.clearUpcoming}>{t("queue.clear")}</button>
-              </div>
-              {/* この一覧だけがスクロールする（「次に再生」の見出しは動かない） */}
-              <ol
-                onScroll={(e) => {
-                  const el = e.currentTarget;
-                  if (nextLimit < allUpcoming.length && el.scrollHeight - el.scrollTop - el.clientHeight < NEXT_MORE_PX) {
-                    setNextLimit((n) => n + NEXT_PAGE);
-                  }
-                }}
-              >
-                {upcoming.map(({ item, pos, id }) => (
-                  <li key={id} {...reorder.rowProps(id)}>
-                    <button type="button" onClick={() => p.playAt(pos)} title={t("queue.jump")}>
-                      <span className="now-next-title">{item.title}</span>
-                      <span className="now-next-artist">{formatArtists(item.artist)}</span>
-                      <span className="now-next-time">{formatTime(item.durationSec)}</span>
-                    </button>
-                    <QueueGrip id={id} title={item.title} reorder={reorder} />
-                  </li>
-                ))}
-                <OverlayScrollbar as="li" />
-              </ol>
-            </div>
-          )}
+          <QueueList />
         </div>
         <OverlayScrollbar />
       </div>

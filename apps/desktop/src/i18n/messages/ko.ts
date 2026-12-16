@@ -290,6 +290,7 @@ export const ko: Messages = {
   "queueChoice.appendNote": "대기 중인 곡 뒤에 추가합니다",
   "queue.repeatOne": "한 곡 반복",
   "queue.repeat": "반복",
+  "queue.previous": "이전 곡",
   "queue.nowPlaying": "재생 중",
   "queue.end": "이후에 재생할 곡이 없습니다.",
   "queue.loop": "끝까지 재생하면 처음으로 돌아갑니다.",
