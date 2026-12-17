@@ -38,4 +38,24 @@ class PlaybackQueueTest {
         assertNull(ResumeQueue.decode("""{"ids":[null],"index":0,"position":0}"""))
         assertNull(ResumeQueue.decode("中断された書き込み"))
     }
+
+    @Test
+    fun shuffleStartsAtTheCurrentTrackAndPlaysEveryOther() {
+        val order = shuffledFrom(3, 6)
+        assertEquals(3, order.first())
+        assertEquals((0 until 6).toSet(), order.toSet())
+        assertEquals(6, order.size)
+        assertEquals(listOf(0), shuffledFrom(0, 1))
+    }
+
+    @Test
+    fun tracksAddedWhileShufflingGoNextOrLast() {
+        // 再生中は 2（一覧の最後の曲）。次に再生と、最後に追加を区別する
+        val order = listOf(1, 2, 0)
+        assertEquals(listOf(1, 2, 3, 4, 0), insertIntoShuffle(order, at = 3, count = 2, after = 2))
+        assertEquals(listOf(1, 2, 0, 3), insertIntoShuffle(order, at = 3, count = 1, after = null))
+        // 途中に足したときは、後ろの曲の番号がずれる
+        assertEquals(listOf(2, 0, 1, 3), insertIntoShuffle(listOf(1, 0, 2), at = 1, count = 1, after = 0))
+        assertEquals(listOf(1, 0), removeFromShuffle(listOf(2, 1, 0), 1, 2))
+    }
 }

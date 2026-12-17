@@ -121,4 +121,12 @@ class LibraryTest {
         assertEquals("https://mujica.example", normalizeServerUrl("https://mujica.example"))
         assertEquals("", normalizeServerUrl("   "))
     }
+
+    @Test
+    fun songsWithMissingFilesAreSetAsideUnlessSavedOnThisDevice() {
+        val tracks = listOf(song("a"), song("b").copy(sourceMissing = true), song("c").copy(sourceMissing = true))
+        val (shown, missing) = splitMissing(tracks, setOf("c"))
+        assertEquals(listOf("a", "c"), shown.map { it.id })
+        assertEquals(listOf("b"), missing.map { it.id })
+    }
 }

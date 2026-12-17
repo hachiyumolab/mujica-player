@@ -72,13 +72,14 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   useListeningSync(baseUrl, listeningScope);
   // デスクトップ版は、決めたフォルダへ、サーバーのバックアップを 1 日 1 回、自動で保存する
   useEffect(() => startAutoServerBackup(baseUrl), [baseUrl]);
-  const { byId, tracks } = library;
+  const { byId, tracks, hiddenIds } = library;
   const byHash = useMemo(() => new Map(tracks.flatMap(({ track }) =>
     track.content_hash ? [[track.content_hash, track.id] as const] : [],
   )), [tracks]);
-  const resolveMemory = useCallback((track: TrackMemory) =>
-    (track.contentHash ? byHash.get(track.contentHash) : undefined) ?? byId.get(track.id)?.track.id,
-  [byHash, byId]);
+  const resolveMemory = useCallback((track: TrackMemory) => {
+    const id = (track.contentHash ? byHash.get(track.contentHash) : undefined) ?? byId.get(track.id)?.track.id;
+    return id !== undefined && hiddenIds.has(id) ? undefined : id; // ファイルが見つからない曲は、ライブラリに無い曲と同じに扱う
+  }, [byHash, byId, hiddenIds]);
   const memoryOf = useCallback((id: string): TrackMemory | undefined => {
     const raw = byId.get(id)?.track;
     if (!raw) return undefined;

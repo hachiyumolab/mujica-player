@@ -18,6 +18,18 @@ export type LibraryPlaylist = Playlist & {
   pending: boolean;
 };
 
+// 画面に出していない曲（ファイルが見つからない曲）を、元の並びで直前にあった曲の後ろへ戻す。
+// プレイリストを画面の曲だけで保存して、隠れている曲を消してしまわないため
+export function restoreHidden(ids: string[], before: string[], hidden: ReadonlySet<string>): string[] {
+  const result = [...ids];
+  before.forEach((id, i) => {
+    if (!hidden.has(id) || result.includes(id)) return;
+    const previous = before.slice(0, i).reverse().find((x) => result.includes(x));
+    result.splice(previous === undefined ? 0 : result.indexOf(previous) + 1, 0, id);
+  });
+  return result;
+}
+
 export type ServerLibrary = { tracks: ApiTrack[]; playlists: Playlist[] };
 export type DeviceLibrary = { tracks: LocalTrack[]; playlists: LocalPlaylist[] };
 
@@ -26,6 +38,7 @@ export function makeCatalog(
   device: DeviceLibrary,
   online: boolean,
   demo = false,
+  saved: readonly string[] = [], // 端末に保存済みの曲の ID。サーバーにファイルが無くても聴けるので、隠さない
 ) {
   const byId = new Map<string, CatalogTrack>();
   const byHash = new Map<string, CatalogTrack>();
@@ -78,13 +91,20 @@ export function makeCatalog(
     byHash.set(raw.content_hash, entry);
   }
 
+  // ファイルが見つからない曲は、一覧にもプレイリストにも出さない。byId には残し、ファイルが戻ればまた出る
+  const playableSaved = new Set(saved.map((id) => byId.get(id)));
+  const missing = tracks.filter((entry) => entry.track.source_missing && !entry.device && !playableSaved.has(entry));
+  const hiddenIds = new Set(missing.map(({ track }) => track.id));
+  const screenIds = (ids: string[]) => [...new Set(ids.map((id) => byId.get(id)?.track.id ?? id))];
+  const shownIds = (ids: string[]) => screenIds(ids).filter((id) => !hiddenIds.has(id));
+
   function display(original: Playlist | LocalPlaylist, scope: LibraryPlaylist["scope"], id = original.id): LibraryPlaylist {
     return {
       ...original,
       id,
       created_at: "created_at" in original ? original.created_at : "",
       // 画面の曲 ID にそろえる。API に保存するときは元の参照先の ID に戻す。
-      track_ids: [...new Set(original.track_ids.map((id) => byId.get(id)?.track.id ?? id))],
+      track_ids: shownIds(original.track_ids),
       scope,
       original,
       writable: true,
@@ -105,5 +125,5 @@ export function makeCatalog(
     if (!deviceIdsShown.has(raw.id)) playlists.push(display(raw, "device", `device:${raw.id}`));
   }
 
-  return { tracks, byId, playlists, display };
+  return { tracks: tracks.filter(({ track }) => !hiddenIds.has(track.id)), byId, playlists, display, missing, hiddenIds, screenIds, shownIds };
 }

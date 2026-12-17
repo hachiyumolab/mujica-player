@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mergeEdit, recordEdit } from "./pendingEdits";
+import { mergeEdit, recordEdit, saveMerged } from "./pendingEdits";
+import type { Playlist } from "../qiDrive/client";
 
 test("合流：サーバーが変わっていなければ、変更後の並びをそのまま使う（順番の変更も通る）", () => {
   assert.deepEqual(mergeEdit({ base: ["a", "b", "c"], desired: ["c", "a", "b"] }, ["a", "b", "c"]), ["c", "a", "b"]);
@@ -45,4 +46,39 @@ test("記録：別のプレイリストは別々に持つ", () => {
   let map = recordEdit({}, "p1", ["a"], ["a", "x"]);
   map = recordEdit(map, "p2", ["b"], ["b", "y"]);
   assert.deepEqual(Object.keys(map).sort(), ["p1", "p2"]);
+});
+
+// 今の並びを持ち、base が違えば断る、サーバーの代わり
+function fakeServer(tracks: string[]) {
+  const list = (): Playlist => ({ id: "p1", name: "p1", created_at: "", updated_at: "", track_ids: tracks });
+  let sent = 0;
+  return {
+    get tracks() { return tracks; },
+    get sent() { return sent; },
+    listPlaylists: async () => [list()],
+    setPlaylistTracks: async (_id: string, ids: string[], base?: string[]) => {
+      sent += 1;
+      if (JSON.stringify(base) !== JSON.stringify(tracks)) throw new Error("変更されました（playlist_changed）");
+      tracks = ids;
+      return list();
+    },
+  };
+}
+
+test("保存：ほかの端末の変更とぶつかったら、両方の変更を残して送り直す。手元の順番も残る", async () => {
+  // a・b・c から始めて、手元では並べ替えて x を足した。そのあいだに、サーバーでは b が外され、d が足されていた
+  const server = fakeServer(["a", "c", "d"]);
+  await saveMerged(server, "p1", ["a", "b", "c"], ["c", "b", "a", "x"]);
+  assert.deepEqual(server.tracks, ["c", "a", "x", "d"]);
+  assert.equal(server.sent, 2);
+});
+
+test("保存：ぶつかっていなければ 1 回で送る。ほかの失敗では送り直さない", async () => {
+  const server = fakeServer(["a"]);
+  await saveMerged(server, "p1", ["a"], ["a", "x"]);
+  assert.deepEqual([server.tracks, server.sent], [["a", "x"], 1]);
+  let tries = 0;
+  const broken = { ...server, listPlaylists: server.listPlaylists, setPlaylistTracks: async () => { tries += 1; throw new Error("サーバーが見つかりません"); } };
+  await assert.rejects(saveMerged(broken, "p1", ["a"], ["a"]));
+  assert.equal(tries, 1);
 });

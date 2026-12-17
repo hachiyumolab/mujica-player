@@ -100,7 +100,7 @@ cargo run --manifest-path server/Cargo.toml
 | `GET /api/v1/playlists/{id}` | 1件を取得 |
 | `PATCH /api/v1/playlists/{id}` | `{"name":"新しい名前"}` で名前変更 |
 | `DELETE /api/v1/playlists/{id}` | プレイリストを削除 |
-| `PUT /api/v1/playlists/{id}/tracks` | `{"track_ids":["曲ID", "曲ID"]}` で曲順全体を置き換える。曲順が変わるときは、変える前の曲順を古い版として残す |
+| `PUT /api/v1/playlists/{id}/tracks` | `{"track_ids":["曲ID", "曲ID"]}` で曲順全体を置き換える。曲順が変わるときは、変える前の曲順を古い版として残す。`base_track_ids`（編集を始めたときの曲順。省略可）が今の曲順と違えば、置き換えずに 409（`playlist_changed`）を返す |
 | `GET /api/v1/playlists/{id}/versions` | 残っている古い版（名前・曲順・保存日時）を新しい順に返す。名前か曲順が変わったときだけ残し、最大 10 件 |
 
 各プレイリストには `id`、`name`、`created_at`、`updated_at`、順序付きの `track_ids` が含まれる。同じ曲を複数回含められる。名前は前後の空白を除いて1〜200文字、曲は最大1万件。存在しない曲を含む更新は `400 track_not_found` を返し、変更を取り消す。プレイリストの削除は曲に影響しない。曲のライブラリ登録解除は各プレイリストからその曲の参照を取り除く。

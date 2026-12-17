@@ -427,7 +427,7 @@ export class FxEngine {
       if (Math.abs(toL) > ARRIVAL_THRESHOLD || Math.abs(toR) > ARRIVAL_THRESHOLD) {
         run.arrived = true;
         const late = t - tl.toEntry;
-        if (late < 0.3) this.reports.push({ type: "arrival", late });
+        if (late < 0.3 && !tl.quick) this.reports.push({ type: "arrival", late });
       } else if (t > tl.toEntry + 0.3) run.arrived = true;
     }
     // 前の曲：生の音か、録った音を読み直した音

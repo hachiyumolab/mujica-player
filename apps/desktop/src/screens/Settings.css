@@ -571,6 +571,37 @@
   flex: 1 1 240px;
 }
 
+/* ファイルが見つからない曲：ドライブが外れて全曲が並んでも、ほかの設定が遠くへ行かない高さにおさめる */
+.missing-tracks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.missing-tracks > li {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 96px;
+}
+.missing-tracks > li + li {
+  border-top: 1px solid var(--border);
+}
+.missing-tracks .set-pref-row {
+  flex-wrap: wrap;
+}
+.missing-tracks .set-switch-copy {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+.missing-track-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.missing-tracks .lib-relink {
+  margin-bottom: var(--space-3);
+}
+
 /* 保存先のパス：長くても、画面からはみ出さずに折り返す */
 .set-path {
   overflow-wrap: anywhere;

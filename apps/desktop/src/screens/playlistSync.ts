@@ -121,7 +121,10 @@ export async function syncPlaylists(baseUrl: string): Promise<string> {
             const id = idByHash.get(h);
             return id ? [id] : [];
           });
-          if (ids.length > 0) saved = await setPlaylistTracks(baseUrl, action.remote.id, ids);
+          if (ids.length > 0) {
+            const before = manifest.playlists.find((p) => p.id === action.remote.id)?.track_ids;
+            saved = await setPlaylistTracks(baseUrl, action.remote.id, ids, before);
+          }
           await setLocalPlaylistSync(
             action.local.id,
             action.remote.id,

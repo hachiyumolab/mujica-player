@@ -80,7 +80,7 @@
 }
 .job-status.s-completed {
   background: var(--accent-soft);
-  color: var(--success);
+  color: color-mix(in srgb, var(--success) 85%, var(--text)); /* 明るいテーマでも、小さい文字が読める濃さにする */
 }
 .job-status.s-failed {
   background: var(--warning-soft);

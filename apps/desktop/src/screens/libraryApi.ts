@@ -26,7 +26,7 @@ export type LibraryApi = {
   listTracks(q: string, limit: number, offset: number): Promise<TrackList>;
   listPlaylists(): Promise<Playlist[]>;
   createPlaylist(name: string, trackIds?: string[]): Promise<Playlist>;
-  setPlaylistTracks(id: string, trackIds: string[]): Promise<Playlist>;
+  setPlaylistTracks(id: string, trackIds: string[], baseTrackIds?: string[]): Promise<Playlist>;
   renamePlaylist(id: string, name: string): Promise<Playlist>;
   reorderPlaylists(ids: string[]): Promise<unknown>; // ids は上から順に並べた ID
   deletePlaylist(id: string): Promise<unknown>;
@@ -55,7 +55,7 @@ export function serverApi(baseUrl: string): LibraryApi {
         throw saveError;
       }
     },
-    setPlaylistTracks: (id, trackIds) => setPlaylistTracks(baseUrl, id, trackIds),
+    setPlaylistTracks: (id, trackIds, baseTrackIds) => setPlaylistTracks(baseUrl, id, trackIds, baseTrackIds),
     renamePlaylist: (id, name) => renamePlaylist(baseUrl, id, name),
     reorderPlaylists: (ids) => reorderPlaylists(baseUrl, ids),
     deletePlaylist: (id) => deletePlaylist(baseUrl, id),

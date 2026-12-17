@@ -60,6 +60,15 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* フォルダ名が長いと 1 行に収まらないので、ボタンの中で折り返す */
+.qi-bar-actions .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 
 /* ===== 一覧 ===== */
 .qi-list {

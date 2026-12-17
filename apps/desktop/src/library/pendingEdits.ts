@@ -3,6 +3,9 @@
 // 丸ごと上書きではなく差分（足した曲・外した曲）で当てるので、つながっていない間にほかの端末で変えた内容が消えない。
 // 曲の ID は、すべてサーバー側の ID。
 
+import { isPlaylistChanged } from "../qiDrive/errors";
+import type { LibraryApi } from "../screens/libraryApi";
+
 // base：最初に変更したときの、サーバーの曲の並び。desired：変更したあとの、いまの並び
 export type PendingEdit = { base: string[]; desired: string[] };
 export type PendingMap = Record<string, PendingEdit>; // サーバーのプレイリストの ID ごと
@@ -21,6 +24,22 @@ export function mergeEdit(edit: PendingEdit, current: string[]): string[] {
   const kept = current.filter((id) => !removed.has(id));
   const have = new Set(kept);
   return [...kept, ...added.filter((id) => !have.has(id) && have.add(id))];
+}
+
+// base を見て作った並び（mine）を、サーバーに保存する。
+// ほかの端末が先に変えていて断られたら、その変更（足した曲・外した曲）を mine に当てて、送り直す。手元の順番は残す
+export async function saveMerged(api: Pick<LibraryApi, "setPlaylistTracks" | "listPlaylists">, id: string, base: string[], mine: string[]): Promise<void> {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      await api.setPlaylistTracks(id, mine, base);
+      return;
+    } catch (error) {
+      const latest = tries < 3 && isPlaylistChanged(String(error)) ? (await api.listPlaylists()).find((p) => p.id === id) : undefined;
+      if (!latest) throw error;
+      mine = mergeEdit({ base, desired: latest.track_ids }, mine);
+      base = latest.track_ids;
+    }
+  }
 }
 
 // 変更を記録する。最初の base は変えずに、いまの並び（desired）だけ新しくする。

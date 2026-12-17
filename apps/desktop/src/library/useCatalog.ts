@@ -8,8 +8,8 @@ import {
 } from "../qiDrive/client";
 import { demoApi, serverApi } from "../screens/libraryApi";
 import { fetchAllTracks, sortByOrder } from "../screens/libraryData";
-import { makeCatalog, type DeviceLibrary, type LibraryPlaylist, type ServerLibrary } from "./catalog";
-import { loadPending, mergeEdit, recordEdit, savePending, type PendingMap } from "./pendingEdits";
+import { makeCatalog, restoreHidden, type DeviceLibrary, type LibraryPlaylist, type ServerLibrary } from "./catalog";
+import { loadPending, mergeEdit, recordEdit, saveMerged, savePending, type PendingMap } from "./pendingEdits";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
 
@@ -98,7 +98,10 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
   const online = sameServer && remote.connected;
   const server = remoteApi && sameServer ? remote.data : null;
   const local = useDeviceLibrary ? device.data : emptyDevice;
-  const catalog = useMemo(() => makeCatalog(server, local, online, demo), [server, local, online, demo]);
+  const [offline, setOffline] = useState<Record<string, string>>({}); // 端末に保存済みの曲（サーバーの曲 ID → パス）
+  // 保存の記録を読み直すたびに全曲を組み直さないよう、結果が変わる曲だけを文字列にして比べる
+  const savedMissing = server?.tracks.filter((track) => track.source_missing && offline[track.id]).map(({ id }) => id).join(" ") ?? "";
+  const catalog = useMemo(() => makeCatalog(server, local, online, demo, savedMissing.split(" ")), [server, local, online, demo, savedMissing]);
   // 並び順：サーバーに保存できたときはサーバーの並びが正。保存できなかったときだけ、この端末に覚えた並びを上に当てる
   const [savedOrder, setSavedOrder] = useState(() => loadOrder(baseUrl));
   useEffect(() => setSavedOrder(loadOrder(baseUrl)), [baseUrl]);
@@ -116,7 +119,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
       const edit = p.scope === "server" ? pending[p.original.id] : undefined;
       if (!edit) return p;
       // 画面の曲 ID にそろえて、変更後の並びを見せる（未送信の印つき）
-      return { ...p, pending: true, track_ids: [...new Set(edit.desired.map((id) => catalog.byId.get(id)?.track.id ?? id))] };
+      return { ...p, pending: true, track_ids: catalog.shownIds(edit.desired) };
     });
     return sortByOrder(withPending, savedOrder);
   }, [catalog, pending, savedOrder]);
@@ -251,8 +254,10 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
         }
       });
     },
-    setPlaylistTracks(p: LibraryPlaylist, ids: string[]) {
+    setPlaylistTracks(p: LibraryPlaylist, shown: string[]) {
       return writePlaylist(async () => {
+        const edit = p.scope === "server" ? pending[p.original.id] : undefined;
+        const ids = restoreHidden(shown, catalog.screenIds(edit?.desired ?? p.original.track_ids), catalog.hiddenIds);
         // サーバーのプレイリストで、つながっていないとき：変更を溜めておき、つながったら送る
         // （送るのに、アップロードが要る曲＝この端末だけの曲は、つながっていないと追加できない）
         if (p.scope === "server" && !online) {
@@ -270,7 +275,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
             await setLocalPlaylistTracks(p.original.id, converted);
           } else {
             if (!remoteApi) throw new Error(t("err.noServer"));
-            await remoteApi.setPlaylistTracks(p.original.id, converted);
+            await saveMerged(remoteApi, p.original.id, p.original.track_ids, converted);
             // 最新の並びを送ったので、溜めていた変更は要らない
             if (pending[p.original.id]) {
               const rest = { ...pending };
@@ -322,10 +327,15 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
         refreshPlaylists();
       });
     },
-    async removeTrack(id: string) {
-      const target = forTrack(id);
-      await target.api.removeTrack(target.id);
-      reload();
+    async removeTracks(ids: string[]) {
+      try {
+        for (const id of ids) {
+          const target = forTrack(id);
+          await target.api.removeTrack(target.id);
+        }
+      } finally {
+        reload(); // 途中で失敗しても、外せた曲は一覧に反映する
+      }
     },
     async rescanTrack(id: string) {
       const target = forTrack(id);
@@ -364,7 +374,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
         const merged = mergeEdit(edit, current.track_ids).filter((trackId) => known.has(trackId));
         try {
           if (merged.length !== current.track_ids.length || merged.some((x, i) => x !== current.track_ids[i])) {
-            await remoteApi.setPlaylistTracks(id, merged);
+            await saveMerged(remoteApi, id, current.track_ids, merged);
             sent += 1;
           }
           delete rest[id];
@@ -386,7 +396,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
   }, [online, remoteApi, server, loading, pending]);
 
   return {
-    ...catalog, playlists, api, demo, online, synced,
+    ...catalog, playlists, api, demo, online, synced, offline, setOffline,
     loading,
     serverError: sameServer ? remote.error : null,
     deviceError: useDeviceLibrary ? device.error : null,

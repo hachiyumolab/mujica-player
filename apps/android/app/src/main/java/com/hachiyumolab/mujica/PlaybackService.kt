@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -83,6 +84,7 @@ class PlaybackService : MediaSessionService() {
         history = PlaybackHistoryRecorder(this, player)
         player.addListener(historyUploadListener)
         resume = PlaybackResume(this, player)
+        val shuffle = PlaybackShuffle(player)
         val mixer = PlaybackCrossfade(this, player)
         crossfade = mixer
         historyUploads.launch {
@@ -99,6 +101,15 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, player)
             .setSessionActivity(openApp)
+            .setCallback(object : MediaSession.Callback {
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ) = super.onAddMediaItems(mediaSession, controller, mediaItems).also {
+                    shuffle.insertNext = mediaItems.firstOrNull()?.mediaMetadata?.extras?.getBoolean(QUEUED_NEXT) == true
+                }
+            })
             .build()
     }
 

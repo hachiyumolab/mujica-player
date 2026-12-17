@@ -105,6 +105,16 @@ test("次の曲の音が予定より遅れて届いたら、その遅れを知�
   assert.ok(report && report.type === "arrival" && Math.abs(report.late - 0.05) < 0.01, JSON.stringify(report));
 });
 
+test("手で曲を送ったときの遅れは測らない（読み込みを待った分が混ざり、次の自動のつなぎで曲の頭が欠けるため）", () => {
+  const engine = new FxEngine(RATE);
+  engine.command({ type: "volume", deck: 1, value: 1 }, 0);
+  const switchFrame = RATE;
+  engine.command({ type: "start", timeline: timeline({ toEntry: 0.2, quick: true }), from: 0, to: 1, switchFrame }, 0);
+  const arrive = switchFrame + Math.round(0.45 * RATE);
+  play(engine, 2, silent, (f) => (f >= arrive ? 0.3 : 0));
+  assert.equal(engine.takeReports().some((r) => r.type === "arrival"), false);
+});
+
 test("次の曲が入ってくる側の演出：入った瞬間に「ドン」が鳴り、こもった音が開いていく。演出なしでは付かない", () => {
   const run = (entrance: number) => {
     const engine = new FxEngine(RATE);

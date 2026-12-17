@@ -41,10 +41,13 @@ object OfflineStore {
     suspend fun savedIds(context: Context): Set<String> = savedTracks(context).map { it.id }.toSet()
 
     // 曲を端末に保存する（音声を取り、曲の情報を index に加える）
-    suspend fun save(context: Context, baseUrl: String, track: Track) = changes.withLock {
+    suspend fun save(context: Context, baseUrl: String, track: Track) {
+        // 通信の間は、ほかの曲の削除や一覧の読み込みを待たせない
         MujicaApi.saveAudio(baseUrl, track.id, audioFile(context, track.id))
-        withContext(Dispatchers.IO) {
-            writeIndex(context, readIndex(context).filter { it.id != track.id } + track)
+        changes.withLock {
+            withContext(Dispatchers.IO) {
+                writeIndex(context, readIndex(context).filter { it.id != track.id } + track)
+            }
         }
     }
 

@@ -76,9 +76,11 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         private set
 
     // サーバーに接続していなければ、端末にある曲がライブラリになる
-    val library: List<Track> by derivedStateOf { if (baseUrl.isBlank()) saved else catalog }
+    private val split by derivedStateOf { splitMissing(catalog, savedIds) }
+    val library: List<Track> by derivedStateOf { if (baseUrl.isBlank()) saved else split.first }
+    val missing: List<Track> get() = split.second // ファイルが見つからない曲。設定の「データ」にだけ出す
     val savedIds: Set<String> by derivedStateOf { saved.mapTo(HashSet()) { it.id } }
-    val byId: Map<String, Track> by derivedStateOf { saved.associateBy { it.id } + catalog.associateBy { it.id } }
+    val byId: Map<String, Track> by derivedStateOf { saved.associateBy { it.id } + split.first.associateBy { it.id } }
     private val byHash by derivedStateOf { byId.values.filter { !it.contentHash.isNullOrBlank() }.associateBy { it.contentHash } }
     val albums: List<Album> by derivedStateOf { albumsOf(library) }
     val artists: List<TrackGroup> by derivedStateOf { artistsOf(albums) }
@@ -202,7 +204,9 @@ internal class AppModel(application: Application) : AndroidViewModel(application
                 while (true) {
                     delay(30_000)
                     val endpoint = baseUrl
-                    if (endpoint.isNotBlank()) runCatching { refreshPlaylists(endpoint) }
+                    if (endpoint.isBlank()) continue
+                    // サーバーにつながるようになったら、読めなかった曲の一覧を取り直す
+                    runCatching { refreshPlaylists(endpoint) }.onSuccess { if (loadError != null) refresh() }
                 }
             }
         }
@@ -218,7 +222,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
             val endpoint = baseUrl
             if (endpoint.isNotBlank()) {
                 try {
-                    syncListening(context, endpoint, marks, byId.values)
+                    syncListening(context, endpoint, marks, byId.values + missing)
                     syncFailed = false
                 } catch (e: CancellationException) {
                     throw e
@@ -302,6 +306,45 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         ConnectionSettings.useDeviceMode(context)
         deviceMode = true
         libraryTab = LibraryTab.DEVICE
+    }
+
+    // ---- ファイルが見つからない曲 ----
+    var missingBusy by mutableStateOf(false)
+        private set
+
+    private fun editMissing(failure: String, work: suspend (String) -> Unit) {
+        if (missingBusy) return
+        missingBusy = true
+        viewModelScope.launch {
+            try {
+                work(baseUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notify("$failure：${friendlyError(e)}")
+            } finally {
+                missingBusy = false
+            }
+        }
+    }
+
+    fun findNewLocation(track: Track, onFound: (List<RelinkCandidate>) -> Unit) =
+        editMissing("候補を検索できませんでした") { onFound(MujicaApi.relinkCandidates(it, track.id)) }
+
+    fun relink(track: Track, path: String, onDone: () -> Unit) = editMissing("更新できませんでした") {
+        MujicaApi.relinkTrack(it, track.id, path)
+        notify("ファイルの場所を更新しました：$path")
+        onDone()
+        refresh()
+    }
+
+    fun removeMissing(tracks: List<Track>) = editMissing("ライブラリから外せませんでした") { endpoint ->
+        try {
+            tracks.forEach { MujicaApi.removeTrack(endpoint, it.id) }
+            notify("${tracks.size} 曲をライブラリから外しました")
+        } finally {
+            refresh() // 途中で失敗しても、外せた曲は一覧に反映する
+        }
     }
 
     // ---- 端末の曲と、端末への保存 ----
@@ -505,7 +548,9 @@ internal class AppModel(application: Application) : AndroidViewModel(application
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                return
+                if (!wasActive) return
+                delay(3000) // 取り込み中に一度だけ通信できなくても、進み具合の表示を止めない
+                continue
             }
             if (jobs.none { ImportJobs.isActive(it.status) }) break
             wasActive = true

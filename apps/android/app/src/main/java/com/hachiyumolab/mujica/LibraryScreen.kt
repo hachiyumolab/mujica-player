@@ -144,9 +144,10 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
         }
         itemsIndexed(model.playlists, key = { _, item -> item.id }) { index, item ->
             val cover = coverTrack(item.trackIds.mapNotNull { model.byId[it] })
+            val hidden = model.missing.mapTo(HashSet()) { it.id }
             Tile(
                 item.name,
-                "${item.trackIds.size} 曲",
+                "${item.trackIds.count { it !in hidden }} 曲",
                 Covers.of(model.baseUrl, cover, 480),
                 { model.open(Screen.PlaylistPage(item.id)) },
                 placeholder = MujicaIcons.Queue,

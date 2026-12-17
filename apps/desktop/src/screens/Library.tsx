@@ -21,7 +21,6 @@ import {
   type OfflineEntry,
   type RelinkCandidates,
 } from "../qiDrive/client";
-import { formatSize } from "../qiDrive/paths";
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View } from "../library/LibraryContext";
 import { watchListening } from "../listening/listeningStore";
@@ -77,6 +76,7 @@ import { TrackInfo } from "./TrackInfo";
 import { ServerUnreachable } from "./ServerUnreachable";
 import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { RelinkPanel } from "./RelinkPanel";
 import { PlaylistEditor } from "./PlaylistEditor";
 import { MyBoomCard } from "./MyBoomCard";
 import { AlbumStack, CoverStack, albumStackOf } from "./AlbumStack";
@@ -206,7 +206,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   useI18n(); // 言語が変わったら描き直す
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
-    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, seasonPins, setSeasonPin, reload: reloadCatalog } = useLibrary();
+    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
   const supportsDownloads = !demo && !IS_PWA;
   const error = serverError ?? deviceError;
   // 「検索」のページは、曲の一覧に検索欄を付けたもの。検索語を入れるまでは、曲を並べない
@@ -258,8 +258,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [cardMenu, setCardMenu] = useState<{ x: number; y: number; trackIds: string[]; label: string } | null>(null); // タイルの右クリックのメニュー
   const [confirmRemove, setConfirmRemove] = useState<Track | null>(null); // ライブラリから外す前の、確認の窓に出す曲
   const [relink, setRelink] = useState<{ track: Track; result: RelinkCandidates } | null>(null); // 移動先の候補
-  const [manualPath, setManualPath] = useState(""); // 移動先のパスを手で入力する欄
-  const [offline, setOffline] = useState<Record<string, string>>({}); // 端末に保存済みの曲（曲 ID → パス）
   const [offlineMeta, setOfflineMeta] = useState<Map<string, OfflineEntry>>(new Map()); // 保存の記録（サーバーの曲 ID → 品質・自分で保存したか自動か）
   const downloadPrefs = useDownloadPreferences(); // ダウンロード品質（F25）とスマートダウンロード（F26）の設定
   const [confirmDropOffline, setConfirmDropOffline] = useState<string[] | null>(null);
@@ -709,9 +707,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   // 一覧の種類・検索・並べ替えが変わったら、描く行数を最初に戻す
   // （曲の情報を読み直したときなどには戻さない。戻すとスクロールの位置が飛んでしまうため）
-  useEffect(() => {
-    setRowLimit(ROW_STEP);
-  }, [source, search, sort, albumKey, artistKey, genreKey, deviceOnly, baseUrl, detail.artistAlbumOnly]);
+  const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]); // 今のページ（一覧の種類と、開いているアルバムなど）
+  // ページを移ったときは、そのページで前に描いていた行数にする。足りないと、App が覚えた深い位置まで戻れない。
+  // 位置を戻すのは描いた直後なので、useEffect では間に合わず、描いている途中で決める
+  const rowFilter = JSON.stringify([search, sort, deviceOnly, baseUrl, !!detail.artistAlbumOnly]);
+  const rowLimits = useRef(new Map<string, number>());
+  const [rowsFor, setRowsFor] = useState({ page: pageKey, filter: rowFilter });
+  if (rowsFor.page !== pageKey || rowsFor.filter !== rowFilter) {
+    rowLimits.current.set(rowsFor.page, rowLimit);
+    setRowsFor({ page: pageKey, filter: rowFilter });
+    setRowLimit(rowsFor.page !== pageKey ? rowLimits.current.get(pageKey) ?? ROW_STEP : ROW_STEP);
+  }
 
   // 表の下端の目印が見えてきたら（少し手前から）、続きの行を描く
   useEffect(() => {
@@ -769,13 +775,14 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // ページを移ったとき（ページの値が変わったとき）は動かさず、App が覚えた位置に戻すのに任せる
   useScrollTopOnFilter(
     rootRef,
-    JSON.stringify([source, albumKey, artistKey, genreKey]),
+    pageKey,
     JSON.stringify([search, playlistSearch, libraryScope, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
   );
   // ページ（開いている一覧・プレイリスト・アルバムなど）が変わったら、開いていたメニューと欄を閉じる。
   // Library は画面を移っても残るので、閉じないと、メニューの項目が移った先のプレイリストに効いてしまう
   // （戻るキーで別のプレイリストに戻ってから「プレイリストから外す」を押すと、確認なしで別のプレイリストの曲が消える、など）
-  const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]);
+  const pageNow = useRef("");
+  pageNow.current = baseUrl + pageKey;
   useEffect(() => {
     setMenu(null);
     setCardMenu(null);
@@ -878,6 +885,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 何も無いところからのドラッグで、タイルを四角で囲んで選ぶ
   const marquee = useMarquee({
     enabled: active && tileKind !== null,
+    page: pageKey,
     rootRef,
     getSelected: () => (songTiles ? [...selected] : [...selectedTiles]),
     onSelect: (keys) => (songTiles ? setSelected(new Set(keys)) : selectTiles(keys)),
@@ -1393,7 +1401,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             setBatch((b) => b && finishItem(b, item.id, "cancelled"));
             break;
           }
-          setBatch((b) => b && finishItem(b, item.id, "failed", message));
+          setBatch((b) => b && finishItem(b, item.id, "failed", describeError(message)));
         }
         completed += 1;
         setOfflineWork({ ...work, completed });
@@ -1705,9 +1713,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   async function findCandidates(track: Track) {
     if (busy) return;
     setBusy(true);
+    const page = pageNow.current;
     try {
       const result = await api.relinkCandidates(track.id);
-      setManualPath("");
+      if (page !== pageNow.current) return; // 探しているあいだに別のページへ移ったら、出さない
       setRelink({ track, result });
     } catch (e) {
       setNotice(t("lib.candidatesFailed", { error: describeError(String(e)) }));
@@ -1737,7 +1746,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (busy) return;
     setBusy(true);
     try {
-      await api.removeTrack(id);
+      await api.removeTracks([id]);
       player.forget(id);
       setNotice(t("lib.unregistered"));
     } catch (e) {
@@ -1909,6 +1918,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
       : { title: t("lib.noSongsHere"), body: "" };
     if (search) return { title: t("lib.notFound"), body: t("lib.noMatch", { search }) };
+    if (tracks.length === 0 && missing.length > 0) return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyMissing", { count: missing.length }) };
     if (!playlist && source.startsWith("pl:")) return { title: t("err.playlistNotFound"), body: t("lib.pickAnotherPlaylist") };
     if (playlist) return { title: t("lib.noSongsYet"), body: t(TOUCH ? "lib.noSongsYetTouch" : "lib.noSongsYetBody") };
     if (!baseUrl && !demo)
@@ -2548,57 +2558,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       )}
 
       {/* ===== 移動先の候補（「移動先を探す」を選んだとき） ===== */}
-      {relink && (
-        <section className="lib-relink" aria-label={t("lib.relinkSection")}>
-          <div className="lib-relink-head">
-            <div>
-              <strong>{t("lib.relinkTitle", { title: relink.track.title })}</strong>
-              <div className="lib-relink-note">
-                {relink.result.items.length === 0
-                  ? t("lib.relinkNone")
-                  : t(relink.result.truncated ? "lib.relinkCandidatesTruncated" : "lib.relinkCandidates")}
-              </div>
-            </div>
-            <button type="button" className="btn" onClick={() => setRelink(null)}>
-              {t("lib.close")}
-            </button>
-          </div>
-          {relink.result.items.length > 0 && (
-            <ul className="lib-relink-list">
-              {relink.result.items.map((c) => (
-                <li key={c.path} className="lib-relink-item">
-                  <span className="lib-relink-path">{c.path}</span>
-                  <span className="lib-relink-meta">
-                    {formatSize(c.size)}
-                    {c.size_matches ? t("lib.sizeMatch") : ""}
-                    {c.already_registered ? t("lib.alreadyRegistered") : ""}
-                  </span>
-                  <button type="button" className="btn" disabled={busy} onClick={() => relinkTo(c.path)}>
-                    {t("lib.fixHere")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <form
-            className="lib-relink-manual"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void relinkTo(manualPath.trim());
-            }}
-          >
-            <input
-              placeholder={t("lib.pathPlaceholder")}
-              aria-label={t("lib.pathAria")}
-              value={manualPath}
-              onChange={(e) => setManualPath(e.target.value)}
-            />
-            <button type="submit" className="btn" disabled={busy || !manualPath.trim()}>
-              {t("lib.fixToPath")}
-            </button>
-          </form>
-        </section>
-      )}
+      {relink && <RelinkPanel key={relink.track.id} title={relink.track.title} result={relink.result} busy={busy}
+        onPick={(path) => void relinkTo(path)} onClose={() => setRelink(null)} />}
 
       {/* ===== ホーム ===== */}
       {gridKind === "home" && (
@@ -2998,11 +2959,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
                             {playing && (!cols.num || (isSelected && multiSelected)) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
                             {canMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
-                            {t.missing && !localPaths.has(t.id) && (
-                              <span className="badge warn" title={tr("lib.missingBadgeTitle")}>
-                                <WarningIcon />
-                              </span>
-                            )}
                             {unsentIds.has(t.id) && (
                               <span className="lib-unsent" title={tr("lib.unsentTitle")}>
                                 {tr("lib.unsentBadge")}

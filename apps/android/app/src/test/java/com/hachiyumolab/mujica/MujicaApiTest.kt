@@ -188,4 +188,10 @@ class MujicaApiTest {
         val text = MujicaApi.tracksToJsonText(listOf(original))
         assertEquals(listOf(original), MujicaApi.parseTrackPage(text).items)
     }
+
+    @Test
+    fun relinkCandidatesAreRead() {
+        val text = """{"items":[{"path":"x/a.mp3","size":10,"size_matches":true,"already_registered":false}],"truncated":false}"""
+        assertEquals(listOf(RelinkCandidate("x/a.mp3", sizeMatches = true, alreadyRegistered = false)), MujicaApi.parseRelinkCandidates(text))
+    }
 }

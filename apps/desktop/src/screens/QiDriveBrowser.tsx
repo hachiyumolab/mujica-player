@@ -107,7 +107,7 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
         try {
           await file.send();
         } catch (e) {
-          failed.push(`${file.name}：${String(e)}`);
+          failed.push(`${file.name}：${describeError(String(e))}`);
         }
       }
       setNotice({
@@ -245,7 +245,7 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
       {error && !isConnectionError(error) && (
         <div className="banner danger" role="alert">
           <WarningIcon />
-          <span>{t("qd.folderFailed", { error })}</span>
+          <span>{t("qd.folderFailed", { error: describeError(error) })}</span>
         </div>
       )}
 

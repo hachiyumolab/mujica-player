@@ -15,6 +15,7 @@ const IGNORE = "[data-tile-key], button, a, input, select, textarea, label, [rol
 
 type Options = {
   enabled: boolean;
+  page: string; // 今のページ。変わったら、途中のドラッグをやめる（移った先のタイルを選ばないように）
   rootRef: RefObject<HTMLElement | null>; // タイルを探す範囲。押し始めは、これを囲むスクロールの範囲（左右の余白も含む）のどこからでもよい
   getSelected: () => string[]; // 今選んでいるキー（足すときの元）
   onSelect: (keys: string[]) => void; // 選んだキーが変わったとき
@@ -27,6 +28,7 @@ export function useMarquee(options: Options) {
   // ドラッグの途中で呼ばれる関数が、いつも最新の値を使えるように
   const latest = useRef(options);
   latest.current = options;
+  const stop = useRef<() => void>(undefined); // 途中のドラッグをやめる
 
   function onPointerDown(e: PointerEvent) {
     const { enabled, rootRef } = latest.current;
@@ -116,18 +118,27 @@ export function useMarquee(options: Options) {
     const scrolled = () => {
       if (moved) dirty = true;
     };
-    const end = () => {
+    const finish = () => {
+      stop.current = undefined;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
       scroller.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(frame);
+      setBand(null);
+    };
+    const end = () => {
+      finish();
       // すばやく払うと、次の描き直し（1/60 秒ほど先）が来る前にボタンが離される。
       // そのままだと選択が一度も当たらないので、離したときに最後の位置で一度だけ当てる
-      if (moved && dirty) update();
-      setBand(null);
+      if (moved && dirty) {
+        update();
+        setBand(null);
+      }
       if (!moved && !additive) latest.current.onClear();
     };
+    stop.current?.();
+    stop.current = finish;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
@@ -143,6 +154,8 @@ export function useMarquee(options: Options) {
     return () => scroller.removeEventListener("pointerdown", onPointerDown);
     // onPointerDown は、そのときの値を latest から読むので、付け直さなくてよい
   }, [options.enabled, options.rootRef]);
+
+  useEffect(() => () => stop.current?.(), [options.page]);
 
   return { band };
 }

@@ -258,12 +258,13 @@ pub async fn create_playlist(base: &str, name: &str) -> Result<Value, String> {
 }
 
 /// プレイリストの曲を、指定の並びに置き換える（`PUT /api/v1/playlists/{id}/tracks`）。
-pub async fn replace_playlist_tracks(base: &str, id: &str, track_ids: &[String]) -> Result<Value, String> {
+/// before は編集を始めたときの並び。サーバーの今の並びと違えば、置き換えずに失敗する（`playlist_changed`）。
+pub async fn replace_playlist_tracks(base: &str, id: &str, track_ids: &[String], before: Option<&[String]>) -> Result<Value, String> {
     let route = format!("/api/v1/playlists/{}/tracks", checked_id(id)?);
     let url = build_url(base, &route, &[])?;
     let response = client(SHORT_TIMEOUT)?
         .put(url)
-        .json(&serde_json::json!({ "track_ids": track_ids }))
+        .json(&serde_json::json!({ "track_ids": track_ids, "base_track_ids": before }))
         .send()
         .await
         .map_err(transport_error)?;

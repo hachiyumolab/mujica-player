@@ -116,7 +116,7 @@ function App() {
 }
 
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
-  const { reload, synced, playlists, loading, byId } = useLibrary();
+  const { reload, synced, playlists, loading, byId, serverError } = useLibrary();
   const [collapsed, setCollapsed] = useState(false); // サイドバー：全開↔レール（その場で切替）
   const [nav, setNav] = useState(() => newHistory(START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
@@ -181,6 +181,12 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     if (baseUrl && previousHealth.current !== "checking" && health !== "checking" && previousHealth.current !== health) reload();
     previousHealth.current = health;
   }, [baseUrl, health, reload]);
+  // つながるのに一覧だけ取れなかったときは、つながり方が変わらず上の読み直しが起きないので、時間をおいて取り直す
+  useEffect(() => {
+    if (health !== "ok" || !serverError) return;
+    const timer = window.setTimeout(reload, HEALTH_MS);
+    return () => window.clearTimeout(timer);
+  }, [health, serverError, reload]);
 
   // ウィンドウ幅を監視（レスポンシブ判定）
   useEffect(() => {
