@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./ImportJobs.css";
 import { importJobAction, listImportJobs, type ImportJob } from "../qiDrive/client";
 import { loadBaseUrl } from "../qiDrive/settings";
-import { isConnectionError } from "../qiDrive/errors";
+import { describeError, isConnectionError } from "../qiDrive/errors";
 import { ServerConnectionRequired, ServerUnreachable } from "./ServerUnreachable";
 import {
   canCancel,
@@ -165,7 +165,7 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
       {error && !isConnectionError(error) && (
         <div className="banner danger" role="alert">
           <WarningIcon />
-          <span>{t("ij.readFailed", { error })}</span>
+          <span>{t("ij.readFailed", { error: describeError(error) })}</span>
         </div>
       )}
 

@@ -1403,7 +1403,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             setBatch((b) => b && finishItem(b, item.id, "cancelled"));
             break;
           }
-          setBatch((b) => b && finishItem(b, item.id, "failed", message));
+          setBatch((b) => b && finishItem(b, item.id, "failed", describeError(message)));
         }
         completed += 1;
         setOfflineWork({ ...work, completed });
