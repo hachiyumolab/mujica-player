@@ -277,6 +277,7 @@
 .lib-head-sub {
   color: var(--text-muted);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 .lib-head-actions {
   display: flex;

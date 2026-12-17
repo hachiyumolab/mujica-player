@@ -591,6 +591,7 @@
 }
 .missing-tracks .set-switch-copy {
   flex: 1 1 240px;
+  overflow-wrap: anywhere;
 }
 .missing-track-actions {
   display: flex;

@@ -1529,6 +1529,16 @@
 .modal.confirm-dialog {
   width: min(400px, 100%);
 }
+/* 曲名やパスの入る文：空白の無い長い英字でも、枠で切れずに折り返す */
+.modal,
+.toast,
+.app-toast,
+.set-msg {
+  overflow-wrap: break-word;
+}
+.empty {
+  overflow-wrap: anywhere; /* 中央に寄せた文は、break-word では幅が縮まない */
+}
 .confirm-dialog .modal-title {
   margin-bottom: var(--space-2);
 }

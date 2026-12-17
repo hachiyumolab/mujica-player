@@ -132,3 +132,7 @@ button.home-card-art {
   flex-direction: column;
   align-items: flex-start;
 }
+/* 縦に積むと、幅が中身に合わせて伸びる。長い曲名がカードを突き抜けないように、カードの幅で止める */
+.app.mobile .home-card-body {
+  width: 100%;
+}
