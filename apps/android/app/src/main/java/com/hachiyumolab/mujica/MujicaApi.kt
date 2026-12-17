@@ -201,7 +201,8 @@ object MujicaApi {
             all += page.items
             if (page.items.isEmpty() || all.size >= page.total) break
         }
-        all
+        // 読んでいる途中で曲が増えると、ページの境目の曲が 2 回届く
+        all.distinctBy(Track::id)
     }
 
     // プレイリストの一覧（曲は ID の並び）

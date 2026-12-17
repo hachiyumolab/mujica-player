@@ -3,6 +3,7 @@ package com.hachiyumolab.mujica
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -11,9 +12,11 @@ import androidx.media3.common.Player
 
 // 利用者が「次に再生」「キューの最後に追加」で足した曲の目印
 internal const val QUEUED_BY_USER = "mujica.queue.user"
+// そのうち、「次に再生」で足した曲の目印（シャッフル中の順番を決めるため）
+internal const val QUEUED_NEXT = "mujica.queue.next"
 
 // 保存済みの音声を優先し、通知と再生画面に同じ曲情報を渡す。
-internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: Boolean = false): MediaItem {
+internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: Boolean = false, next: Boolean = false): MediaItem {
     val artwork = Covers.of(baseUrl, track, 480)?.takeIf { it.startsWith("http") }
     return MediaItem.Builder()
         .setMediaId(track.id)
@@ -29,6 +32,7 @@ internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: 
                     putString(HISTORY_ALBUM_ARTIST, track.albumArtist ?: track.artist)
                     putString(HISTORY_CONTENT_HASH, track.contentHash)
                     putBoolean(QUEUED_BY_USER, queued)
+                    putBoolean(QUEUED_NEXT, next)
                 })
                 .build(),
         )
@@ -46,12 +50,16 @@ internal fun Player.playList(context: Context, baseUrl: String, list: List<Track
 }
 
 // これから再生する中に、利用者が足した曲があるか（あれば、置き換える前に確かめる）
-internal fun Player.hasQueuedByUser(): Boolean =
-    (currentMediaItemIndex + 1 until mediaItemCount).any { getMediaItemAt(it).mediaMetadata.extras?.getBoolean(QUEUED_BY_USER) == true }
+internal fun Player.hasQueuedByUser(): Boolean {
+    if (mediaItemCount == 0) return false
+    fun after(index: Int) = currentTimeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
+    return generateSequence(after(currentMediaItemIndex), ::after)
+        .any { getMediaItemAt(it).mediaMetadata.extras?.getBoolean(QUEUED_BY_USER) == true }
+}
 
 internal fun Player.addToQueue(context: Context, baseUrl: String, tracks: List<Track>, next: Boolean) {
     if (tracks.isEmpty()) return
-    val items = tracks.map { mediaItem(context, baseUrl, it, queued = true) }
+    val items = tracks.map { mediaItem(context, baseUrl, it, queued = true, next = next) }
     val empty = mediaItemCount == 0
     if (next && !empty) addMediaItems((currentMediaItemIndex + 1).coerceIn(0, mediaItemCount), items) else addMediaItems(items)
     if (empty) {

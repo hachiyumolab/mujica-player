@@ -202,7 +202,9 @@ internal class AppModel(application: Application) : AndroidViewModel(application
                 while (true) {
                     delay(30_000)
                     val endpoint = baseUrl
-                    if (endpoint.isNotBlank()) runCatching { refreshPlaylists(endpoint) }
+                    if (endpoint.isBlank()) continue
+                    // サーバーにつながるようになったら、読めなかった曲の一覧を取り直す
+                    runCatching { refreshPlaylists(endpoint) }.onSuccess { if (loadError != null) refresh() }
                 }
             }
         }
@@ -505,7 +507,9 @@ internal class AppModel(application: Application) : AndroidViewModel(application
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                return
+                if (!wasActive) return
+                delay(3000) // 取り込み中に一度だけ通信できなくても、進み具合の表示を止めない
+                continue
             }
             if (jobs.none { ImportJobs.isActive(it.status) }) break
             wasActive = true
