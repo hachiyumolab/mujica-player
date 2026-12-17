@@ -308,7 +308,6 @@ internal fun TrackRow(
     val actions = LocalActions.current
     val model = actions.model
     val current = actions.currentId() == track.id
-    val missing = track.sourceMissing && track.id !in model.savedIds
     var menu by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -336,7 +335,6 @@ internal fun TrackRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = when {
                     current -> accent
-                    missing -> muted
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 maxLines = 1,
@@ -348,7 +346,7 @@ internal fun TrackRow(
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
-                    if (missing) "ファイルが見つかりません" else subtitle ?: track.displayArtist,
+                    subtitle ?: track.displayArtist,
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
                     maxLines = 1,

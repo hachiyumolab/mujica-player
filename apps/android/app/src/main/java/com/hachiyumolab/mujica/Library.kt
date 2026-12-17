@@ -21,6 +21,10 @@ internal val Track.displayArtist: String get() = formatArtists(artist).ifEmpty {
 internal val Track.albumOwner: String
     get() = albumArtist?.trim()?.takeIf(String::isNotEmpty) ?: artist?.trim()?.takeIf(String::isNotEmpty) ?: UNKNOWN
 
+// 画面に出す曲と、ファイルが見つからない曲に分ける。端末に保存した曲は、サーバーにファイルが無くても聴けるので出す
+internal fun splitMissing(tracks: List<Track>, savedIds: Set<String>): Pair<List<Track>, List<Track>> =
+    tracks.partition { !it.sourceMissing || it.id in savedIds }
+
 internal data class AlbumKey(val name: String, val artist: String)
 
 internal data class Album(val key: AlbumKey, val tracks: List<Track>) {

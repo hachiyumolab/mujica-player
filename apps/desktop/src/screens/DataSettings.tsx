@@ -19,6 +19,7 @@ import {
 import { setStreamQuality, useStreamQuality } from "../library/streamQuality";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ChoiceSelect } from "./ChoiceSelect";
+import { MissingTracks } from "./MissingTracks";
 import { ServerBackupSettings } from "./ServerBackupSettings";
 import { ResetSettings } from "./ResetSettings";
 import { SeasonSettings } from "./SeasonSettings";
@@ -220,6 +221,7 @@ export function DataSettings() {
         {message && <p className="set-msg" role="status">{message}</p>}
       </section>}
 
+      <MissingTracks />
       <ServerBackupSettings />
 
       <SeasonSettings />

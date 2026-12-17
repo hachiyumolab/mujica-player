@@ -40,6 +40,9 @@ data class Track(
 // 曲の一覧の一ページ分（total は全部の件数）
 data class TrackPage(val items: List<Track>, val total: Int)
 
+// ファイルが見つからない曲の、移動先の候補
+data class RelinkCandidate(val path: String, val sizeMatches: Boolean, val alreadyRegistered: Boolean)
+
 // プレイリスト（曲は ID の並び順で持つ）
 data class Playlist(val id: String, val name: String, val trackIds: List<String>)
 
@@ -203,6 +206,29 @@ object MujicaApi {
         }
         // 読んでいる途中で曲が増えると、ページの境目の曲が 2 回届く
         all.distinctBy(Track::id)
+    }
+
+    // 同じファイル名の、移動先の候補
+    suspend fun relinkCandidates(baseUrl: String, id: String): List<RelinkCandidate> = withContext(Dispatchers.IO) {
+        parseRelinkCandidates(getText(buildUrl(baseUrl, "/api/v1/library/tracks/${encode(id)}/relink-candidates")))
+    }
+
+    internal fun parseRelinkCandidates(text: String): List<RelinkCandidate> {
+        val items = JSONObject(text).getJSONArray("items")
+        return (0 until items.length()).map { index ->
+            val item = items.getJSONObject(index)
+            RelinkCandidate(item.getString("path"), item.optBoolean("size_matches"), item.optBoolean("already_registered"))
+        }
+    }
+
+    // 曲の参照先を直す（曲 ID は変わらない）
+    suspend fun relinkTrack(baseUrl: String, id: String, path: String): Unit = withContext(Dispatchers.IO) {
+        send("POST", buildUrl(baseUrl, "/api/v1/library/tracks/${encode(id)}/relink"), JSONObject().put("path", path).toString())
+    }
+
+    // ライブラリから外す（音楽フォルダのファイルは消えない）
+    suspend fun removeTrack(baseUrl: String, id: String): Unit = withContext(Dispatchers.IO) {
+        send("DELETE", buildUrl(baseUrl, "/api/v1/library/tracks/${encode(id)}"), null)
     }
 
     // プレイリストの一覧（曲は ID の並び）

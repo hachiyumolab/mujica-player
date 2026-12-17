@@ -96,6 +96,10 @@ internal fun LibraryPlaceholder(model: AppModel, modifier: Modifier = Modifier) 
             model.baseUrl.isBlank() -> EmptyState("まだ曲がありません", "端末にある音声ファイルを追加すると、ここに並びます。") {
                 AddDeviceMusicButton(model)
             }
+            model.missing.isNotEmpty() -> EmptyState(
+                "ライブラリに曲がありません",
+                "${model.missing.size} 曲のファイルが見つかりません。音楽フォルダのあるドライブが接続されているか確認してください。",
+            )
             else -> EmptyState("まだ曲がありません", "サーバーに曲を追加すると、ここに並びます。")
         }
     }

@@ -99,7 +99,7 @@ private fun PlaylistDetail(model: AppModel, screen: Screen.PlaylistPage, modifie
     // 同じ曲が重なっていても 1 回だけ出す（行は曲の ID で見分けている）
     val ids = playlist.trackIds.distinct()
     val tracks = ids.mapNotNull { model.byId[it] }
-    val missing = ids.size - tracks.size
+    val missing = (ids - model.missing.mapTo(HashSet()) { it.id }).size - tracks.size
     val cover = coverTrack(tracks)
     Collection(
         model, screen, "プレイリスト", playlist.name, null, tracks, modifier,

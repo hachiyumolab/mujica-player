@@ -589,17 +589,6 @@
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
-.badge {
-  display: inline-flex;
-  flex: none;
-}
-.badge svg {
-  width: 15px;
-  height: 15px;
-}
-.badge.warn {
-  color: var(--warning);
-}
 /* 端末だけにあって、サーバーにまだ無い曲の印（文字で示す） */
 .lib-unsent {
   font-size: var(--text-xs);

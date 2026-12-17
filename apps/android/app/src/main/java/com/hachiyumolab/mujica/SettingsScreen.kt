@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -226,6 +228,7 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
                     ImportForm(model)
                 }
             }
+            if (model.missing.isNotEmpty()) Section("ファイルが見つからない曲") { MissingTracks(model) }
             Section("データ") {
                 OutlinedButton(onClick = { confirmHistory = true }) { Text("この端末の再生履歴を非表示") }
             }
@@ -237,6 +240,73 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
             )
         }
     }
+}
+
+// ファイルが見つからない曲。ふだんの画面には出さないので、ここで移動先を直すか、ライブラリから外す
+@Composable
+private fun MissingTracks(model: AppModel) {
+    var removing by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var relinking by remember { mutableStateOf<Pair<Track, List<RelinkCandidate>>?>(null) }
+    if (removing.isNotEmpty()) {
+        ConfirmDialog(
+            if (removing.size == 1) "「${removing[0].displayTitle}」をライブラリから外しますか？"
+            else "ファイルが見つからない ${removing.size} 曲をライブラリから外しますか？",
+            "プレイリストからも外れます。あとでファイルを戻しても、プレイリストには戻りません。" +
+                "外付けドライブなどに曲を保存している場合は、接続されているか確認してください。",
+            "外す",
+            danger = true,
+            onDismiss = { removing = emptyList() },
+        ) { model.removeMissing(removing) }
+    }
+    relinking?.let { (track, candidates) -> RelinkDialog(model, track, candidates) { relinking = null } }
+
+    Note("ファイルが削除または移動された可能性があります。ライブラリやプレイリストには表示されません。ファイルを元の場所に戻すと、また表示されます。")
+    // ドライブが外れて全曲が並んでも重くならないよう、一度に出す数を決める
+    var shown by rememberSaveable { mutableStateOf(20) }
+    model.missing.take(shown).forEach { track ->
+        Column(Modifier.fillMaxWidth()) {
+            Text(track.displayTitle, style = MaterialTheme.typography.bodyMedium)
+            Note("${track.displayArtist} ・ ${track.albumKey.name}")
+            Row {
+                TextButton(onClick = { model.findNewLocation(track) { relinking = track to it } }, enabled = !model.missingBusy) { Text("移動先を探す") }
+                TextButton(onClick = { removing = listOf(track) }, enabled = !model.missingBusy) { Text("ライブラリから外す…") }
+            }
+        }
+    }
+    if (model.missing.size > shown) TextButton(onClick = { shown += 20 }) { Text("さらに表示") }
+    if (model.missing.size > 1) {
+        OutlinedButton(onClick = { removing = model.missing }, enabled = !model.missingBusy) { Text("すべてライブラリから外す…") }
+    }
+}
+
+// 移動先の候補を選ぶか、パスを入力する
+@Composable
+private fun RelinkDialog(model: AppModel, track: Track, candidates: List<RelinkCandidate>, onDismiss: () -> Unit) {
+    var path by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("「${track.displayTitle}」の移動先") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Note(
+                    if (candidates.isEmpty()) "同じファイル名のファイルは見つかりませんでした。場所が分かる場合は、パスを入力してください。"
+                    else "同じファイル名の候補です。選ぶと、下の欄に入ります。",
+                )
+                candidates.forEach { candidate ->
+                    Column(Modifier.fillMaxWidth().clickable { path = candidate.path }.padding(vertical = 8.dp)) {
+                        Text(candidate.path, style = MaterialTheme.typography.bodyMedium)
+                        val facts = listOfNotNull("サイズ一致".takeIf { candidate.sizeMatches }, "登録済み".takeIf { candidate.alreadyRegistered })
+                        if (facts.isNotEmpty()) Note(facts.joinToString("・"))
+                    }
+                }
+                OutlinedTextField(path, { path = it }, label = { Text("移動先のパス") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { model.relink(track, path.trim(), onDismiss) }, enabled = path.isNotBlank() && !model.missingBusy) { Text("このパスに変更") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+    )
 }
 
 @Composable
