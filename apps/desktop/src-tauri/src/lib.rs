@@ -665,8 +665,9 @@ async fn mujica_set_playlist_tracks(
     base_url: String,
     id: String,
     track_ids: Vec<String>,
+    base_track_ids: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
-    mujica::replace_playlist_tracks(&base_url, &id, &track_ids).await
+    mujica::replace_playlist_tracks(&base_url, &id, &track_ids, base_track_ids.as_deref()).await
 }
 
 // プレイリストの並び順を変える（Mujica API 経由。ids は上から順に並べた ID）

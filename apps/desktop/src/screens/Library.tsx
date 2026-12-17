@@ -709,9 +709,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   // 一覧の種類・検索・並べ替えが変わったら、描く行数を最初に戻す
   // （曲の情報を読み直したときなどには戻さない。戻すとスクロールの位置が飛んでしまうため）
-  useEffect(() => {
-    setRowLimit(ROW_STEP);
-  }, [source, search, sort, albumKey, artistKey, genreKey, deviceOnly, baseUrl, detail.artistAlbumOnly]);
+  const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]); // 今のページ（一覧の種類と、開いているアルバムなど）
+  // ページを移ったときは、そのページで前に描いていた行数にする。足りないと、App が覚えた深い位置まで戻れない。
+  // 位置を戻すのは描いた直後なので、useEffect では間に合わず、描いている途中で決める
+  const rowFilter = JSON.stringify([search, sort, deviceOnly, baseUrl, !!detail.artistAlbumOnly]);
+  const rowLimits = useRef(new Map<string, number>());
+  const [rowsFor, setRowsFor] = useState({ page: pageKey, filter: rowFilter });
+  if (rowsFor.page !== pageKey || rowsFor.filter !== rowFilter) {
+    rowLimits.current.set(rowsFor.page, rowLimit);
+    setRowsFor({ page: pageKey, filter: rowFilter });
+    setRowLimit(rowsFor.page !== pageKey ? rowLimits.current.get(pageKey) ?? ROW_STEP : ROW_STEP);
+  }
 
   // 表の下端の目印が見えてきたら（少し手前から）、続きの行を描く
   useEffect(() => {
@@ -769,13 +777,14 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // ページを移ったとき（ページの値が変わったとき）は動かさず、App が覚えた位置に戻すのに任せる
   useScrollTopOnFilter(
     rootRef,
-    JSON.stringify([source, albumKey, artistKey, genreKey]),
+    pageKey,
     JSON.stringify([search, playlistSearch, libraryScope, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
   );
   // ページ（開いている一覧・プレイリスト・アルバムなど）が変わったら、開いていたメニューと欄を閉じる。
   // Library は画面を移っても残るので、閉じないと、メニューの項目が移った先のプレイリストに効いてしまう
   // （戻るキーで別のプレイリストに戻ってから「プレイリストから外す」を押すと、確認なしで別のプレイリストの曲が消える、など）
-  const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]);
+  const pageNow = useRef("");
+  pageNow.current = baseUrl + pageKey;
   useEffect(() => {
     setMenu(null);
     setCardMenu(null);
@@ -878,6 +887,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 何も無いところからのドラッグで、タイルを四角で囲んで選ぶ
   const marquee = useMarquee({
     enabled: active && tileKind !== null,
+    page: pageKey,
     rootRef,
     getSelected: () => (songTiles ? [...selected] : [...selectedTiles]),
     onSelect: (keys) => (songTiles ? setSelected(new Set(keys)) : selectTiles(keys)),
@@ -1705,8 +1715,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   async function findCandidates(track: Track) {
     if (busy) return;
     setBusy(true);
+    const page = pageNow.current;
     try {
       const result = await api.relinkCandidates(track.id);
+      if (page !== pageNow.current) return; // 探しているあいだに別のページへ移ったら、出さない
       setManualPath("");
       setRelink({ track, result });
     } catch (e) {

@@ -475,6 +475,13 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
     }
   }
 
+  // 確認の途中で設定を離れたら、その確認は無効にする（あとから別の接続先を保存したとき、遅れて届いた古い結果で上書きしないように）
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => { open.current = false; };
+  }, []);
+
   // 接続を確かめてから保存する（確かめられなければ保存しない）
   async function connectAndSave() {
     const value = draft.trim();
@@ -482,6 +489,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
     setMessage(null);
     try {
       await checkHealth(value);
+      if (!open.current) return;
       saveBaseUrl(value);
       onBaseUrl(value);
       setSaved(value);

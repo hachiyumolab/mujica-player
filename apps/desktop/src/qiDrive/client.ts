@@ -36,8 +36,10 @@ async function webRequest<T>(path: string, method = "GET", body?: object, timeou
 
 function checked<T>(response: Response, data: unknown): T {
   if (!response.ok || data === null) {
-    const message = data && typeof data === "object" && "message" in data ? data.message : undefined;
-    throw new Error(typeof message === "string" ? message : t("err.noServer"));
+    // サーバーの失敗は {"error":{"code","message"}}。アプリ版（Rust の error_message）と同じ形の文にする
+    const error = (data as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+    if (typeof error?.message !== "string") throw new Error(t("err.noServer"));
+    throw new Error(typeof error.code === "string" ? `${error.message}（${error.code}）` : error.message);
   }
   return data as T;
 }
@@ -185,9 +187,10 @@ export function deletePlaylist(baseUrl: string, id: string): Promise<unknown> {
 }
 
 // プレイリストの曲を、指定の並びに置き換える。
-export function setPlaylistTracks(baseUrl: string, id: string, trackIds: string[]): Promise<Playlist> {
-  if (IS_PWA) return webRequest(`${playlistPath(id)}/tracks`, "PUT", { track_ids: trackIds });
-  return invoke<Playlist>("mujica_set_playlist_tracks", { baseUrl, id, trackIds });
+// baseTrackIds は編集を始めたときの並び。サーバーの今の並びと違えば、置き換えずに失敗する（isPlaylistChanged で見分ける）。
+export function setPlaylistTracks(baseUrl: string, id: string, trackIds: string[], baseTrackIds?: string[]): Promise<Playlist> {
+  if (IS_PWA) return webRequest(`${playlistPath(id)}/tracks`, "PUT", { track_ids: trackIds, base_track_ids: baseTrackIds });
+  return invoke<Playlist>("mujica_set_playlist_tracks", { baseUrl, id, trackIds, baseTrackIds });
 }
 
 // 疎通確認。Mujica API の応答（サービス名とバージョン）を返す。

@@ -9,6 +9,11 @@ export function isConnectionError(message: string): boolean {
   return message.includes(UNREACHABLE);
 }
 
+// ほかの端末が先にプレイリストを変えていて、保存を断られたエラーか（サーバーのエラーの種類 playlist_changed）
+export function isPlaylistChanged(message: string): boolean {
+  return message.includes("playlist_changed");
+}
+
 // 裏側（Rust）から届く、よく出る日本語のエラー文を、今の言語の文にして返す。
 // 知らない文は、そのまま返す（詳細は元の文のまま見える）。「: …」のあとの詳しい内容は残す。
 export function describeError(message: string): string {

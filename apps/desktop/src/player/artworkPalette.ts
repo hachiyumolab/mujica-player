@@ -134,7 +134,7 @@ export async function loadArtworkPalette(src: string, dark: boolean): Promise<Pa
     local = URL.createObjectURL(new Blob([data]));
     return await measure(local, key, dark);
   } catch {
-    return remember(key, null); // 取れなかった（サーバーにつながらない・画像でない）
+    return null; // 取れなかった。通信が戻れば取れるので、覚えずに次の機会に試す
   } finally {
     if (local) URL.revokeObjectURL(local);
   }
@@ -170,7 +170,7 @@ function measure(src: string, key: string, dark: boolean): Promise<Palette | nul
         done(null); // 画素を読めない画像
       }
     };
-    image.onerror = () => done(null);
+    image.onerror = () => resolve(null); // 読み込めなかっただけなので、覚えずに次の機会に試す
     image.src = src;
   });
 }

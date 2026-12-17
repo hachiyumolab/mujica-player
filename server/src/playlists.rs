@@ -44,6 +44,9 @@ struct OrderRequest {
 #[derive(Deserialize)]
 struct TracksRequest {
     track_ids: Vec<String>,
+    // 編集を始めたときの並び。今の並びと違えば、ほかの端末の変更を消さないように断る（古いアプリは送ってこない）
+    #[serde(default)]
+    base_track_ids: Option<Vec<String>>,
 }
 
 pub fn router() -> Router<AppState> {
@@ -312,6 +315,9 @@ async fn replace_tracks(
         let mut conn = database::open(&path)?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(db_error)?;
         let before = playlist(&tx, &id)?;
+        if request.base_track_ids.as_ref().is_some_and(|base| *base != before.track_ids) {
+            return Err(ApiError::new(StatusCode::CONFLICT, "playlist_changed", "プレイリストがほかの端末で変更されました。もう一度お試しください"));
+        }
         for track_id in &request.track_ids {
             let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE id = ?1)", [track_id], |row| row.get(0)).map_err(db_error)?;
             if !exists {
@@ -534,6 +540,12 @@ mod tests {
         let versions = count().await;
         assert_eq!(versions.as_array().unwrap().len(), 3);
         assert_eq!(versions[0]["track_ids"], serde_json::json!(["one"]));
+        // 編集を始めたときの並びが古ければ断り、今の並びも古い版も変えない。合っていれば置き換える
+        assert_eq!(put_tracks(r#"{"track_ids":["two"],"base_track_ids":["one"]}"#).await, StatusCode::CONFLICT);
+        let text = client.get(&url).send().await.unwrap().text().await.unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap()["track_ids"], serde_json::json!(["two", "one"]));
+        assert_eq!(count().await.as_array().unwrap().len(), 3);
+        assert_eq!(put_tracks(r#"{"track_ids":["two"],"base_track_ids":["two","one"]}"#).await, StatusCode::OK);
         // 変更を重ねても残すのは 10 件まで（新しいものから）
         for i in 0..12 {
             let body = if i % 2 == 0 { r#"{"track_ids":[]}"# } else { r#"{"track_ids":["one"]}"# };

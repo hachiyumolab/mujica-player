@@ -9,7 +9,7 @@ import {
 import { demoApi, serverApi } from "../screens/libraryApi";
 import { fetchAllTracks, sortByOrder } from "../screens/libraryData";
 import { makeCatalog, type DeviceLibrary, type LibraryPlaylist, type ServerLibrary } from "./catalog";
-import { loadPending, mergeEdit, recordEdit, savePending, type PendingMap } from "./pendingEdits";
+import { loadPending, mergeEdit, recordEdit, saveMerged, savePending, type PendingMap } from "./pendingEdits";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
 
@@ -270,7 +270,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
             await setLocalPlaylistTracks(p.original.id, converted);
           } else {
             if (!remoteApi) throw new Error(t("err.noServer"));
-            await remoteApi.setPlaylistTracks(p.original.id, converted);
+            await saveMerged(remoteApi, p.original.id, p.original.track_ids, converted);
             // 最新の並びを送ったので、溜めていた変更は要らない
             if (pending[p.original.id]) {
               const rest = { ...pending };
@@ -364,7 +364,7 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
         const merged = mergeEdit(edit, current.track_ids).filter((trackId) => known.has(trackId));
         try {
           if (merged.length !== current.track_ids.length || merged.some((x, i) => x !== current.track_ids[i])) {
-            await remoteApi.setPlaylistTracks(id, merged);
+            await saveMerged(remoteApi, id, current.track_ids, merged);
             sent += 1;
           }
           delete rest[id];

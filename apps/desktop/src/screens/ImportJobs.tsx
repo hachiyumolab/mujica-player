@@ -1,7 +1,7 @@
 // 取り込み状況の画面。フォルダの取り込みジョブの進み具合を見て、停止・再開・失敗分の再試行を行う。
 // 作業中のジョブがあるあいだは、数秒ごとに一覧を読み直す。
 // 並び：上に「作業中」、下に「履歴」（終わったもの・止めたもの）。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./ImportJobs.css";
 import { importJobAction, listImportJobs, type ImportJob } from "../qiDrive/client";
 import { loadBaseUrl } from "../qiDrive/settings";
@@ -104,12 +104,16 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null); // 操作中のジョブ
 
+  const latest = useRef(0); // 読み直しが重なったときは、最後に始めたものだけを使う（遅れて届いた古い一覧で、表示が戻らないように）
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
-      setJobs(await listImportJobs(baseUrl));
+      const list = await listImportJobs(baseUrl);
+      if (mine !== latest.current) return;
+      setJobs(list);
       setError(null);
     } catch (e) {
-      setError(String(e));
+      if (mine === latest.current) setError(String(e));
     } finally {
       setLoaded(true);
     }
