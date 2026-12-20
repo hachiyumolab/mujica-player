@@ -636,7 +636,9 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const currentList = playlists.find(({ id }) => id === MARK_LISTS.star);
   const currentTracks = useMemo(() => playlistTracks(tracks, currentList?.track_ids ?? []), [tracks, currentList]);
   const discoveryAvailable = source === "home" || playlist?.scope === "personal";
-  const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter(playable) : [], [discoveryAvailable, tracks, playable]);
+  // おすすめ・季節の棚・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
+  const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter((track) => playable(track) && !marks.dislike.has(track.id)) : [],
+    [discoveryAvailable, tracks, playable, marks.dislike]);
   const discovery = useMemo(() => source === "home" && listening.ready ? homeDiscovery(playableForDiscovery, listening.listens) : null,
     [source, playableForDiscovery, listening.ready, listening.listens]);
   // 季節・行事の曲の棚。今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。
