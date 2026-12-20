@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal enum class TrackMark(val wireKey: String, val legacyKey: String, val label: String) {
     FAVORITE("like", "favorite", "いいね"),
     DISLIKE("dislike", "dislike", "イマイチ"),
-    STAR("star", "star", "お気に入り"),
+    STAR("star", "star", "お気に入り");
 
     fun actionLabel(selected: Boolean) = if (selected) "${label}を外す" else if (this == STAR) "お気に入りにする" else "${label}を付ける"
 }
