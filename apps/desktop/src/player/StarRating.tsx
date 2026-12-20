@@ -17,6 +17,8 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
   const [busy, setBusy] = useState(false);
   const shown = preview || value;
   async function choose(count: number) {
+    // 外したあとは、マウスが乗ったままでも、先読みの塗りを消す（外れたことが見えるように）
+    if (count === value) setPreview(0);
     setBusy(true);
     try {
       await setStars(trackId, count === value ? null : count);
@@ -35,7 +37,7 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
       {CHOICES.map((count) => {
         const label = t(count === value ? "stars.unset" : "stars.set", { count });
         return (
-          <button key={count} type="button" className={count <= shown ? "star on" : "star"} aria-pressed={count === value}
+          <button key={count} type="button" className={count <= shown ? "star on" : "star"} aria-pressed={count === value} data-dopa="rating" data-stars={count}
             aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
             onMouseEnter={() => setPreview(count)}
             onClick={(event) => { event.stopPropagation(); void choose(count); }}>

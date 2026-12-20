@@ -26,6 +26,8 @@ type Glitter = {
   phase: number;
   spin: number;
   heart?: boolean; // ハートの形（お気に入りに入れたとき）。テーマの着せ替えに関係なく、ふわっと上がる
+  rating?: boolean; // 5 つ角の星の形（星を付けたとき）。ハートと同じく、着せ替えに関係なく動く
+  solid?: boolean; // 落ちる粒などの、動きを着せ替えで変えたくないもの（イマイチは、どのスキンでも下へ落ちる）
 };
 const MAX_GLITTER = 1400;
 const RAINBOW = [0, 4, 5, 2, 1]; // 限界突破の軌跡は、ピンク → 黄 → 緑 → 水色 → 紫の順に並べる // 噴き上げのときも含めた上限
@@ -124,6 +126,19 @@ export function DopagakiTrail() {
     }
 
     // 小さなハート（中心 x, y、s はおおよその半径）
+    // 5 つ角の星（星の点数）。turn は回転（ラジアン）
+    function starShape(x: number, y: number, s: number, turn: number) {
+      g.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const radius = i % 2 ? s * 0.45 : s;
+        const angle = turn + (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) g.moveTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+        else g.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+      }
+      g.closePath();
+      g.fill();
+    }
+
     function heartShape(x: number, y: number, s: number) {
       g.beginPath();
       g.moveTo(x, y + s * 0.9);
@@ -155,8 +170,8 @@ export function DopagakiTrail() {
       const dark = document.documentElement.dataset.tone === "dark";
       const style = getComputedStyle(canvas);
       // 0〜3 はいつもの色、4・5 は限界突破の虹色に足す色
-      // 6〜8 は曲の評価の色
-      const colors = ["--dopa-3", "--dopa-2", "--dopa-1", dark ? "--text" : "--dopa-3", "--warning", "--success", "--mark-like", "--mark-star", "--mark-dislike"].map((name) => style.getPropertyValue(name).trim());
+      // 6〜9 は曲の評価の色（いいね・お気に入り・イマイチ・星）
+      const colors = ["--dopa-3", "--dopa-2", "--dopa-1", dark ? "--text" : "--dopa-3", "--warning", "--success", "--mark-like", "--mark-star", "--mark-dislike", "--mark-rating"].map((name) => style.getPropertyValue(name).trim());
       g.globalCompositeOperation = dark ? "lighter" : "source-over";
       // 新しい行が開くときの光の線：真ん中から左右へ伸びて消える
       for (const scan of scans) {
@@ -268,7 +283,7 @@ export function DopagakiTrail() {
         const travel = bit.drag ? (1 - Math.exp(-bit.drag * seconds)) / bit.drag : seconds; // 抵抗で、だんだん勢いが落ちる
         const sway = motif === "galaxy" || motif === "terminal" ? 0 : Math.sin(seconds * 3 + bit.phase) * bit.size * 1.6; // 泡・蛍・湯気はゆらゆら
         const x = bit.x + bit.vx * travel + sway;
-        const y = bit.y + bit.vy * travel + bit.gravity * (bit.heart ? 1 : lift) * seconds * seconds;
+        const y = bit.y + bit.vy * travel + bit.gravity * (bit.heart || bit.rating || bit.solid ? 1 : lift) * seconds * seconds;
         const blink = motif === "forest" ? 0.35 : 1; // 蛍はゆっくり明滅する
         const shine = 0.3 + 0.7 * Math.abs(Math.sin(bit.phase + seconds * bit.twinkle * blink)); // 瞬き
         const fade = age < 0.12 ? age / 0.12 : 1 - (age - 0.12) / 0.88;
@@ -285,6 +300,7 @@ export function DopagakiTrail() {
         }
         g.globalAlpha = fade * shine;
         if (bit.heart) heartShape(x, y, size * 1.7);
+        else if (bit.rating) starShape(x, y, size * 1.7, bit.spin * seconds * 0.3);
         else if (motif !== "galaxy") speck(motif, x, y, size, bit, seconds);
         else if (bit.star) sparkle(x, y, size, bit.spin * seconds);
         else {
@@ -656,8 +672,9 @@ export function DopagakiTrail() {
           }
           break;
         case "star": {
-          // お気に入り：ハートの色の輪が広がり、小さなハートがふわっと舞い上がる
+          // お気に入り：ハートの色の輪が、鼓動のように 2 回広がり、小さなハートがふわっと舞い上がる
           rings.push({ x, y, born: time, reach: half + 26 + far * 0.15, color: 7, strength: strong });
+          rings.push({ x, y, born: time + 150, reach: half + 14 + far * 0.08, color: 7, strength: strong * 0.7 }); // 鼓動の 2 回目
           const count = 6 + Math.round(level.burstCount * 0.04);
           for (let i = 0; i < count; i += 1) {
             const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.7;
@@ -676,18 +693,18 @@ export function DopagakiTrail() {
           glitter.push({ ...bit(x, y, 0, 20, time, 700, level.glitterSize * 2.2), heart: true, star: false, color: 7, gravity: 180, drag: 3 });
           break;
         case "like":
-          // いいね：光の筋が走り、きらめきが散る
+          // いいね：持ち上げるように、上向きに扇状の光の筋が走り、きらめきが昇っていく
           for (let k = 0; k < 5; k += 1) {
-            streaks.push({ x, y, angle: -Math.PI / 2 + (k * Math.PI * 2) / 5, born: time + k * 25, reach: half + far * 0.7, width: 3, color: k % 2 ? 2 : 6, ms: 540 });
+            streaks.push({ x, y, angle: -Math.PI / 2 + (k - 2) * 0.4, born: time + k * 25, reach: half + far * (k === 2 ? 0.9 : 0.6), width: 3, color: k % 2 ? 2 : 6, ms: 540 });
           }
           rings.push({ x, y, born: time + 60, reach: half + 30, color: 6, strength: strong * 0.8 });
           for (let i = 0; i < 6 + Math.round(level.burstCount * 0.05); i += 1) {
-            const angle = Math.random() * Math.PI * 2;
-            const speed = level.burstSpeed * 0.35 * (0.3 + Math.random() * 0.7);
+            const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.3;
+            const speed = level.burstSpeed * 0.4 * (0.4 + Math.random() * 0.6);
             glitter.push({
               ...bit(x + Math.cos(angle) * half, y + Math.sin(angle) * half, Math.cos(angle) * speed, Math.sin(angle) * speed,
-                time + 120 + Math.random() * 80, level.burstLife * 0.6, level.glitterSize * (0.8 + Math.random())),
-              star: true, color: Math.random() < 0.6 ? 6 : 3,
+                time + 100 + Math.random() * 80, level.burstLife * 0.7, level.glitterSize * (0.8 + Math.random())),
+              star: true, color: Math.random() < 0.6 ? 6 : 3, gravity: 40,
             });
           }
           break;
@@ -695,10 +712,50 @@ export function DopagakiTrail() {
           // いいねを外す：光が中心へ閉じて消える
           rings.push({ x, y, born: time, reach: half + 26, color: 6, strength: strong * 0.6, shrink: true });
           break;
-        case "dislike":
-        case "dislike-off":
-          // イマイチの評価は、輪だけで短く反応を伝える。
-          rings.push({ x, y, born: time, reach: half + 16, color: 8, strength: strong * 0.5, shrink: request.press === "dislike-off" });
+        case "dislike": {
+          // イマイチ：祝わず、短く重く沈む。輪が内へ縮み、短い筋とくすんだ粒が下へ落ちる
+          rings.push({ x, y, born: time, reach: half + 26, color: 8, strength: strong * 0.9, shrink: true });
+          for (const offset of [-9, 0, 9]) {
+            streaks.push({ x: x + offset, y: y + half * 0.4, angle: Math.PI / 2, born: time + (offset ? 50 : 0), reach: half + far * (offset ? 0.45 : 0.6), width: 3.5, color: 8, ms: 560 });
+          }
+          for (let i = 0; i < 7 + Math.round(level.burstCount * 0.04); i += 1) {
+            glitter.push({
+              ...bit(x + (Math.random() - 0.5) * half * 2, y + half * 0.3, (Math.random() - 0.5) * 50, 20 + Math.random() * 50,
+                time + i * 35, level.burstLife * 0.9, level.glitterSize * (1.6 + Math.random() * 0.9)),
+              star: false, solid: true, color: 8, gravity: 420, drag: 1.1,
+            });
+          }
+          break;
+        }
+        case "dislike-off": {
+          // イマイチを外す：輪がふわっと広がり、粒が 2 つ、浮かんで消える
+          rings.push({ x, y, born: time, reach: half + 18, color: 8, strength: strong * 0.5 });
+          for (let i = 0; i < 2; i += 1) {
+            glitter.push({ ...bit(x + (i ? 6 : -6), y, 0, -30, time + i * 60, 700, level.glitterSize * 1.6), star: false, solid: true, color: 8, gravity: -90, drag: 1.5 });
+          }
+          break;
+        }
+        case "rating": {
+          // 星：付けた数だけ、5 つ角の星が扇状に昇る。星 5 は、輪が 2 重になり、粒も増える（満点）
+          const count = Math.max(1, Math.min(5, request.stars ?? 3));
+          rings.push({ x, y, born: time, reach: half + 18 + count * 5, color: 9, strength: strong * (0.6 + count * 0.08) });
+          if (count === 5) rings.push({ x, y, born: time + 130, reach: half + 46, color: 9, strength: strong * 0.7 });
+          for (let i = 0; i < count; i += 1) {
+            const angle = -Math.PI / 2 + (count === 1 ? 0 : (i / (count - 1) - 0.5) * 1.5);
+            const speed = (90 + Math.random() * 40) * (0.6 + level.burstSpeed / 1240);
+            glitter.push({
+              ...bit(x + Math.cos(angle) * half * 0.5, y + Math.sin(angle) * half * 0.5, Math.cos(angle) * speed, Math.sin(angle) * speed,
+                time + i * 45, level.burstLife * 0.9, level.glitterSize * 2.2),
+              rating: true, star: false, color: 9, gravity: 30, drag: 1.6,
+            });
+          }
+          if (count === 5) sprinkle(x, y, half, Math.round(level.burstCount * 0.1), level, time + 150);
+          break;
+        }
+        case "rating-off":
+          // 星を外す：輪が内へ閉じ、星が 1 つ、しぼみながら落ちる
+          rings.push({ x, y, born: time, reach: half + 22, color: 9, strength: strong * 0.6, shrink: true });
+          glitter.push({ ...bit(x, y, 0, 20, time, 700, level.glitterSize * 2.2), rating: true, star: false, color: 9, gravity: 180, drag: 3 });
           break;
         case "repeat":
           orbits.push({ x, y, radius: half + 6, born: time, color: 2, ms: 620 });

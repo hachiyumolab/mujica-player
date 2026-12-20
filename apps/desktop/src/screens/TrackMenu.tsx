@@ -9,7 +9,8 @@ import { OverlayScrollbar } from "../OverlayScrollbar";
 import { TOUCH } from "./useLongPress";
 
 export type MenuEntry =
-  | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean }
+  // dopa と stars は、D.P.G.K. モードの光り方を直接決めるとき（星の項目：dopa は "rating"、stars は星の数）
+  | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string; stars?: number }
   | { kind: "heading"; label: string }
   | { kind: "divider" };
 
@@ -108,6 +109,8 @@ export function TrackMenu({ x, y, above = false, anchor = false, entries, onClos
             type="button"
             role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
             aria-checked={entry.checked}
+            data-dopa={entry.dopa}
+            data-stars={entry.stars}
             className={entry.danger ? "menu-item danger" : "menu-item"}
             disabled={entry.disabled}
             onClick={() => {

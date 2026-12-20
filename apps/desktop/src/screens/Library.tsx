@@ -1855,6 +1855,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           kind: "item",
           label: t("stars.value", { count }),
           checked: given === count,
+          dopa: "rating",
+          stars: count,
           // 付いている星の数を選ぶと、外れる
           onSelect: () => void setStars(track.id, given === count ? null : count).catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
         });
