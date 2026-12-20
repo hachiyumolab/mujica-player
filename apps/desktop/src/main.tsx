@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
 import "./index.css"; // デザイントークン（全画面共通の色・文字・余白）
 import "./skins.css"; // スキンの印（ラテの泡・Terminal のカーソル・フォレストの木漏れ日など）
 import { installNoBrowserBehavior } from "./noBrowserBehavior";
@@ -13,6 +14,8 @@ else installNoBrowserBehavior(); // デスクトップではブラウザー特�
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );
