@@ -346,23 +346,22 @@ export const PlaylistIcon = (p: IconProps) => (
   </Line>
 );
 
-// 曲の評価。filled で塗りつぶす（付いているとき）。付いていないときは線だけ
-export const ThumbsUpIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
-  <Line {...p} fill={filled ? "currentColor" : "none"}>
-    <path d="M7 10 12 3.5a2 2 0 0 1 2.5 2.5l-1 3.5h5.2a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H7Z" />
-    <rect x="2.5" y="10" width="4.5" height="11" rx="1.2" />
-  </Line>
-);
+// 曲の評価の親指（上向き・下向き）。filled で塗りつぶす（付いているとき）。付いていないときは線だけ。
+// 袖口は本体から離して描く。くっつけると、塗ったときに 1 つの塊になって太く見える。親指の先は細くする。
+// 塗るときは、ハートと重さがそろうように、線を少し細くする
+function Thumb({ filled, down, ...p }: IconProps & { filled?: boolean; down?: boolean }) {
+  return (
+    <Line {...p} fill={filled ? "currentColor" : "none"} strokeWidth={filled ? 1.4 : undefined}>
+      <g transform={down ? "translate(0 24) scale(1 -1)" : undefined}>
+        <path d="M8.5 10.2C10 8 11 5.6 11.8 4.1a1.2 1.2 0 0 1 2.1.9c-.2 1.5-.5 3-.6 4.5h5.4a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H8.5Z" />
+        <rect x="2.5" y="10.5" width="3.2" height="10" rx="1" />
+      </g>
+    </Line>
+  );
+}
 
-export const ThumbsDownIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
-  <Line {...p} fill={filled ? "currentColor" : "none"}>
-    <g transform="translate(0 24) scale(1 -1)">
-      <path d="M7 10 12 3.5a2 2 0 0 1 2.5 2.5l-1 3.5h5.2a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H7Z" />
-      <rect x="2.5" y="10" width="4.5" height="11" rx="1.2" />
-    </g>
-  </Line>
-);
-
+export const ThumbsUpIcon = (p: IconProps & { filled?: boolean }) => <Thumb {...p} />;
+export const ThumbsDownIcon = (p: IconProps & { filled?: boolean }) => <Thumb {...p} down />;
 
 export const HeartIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
   <Line {...p} fill={filled ? "currentColor" : "none"}>
