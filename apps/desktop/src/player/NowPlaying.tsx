@@ -75,7 +75,7 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
     }
   }
 
-  // お気に入り・スター付きは、曲名の下のハートと星で付け外しするので、ここには出さない
+  // いいね・お気に入りは、曲名の下で評価を付け外しするので、ここには出さない
   const entries: MenuEntry[] = playlists.filter((playlist) => !isPersonalList(playlist.id)).map((playlist) => {
     const alreadyAdded = playlist.track_ids.includes(id);
     const needsUpload = playlist.scope === "server" && deviceOnly;

@@ -137,13 +137,13 @@ private fun HomeCard(content: @Composable () -> Unit) {
 private fun FavoritesCard(model: AppModel) {
     val actions = LocalActions.current
     model.marks.revision // お気に入りを変えたら、件数を数え直す
-    val favorites = model.marked(TrackMark.FAVORITE)
+    val favorites = model.marked(TrackMark.STAR)
     HomeCard {
         Row(
-            Modifier.fillMaxWidth().clickable { model.open(Screen.MarkPage(TrackMark.FAVORITE)) },
+            Modifier.fillMaxWidth().clickable { model.open(Screen.MarkPage(TrackMark.STAR)) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MarkArt(TrackMark.FAVORITE, Modifier.size(80.dp))
+            MarkArt(TrackMark.STAR, Modifier.size(80.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("お気に入り", style = MaterialTheme.typography.titleLarge)
@@ -212,12 +212,12 @@ private fun AlbumShelf(model: AppModel, title: String, albums: List<Album>) {
     }
 }
 
-// お気に入り・スター付きの、色の付いた四角い絵
+// 曲の評価を表す、色の付いた四角い絵
 @Composable
 internal fun MarkArt(kind: TrackMark, modifier: Modifier = Modifier) {
     val colors = LocalMarkColors.current
-    val color = if (kind == TrackMark.FAVORITE) colors.like else colors.star
+    val color = colors.of(kind)
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-        Icon(if (kind == TrackMark.FAVORITE) MujicaIcons.Heart else MujicaIcons.Star, null, Modifier.fillMaxSize(0.46f), color)
+        Icon(MujicaIcons.trackMark(kind), null, Modifier.fillMaxSize(0.46f), color)
     }
 }

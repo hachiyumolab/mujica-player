@@ -34,24 +34,24 @@ export function MyBoomCard({ tracks, artOf, totalText, mixable, playable, onPlay
   // 同じ絵は 1 枚にまとめる。画像の場所を取れない曲（つながる前・オフライン）は使わない
   const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
   for (const song of tracks) if (song.hasCover && !kinds.has(song.coverHash ?? song.id)) kinds.set(song.coverHash ?? song.id, song.id);
-  const stack = pickCovers([...kinds.values()], seed, "like").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
+  const stack = pickCovers([...kinds.values()], seed, "star").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
 
   return (
-    <section className="myboom" aria-label={t("personal.current")}>
+    <section className="myboom" aria-label={t("personal.favorites")}>
       {/* リストの顔は、中の曲のジャケット。何種類もあれば重ね、絵が 1 枚も無いときだけハートにする */}
-      <button type="button" className={stack.length > 1 ? "myboom-art stack" : "myboom-art"} onClick={onOpen} aria-label={t("lib.open", { name: t("personal.current") })} title={t("lib.open", { name: t("personal.current") })}>
+      <button type="button" className={stack.length > 1 ? "myboom-art stack" : "myboom-art"} onClick={onOpen} aria-label={t("lib.open", { name: t("personal.favorites") })} title={t("lib.open", { name: t("personal.favorites") })}>
         {stack.length > 1 ? (
-          <CoverStack stack={stack.map((src) => coverAt(src, 480))} seed={seed} salt="like" />
+          <CoverStack stack={stack.map((src) => coverAt(src, 480))} seed={seed} salt="star" />
         ) : stack.length === 1 ? (
           <img src={coverAt(stack[0], 480)} alt="" draggable={false} />
         ) : (
-          <span className="mark-art mark-like"><HeartIcon filled /></span>
+          <span className="mark-art mark-star"><HeartIcon filled /></span>
         )}
       </button>
 
       <div className="myboom-main">
         <div className="myboom-kind">{t("nav.playlists")}</div>
-        <h2 className="myboom-title">{t("personal.current")}</h2>
+        <h2 className="myboom-title">{t("personal.favorites")}</h2>
         <div className="myboom-meta">{empty ? t("lib.noSongsYet") : `${t("common.songCount", { count: tracks.length })}・${totalText}`}</div>
         <div className="myboom-actions">
           {empty ? (

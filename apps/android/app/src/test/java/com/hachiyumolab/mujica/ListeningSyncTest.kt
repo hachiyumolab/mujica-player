@@ -1,7 +1,6 @@
 package com.hachiyumolab.mujica
 
 import kotlinx.coroutines.runBlocking
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,11 +40,12 @@ class ListeningSyncTest {
         }
         try {
             val change = ListeningRecord("like", "id:song", JSONObject().put("id", "song"), 90)
-            val request = JSONObject().put("since", 4).put("changes", JSONArray(listOf(change.encode())))
+            val request = listeningRequest(4, listOf(change))
             val response = MujicaApi.exchangeListening("http://127.0.0.1:${server.localPort}", request)
             val (requestLine, received) = exchange.get(5, TimeUnit.SECONDS)
             assertEquals("POST /api/v1/sync/listening HTTP/1.1", requestLine)
             assertEquals(4, received.getInt("since"))
+            assertEquals("dislike", received.getJSONArray("accepts").getString(0))
             val sent = ListeningRecord.decode(received.getJSONArray("changes").getJSONObject(0))
             assertEquals("like", sent.kind)
             assertEquals("id:song", sent.key)
@@ -58,6 +58,44 @@ class ListeningSyncTest {
             server.close()
             worker.shutdownNow()
         }
+    }
+
+    @Test
+    fun markSyncSupportsDislikeAndKeepsLegacyMarkNames() {
+        assertEquals("like", TrackMark.FAVORITE.wireKey)
+        assertEquals("favorite", TrackMark.FAVORITE.legacyKey)
+        assertEquals("star", TrackMark.STAR.wireKey)
+        val disliked = ListeningRecord("dislike", "id:song", JSONObject().put("id", "song"), 110)
+        val wire = listeningRequest(0, listOf(disliked))
+        assertEquals("dislike", ListeningRecord.decode(wire.getJSONArray("changes").getJSONObject(0)).kind)
+        assertEquals("dislike", wire.getJSONArray("accepts").getString(0))
+        assertFalse(listeningCursorKey("example") == "example")
+    }
+
+    @Test
+    fun selectingOneMarkClearsOtherMarksAndBothAliasesTogether() {
+        val keys = listOf("hash:song", "id:song")
+        val memory = JSONObject().put("id", "song")
+        val changes = ratingChanges(keys, TrackMark.DISLIKE, memory, 120)
+        assertEquals(6, changes.size)
+        assertTrue(changes.all { it.at == 120L })
+        val selected = changes.single { it.value != null }
+        assertEquals("dislike", selected.kind)
+        assertEquals("hash:song", selected.key)
+        assertEquals(memory, selected.value)
+        assertTrue(ratingChanges(keys, null, memory, 121).all { it.value == null })
+    }
+
+    @Test
+    fun conflictingMarksResolveToOneRating() {
+        assertNull(resolveTrackMark(null, null, null))
+        assertEquals(TrackMark.FAVORITE, resolveTrackMark(10, null, null))
+        assertEquals(TrackMark.STAR, resolveTrackMark(20, null, 10))
+        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 20, null))
+        assertEquals(TrackMark.FAVORITE, resolveTrackMark(20, 10, null))
+        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 20, 15))
+        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 10, null))
+        assertEquals(TrackMark.STAR, resolveTrackMark(null, 10, 10))
     }
 
     @Test

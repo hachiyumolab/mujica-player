@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
+import { emptyProfile, normalizeProfile, type Listen, type ListeningProfile } from "./listeningData";
 import { loadListens, loadProfile, watchListening } from "./listeningStore";
 
 const EMPTY_PROFILE = emptyProfile();
@@ -31,7 +31,7 @@ export function useListening(scope: string) {
       } else if ("writeFailed" in change) {
         setFailedScope(scope);
       } else if ("profile" in change) {
-        applyProfile(change.profile);
+        applyProfile(normalizeProfile(change.profile));
       } else if (!historyReady) {
         if (!pending.get(change.listen.id)?.counted) pending.set(change.listen.id, change.listen);
       } else {

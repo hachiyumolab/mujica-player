@@ -199,7 +199,7 @@ internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state
         }
         if (showQueue) {
             Queue(model, controller, state, Modifier.weight(1f))
-            Controls(controller, state, Modifier.padding(bottom = 12.dp))
+            Controls(model, controller, state, Modifier.padding(bottom = 12.dp))
         } else {
             NowPlaying(model, controller, state, item, Modifier.weight(1f)) { showQueue = true }
         }
@@ -309,27 +309,22 @@ private fun TrackDetails(
     }
     if (track != null && track.deviceUri == null) {
         model.marks.revision
-        val favorite = model.isMarked(TrackMark.FAVORITE, track)
-        val starred = model.isMarked(TrackMark.STAR, track)
+        val rating = model.rating(track)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            IconButton(onClick = { model.toggleMark(TrackMark.FAVORITE, track) }) {
-                Icon(
-                    if (favorite) MujicaIcons.Heart else MujicaIcons.HeartOutline,
-                    if (favorite) "お気に入りから外す" else "お気に入りに追加",
-                    tint = if (favorite) LocalMarkColors.current.like else muted,
-                )
-            }
-            IconButton(onClick = { model.toggleMark(TrackMark.STAR, track) }) {
-                Icon(
-                    if (starred) MujicaIcons.Star else MujicaIcons.StarOutline,
-                    if (starred) "スターを外す" else "スターを付ける",
-                    tint = if (starred) LocalMarkColors.current.star else muted,
-                )
+            for (kind in TrackMark.entries) {
+                val selected = rating == kind
+                IconButton(onClick = { model.toggleMark(kind, track) }) {
+                    Icon(
+                        MujicaIcons.trackMark(kind, selected),
+                        kind.actionLabel(selected),
+                        tint = if (selected) LocalMarkColors.current.of(kind) else muted,
+                    )
+                }
             }
         }
     }
     PlaybackSeekBar(controller, state)
-    Controls(controller, state)
+    Controls(model, controller, state)
     Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         IconButton(onClick = openQueue) { Icon(MujicaIcons.Queue, "再生キュー", tint = muted) }
         if (track != null && track.deviceUri == null && model.baseUrl.isNotBlank()) {
@@ -340,7 +335,7 @@ private fun TrackDetails(
 
 // シャッフル・曲送り・再生・リピート
 @Composable
-private fun Controls(controller: MediaController, state: PlaybackState, modifier: Modifier = Modifier) {
+private fun Controls(model: AppModel, controller: MediaController, state: PlaybackState, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -348,7 +343,9 @@ private fun Controls(controller: MediaController, state: PlaybackState, modifier
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { controller.shuffleModeEnabled = !state.shuffled }, enabled = state.canShuffle) {
+        IconButton(onClick = {
+            controller.toggleShuffle { id -> model.byId[id]?.let { model.isMarked(TrackMark.DISLIKE, it) } == true }
+        }, enabled = state.canShuffle) {
             Icon(MujicaIcons.Shuffle, if (state.shuffled) "シャッフル：オン" else "シャッフル：オフ", tint = if (state.shuffled) accent else muted)
         }
         IconButton(onClick = { controller.seekToPrevious() }, enabled = state.canPrevious, modifier = Modifier.size(56.dp)) {

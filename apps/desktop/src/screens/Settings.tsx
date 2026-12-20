@@ -45,6 +45,7 @@ const SHORTCUTS: { keys: (string | { word: MessageKey })[]; label: MessageKey }[
   { keys: [{ word: "key.cmdClick" }], label: "shortcut.toggleSelect" },
   { keys: [{ word: "key.shiftClick" }], label: "shortcut.rangeSelect" },
   { keys: ["L"], label: "personal.current" },
+  { keys: ["D"], label: "mark.dislikeShort" },
   { keys: ["S"], label: "personal.favorites" },
   { keys: ["P"], label: "now.addToPlaylist" },
   { keys: ["N"], label: "player.openNow" },

@@ -23,6 +23,28 @@ class PlaybackQueueTest {
     }
 
     @Test
+    fun allSongsOriginSurvivesRequestAndResumeWithoutMarkingOldSnapshots() {
+        val first = track("a")
+        val second = track("b")
+        assertEquals(true, PlaybackRequest.from(listOf(first, second), 0, emptySet(), allSongs = true)?.allSongs)
+        val snapshot = ResumeQueue(listOf("a", "b", "a"), 1, 150L, setOf(0, 1))
+        assertEquals(snapshot, ResumeQueue.decode(snapshot.encode()))
+        assertEquals(emptySet<Int>(), ResumeQueue.decode("""{"ids":["a"],"index":0,"position":0}""")?.allSongs)
+    }
+
+    @Test
+    fun allSongsShuffleRemovalsPreserveCurrentAndHandPickedTracks() {
+        val allSongs = setOf(0, 1, 2, 3, 5, 6) // 4 は手で追加した曲
+        val disliked = setOf(0, 1, 2, 3, 4, 6)
+        val ranges = shuffleRemovalRanges(7, current = 2) { it in allSongs && it in disliked }
+        assertEquals(listOf(6..6, 3..3, 0..1), ranges)
+        val queue = (0 until 7).toMutableList()
+        for (range in ranges) queue.subList(range.first, range.last + 1).clear()
+        assertEquals(listOf(2, 4, 5), queue)
+        assertEquals(emptyList<IntRange>(), shuffleRemovalRanges(3, current = 0) { false })
+    }
+
+    @Test
     fun restoreKeepsOrderAndClampsPositionWhenDurationHasChanged() {
         val first = track("a")
         val second = track("b", duration = 32_000)

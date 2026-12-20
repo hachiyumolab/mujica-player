@@ -132,7 +132,10 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         val available = model.byId.filterValues { !it.sourceMissing || it.id in model.savedIds }
         val queue = snapshot.resolve(available) ?: return@LaunchedEffect
         player.pause()
-        player.setMediaItems(queue.tracks.map { mediaItem(context, model.baseUrl, it) }, snapshot.index, queue.position)
+        val items = queue.tracks.mapIndexed { index, track ->
+            mediaItem(context, model.baseUrl, track, allSongs = index in snapshot.allSongs)
+        }
+        player.setMediaItems(items, snapshot.index, queue.position)
         player.prepare()
     }
 
@@ -224,7 +227,7 @@ private fun PlayChoiceDialog(actions: Actions, request: PlaybackRequest, onDismi
             Column {
                 Text(track.displayTitle, Modifier.padding(bottom = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 choice("今すぐ再生", "現在の再生キューを置き換えます") {
-                    actions.player()?.playList(actions.context, actions.model.baseUrl, request.tracks, request.index)
+                    actions.player()?.playList(actions.context, actions.model.baseUrl, request.tracks, request.index, allSongs = request.allSongs)
                 }
                 choice("次に再生", "再生中の曲のあとに再生します") { actions.addToQueue(listOf(track), next = true) }
                 choice("最後に追加", "再生キューの最後に追加します") { actions.addToQueue(listOf(track), next = false) }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,17 +87,34 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: Modifier) {
     val actions = LocalActions.current
+    var dislikeOnly by rememberSaveable { mutableStateOf(false) }
+    model.marks.revision
+    val (disliked, allowed) = tracks.partition { model.isMarked(TrackMark.DISLIKE, it) }
+    val shown = if (dislikeOnly) disliked else tracks
+    val shuffleTracks = if (dislikeOnly) disliked else allowed
     LazyColumn(modifier, state = model.listState(key)) {
         item {
-            SectionTitle("${tracks.size} 曲") {
-                TextButton(onClick = { actions.play(tracks, 0, shuffle = true) }) { IconLabel(MujicaIcons.Shuffle, "シャッフルして再生") }
+            SectionTitle("${shown.size} 曲") {
+                TextButton(onClick = { actions.play(shuffleTracks, 0, shuffle = true, allSongs = !dislikeOnly) }, enabled = shuffleTracks.isNotEmpty()) {
+                    IconLabel(MujicaIcons.Shuffle, "シャッフルして再生")
+                }
+            }
+            if (disliked.isNotEmpty() || dislikeOnly) {
+                FilterChip(
+                    selected = dislikeOnly,
+                    onClick = { dislikeOnly = !dislikeOnly },
+                    label = { Text("イマイチのみ") },
+                    leadingIcon = { Icon(MujicaIcons.ThumbDown, null, Modifier.size(16.dp)) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
         }
-        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
-            TrackRow(track, onClick = { actions.play(tracks, index) })
+        itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
+            TrackRow(track, onClick = { actions.play(shown, index, allSongs = !dislikeOnly) })
         }
     }
 }
@@ -121,9 +142,8 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(TrackMark.entries, key = { it.name }) { kind ->
-            val title = if (kind == TrackMark.FAVORITE) "お気に入り" else "スター付き"
-            Tile(title, "${model.marked(kind).size} 曲", null, { model.open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) })
+        items(listOf(TrackMark.FAVORITE, TrackMark.STAR), key = { it.name }) { kind ->
+            Tile(kind.label, "${model.marked(kind).size} 曲", null, { model.open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) })
         }
         if (model.baseUrl.isBlank()) {
             item(span = { GridItemSpan(maxLineSpan) }) {

@@ -46,15 +46,20 @@ private val listeningExchange = Mutex()
 private const val LISTENING_SYNC_PREFS = "listening_sync"
 private const val LISTENING_BATCH_SIZE = 250
 
-private fun listeningRequest(cursor: Long, changes: List<ListeningRecord>): JSONObject =
+internal fun listeningRequest(cursor: Long, changes: List<ListeningRecord>): JSONObject =
     JSONObject().put("since", cursor)
+        .put("accepts", JSONArray(listOf("dislike")))
         .put("changes", JSONArray(changes.map(ListeningRecord::encode)))
+
+// 旧版でイマイチの記録を受け取らずに進めた受信位置を使わず、初めてから同期し直す。
+internal fun listeningCursorKey(baseUrl: String) = "dislike:$baseUrl"
 
 // 画面の同期は履歴と印の両方を反映してから、全体の受信位置を進める。
 internal suspend fun syncListening(context: Context, baseUrl: String, marks: TrackMarks, catalog: Collection<Track>) =
     listeningExchange.withLock {
         val preferences = context.getSharedPreferences(LISTENING_SYNC_PREFS, Context.MODE_PRIVATE)
-        var cursor = preferences.getLong(baseUrl, 0)
+        val cursorKey = listeningCursorKey(baseUrl)
+        var cursor = preferences.getLong(cursorKey, 0)
         marks.migrate(catalog)
         while (true) {
             val markChanges = marks.pending().take(LISTENING_BATCH_SIZE)
@@ -63,7 +68,7 @@ internal suspend fun syncListening(context: Context, baseUrl: String, marks: Tra
             val page = MujicaApi.exchangeListening(baseUrl, request)
             PlaybackHistory.applyExchange(context, baseUrl, historyChanges, page.changes)
             marks.applyExchange(markChanges, page.changes)
-            preferences.edit().putLong(baseUrl, page.sequence).apply()
+            preferences.edit().putLong(cursorKey, page.sequence).apply()
             cursor = page.sequence
             if (!page.more && markChanges.size < LISTENING_BATCH_SIZE && historyChanges.size < LISTENING_BATCH_SIZE) break
         }
@@ -74,7 +79,7 @@ internal suspend fun uploadPendingPlaybackHistory(context: Context, baseUrl: Str
     listeningExchange.withLock {
         val pending = PlaybackHistory.pending(context, baseUrl).take(LISTENING_BATCH_SIZE)
         if (pending.isEmpty()) return@withLock
-        val cursor = context.getSharedPreferences(LISTENING_SYNC_PREFS, Context.MODE_PRIVATE).getLong(baseUrl, 0)
+        val cursor = context.getSharedPreferences(LISTENING_SYNC_PREFS, Context.MODE_PRIVATE).getLong(listeningCursorKey(baseUrl), 0)
         val page = MujicaApi.exchangeListening(baseUrl, listeningRequest(cursor, pending))
         val sentIds = pending.mapTo(mutableSetOf()) { it.key }
         val replies = page.changes.filter { it.kind == "listen" && it.key in sentIds }

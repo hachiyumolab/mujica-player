@@ -116,7 +116,7 @@ function App() {
 }
 
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
-  const { reload, synced, playlists, loading, byId, serverError } = useLibrary();
+  const { reload, synced, playlists, loading, byId, serverError, marks } = useLibrary();
   const [collapsed, setCollapsed] = useState(false); // サイドバー：全開↔レール（その場で切替）
   const [nav, setNav] = useState(() => newHistory(START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
@@ -518,7 +518,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   });
 
   return (
-    <PlayerProvider preferences={playbackPreferences} onPreferences={choosePlaybackPreferences}>
+    <PlayerProvider preferences={playbackPreferences} onPreferences={choosePlaybackPreferences} dislikes={marks.dislike}>
       <div className={appClass} data-dpgk={dpgkEnabled || dpgkExiting ? "on" : undefined}
         data-dpgk-exit={dpgkExiting ? "" : undefined} data-titlebar={TITLEBAR_OVERLAY ? "overlay" : undefined}>
         <DopagakiGalaxy nowOpen={nowOpen} />

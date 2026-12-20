@@ -41,7 +41,10 @@ internal class PlaybackResume(context: Context, private val player: Player) : Pl
         val index = player.currentMediaItemIndex
         if (index !in 0 until player.mediaItemCount) return
         val ids = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
-        val snapshot = ResumeQueue(ids, index, player.currentPosition.coerceAtLeast(0L))
+        val allSongs = ids.indices.filter { position ->
+            player.getMediaItemAt(position).mediaMetadata.extras?.getBoolean(QUEUED_ALL_SONGS) == true
+        }.toSet()
+        val snapshot = ResumeQueue(ids, index, player.currentPosition.coerceAtLeast(0L), allSongs)
         preferences.edit().putString(connection, snapshot.encode()).apply()
     }
 

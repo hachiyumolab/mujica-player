@@ -155,8 +155,8 @@ export function DopagakiTrail() {
       const dark = document.documentElement.dataset.tone === "dark";
       const style = getComputedStyle(canvas);
       // 0〜3 はいつもの色、4・5 は限界突破の虹色に足す色
-      // 6・7 はお気に入り（ハート）とスター（星）の色
-      const colors = ["--dopa-3", "--dopa-2", "--dopa-1", dark ? "--text" : "--dopa-3", "--warning", "--success", "--mark-like", "--mark-star"].map((name) => style.getPropertyValue(name).trim());
+      // 6〜8 は曲の評価の色
+      const colors = ["--dopa-3", "--dopa-2", "--dopa-1", dark ? "--text" : "--dopa-3", "--warning", "--success", "--mark-like", "--mark-star", "--mark-dislike"].map((name) => style.getPropertyValue(name).trim());
       g.globalCompositeOperation = dark ? "lighter" : "source-over";
       // 新しい行が開くときの光の線：真ん中から左右へ伸びて消える
       for (const scan of scans) {
@@ -655,9 +655,9 @@ export function DopagakiTrail() {
             streaks.push({ x: x - start, y: y + offset, angle: 0, born: time, reach: start * 2, width: 3.5, color, ms: 520 });
           }
           break;
-        case "like": {
+        case "star": {
           // お気に入り：ハートの色の輪が広がり、小さなハートがふわっと舞い上がる
-          rings.push({ x, y, born: time, reach: half + 26 + far * 0.15, color: 6, strength: strong });
+          rings.push({ x, y, born: time, reach: half + 26 + far * 0.15, color: 7, strength: strong });
           const count = 6 + Math.round(level.burstCount * 0.04);
           for (let i = 0; i < count; i += 1) {
             const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.7;
@@ -665,35 +665,40 @@ export function DopagakiTrail() {
             glitter.push({
               ...bit(x + Math.cos(angle) * half * 0.6, y + Math.sin(angle) * half * 0.6, Math.cos(angle) * speed, Math.sin(angle) * speed,
                 time + i * 30, level.burstLife * 0.9, level.glitterSize * (1.3 + Math.random() * 0.9)),
-              heart: true, star: false, color: 6, gravity: -50, drag: 1.4,
+              heart: true, star: false, color: 7, gravity: -50, drag: 1.4,
             });
           }
           break;
         }
-        case "like-off":
+        case "star-off":
           // お気に入りから外す：輪が内へ閉じ、ハートが 1 つ、しぼみながら落ちる
-          rings.push({ x, y, born: time, reach: half + 22, color: 6, strength: strong * 0.6, shrink: true });
-          glitter.push({ ...bit(x, y, 0, 20, time, 700, level.glitterSize * 2.2), heart: true, star: false, color: 6, gravity: 180, drag: 3 });
+          rings.push({ x, y, born: time, reach: half + 22, color: 7, strength: strong * 0.6, shrink: true });
+          glitter.push({ ...bit(x, y, 0, 20, time, 700, level.glitterSize * 2.2), heart: true, star: false, color: 7, gravity: 180, drag: 3 });
           break;
-        case "star":
-          // スター：星の 5 つの先へ光の筋が走り、きらめきが散る
+        case "like":
+          // いいね：光の筋が走り、きらめきが散る
           for (let k = 0; k < 5; k += 1) {
-            streaks.push({ x, y, angle: -Math.PI / 2 + (k * Math.PI * 2) / 5, born: time + k * 25, reach: half + far * 0.7, width: 3, color: k % 2 ? 2 : 7, ms: 540 });
+            streaks.push({ x, y, angle: -Math.PI / 2 + (k * Math.PI * 2) / 5, born: time + k * 25, reach: half + far * 0.7, width: 3, color: k % 2 ? 2 : 6, ms: 540 });
           }
-          rings.push({ x, y, born: time + 60, reach: half + 30, color: 7, strength: strong * 0.8 });
+          rings.push({ x, y, born: time + 60, reach: half + 30, color: 6, strength: strong * 0.8 });
           for (let i = 0; i < 6 + Math.round(level.burstCount * 0.05); i += 1) {
             const angle = Math.random() * Math.PI * 2;
             const speed = level.burstSpeed * 0.35 * (0.3 + Math.random() * 0.7);
             glitter.push({
               ...bit(x + Math.cos(angle) * half, y + Math.sin(angle) * half, Math.cos(angle) * speed, Math.sin(angle) * speed,
                 time + 120 + Math.random() * 80, level.burstLife * 0.6, level.glitterSize * (0.8 + Math.random())),
-              star: true, color: Math.random() < 0.6 ? 7 : 3,
+              star: true, color: Math.random() < 0.6 ? 6 : 3,
             });
           }
           break;
-        case "star-off":
-          // スターを外す：光が星の中心へ閉じて消える
-          rings.push({ x, y, born: time, reach: half + 26, color: 7, strength: strong * 0.6, shrink: true });
+        case "like-off":
+          // いいねを外す：光が中心へ閉じて消える
+          rings.push({ x, y, born: time, reach: half + 26, color: 6, strength: strong * 0.6, shrink: true });
+          break;
+        case "dislike":
+        case "dislike-off":
+          // イマイチの評価は、輪だけで短く反応を伝える。
+          rings.push({ x, y, born: time, reach: half + 16, color: 8, strength: strong * 0.5, shrink: request.press === "dislike-off" });
           break;
         case "repeat":
           orbits.push({ x, y, radius: half + 6, born: time, color: 2, ms: 620 });

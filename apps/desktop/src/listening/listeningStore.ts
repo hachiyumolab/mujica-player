@@ -1,5 +1,5 @@
-import { clearedProfile, emptyProfile, type Listen, type ListeningProfile } from "./listeningData";
-import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, type SyncRecord, type SyncState } from "./syncData";
+import { clearedProfile, normalizeProfile, type Listen, type ListeningProfile } from "./listeningData";
+import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, recordRatingChanges, type RatingChange, type SyncRecord, type SyncState } from "./syncData";
 import { t } from "../i18n";
 
 const DATABASE = "mujica-listening";
@@ -8,14 +8,14 @@ let database: Promise<IDBDatabase> | undefined;
 function openDatabase(): Promise<IDBDatabase> {
   if (!database) {
     database = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DATABASE, 2);
+      const request = indexedDB.open(DATABASE, 3);
       request.onupgradeneeded = (event) => {
         if (event.oldVersion < 1) {
           request.result.createObjectStore("profiles");
           request.result.createObjectStore("listens", { keyPath: ["scope", "id"] }).createIndex("scope", "scope");
         }
         // 同期の続きの位置。記録と同じデータベースに置く（片方だけ消えて「全部外した」と伝わらないように）
-        request.result.createObjectStore("sync");
+        if (event.oldVersion < 2) request.result.createObjectStore("sync");
       };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
@@ -75,7 +75,7 @@ function committed(tx: IDBTransaction): Promise<void> {
 
 export async function loadProfile(scope: string): Promise<ListeningProfile> {
   const db = await openDatabase();
-  return (await read(db.transaction("profiles").objectStore("profiles").get(scope))) ?? emptyProfile();
+  return normalizeProfile(await read(db.transaction("profiles").objectStore("profiles").get(scope)));
 }
 
 export async function loadListens(scope: string): Promise<Listen[]> {
@@ -107,9 +107,11 @@ export async function resetProfileData(parts: { lists?: boolean; past?: boolean 
   }
 }
 
-export async function updateProfile(scope: string, change: (profile: ListeningProfile) => ListeningProfile): Promise<void> {
+export async function updateProfile(scope: string, change: (profile: ListeningProfile) => ListeningProfile,
+  ratingChanges?: () => RatingChange[]): Promise<void> {
   const db = await openDatabase();
-  const tx = db.transaction("profiles", "readwrite");
+  // 評価の同期記録も同じトランザクションで更新し、圏外・終了時にも操作を失わない。
+  const tx = db.transaction(ratingChanges ? ["profiles", "sync"] : ["profiles"], "readwrite");
   const done = committed(tx);
   const store = tx.objectStore("profiles");
   const request = store.get(scope);
@@ -117,11 +119,18 @@ export async function updateProfile(scope: string, change: (profile: ListeningPr
   let failure: unknown;
   request.onsuccess = () => {
     try {
-      const current: ListeningProfile = request.result ?? emptyProfile();
+      const current = normalizeProfile(request.result);
       const next = change(current);
-      if (next === current) return;
-      saved = { ...next, revision: current.revision + 1 };
-      store.put(saved, scope);
+      if (next !== current) {
+        saved = { ...next, revision: current.revision + 1 };
+        store.put(saved, scope);
+      }
+      const changes = ratingChanges?.() ?? [];
+      if (changes.some(({ memories }) => memories.length > 0)) {
+        const sync = tx.objectStore("sync");
+        const previous = sync.get(scope);
+        previous.onsuccess = () => sync.put(recordRatingChanges(previous.result ?? emptySyncState(), changes, Date.now()), scope);
+      }
     } catch (error) {
       failure = error;
       tx.abort();
@@ -173,7 +182,7 @@ async function syncTransaction<T>(scope: string, run: (
     read<ListeningProfile | undefined>(tx.objectStore("profiles").get(scope)),
     read<Listen[]>(tx.objectStore("listens").index("scope").getAll(scope)),
   ]);
-  const result = run(state ?? emptySyncState(), profile ?? emptyProfile(), listens, tx);
+  const result = run(state ?? emptySyncState(), normalizeProfile(profile), listens, tx);
   await done;
   return result;
 }
@@ -195,7 +204,7 @@ export async function finishSync(
     // 送っている間の操作も拾ってから、取り込む
     const state = acknowledge(detectChanges(previous, profile, listens, Date.now()), sent, sentChanges);
     const result = applyRemote(state, profile, listens, remote, scope);
-    tx.objectStore("sync").put({ ...result.state, seq, seasons: true }, scope);
+    tx.objectStore("sync").put({ ...result.state, seq, seasons: true, dislikes: true }, scope);
     if (result.profile !== profile) tx.objectStore("profiles").put(result.profile, scope);
     const events = tx.objectStore("listens");
     for (const id of result.remove) events.delete([scope, id]);

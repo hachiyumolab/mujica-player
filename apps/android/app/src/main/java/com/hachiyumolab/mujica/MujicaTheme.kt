@@ -57,9 +57,15 @@ internal data class MujicaEffectsColors(val primary: Color, val secondary: Color
 internal val LocalSkinEffects = staticCompositionLocalOf {
     MujicaEffectsColors(Color.Unspecified, Color.Unspecified, Color.Unspecified)
 }
-// お気に入り（桃色）とスター（金色）の印の色
-internal data class MarkColors(val like: Color, val star: Color)
-internal val LocalMarkColors = staticCompositionLocalOf { MarkColors(Color.Unspecified, Color.Unspecified) }
+// いいね・イマイチ・お気に入りの印の色。
+internal data class MarkColors(val like: Color, val dislike: Color, val star: Color) {
+    fun of(kind: TrackMark): Color = when (kind) {
+        TrackMark.FAVORITE -> like
+        TrackMark.DISLIKE -> dislike
+        TrackMark.STAR -> star
+    }
+}
+internal val LocalMarkColors = staticCompositionLocalOf { MarkColors(Color.Unspecified, Color.Unspecified, Color.Unspecified) }
 private val LocalSkinDark = staticCompositionLocalOf { false }
 private val LocalSkin = staticCompositionLocalOf { MujicaSkin.STANDARD }
 private val LocalSkinSignature = staticCompositionLocalOf { Pair(Color.Transparent, Color.Transparent) }
@@ -203,8 +209,9 @@ internal fun MujicaTheme(skin: MujicaSkin, dark: Boolean, content: @Composable (
     }
     val typography = if (skin == MujicaSkin.TERMINAL) terminalTypography else standardTypography
     val marks = MarkColors(
-        like = colorResource(R.color.mark_like),
-        star = colorResource(if (dark) R.color.mark_star_dark else R.color.mark_star_light),
+        like = tokens.accent,
+        dislike = tokens.danger,
+        star = colorResource(R.color.mark_like),
     )
     CompositionLocalProvider(
         LocalMarkColors provides marks,

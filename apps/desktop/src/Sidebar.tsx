@@ -19,7 +19,7 @@ import { appendTrackIds, moveBefore, playlistNameError, sortByOrder, uniquePlayl
 import { MarqueeLabel } from "./MarqueeLabel";
 import { TOUCH } from "./screens/useLongPress";
 import "./player/QueueGrip.css";
-import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon, StarIcon } from "./icons";
+import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
 import type { MessageKey } from "./i18n/messages";
@@ -478,8 +478,8 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
           </button>
           {displayedPlaylists.map((p, i) => {
             const view: View = `pl:${p.id}`;
-            const Icon = p.id === "personal-current" ? HeartIcon
-              : p.id === "personal-favorites" ? StarIcon : PlaylistIcon;
+            const Icon = p.id === "personal-current" ? ThumbsUpIcon
+              : p.id === "personal-favorites" ? HeartIcon : PlaylistIcon;
             if (renameId === p.id) {
               // 名前の書き換え中：その場に入力欄を出す（Enter で保存、Esc でやめる。ほかへ移っても保存する）
               return (
@@ -510,7 +510,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
               );
             }
             const canOrder = orderable(p);
-            // 最初からあるプレイリスト（お気に入り・スター付き）のすぐ後ろ、作ったプレイリストの 1 つめの上に、区切りの線を引く
+            // 最初からあるプレイリスト（いいね・お気に入り）のすぐ後ろ、作ったプレイリストの 1 つめの上に、区切りの線を引く
             const firstMade = p.scope !== "personal" && i > 0 && displayedPlaylists[i - 1].scope === "personal";
             const rowClass = [
               firstMade && "first-made",

@@ -59,11 +59,10 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
         is Screen.MarkPage -> {
             model.marks.revision
             val tracks = model.marked(screen.kind)
-            val favorite = screen.kind == TrackMark.FAVORITE
             Collection(
-                model, screen, "プレイリスト", if (favorite) "お気に入り" else "スター付き", null, tracks, modifier,
+                model, screen, "プレイリスト", screen.kind.label, null, tracks, modifier,
                 art = { MarkArt(screen.kind, it) },
-                empty = if (favorite) "曲の「⋯」から、お気に入りに追加できます。" else "曲の「⋯」から、スターを付けられます。",
+                empty = "曲の「⋯」から、${screen.kind.label}を付けられます。",
             )
         }
         is Screen.PlaylistPage -> PlaylistDetail(model, screen, modifier)
