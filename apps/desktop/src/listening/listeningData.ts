@@ -108,7 +108,7 @@ export type ListeningProfile = {
   lists: Record<PersonalListId, TrackMemory[]>;
   past: PastList[];
   seasonPins?: SeasonPin[]; // 季節の棚への調整（足した曲・外した曲）。古い記録には無い
-  stars?: StarPoint[]; // 曲ごとの星（1〜5 個）。古い記録には無い
+  stars?: StarPoint[]; // 曲ごとのスター（1〜5 個）。古い記録には無い
 };
 
 function emptyRatings(): ListeningProfile["lists"] {

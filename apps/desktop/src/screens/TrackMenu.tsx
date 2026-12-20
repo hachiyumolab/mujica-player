@@ -9,7 +9,7 @@ import { OverlayScrollbar } from "../OverlayScrollbar";
 import { TOUCH } from "./useLongPress";
 
 export type MenuEntry =
-  // dopa と stars は、D.P.G.K. モードの光り方を直接決めるとき（星の項目：dopa は "rating"、stars は星の数）
+  // dopa と stars は、D.P.G.K. モードの光り方を直接決めるとき（スターの項目：dopa は "rating"、stars はスターの数）
   | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string; stars?: number }
   | { kind: "heading"; label: string }
   | { kind: "divider" };

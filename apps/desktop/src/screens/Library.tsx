@@ -171,7 +171,7 @@ const NOTICE_MS = 4000; // 操作の結果を出しておく時間
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 
-// 星の絞り込みの選択肢（星が何個以上の曲か）。1 は「星が付いている曲」
+// スターの絞り込みの選択肢（スターが何個以上の曲か）。1 は「スターが付いている曲」
 const STAR_FILTERS = [5, 4, 3, 1];
 function starFilterLabel(min: number): string {
   return min === 5 ? t("stars.five") : min === 1 ? t("stars.any") : t("stars.min", { count: min });
@@ -260,7 +260,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [dislikeFilter, setDislikeFilter] = useState(false);
   // イマイチの曲を見直すための絞り込みは、曲の一覧だけに適用する。
   const dislikeOnly = source === "songs" && !searchPage && dislikeFilter;
-  // 星で見直すための絞り込み（starFilter 個以上の星が付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
+  // スターで見直すための絞り込み（starFilter 個以上のスターが付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
   const [starFilter, setStarFilter] = useState(0);
   const starMin = source === "songs" && !searchPage ? starFilter : 0;
   const [starMenu, setStarMenu] = useState<{ x: number; y: number } | null>(null);
@@ -1857,7 +1857,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           checked: given === count,
           dopa: "rating",
           stars: count,
-          // 付いている星の数を選ぶと、外れる
+          // 付いているスターの数を選ぶと、外れる
           onSelect: () => void setStars(track.id, given === count ? null : count).catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
         });
       }

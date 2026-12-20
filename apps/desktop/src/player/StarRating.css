@@ -1,4 +1,4 @@
-/* 曲の星（1〜5 個） */
+/* 曲のスター（1〜5 個） */
 .star-rating {
   display: inline-flex;
   align-items: center;
@@ -33,7 +33,7 @@
     height: 44px;
   }
 }
-/* 表の「星」列：付いている星だけを、小さく並べる */
+/* 表の「スター」列：付いているスターだけを、小さく並べる */
 .star-view {
   gap: 1px;
   color: var(--mark-rating);

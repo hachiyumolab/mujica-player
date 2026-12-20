@@ -151,7 +151,7 @@ test("季節の調整は、ほかの端末に伝わり、取り消しも伝わ�
   assert.deepEqual(pinsOf(phone.profile).map((p) => p.mode), ["add"]);
 });
 
-test("星：付け替えと外す操作が、ほかの端末に伝わる", () => {
+test("スター：付け替えと外す操作が、ほかの端末に伝わる", () => {
   const exchange = server();
   const phone = device(exchange);
   const pc = device(exchange);
@@ -167,7 +167,7 @@ test("星：付け替えと外す操作が、ほかの端末に伝わる", () =>
   assert.deepEqual(phone.rated, ["a:4"]);
 });
 
-test("星：範囲外の星の数は、取り込まない", () => {
+test("スター：範囲外のスターの数は、取り込まない", () => {
   const phone = device(server());
   const bad = (stars: number): SyncRecord => ({ kind: "rating", key: "id:a", value: { track: track("a"), stars }, at: 10 });
   for (const stars of [0, 6, 2.5]) {

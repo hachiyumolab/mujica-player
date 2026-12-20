@@ -312,7 +312,7 @@ const collator = { compare: compareText };
 
 // 曲を並べ替えた新しい配列を返す（元の配列は変えない）。sort が null なら元の並びのまま。
 // 同じ値どうしは、アーティスト → アルバム → 元の並び の順で決める（毎回同じ結果になるように）。
-// plays は曲の再生回数、stars は曲の星の数（それぞれ「再生回数」「星」で並べるときに使う。渡さなければ 0 とみなす）
+// plays は曲の再生回数、stars は曲のスターの数（それぞれ「再生回数」「スター」で並べるときに使う。渡さなければ 0 とみなす）
 export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => number, stars?: (t: Track) => number): Track[] {
   if (sort === null) return tracks;
   const sign = sort.dir === "asc" ? 1 : -1;

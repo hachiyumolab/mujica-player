@@ -1,4 +1,4 @@
-// 曲ごとの星（1〜5 個）。いいね・イマイチ・お気に入りの評価とは別に付ける。
+// 曲ごとのスター（1〜5 個）。いいね・イマイチ・お気に入りの評価とは別に付ける。
 // 季節の調整と同じく、端末の記録（プロフィール）に入れ、同期でほかの端末にも届ける。
 import { trackKey, type ListeningProfile, type TrackMemory } from "./listeningData";
 
@@ -11,7 +11,7 @@ export function starsOf(profile: ListeningProfile): StarPoint[] {
   return profile.stars ?? [];
 }
 
-// 曲に星を付ける。stars が null なら外す。すでに同じ星の数なら、渡されたものをそのまま返す
+// 曲にスターを付ける。stars が null なら外す。すでに同じスターの数なら、渡されたものをそのまま返す
 export function withStars(profile: ListeningProfile, track: TrackMemory, stars: number | null): ListeningProfile {
   const key = trackKey(track);
   const points = starsOf(profile);
@@ -21,7 +21,7 @@ export function withStars(profile: ListeningProfile, track: TrackMemory, stars: 
   return { ...profile, stars: stars === null ? rest : [...rest, { track, stars }] };
 }
 
-// 星をすべて外す（設定のリセットで使う）
+// スターをすべて外す（設定のリセットで使う）
 export function withoutStars(profile: ListeningProfile): ListeningProfile {
   return starsOf(profile).length === 0 ? profile : { ...profile, stars: [] };
 }

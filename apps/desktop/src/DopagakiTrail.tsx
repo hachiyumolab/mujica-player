@@ -26,7 +26,7 @@ type Glitter = {
   phase: number;
   spin: number;
   heart?: boolean; // ハートの形（お気に入りに入れたとき）。テーマの着せ替えに関係なく、ふわっと上がる
-  rating?: boolean; // 5 つ角の星の形（星を付けたとき）。ハートと同じく、着せ替えに関係なく動く
+  rating?: boolean; // 5 つ角のスターの形（スターを付けたとき）。ハートと同じく、着せ替えに関係なく動く
   solid?: boolean; // 落ちる粒などの、動きを着せ替えで変えたくないもの（イマイチは、どのスキンでも下へ落ちる）
 };
 const MAX_GLITTER = 1400;
@@ -126,7 +126,7 @@ export function DopagakiTrail() {
     }
 
     // 小さなハート（中心 x, y、s はおおよその半径）
-    // 5 つ角の星（星の点数）。turn は回転（ラジアン）
+    // 5 つ角のスター（スターの点数）。turn は回転（ラジアン）
     function starShape(x: number, y: number, s: number, turn: number) {
       g.beginPath();
       for (let i = 0; i < 10; i += 1) {
@@ -170,7 +170,7 @@ export function DopagakiTrail() {
       const dark = document.documentElement.dataset.tone === "dark";
       const style = getComputedStyle(canvas);
       // 0〜3 はいつもの色、4・5 は限界突破の虹色に足す色
-      // 6〜9 は曲の評価の色（いいね・お気に入り・イマイチ・星）
+      // 6〜9 は曲の評価の色（いいね・お気に入り・イマイチ・スター）
       const colors = ["--dopa-3", "--dopa-2", "--dopa-1", dark ? "--text" : "--dopa-3", "--warning", "--success", "--mark-like", "--mark-star", "--mark-dislike", "--mark-rating"].map((name) => style.getPropertyValue(name).trim());
       g.globalCompositeOperation = dark ? "lighter" : "source-over";
       // 新しい行が開くときの光の線：真ん中から左右へ伸びて消える
@@ -736,7 +736,7 @@ export function DopagakiTrail() {
           break;
         }
         case "rating": {
-          // 星：付けた数だけ、5 つ角の星が扇状に昇る。星 5 は、輪が 2 重になり、粒も増える（満点）
+          // スター：付けた数だけ、5 つ角のスターが扇状に昇る。スター 5 は、輪が 2 重になり、粒も増える（満点）
           const count = Math.max(1, Math.min(5, request.stars ?? 3));
           rings.push({ x, y, born: time, reach: half + 18 + count * 5, color: 9, strength: strong * (0.6 + count * 0.08) });
           if (count === 5) rings.push({ x, y, born: time + 130, reach: half + 46, color: 9, strength: strong * 0.7 });
@@ -753,7 +753,7 @@ export function DopagakiTrail() {
           break;
         }
         case "rating-off":
-          // 星を外す：輪が内へ閉じ、星が 1 つ、しぼみながら落ちる
+          // スターを外す：輪が内へ閉じ、スターが 1 つ、しぼみながら落ちる
           rings.push({ x, y, born: time, reach: half + 22, color: 9, strength: strong * 0.6, shrink: true });
           glitter.push({ ...bit(x, y, 0, 20, time, 700, level.glitterSize * 2.2), rating: true, star: false, color: 9, gravity: 180, drag: 3 });
           break;

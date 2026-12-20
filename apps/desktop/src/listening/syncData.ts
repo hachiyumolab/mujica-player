@@ -151,7 +151,7 @@ export function applyRemote(
       const exists = stars.find((point) => trackKey(point.track) === key);
       const incoming = value as StarPoint | null;
       if (incoming === null && exists) { stars = stars.filter((point) => point !== exists); changed = true; }
-      // 範囲外の星の数は、取り込まない
+      // 範囲外のスターの数は、取り込まない
       if (incoming !== null && isStars(incoming.stars) && exists?.stars !== incoming.stars) {
         stars = [...stars.filter((point) => point !== exists), incoming];
         changed = true;

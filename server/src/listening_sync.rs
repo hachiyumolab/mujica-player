@@ -336,15 +336,15 @@ mod tests {
     }
 
     #[test]
-    fn 星は対応端末だけに返り_3つの評価とは独立して_新しい操作が勝つ() {
+    fn スターは対応端末だけに返り_3つの評価とは独立して_新しい操作が勝つ() {
         let (_dir, mut c) = db();
         let point = |stars: u8| Some(json!({"track": {"id": "a"}, "stars": stars}));
         let liked = record("like", "id:a", Some(json!({"id": "a"})), 10);
         send(&mut c, 0, vec![liked.clone(), record("rating", "id:a", point(4), 20)]);
-        // 星を付けても、いいねは外れない。
+        // スターを付けても、いいねは外れない。
         let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
         assert_eq!(active, vec![liked, record("rating", "id:a", point(4), 20)]);
-        // 申告のない旧端末には、星の記録を返さない。申告した端末には返す。
+        // 申告のない旧端末には、スターの記録を返さない。申告した端末には返す。
         assert!(send(&mut c, 0, Vec::new()).changes.iter().all(|record| record.kind != "rating"));
         let accepted = exchange(&mut c, SyncRequest { since: 0, changes: Vec::new(), accepts: vec!["rating".into()] }).unwrap();
         assert!(accepted.changes.contains(&record("rating", "id:a", point(4), 20)));

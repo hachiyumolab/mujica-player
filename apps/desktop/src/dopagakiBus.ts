@@ -38,7 +38,7 @@ export type DopaBurst = {
   count?: number; // 増えた曲の数（0 なら、すでに入っていた）。correct のときは、連続正解の数（1 から）
   snapshot?: DopaSnapshot | null; // 消したものの写し（remove のとき。左から崩れて、グリッターになって舞う）
   press?: PressKind; // 押したボタンの光り方（press のとき）
-  stars?: number; // 付けた星の数（press が rating のとき。光る星の数になる）
+  stars?: number; // 付けたスターの数（press が rating のとき。光るスターの数になる）
 };
 
 const burstListeners = new Set<(burst: DopaBurst) => void>();

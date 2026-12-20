@@ -59,8 +59,8 @@ type Library = ReturnType<typeof useCatalog> & {
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
   setMark: (mark: TrackMark, trackIds: string[]) => Promise<string>; // 複数曲を同じ評価にする
   toggleMark: (mark: TrackMark, trackId: string) => Promise<boolean>; // 付けたら true、外したら false
-  stars: ReadonlyMap<string, number>; // 星（1〜5）の付いた曲の ID → 星の数
-  setStars: (trackId: string, stars: number | null) => Promise<void>; // 星を付ける。null なら外す
+  stars: ReadonlyMap<string, number>; // スター（1〜5）の付いた曲の ID → スターの数
+  setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
   seasonPins: SeasonPins; // 季節の棚への調整（利用者が足した曲・外した曲）
   // 季節の棚への調整を変える。mode が null なら、調整を取り消す（自動の判定に戻す）
   setSeasonPin: (season: string, trackId: string, mode: SeasonMode | null) => Promise<void>;

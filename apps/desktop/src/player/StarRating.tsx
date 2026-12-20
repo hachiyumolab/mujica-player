@@ -1,5 +1,5 @@
-// 曲の星（1〜5 個）。いいね・イマイチ・お気に入りとは別に付ける。
-// 付いている星の数をもう一度押すと外れる。マウスを乗せると、押したときの星の数を先に見せる。
+// 曲のスター（1〜5 個）。いいね・イマイチ・お気に入りとは別に付ける。
+// 付いているスターの数をもう一度押すと外れる。マウスを乗せると、押したときのスターの数を先に見せる。
 import { useState } from "react";
 import { useLibrary } from "../library/LibraryContext";
 import { MAX_STARS } from "../listening/starPoints";
@@ -13,7 +13,7 @@ const CHOICES = Array.from({ length: MAX_STARS }, (_, i) => i + 1);
 export function StarRating({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   const { byId, stars, canMark, setStars } = useLibrary();
   const value = stars.get(trackId) ?? 0;
-  const [preview, setPreview] = useState(0); // マウスを乗せている星の数（0 は乗せていない）
+  const [preview, setPreview] = useState(0); // マウスを乗せているスターの数（0 は乗せていない）
   const [busy, setBusy] = useState(false);
   const shown = preview || value;
   async function choose(count: number) {
@@ -49,7 +49,7 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
   );
 }
 
-// 表の「星」列に出す、付いている星だけ（押せない見せ方。付け外しは、再生画面と「…」のメニューで）
+// 表の「スター」列に出す、付いているスターだけ（押せない見せ方。付け外しは、再生画面と「…」のメニューで）
 export function StarsView({ count }: { count: number }) {
   return count > 0 ? (
     <span className="star-rating star-view" role="img" aria-label={t("stars.value", { count })}>
