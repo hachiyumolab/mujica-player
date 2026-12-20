@@ -351,8 +351,9 @@ export const PlaylistIcon = (p: IconProps) => (
 // 塗るときは、ハートと重さがそろうように、線を少し細くする
 function Thumb({ filled, down, ...p }: IconProps & { filled?: boolean; down?: boolean }) {
   return (
-    <Line {...p} fill={filled ? "currentColor" : "none"} strokeWidth={filled ? 1.4 : undefined}>
-      <g transform={down ? "translate(0 24) scale(1 -1)" : undefined}>
+    <Line {...p} fill={filled ? "currentColor" : "none"}>
+      {/* 手のひら（袖口の中心 y=15.5）を枠の真ん中（y=12）に置き、👍 と 👎 で横の軸をそろえる。少し縮める分、線は太く描いて見た目の太さを保つ */}
+      <g transform={`translate(12 12) scale(0.85 ${down ? -0.85 : 0.85}) translate(-12 -15.5)`} strokeWidth={(filled ? 1.4 : 1.8) / 0.85}>
         <path d="M8.5 10.2C10 8 11 5.6 11.8 4.1a1.2 1.2 0 0 1 2.1.9c-.2 1.5-.5 3-.6 4.5h5.4a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H8.5Z" />
         <rect x="2.5" y="10.5" width="3.2" height="10" rx="1" />
       </g>
