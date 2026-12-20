@@ -1,4 +1,5 @@
 import { compareText, t } from "../i18n";
+import { genreNames } from "../screens/genreStyle";
 import { isUnsetLabel } from "../screens/libraryData";
 import type { SeasonPin } from "./seasonPins";
 import type { StarPoint } from "./starPoints";
@@ -290,7 +291,7 @@ export function discoveryTracks<T extends TrackMemory>(
   const albums = new Set(related.filter((t) => t.album && !isUnsetLabel(t.album))
     .map((t) => JSON.stringify([t.albumArtist || t.artist, t.album])));
   const artists = new Set(related.map((t) => t.artist).filter((name) => name && !isUnsetLabel(name)));
-  const genres = new Set(related.map((t) => t.genre).filter(Boolean));
+  const genres = new Set(related.flatMap((t) => genreNames(t.genre ?? "")));
   return listeningCandidates(outsidePlaylist(candidates, base), listens, now)
     .map((candidate) => {
       const { track } = candidate;
@@ -301,7 +302,8 @@ export function discoveryTracks<T extends TrackMemory>(
         return { ...candidate, priority: 3, relation: t("relation.artist", { name: track.artist }) };
       }
       if (relatedIds.has(track.id)) return { ...candidate, priority: 2, relation: t("relation.playlist") };
-      if (track.genre && genres.has(track.genre)) return { ...candidate, priority: 1, relation: t("relation.genre", { name: track.genre }) };
+      const sharedGenre = genreNames(track.genre ?? "").find((name) => genres.has(name));
+      if (sharedGenre) return { ...candidate, priority: 1, relation: t("relation.genre", { name: sharedGenre }) };
       return { ...candidate, priority: 0, relation: undefined };
     })
     .sort((a, b) => compareListeningHistory(a, b) || b.priority - a.priority)

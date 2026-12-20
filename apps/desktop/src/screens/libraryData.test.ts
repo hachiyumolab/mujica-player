@@ -430,6 +430,16 @@ test("ジャンルの一覧：曲の多い順、ジャンルの無い曲は最�
   assert.deepEqual(groupGenres(list).map((g) => [g.genre, g.trackIds.length]), [["Pop", 2], ["Jazz", 1], ["", 3]]);
 });
 
+test("ジャンルの一覧：「; 」で区切られた複数のジャンルは、それぞれのジャンルに入る", () => {
+  const list = [
+    { ...track("1"), genre: "Pop; Jazz" },
+    { ...track("2"), genre: "Pop" },
+    { ...track("3"), genre: "Jazz;  Pop; Pop" },
+    { ...track("4"), genre: " ; " },
+  ];
+  assert.deepEqual(groupGenres(list).map((g) => [g.genre, g.trackIds]), [["Pop", ["1", "2", "3"]], ["Jazz", ["1", "3"]], ["", ["4"]]]);
+});
+
 test("ジャンルの一覧：タイルの絵は違うアルバムのジャケットから最大 4 つ", () => {
   const list = [1, 2, 3, 4, 5, 6].map((n) => ({ ...track(String(n)), genre: "Pop", hasCover: true, album: n <= 2 ? "same" : `a${n}` }));
   assert.deepEqual(groupGenres(list)[0].coverTrackIds, ["1", "3", "4", "5"]);

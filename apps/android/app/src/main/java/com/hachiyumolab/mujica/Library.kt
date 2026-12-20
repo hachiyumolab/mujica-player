@@ -132,10 +132,17 @@ internal fun artistsOf(albums: List<Album>): List<TrackGroup> {
         }
 }
 
-// ジャンルは曲の多い順。ジャンルの無い曲は最後
+// ジャンルのタグには、「; 」で区切って複数のジャンルが入る。1 つずつに分ける（空と重複は除く）
+internal fun genreNamesOf(genre: String?): List<String> =
+    genre.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty).distinct()
+
+// ジャンルは曲の多い順。ジャンルの無い曲は最後。複数のジャンルが付いた曲は、そのジャンルすべてに入る
 internal fun genresOf(albums: List<Album>): List<TrackGroup> {
-    return albums.flatMap { it.tracks }.groupBy { it.genre?.trim()?.takeIf(String::isNotEmpty) ?: UNKNOWN }
-        .map { (name, songs) -> TrackGroup(name, songs) }
+    val groups = LinkedHashMap<String, MutableList<Track>>()
+    albums.flatMap { it.tracks }.forEach { track ->
+        genreNamesOf(track.genre).ifEmpty { listOf(UNKNOWN) }.forEach { groups.getOrPut(it) { mutableListOf() }.add(track) }
+    }
+    return groups.map { (name, songs) -> TrackGroup(name, songs) }
         .sortedWith { a, b ->
             compareValues(a.name == UNKNOWN, b.name == UNKNOWN).takeIf { it != 0 }
                 ?: compareValues(b.tracks.size, a.tracks.size).takeIf { it != 0 }

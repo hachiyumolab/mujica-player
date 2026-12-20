@@ -70,6 +70,16 @@ class LibraryTest {
     }
 
     @Test
+    fun aSongWithSeveralGenresJoinsEachGenre() {
+        val genres = genresOf(
+            albumsOf(listOf(song("1", genre = "Pop; Jazz"), song("2", genre = "Pop"), song("3", genre = " ; "))),
+        )
+        assertEquals(listOf("Pop", "Jazz", "（不明）"), genres.map { it.name })
+        assertEquals(listOf("1", "2"), genres[0].tracks.map { it.id })
+        assertEquals(listOf("1"), genres[1].tracks.map { it.id })
+    }
+
+    @Test
     fun searchIgnoresWidthCaseAndKanaTypeAndPutsTitleHitsFirst() {
         val tracks = listOf(
             song("artist", title = "朝", artist = "よる"),

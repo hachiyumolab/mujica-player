@@ -71,7 +71,7 @@ import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback, type CollectionAction } from "./CollectionPlayback";
 import { Home } from "./Home";
 import { IS_MAC } from "../keyboard";
-import { genreHue } from "./genreStyle";
+import { formatGenres, genreHue, inGenre } from "./genreStyle";
 import type { ViewOptions } from "../App";
 import { albumKeyOf, loadRecent, pushRecent, saveRecent, todayKey } from "./homeData";
 import { TrackInfo } from "./TrackInfo";
@@ -530,7 +530,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (searchPage && !search) return [];
     if (album !== null) return visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === album.key);
     if (artistPage) return artistPage.tracks;
-    if (source === "genres" && genreKey !== null) return visible.filter((t) => t.genre === genreKey);
+    if (source === "genres" && genreKey !== null) return visible.filter((t) => inGenre(t.genre, genreKey));
     return sortable ? sortTracks(visible, sort, playsOf, (track) => stars.get(track.id) ?? 0) : visible;
   }, [searchPage, search, visible, album, artistPage, source, genreKey, sortable, sort, playsOf, stars]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
@@ -2830,7 +2830,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                 <div
                   className="lib-album-art"
                   draggable={!TOUCH}
-                  onDragStart={(e) => startTrackDrag(e, visible.filter((t) => t.genre === g.genre).map((t) => t.id), g.genre || noGenre())}
+                  onDragStart={(e) => startTrackDrag(e, visible.filter((t) => inGenre(t.genre, g.genre)).map((t) => t.id), g.genre || noGenre())}
                 >
                   {/* ジャンルの色のカード。名前を大きく、そのジャンルのジャケットを 1 枚だけ斜めに差し込む（ジャンルごとの色は genreStyle.ts） */}
                   <button
@@ -3069,7 +3069,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     </td>
                     {cols.artist && <td className="c-artist"><MarqueeLabel text={formatArtists(t.artist)} className="cell-marquee" title={formatArtists(t.artist)} /></td>}
                     {album === null && cols.album && <td className="c-album"><MarqueeLabel text={t.album} className="cell-marquee" title={t.album} /></td>}
-                    {cols.genre && <td className="c-genre"><MarqueeLabel text={t.genre} className="cell-marquee" title={t.genre} /></td>}
+                    {cols.genre && <td className="c-genre"><MarqueeLabel text={formatGenres(t.genre)} className="cell-marquee" title={formatGenres(t.genre)} /></td>}
                     {cols.stars && <td className="c-stars"><StarsView count={stars.get(t.id) ?? 0} /></td>}
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
                     <td className="c-more">
