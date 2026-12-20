@@ -18,6 +18,14 @@ export function isBackSwipe(dx: number, dy: number): boolean {
   return dx >= BACK_SWIPE_MIN_PX && Math.abs(dy) <= dx * DIAGONAL_RATIO;
 }
 
+// 画面が指についてくる戻る操作で、指を離したときに戻るか。
+// 画面の幅の 3 割まで引いたか、速く払ったとき（px/ms）に戻る。引いた量が少ないまま離せば、画面は元の位置へ戻る
+export const BACK_COMMIT_RATIO = 0.3;
+export const BACK_FLICK_SPEED = 0.4;
+export function commitsBack(dx: number, dy: number, speed: number, width: number): boolean {
+  return isBackSwipe(dx, dy) && (dx >= width * BACK_COMMIT_RATIO || speed >= BACK_FLICK_SPEED);
+}
+
 export const BACK_OVERLAY = "[role='dialog'], [role='alertdialog'], [role='menu'], [aria-modal='true'], .queue";
 
 // 横スクロールの列・つまみ・入力欄・窓など、その場所の操作を優先したい場所か。

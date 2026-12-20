@@ -490,6 +490,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
     anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
     onBack: backFromGesture,
+    pane: () => (nowOpen || overlayOpen ? null : mainRef.current),
+    pageKey: JSON.stringify(place),
   });
 
   // キー（Mac は ⌘[ ⌘]、Windows は Alt＋← →）とマウスの「戻る」「進む」ボタン
