@@ -12,7 +12,7 @@ const BATCH = 500; // 一度に送る数
 async function syncOnce(baseUrl: string, scope: string): Promise<void> {
   const { state, changes } = await prepareSync(scope);
   const remote: SyncRecord[] = [];
-  let since = state.seasons && state.dislikes ? state.seq : 0;
+  let since = state.seasons && state.dislikes && state.ratings ? state.seq : 0;
   let sent = 0;
   let more = false;
   do {

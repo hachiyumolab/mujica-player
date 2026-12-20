@@ -3,16 +3,17 @@
 // 前回の同期との差を「変更」として送り、ほかの端末の変更を取り込む。
 // 書き込みの入口（印の付け外し、再生の記録、復元、履歴の消去）は変えず、差から変更を見つける。
 import { pinKey, pinsOf, type SeasonPin } from "./seasonPins";
+import { isStars, starsOf, type StarPoint } from "./starPoints";
 import { MARK_LISTS, trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMark, type TrackMemory } from "./listeningData";
 
-export type SyncKind = "like" | "star" | "dislike" | "order" | "past" | "since" | "listen" | "season";
+export type SyncKind = "like" | "star" | "dislike" | "order" | "past" | "since" | "listen" | "season" | "rating";
 export type SyncRecord = { kind: SyncKind; key: string; value: unknown; at: number };
 
 // sig は中身が変わったかを見分ける短い印（null は「外した」）。at は操作した時刻。dirty はまだ送っていないもの
 type Entry = { sig: string | null; at: number; dirty: boolean };
 // seasons は、季節の調整を受け取れる状態で同期したか。古いバージョンのアプリのときに進んだ位置では、
 // 季節の記録を受け取りそこねているので、一度だけ最初から取り直す
-export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry>; seasons?: true; dislikes?: true };
+export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry>; seasons?: true; dislikes?: true; ratings?: true };
 
 export function emptySyncState(): SyncState {
   return { seq: 0, started: false, entries: {} };
@@ -41,6 +42,7 @@ function localRecords(profile: ListeningProfile, listens: Iterable<Listen>): Map
   }
   for (const past of profile.past) add("past", past.id, "1", past);
   for (const pin of pinsOf(profile)) add("season", pinKey(pin.season, pin.track), pin.mode, pin);
+  for (const point of starsOf(profile)) add("rating", trackKey(point.track), String(point.stars), point);
   if (profile.currentSince !== null) add("since", "current", String(profile.currentSince), { at: profile.currentSince });
   for (const { id, track, startedAt, counted } of listens) add("listen", id, counted ? "1" : "0", { track, startedAt, counted });
   return records;
@@ -119,6 +121,7 @@ export function applyRemote(
   let past = profile.past;
   let currentSince = profile.currentSince;
   let seasonPins = pinsOf(profile);
+  let stars = starsOf(profile);
   let changed = false;
   const events = new Map(listens.map((listen) => [listen.id, listen]));
   const put = new Map<string, Listen>();
@@ -142,6 +145,15 @@ export function applyRemote(
       if (value === null && exists) { seasonPins = seasonPins.filter((pin) => pin !== exists); changed = true; }
       if (value !== null && exists?.mode !== (value as SeasonPin).mode) {
         seasonPins = [...seasonPins.filter((pin) => pin !== exists), value as SeasonPin];
+        changed = true;
+      }
+    } else if (kind === "rating") {
+      const exists = stars.find((point) => trackKey(point.track) === key);
+      const incoming = value as StarPoint | null;
+      if (incoming === null && exists) { stars = stars.filter((point) => point !== exists); changed = true; }
+      // 範囲外のスターの数は、取り込まない
+      if (incoming !== null && isStars(incoming.stars) && exists?.stars !== incoming.stars) {
+        stars = [...stars.filter((point) => point !== exists), incoming];
         changed = true;
       }
     } else if (kind === "since") {
@@ -168,7 +180,7 @@ export function applyRemote(
     if (sorted.some((track, i) => track !== lists[list][i])) { lists[list] = sorted; changed = true; }
   }
 
-  const next = changed ? { revision: profile.revision + 1, currentSince, lists, past, seasonPins } : profile;
+  const next = changed ? { revision: profile.revision + 1, currentSince, lists, past, seasonPins, stars } : profile;
   const records = localRecords(next, events.values());
   const entries = { ...state.entries };
   for (const { kind, key, at } of accepted) {

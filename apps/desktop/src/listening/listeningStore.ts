@@ -204,7 +204,7 @@ export async function finishSync(
     // 送っている間の操作も拾ってから、取り込む
     const state = acknowledge(detectChanges(previous, profile, listens, Date.now()), sent, sentChanges);
     const result = applyRemote(state, profile, listens, remote, scope);
-    tx.objectStore("sync").put({ ...result.state, seq, seasons: true, dislikes: true }, scope);
+    tx.objectStore("sync").put({ ...result.state, seq, seasons: true, dislikes: true, ratings: true }, scope);
     if (result.profile !== profile) tx.objectStore("profiles").put(result.profile, scope);
     const events = tx.objectStore("listens");
     for (const id of result.remove) events.delete([scope, id]);

@@ -294,6 +294,14 @@ test("並べ替え：時間は長さで比べ、null なら元の並びのまま
   assert.deepEqual(list.map((t) => t.id), ["a", "b"]);
 });
 
+test("並べ替え：スターは数で比べ、スターの無い曲は 0 個として扱う", () => {
+  const list = [track("a"), track("b"), track("c")];
+  const stars = new Map([["a", 3], ["c", 5]]);
+  const of = (t: Track) => stars.get(t.id) ?? 0;
+  assert.deepEqual(sortTracks(list, { key: "stars", dir: "desc" }, undefined, of).map((t) => t.id), ["c", "a", "b"]);
+  assert.deepEqual(sortTracks(list, { key: "stars", dir: "asc" }, undefined, of).map((t) => t.id), ["b", "a", "c"]);
+});
+
 test("並べ替え：同じ値どうしはアーティスト → アルバム → 元の並び", () => {
   const list = [
     { ...track("a"), genre: "Jazz", artist: "B" },

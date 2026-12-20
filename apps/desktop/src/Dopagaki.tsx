@@ -176,12 +176,14 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       const kind = pressKindOf(button.getAttribute("data-dopa") ?? button.getAttribute("aria-label") ?? button.textContent ?? "");
       if (kind !== "default") {
         // シャッフル・曲の評価は、オンとオフで形を変える。ここは切り替わる前に呼ばれるので、押された状態ならオフになる
-        const toggled = button.getAttribute("aria-pressed") === "true";
+        // （メニューの項目は aria-checked で、押された状態を持つ）
+        const toggled = button.getAttribute("aria-pressed") === "true" || button.getAttribute("aria-checked") === "true";
         const press = toggled && kind === "shuffle" ? "shuffle-off"
           : toggled && kind === "like" ? "like-off"
             : toggled && kind === "dislike" ? "dislike-off"
-              : toggled && kind === "star" ? "star-off" : kind;
-        burstDopaGlitter({ kind: "press", press, x, y, row: button });
+              : toggled && kind === "star" ? "star-off"
+                : toggled && kind === "rating" ? "rating-off" : kind;
+        burstDopaGlitter({ kind: "press", press, x, y, row: button, stars: Number(button.getAttribute("data-stars")) || undefined });
         return;
       }
       addEffect(effects, "dopa-ring", point);

@@ -304,7 +304,7 @@ export function audioUrl(baseUrl: string, id: string, quality: "original" | "sta
 
 // 曲の表の並べ替えに使える列。
 // added は「追加日」（「曲」のページの並び順の選択肢から使う。表の見出しには無い）
-export type SortKey = "title" | "artist" | "album" | "genre" | "time" | "added" | "plays";
+export type SortKey = "title" | "artist" | "album" | "genre" | "time" | "added" | "plays" | "stars";
 export type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
 
 // 文字の比べ方（今の言語の読み順。数字は数として比べる：「曲2」は「曲10」より前）
@@ -312,8 +312,8 @@ const collator = { compare: compareText };
 
 // 曲を並べ替えた新しい配列を返す（元の配列は変えない）。sort が null なら元の並びのまま。
 // 同じ値どうしは、アーティスト → アルバム → 元の並び の順で決める（毎回同じ結果になるように）。
-// plays は曲の再生回数（「再生回数」で並べるときに使う。渡さなければ 0 回とみなす）
-export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => number): Track[] {
+// plays は曲の再生回数、stars は曲のスターの数（それぞれ「再生回数」「スター」で並べるときに使う。渡さなければ 0 とみなす）
+export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => number, stars?: (t: Track) => number): Track[] {
   if (sort === null) return tracks;
   const sign = sort.dir === "asc" ? 1 : -1;
   const primary = (a: Track, b: Track): number => {
@@ -333,6 +333,8 @@ export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => nu
         return a.addedAt.localeCompare(b.addedAt);
       case "plays":
         return (plays?.(a) ?? 0) - (plays?.(b) ?? 0);
+      case "stars":
+        return (stars?.(a) ?? 0) - (stars?.(b) ?? 0);
     }
   };
   return tracks

@@ -50,6 +50,7 @@ export const SONG_SORTS: { key: SortKey | null; label: MessageKey }[] = [
   { key: "genre", label: "sort.genre" },
   { key: "added", label: "sort.added" },
   { key: "plays", label: "sort.plays" },
+  { key: "stars", label: "stars.name" },
   { key: "time", label: "sort.time" },
 ];
 
@@ -57,7 +58,7 @@ type AnyKey = GroupSortKey | SortKey;
 
 // はじめの向き：日付と数は大きい順（新しい順・多い順）、それ以外は昇順
 export function defaultDir(key: AnyKey): SortDir {
-  return key === "added" || key === "count" || key === "plays" ? "desc" : "asc";
+  return key === "added" || key === "count" || key === "plays" || key === "stars" ? "desc" : "asc";
 }
 
 // 向きの言葉（メニューに出す）。何で並べるかによって、分かりやすい言い方にする
@@ -67,6 +68,7 @@ export function dirLabels(key: AnyKey): Record<SortDir, string> {
       return { asc: t("dir.oldest"), desc: t("dir.newest") };
     case "count":
     case "plays":
+    case "stars":
       return { asc: t("dir.fewest"), desc: t("dir.most") };
     case "time":
       return { asc: t("dir.shortest"), desc: t("dir.longest") };
@@ -77,7 +79,7 @@ export function dirLabels(key: AnyKey): Record<SortDir, string> {
 
 // ボタンに出す短い向きの言葉（「昇順（A→Z）」→「昇順」）
 export function shortDir(key: AnyKey, dir: SortDir): string {
-  if (key === "added" || key === "count" || key === "plays" || key === "time") return dirLabels(key)[dir];
+  if (key === "added" || key === "count" || key === "plays" || key === "stars" || key === "time") return dirLabels(key)[dir];
   return t(dir === "asc" ? "dir.asc" : "dir.desc");
 }
 
@@ -224,7 +226,7 @@ export function overlaps(a: Box, b: Box): boolean {
 // 曲名が先に切れてしまう（WebView の種類によらず）。なので列そのものを描かない。width が 0（まだ測っていない）なら全部出す
 export function trackColumns(width: number) {
   const fits = (min: number) => width === 0 || width >= min;
-  return { genre: fits(860), album: fits(720), artist: fits(540), time: fits(400), num: fits(320) };
+  return { genre: fits(860), album: fits(720), stars: fits(640), artist: fits(540), time: fits(400), num: fits(320) };
 }
 
 export function groupColumnVisible(id: string, width: number): boolean {

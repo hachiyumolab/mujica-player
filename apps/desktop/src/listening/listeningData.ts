@@ -1,6 +1,7 @@
 import { compareText, t } from "../i18n";
 import { isUnsetLabel } from "../screens/libraryData";
 import type { SeasonPin } from "./seasonPins";
+import type { StarPoint } from "./starPoints";
 // 画面と保存の双方で使う曲の参照。曲を外した後も、当時の名前を表示できる。
 export type TrackMemory = {
   id: string;
@@ -107,6 +108,7 @@ export type ListeningProfile = {
   lists: Record<PersonalListId, TrackMemory[]>;
   past: PastList[];
   seasonPins?: SeasonPin[]; // 季節の棚への調整（足した曲・外した曲）。古い記録には無い
+  stars?: StarPoint[]; // 曲ごとのスター（1〜5 個）。古い記録には無い
 };
 
 function emptyRatings(): ListeningProfile["lists"] {
@@ -126,13 +128,14 @@ export function normalizeProfile(profile?: ListeningProfile): ListeningProfile {
 
 // お気に入り・スター付き（lists）と、過去の選曲（past）を、指定した分だけ空にする。何も消えなければ、渡されたものをそのまま返す
 export function clearedProfile(profile: ListeningProfile, parts: { lists?: boolean; past?: boolean }): ListeningProfile {
-  const hasLists = Object.values(profile.lists).some((tracks) => tracks.length > 0);
+  const hasLists = Object.values(profile.lists).some((tracks) => tracks.length > 0) || (profile.stars?.length ?? 0) > 0;
   const clearLists = Boolean(parts.lists) && hasLists;
   const clearPast = Boolean(parts.past) && profile.past.length > 0;
   if (!clearLists && !clearPast) return profile;
   return {
     ...profile,
     lists: clearLists ? emptyRatings() : profile.lists,
+    stars: clearLists ? [] : profile.stars,
     past: clearPast ? [] : profile.past,
   };
 }

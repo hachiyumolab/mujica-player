@@ -9,11 +9,11 @@ use serde_json::Value;
 
 const MAX_CHANGES: usize = 1000;
 const PAGE: i64 = 2000;
-const KINDS: &[&str] = &["like", "dislike", "star", "order", "past", "since", "listen", "season"];
+const KINDS: &[&str] = &["like", "dislike", "star", "order", "past", "since", "listen", "season", "rating"];
 const MARKS: &[&str] = &["like", "dislike", "star"];
 // 古いバージョンのアプリは、知らない種類の記録を「再生の記録」として取り込んでしまう。
 // そこで、この種類は、受け取れると申告した端末（`accepts`）にだけ返す
-const NEW_KINDS: &[&str] = &["season", "dislike"];
+const NEW_KINDS: &[&str] = &["season", "dislike", "rating"];
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 pub struct Record {
@@ -333,6 +333,26 @@ mod tests {
         send_new(&mut c, tied.seq, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value.clone(), 40)]);
         let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
         assert_eq!(active, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value, 40)]);
+    }
+
+    #[test]
+    fn スターは対応端末だけに返り_3つの評価とは独立して_新しい操作が勝つ() {
+        let (_dir, mut c) = db();
+        let point = |stars: u8| Some(json!({"track": {"id": "a"}, "stars": stars}));
+        let liked = record("like", "id:a", Some(json!({"id": "a"})), 10);
+        send(&mut c, 0, vec![liked.clone(), record("rating", "id:a", point(4), 20)]);
+        // スターを付けても、いいねは外れない。
+        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
+        assert_eq!(active, vec![liked, record("rating", "id:a", point(4), 20)]);
+        // 申告のない旧端末には、スターの記録を返さない。申告した端末には返す。
+        assert!(send(&mut c, 0, Vec::new()).changes.iter().all(|record| record.kind != "rating"));
+        let accepted = exchange(&mut c, SyncRequest { since: 0, changes: Vec::new(), accepts: vec!["rating".into()] }).unwrap();
+        assert!(accepted.changes.contains(&record("rating", "id:a", point(4), 20)));
+        // 古い操作は負け、新しい操作（外す操作も）が勝つ。
+        send(&mut c, 0, vec![record("rating", "id:a", point(2), 15)]);
+        assert_eq!(find(&c, "rating", "id:a").unwrap(), Some(record("rating", "id:a", point(4), 20)));
+        send(&mut c, 0, vec![record("rating", "id:a", None, 30)]);
+        assert_eq!(find(&c, "rating", "id:a").unwrap(), Some(record("rating", "id:a", None, 30)));
     }
 
     #[test]

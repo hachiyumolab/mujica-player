@@ -8,6 +8,7 @@ import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, rat
 import { updateProfile } from "../listening/listeningStore";
 import type { RatingChange } from "../listening/syncData";
 import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
+import { starsOf, withStars } from "../listening/starPoints";
 import type { SeasonPins } from "../screens/seasonalData";
 import { useListening } from "../listening/useListening";
 import { useListeningSync } from "../listening/useListeningSync";
@@ -58,6 +59,8 @@ type Library = ReturnType<typeof useCatalog> & {
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
   setMark: (mark: TrackMark, trackIds: string[]) => Promise<string>; // 複数曲を同じ評価にする
   toggleMark: (mark: TrackMark, trackId: string) => Promise<boolean>; // 付けたら true、外したら false
+  stars: ReadonlyMap<string, number>; // スター（1〜5）の付いた曲の ID → スターの数
+  setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
   seasonPins: SeasonPins; // 季節の棚への調整（利用者が足した曲・外した曲）
   // 季節の棚への調整を変える。mode が null なら、調整を取り消す（自動の判定に戻す）
   setSeasonPin: (season: string, trackId: string, mode: SeasonMode | null) => Promise<void>;
@@ -186,6 +189,17 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     return on;
   }
 
+  const stars = useMemo(() => new Map(starsOf(profile).flatMap((point) => {
+    const id = resolveMemory(point.track);
+    return id ? [[id, point.stars] as const] : [];
+  })), [profile, resolveMemory]);
+
+  async function setStars(trackId: string, value: number | null) {
+    const memory = memoryOf(trackId);
+    if (!memory) throw new Error(t("err.playlistNotFound"));
+    await updateProfile(listeningScope, (current) => withStars(current, memory, value));
+  }
+
   // 季節の調整が変わったときだけ作り直す（お気に入りの付け外しのたびに、棚を全曲で選び直さないため）
   const seasonPins = useMemo(() => pinsBySeason(profile.seasonPins ?? []), [profile.seasonPins]);
   async function setSeasonPin(season: string, trackId: string, mode: SeasonMode | null) {
@@ -196,7 +210,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   }
 
   return (
-    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, seasonPins, setSeasonPin }}>
+    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
       {children}
     </LibraryContext.Provider>
   );

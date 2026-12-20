@@ -1709,3 +1709,8 @@
 .lib-track-table .lib-section-row:hover td {
   background: none;
 }
+
+/* 曲の表の「スター」列（付いているスターだけを見せる） */
+.lib-table .c-stars {
+  width: 100px;
+}
