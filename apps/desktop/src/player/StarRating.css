@@ -1,0 +1,44 @@
+/* 曲の星（1〜5 個） */
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.star-rating .star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.star-rating .star svg {
+  width: 20px;
+  height: 20px;
+}
+.star-rating .star.on {
+  color: var(--mark-rating);
+}
+.star-rating .star:disabled {
+  cursor: default;
+}
+/* 指の端末は、押せる大きさを 44px にする */
+@media (hover: none) {
+  .star-rating .star {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* 表の「星」列：付いている星だけを、小さく並べる */
+.star-view {
+  gap: 1px;
+  color: var(--mark-rating);
+}
+.star-view svg {
+  width: 13px;
+  height: 13px;
+}

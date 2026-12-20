@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withPin, withoutPin, pinsOf } from "./seasonPins";
+import { starsOf, withStars } from "./starPoints";
 import { emptyProfile, type Listen, type ListeningProfile, type TrackMemory } from "./listeningData";
 import { acknowledge, applyRemote, detectChanges, emptySyncState, pendingChanges, type SyncRecord, type SyncState } from "./syncData";
 
@@ -43,6 +44,8 @@ function device(exchange: ReturnType<typeof server>) {
       d.profile = { ...d.profile, lists: { ...d.profile.lists, "personal-current": ids.map(track) } };
     },
     get liked() { return d.profile.lists["personal-current"].map((t) => t.id); },
+    rate(id: string, stars: number | null) { d.profile = withStars(d.profile, track(id), stars); },
+    get rated() { return starsOf(d.profile).map((p) => `${p.track.id}:${p.stars}`).sort(); },
   };
   return d;
 }
@@ -146,4 +149,29 @@ test("季節の調整は、ほかの端末に伝わり、取り消しも伝わ�
   pc.sync(50);
   phone.sync(60);
   assert.deepEqual(pinsOf(phone.profile).map((p) => p.mode), ["add"]);
+});
+
+test("星：付け替えと外す操作が、ほかの端末に伝わる", () => {
+  const exchange = server();
+  const phone = device(exchange);
+  const pc = device(exchange);
+  phone.rate("a", 3);
+  phone.rate("b", 5);
+  phone.sync(10);
+  pc.sync(20);
+  assert.deepEqual(pc.rated, ["a:3", "b:5"]);
+  pc.rate("a", 4); // 付け替え
+  pc.rate("b", null); // 外す
+  pc.sync(30);
+  phone.sync(40);
+  assert.deepEqual(phone.rated, ["a:4"]);
+});
+
+test("星：範囲外の星の数は、取り込まない", () => {
+  const phone = device(server());
+  const bad = (stars: number): SyncRecord => ({ kind: "rating", key: "id:a", value: { track: track("a"), stars }, at: 10 });
+  for (const stars of [0, 6, 2.5]) {
+    const result = applyRemote(phone.state, phone.profile, [], [bad(stars)], "s");
+    assert.deepEqual(starsOf(result.profile), []);
+  }
 });

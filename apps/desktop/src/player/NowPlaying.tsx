@@ -15,6 +15,7 @@ import { TrackMenu, type MenuEntry } from "../screens/TrackMenu";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { playlistNameError } from "../screens/libraryData";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
+import { StarRating } from "./StarRating";
 import { TrackMarks } from "./TrackMarks";
 import { isPersonalList } from "../listening/listeningData";
 import { describeError } from "../qiDrive/errors";
@@ -523,6 +524,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
               </div>
             )}
             <TrackMarks trackId={track.id} className="now-marks" onNotice={notify} />
+            <StarRating trackId={track.id} className="now-stars" onNotice={notify} />
           </div>
           {/* 曲送りで古い曲の追加メニューを閉じ、次の曲を誤って追加しない。
               スマホでは、キューなどと同じ下の列に＋だけで並べて、画面の高さに収める（縦にはみ出してスクロールさせない） */}

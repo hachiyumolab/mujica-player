@@ -26,6 +26,8 @@ import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View }
 import { watchListening } from "../listening/listeningStore";
 import { isPersonalList, MARK_LISTS } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, TrackMarks } from "../player/TrackMarks";
+import { StarsView } from "../player/StarRating";
+import { MAX_STARS } from "../listening/starPoints";
 import { createPortal } from "react-dom";
 import { silentWavBytes } from "./silentWav";
 import { getStreamQuality } from "../library/streamQuality";
@@ -137,6 +139,7 @@ import {
   CloseIcon,
   DownloadedIcon,
   EqIcon,
+  StarIcon,
   ThumbsDownIcon,
   MoreIcon,
   NoteIcon,
@@ -167,6 +170,12 @@ const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待
 const NOTICE_MS = 4000; // 操作の結果を出しておく時間
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
+
+// 星の絞り込みの選択肢（星が何個以上の曲か）。1 は「星が付いている曲」
+const STAR_FILTERS = [5, 4, 3, 1];
+function starFilterLabel(min: number): string {
+  return min === 5 ? t("stars.five") : min === 1 ? t("stars.any") : t("stars.min", { count: min });
+}
 // プレイリストのページの、下の段（自分で作ったプレイリスト）の見出し
 // 読むたびに今の言語にするため、関数にしてある
 const madePlaylistsLabel = () => t("lib.myPlaylists");
@@ -205,7 +214,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   useI18n(); // 言語が変わったら描き直す
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
-    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, setMark, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
+    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, setMark, stars, setStars, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
   const supportsDownloads = !demo && !IS_PWA;
   const error = serverError ?? deviceError;
   // 「検索」のページは、曲の一覧に検索欄を付けたもの。検索語を入れるまでは、曲を並べない
@@ -251,6 +260,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const [dislikeFilter, setDislikeFilter] = useState(false);
   // イマイチの曲を見直すための絞り込みは、曲の一覧だけに適用する。
   const dislikeOnly = source === "songs" && !searchPage && dislikeFilter;
+  // 星で見直すための絞り込み（starFilter 個以上の星が付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
+  const [starFilter, setStarFilter] = useState(0);
+  const starMin = source === "songs" && !searchPage ? starFilter : 0;
+  const [starMenu, setStarMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false); // 表示中のプレイリストの名前を変更中か
   const [renameText, setRenameText] = useState(""); // 表示中のプレイリストの新しい名前
   const [confirmDelete, setConfirmDelete] = useState(false); // プレイリストの削除の確認の窓を開いているか
@@ -462,8 +475,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const visible: Track[] = useMemo(() => {
     const order = pendingReorder && pendingReorder.playlistId === playlist?.id ? pendingReorder.ids : playlist?.track_ids;
     const list = order ? playlistTracks(tracks, order) : source.startsWith("pl:") ? [] : tracks;
-    return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && (!dislikeOnly || marks.dislike.has(track.id)));
-  }, [tracks, playlist, pendingReorder, source, search, deviceOnly, localPaths, dislikeOnly, marks.dislike]);
+    return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && (!dislikeOnly || marks.dislike.has(track.id)) && (!starMin || (stars.get(track.id) ?? 0) >= starMin));
+  }, [tracks, playlist, pendingReorder, source, search, deviceOnly, localPaths, dislikeOnly, marks.dislike, starMin, stars]);
   const albums = useMemo(() => groupAlbums(visible), [visible]);
   // 表示する曲が０件になっても、開いているアルバムの名前とジャケットは残す。
   const album = useMemo(() => albumKey === null ? null
@@ -507,8 +520,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (album !== null) return visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === album.key);
     if (artistPage) return artistPage.tracks;
     if (source === "genres" && genreKey !== null) return visible.filter((t) => t.genre === genreKey);
-    return sortable ? sortTracks(visible, sort, playsOf) : visible;
-  }, [searchPage, search, visible, album, artistPage, source, genreKey, sortable, sort, playsOf]);
+    return sortable ? sortTracks(visible, sort, playsOf, (track) => stars.get(track.id) ?? 0) : visible;
+  }, [searchPage, search, visible, album, artistPage, source, genreKey, sortable, sort, playsOf, stars]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
   // 一覧（タイル）を出すか：アルバムなどで、個別の詳細を開いていないとき
   const gridKind: "home" | GridKind | null =
@@ -698,7 +711,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     setPicker(null);
     setSelMenu(null); // 帯のメニューも閉じる（残すと、次に選んだときに勝手に開く）
     anchorRef.current = null;
-  }, [source, search, deviceOnly, dislikeOnly, albumKey, artistKey, genreKey, baseUrl]);
+  }, [source, search, deviceOnly, dislikeOnly, starMin, albumKey, artistKey, genreKey, baseUrl]);
 
   // 表から消えた曲（ライブラリから外したなど）は、選択からも外す
   useEffect(() => {
@@ -714,7 +727,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]); // 今のページ（一覧の種類と、開いているアルバムなど）
   // ページを移ったときは、そのページで前に描いていた行数にする。足りないと、App が覚えた深い位置まで戻れない。
   // 位置を戻すのは描いた直後なので、useEffect では間に合わず、描いている途中で決める
-  const rowFilter = JSON.stringify([search, sort, deviceOnly, dislikeOnly, baseUrl, !!detail.artistAlbumOnly]);
+  const rowFilter = JSON.stringify([search, sort, deviceOnly, dislikeOnly, starMin, baseUrl, !!detail.artistAlbumOnly]);
   const rowLimits = useRef(new Map<string, number>());
   const [rowsFor, setRowsFor] = useState({ page: pageKey, filter: rowFilter });
   if (rowsFor.page !== pageKey || rowsFor.filter !== rowFilter) {
@@ -780,7 +793,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   useScrollTopOnFilter(
     rootRef,
     pageKey,
-    JSON.stringify([search, playlistSearch, libraryScope, dislikeOnly, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
+    JSON.stringify([search, playlistSearch, libraryScope, dislikeOnly, starMin, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
   );
   // ページ（開いている一覧・プレイリスト・アルバムなど）が変わったら、開いていたメニューと欄を閉じる。
   // Library は画面を移っても残るので、閉じないと、メニューの項目が移った先のプレイリストに効いてしまう
@@ -834,7 +847,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     [groups, shown, tracksOf]);
   const playableCount = useMemo(() => collectionTracks.filter(playable).length, [collectionTracks, playable]);
   // 全曲シャッフルだけはイマイチの曲を外す。検索やイマイチの絞り込み、アルバムの再生は明示した範囲を尊重する。
-  const allSongs = source === "songs" && !searchPage && !search.trim() && !deviceOnly && !dislikeOnly;
+  const allSongs = source === "songs" && !searchPage && !search.trim() && !deviceOnly && !dislikeOnly && !starMin;
   const shuffleCount = allSongs ? collectionTracks.filter((track) => playable(track) && !marks.dislike.has(track.id)).length : playableCount;
 
   // まだキューが無ければ、下のプレーヤーからも今の一覧を再生できる。
@@ -1835,6 +1848,18 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         });
       }
       add({ kind: "divider" });
+      add({ kind: "heading", label: t("stars.name") });
+      const given = stars.get(track.id) ?? 0;
+      for (let count = 1; count <= MAX_STARS; count += 1) {
+        add({
+          kind: "item",
+          label: t("stars.value", { count }),
+          checked: given === count,
+          // 付いている星の数を選ぶと、外れる
+          onSelect: () => void setStars(track.id, given === count ? null : count).catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
+        });
+      }
+      add({ kind: "divider" });
     }
 
     if (playlist !== null) {
@@ -1926,7 +1951,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   function emptyText(): { title: string; body: string } {
     if (searchPage && !search) return { title: t("lib.searchPlaceholder"), body: "" };
     if (playlistIndex) return { title: playlistSearch ? t("err.playlistNotFound") : t("lib.noPlaylists"), body: "" };
-    if (dislikeOnly) return { title: t("lib.notFound"), body: "" };
+    if (dislikeOnly || starMin) return { title: t("lib.notFound"), body: "" };
     if (noAlbumArtistMatches) return { title: t("lib.noAlbumArtists"), body: t("lib.noAlbumArtistsBody") };
     if (deviceOnly) return search
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
@@ -2013,6 +2038,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           <span className="lib-filter-label">{t("mark.dislikeShort")}</span>
         </button>
       )}
+      {source === "songs" && !searchPage && (
+        <button type="button" className={starMin ? "lib-filter-chip on" : "lib-filter-chip"}
+          aria-haspopup="menu" aria-expanded={!!starMenu} aria-label={t("stars.filter")} title={t("stars.filter")}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setStarMenu((cur) => (cur ? null : { x: r.left, y: r.bottom + 4 }));
+          }}>
+          <StarIcon filled={starMin > 0} />
+          <span className="lib-filter-label">{starMin ? starFilterLabel(starMin) : t("stars.name")}</span>
+        </button>
+      )}
       <form className="lib-search" role="search" onSubmit={(event) => {
         event.preventDefault();
         const term = searchInput.trim();
@@ -2073,6 +2109,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         {cols.artist && headCell("artist", t("sort.artist"), "c-artist")}
         {album === null && cols.album && headCell("album", t("sort.album"), "c-album")}
         {cols.genre && headCell("genre", t("sort.genre"), "c-genre")}
+        {cols.stars && headCell("stars", t("stars.name"), "c-stars")}
         {cols.time && headCell("time", t("sort.time"), "c-time")}
         <th className="c-more" aria-label={t("lib.colActions")} />
         {showDownloadColumn && <th className="c-download" scope="col" aria-label={t("lib.colSaved")}>{downloadAllCell()}</th>}
@@ -2918,7 +2955,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                   {/* アーティストのページ：ここから先は、その人が作曲した曲 */}
                   {i === composedFrom && (
                     <tr className="lib-section-row">
-                      <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.time, showDownloadColumn].filter(Boolean).length}>{tr("lib.composedSection")}</td>
+                      <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.stars, cols.time, showDownloadColumn].filter(Boolean).length}>{tr("lib.composedSection")}</td>
                     </tr>
                   )}
                   <tr
@@ -2997,6 +3034,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     {cols.artist && <td className="c-artist"><MarqueeLabel text={formatArtists(t.artist)} className="cell-marquee" title={formatArtists(t.artist)} /></td>}
                     {album === null && cols.album && <td className="c-album"><MarqueeLabel text={t.album} className="cell-marquee" title={t.album} /></td>}
                     {cols.genre && <td className="c-genre"><MarqueeLabel text={t.genre} className="cell-marquee" title={t.genre} /></td>}
+                    {cols.stars && <td className="c-stars"><StarsView count={stars.get(t.id) ?? 0} /></td>}
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
                     <td className="c-more">
                       <button
@@ -3018,7 +3056,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               {rowLimit < shown.length && (
                 <tr ref={setMoreEl} className="lib-more" aria-hidden="true">
                   {/* 列の数とちょうど同じにする（多いと見えない列ができて、余った幅をその列が取ってしまう）。曲名と「…」の 2 列はいつもある */}
-                  <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.time, showDownloadColumn].filter(Boolean).length} />
+                  <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.stars, cols.time, showDownloadColumn].filter(Boolean).length} />
                 </tr>
               )}
             </tbody>
@@ -3039,19 +3077,19 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           <div className="empty-icon">{search ? <SearchIcon /> : <NoteIcon />}</div>
           <h2>{emptyLibrary.title}</h2>
           {emptyLibrary.body && <p>{emptyLibrary.body}</p>}
-          {dislikeOnly ? <button type="button" className="btn" onClick={() => setDislikeFilter(false)}>{t("lib.clearFilter")}</button>
+          {dislikeOnly || starMin ? <button type="button" className="btn" onClick={() => { setDislikeFilter(false); setStarFilter(0); }}>{t("lib.clearFilter")}</button>
             : noAlbumArtistMatches ? <button type="button" className="btn" onClick={toggleAlbumArtists}>{t("lib.clearFilter")}</button>
             : deviceOnly && <button type="button" className="btn" onClick={() => setLibraryScope("all")}>{t("lib.showAllBtn")}</button>}
           {/* 開いていたプレイリストが無いとき（ほかの端末で消したなど）は、プレイリストの一覧へ */}
           {!playlist && source.startsWith("pl:") && (
             <button type="button" className="btn" onClick={() => setSource("playlists", { replace: true })}>{t("lib.toPlaylistList")}</button>
           )}
-          {!dislikeOnly && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
             <button type="button" className="btn primary" onClick={onOpenQiDrive}>
               {t("lib.openQiDrive")}
             </button>
           )}
-          {!dislikeOnly && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !deviceOnly && !baseUrl && !demo && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !deviceOnly && !baseUrl && !demo && (
             <button type="button" className="btn primary" onClick={onOpenDeviceSync}>{t("lib.importDeviceAudio")}</button>
           )}
         </div>
@@ -3362,6 +3400,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             setConfirmDropOffline(null);
             bulkOfflineButton.current?.focus({ preventScroll: true });
           }}
+        />
+      )}
+      {starMenu && (
+        <TrackMenu
+          x={starMenu.x}
+          y={starMenu.y}
+          anchor
+          onClose={() => setStarMenu(null)}
+          // 選んでいる項目をもう一度選ぶと、絞り込みを解除する
+          entries={STAR_FILTERS.map((min): MenuEntry => ({ kind: "item", label: starFilterLabel(min), checked: starFilter === min,
+            onSelect: () => setStarFilter(starFilter === min ? 0 : min) }))}
         />
       )}
       {sortMenu && (
