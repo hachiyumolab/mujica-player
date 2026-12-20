@@ -41,8 +41,8 @@
   --dopa-2: var(--brand-purple);
   --dopa-3: var(--brand-pink);
   /* 曲の評価の色。テーマのトークンに合わせる */
-  --mark-like: var(--success);
-  --mark-dislike: var(--danger);
+  --mark-like: var(--chart-up); /* 黄緑（スタイルガイドの「グラフの上昇」） */
+  --mark-dislike: var(--neg-fill); /* ピンクっぽい赤（スタイルガイドの「マイナス」） */
   --mark-star: var(--brand-pink);
   --mark-rating: var(--gold-strong); /* スター（1〜5）。明るい地では濃い金、暗い地では明るい金になる */
 
