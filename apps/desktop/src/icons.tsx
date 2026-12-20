@@ -353,7 +353,7 @@ function Thumb({ filled, down, ...p }: IconProps & { filled?: boolean; down?: bo
   return (
     <Line {...p} fill={filled ? "currentColor" : "none"} strokeWidth={filled ? 1.4 : undefined}>
       <g transform={down ? "translate(0 24) scale(1 -1)" : undefined}>
-        <path d="M8.5 10 11.6 4.3a1.3 1.3 0 0 1 2.3.9l-.6 4.3h5.4a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H8.5Z" />
+        <path d="M8.5 10.2C10 8 11 5.6 11.8 4.1a1.2 1.2 0 0 1 2.1.9c-.2 1.5-.5 3-.6 4.5h5.4a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H8.5Z" />
         <rect x="2.5" y="10.5" width="3.2" height="10" rx="1" />
       </g>
     </Line>
