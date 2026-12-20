@@ -13,7 +13,10 @@ const CHOICES = Array.from({ length: MAX_STARS }, (_, i) => i + 1);
 export function StarRating({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   const { byId, stars, canMark, setStars } = useLibrary();
   const value = stars.get(trackId) ?? 0;
-  const [preview, setPreview] = useState(0); // マウスを乗せているスターの数（0 は乗せていない）
+  // マウスを乗せているスターの数（0 は乗せていない）。曲ごとに持ち、曲が変わったら、前の曲の先読みを見せない
+  const [hover, setHover] = useState({ trackId, count: 0 });
+  const preview = hover.trackId === trackId ? hover.count : 0;
+  const setPreview = (count: number) => setHover({ trackId, count });
   const [busy, setBusy] = useState(false);
   const shown = preview || value;
   async function choose(count: number) {
@@ -30,7 +33,7 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
   }
   return (
     <span className={className ? `star-rating ${className}` : "star-rating"} role="group" aria-label={t("stars.name")}
-      onMouseLeave={() => setPreview(0)}
+      onPointerLeave={() => setPreview(0)}
       // 曲の行の中に置くので、行の選択・長押し・再生に伝えない
       onPointerDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}>
@@ -39,7 +42,8 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
         return (
           <button key={count} type="button" className={count <= shown ? "star on" : "star"} aria-pressed={count === value} data-dopa="rating" data-stars={count}
             aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
-            onMouseEnter={() => setPreview(count)}
+            // 先読みはマウスだけ。指で押すと「離れた」合図が来ず、塗りが残ってしまう
+            onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(count); }}
             onClick={(event) => { event.stopPropagation(); void choose(count); }}>
             <StarIcon filled={count <= shown} />
           </button>
