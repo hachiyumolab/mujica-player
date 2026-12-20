@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import type { AudioHTMLAttributes, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMediaSession } from "./useMediaSession";
-import { hasHandPicked, moveInOrder, dropUpcoming, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
+import { hasHandPicked, moveInOrder, dropUpcoming, dropUpcomingItem, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
 import { clampSeek, previousAction } from "./transport";
 import { mixModeOf, withMixMode, type MixMode, type PlaybackPreferences } from "./playbackPreferences";
 import { releaseAudio, useAudioEffects } from "./useAudioEffects";
@@ -65,7 +65,7 @@ type Player = {
   setVolume: (v: number) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void; // オフ → すべて → 1 曲 → オフ
-  upcoming: () => { item: QueueItem; pos: number; id: number }[]; // これから流れる曲（今の曲の次から、順番どおり）。id は並び替えても変わらない番号
+  upcoming: () => { item: QueueItem; pos: number; id: number; remove: () => void }[]; // これから流れる曲（今の曲の次から、順番どおり）。id は並び替えても変わらない番号
   played: () => { item: QueueItem; pos: number; id: number }[]; // 今の曲より前で、実際に再生した曲（順番どおり）
   clearUpcoming: () => void; // 「次に再生」の曲を、すべてキューから外す
   move: (id: number, target: number, after: boolean) => void; // 次に再生の id の曲を、target の曲の前か後ろへ動かす
@@ -614,14 +614,30 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
 
   const cycleRepeat = useCallback(() => setMode((m) => ({ ...m, repeat: nextRepeat(m.repeat) })), []);
 
-  // これから流れる曲（今の曲の次から、順番どおり）
-  const upcoming = useCallback(
-    () =>
-      orderRef.current
-        .slice(posRef.current + 1)
-        .map((i, k) => ({ item: queueRef.current[i], pos: posRef.current + 1 + k, id: i })),
-    [],
-  );
+  const removeUpcoming = useCallback((id: number, expectedQueue: QueueItem[]) => {
+    // 指を払っている間に一覧が組み替わった場合、古い添字で別の曲を外さない。
+    if (queueRef.current !== expectedQueue) return;
+    const rest = dropUpcomingItem(expectedQueue, orderRef.current, posRef.current, id);
+    if (!rest) return;
+    const removed = expectedQueue[id];
+    queueRef.current = rest.queue;
+    orderRef.current = rest.order;
+    if (!rest.queue.includes(removed)) {
+      pickedRef.current.delete(removed);
+      playedRef.current.delete(removed);
+    }
+    setQueueLength(rest.queue.length);
+    setOrderVersion((version) => version + 1);
+  }, []);
+
+  // これから流れる曲（今の曲の次から、順番どおり）。各行から、その曲だけを外せる。
+  const upcoming = useCallback(() => {
+    const queue = queueRef.current;
+    const pos = posRef.current;
+    return orderRef.current.slice(pos + 1).map((id, k) => ({
+      item: queue[id], pos: pos + 1 + k, id, remove: () => removeUpcoming(id, queue),
+    }));
+  }, [removeUpcoming]);
 
   const played = useCallback(() => playedBefore(queueRef.current, orderRef.current, posRef.current, playedRef.current), []);
 

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { BACK_SWIPE_EDGE_PX } from "./backSwipe";
 import { clampPlayerSwipe, playerSwipeAtRelease, playerSwipeAxis, swipeDirection, PLAYER_SWIPE_TRIGGER_PX, SWIPE_TRIGGER_PX, type SwipeDir, type SwipeProgress } from "./swipe";
 
 const IDLE_MS = 180; // この間 wheel が来なければ、ひとつのスワイプ（慣性の動きを含む）が終わったとみなす
@@ -25,6 +26,7 @@ function keepsWheelInput(target: EventTarget | null, root: HTMLElement): boolean
 
 type Options = {
   enabled: boolean;
+  reserveLeftEdge?: boolean; // 再生画面の左端は、画面を閉じる操作に使う
   player?: boolean; // 曲送りは離した時点で確定し、方向が決まるまで斜め入力を待つ
   canSwipe: (dir: SwipeDir) => boolean; // その向きに実行できるか（戻る先が無い、など）
   onSwipe: (dir: SwipeDir, before: SwipeProgress | null) => void;
@@ -161,7 +163,8 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
       reset();
       const target = e.target as Element | null;
       // 再生位置のバー・音量・一覧の並べ替え・メニューの上では、その操作を優先する
-      touch = player && e.touches.length === 1 && !target?.closest("input, ol, .menu, [data-swipe-ignore]")
+      touch = player && e.touches.length === 1 &&
+        (!latest.current.reserveLeftEdge || e.touches[0].clientX > BACK_SWIPE_EDGE_PX) && !target?.closest("input, ol, .menu, [data-swipe-ignore]")
         ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
     };
     const onTouchMove = (e: TouchEvent) => {

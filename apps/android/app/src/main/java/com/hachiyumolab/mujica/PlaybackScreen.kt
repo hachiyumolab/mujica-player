@@ -24,17 +24,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -379,69 +384,123 @@ private fun Controls(controller: MediaController, state: PlaybackState, modifier
 // 再生する順の一覧。再生中の曲は残し、手で並べ替えるのはシャッフルがオフのとき
 @Composable
 private fun Queue(model: AppModel, controller: MediaController, state: PlaybackState, modifier: Modifier) {
-    val current = state.queue.indexOfFirst { it.index == state.index }.coerceAtLeast(0)
-    val list = rememberLazyListState(current)
+    val current = state.queue.indexOfFirst { it.index == state.index }
+    val list = rememberLazyListState(current.coerceAtLeast(0))
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
         items(state.queue.size) { position ->
             val (index, queued) = state.queue[position]
             val playing = index == state.index
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .background(if (playing) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
-                    .clickable(enabled = controller.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM), onClickLabel = "この曲を再生") {
-                        if (controller.mediaItemCount > index && controller.getMediaItemAt(index) == queued) {
-                            controller.seekToDefaultPosition(index)
-                            if (controller.playerError != null) controller.prepare()
-                            controller.play()
+            val row: @Composable (Modifier) -> Unit = { rowModifier ->
+                Row(
+                    rowModifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp)
+                        .background(if (playing) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                        .clickable(enabled = controller.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM), onClickLabel = "この曲を再生") {
+                            if (controller.mediaItemCount > index && controller.getMediaItemAt(index) == queued) {
+                                controller.seekToDefaultPosition(index)
+                                if (controller.playerError != null) controller.prepare()
+                                controller.play()
+                            }
                         }
+                        .padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(artworkOf(model, queued, 160), Modifier.size(44.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Text(
+                            queued.title(),
+                            color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            queued.mediaMetadata.artist?.toString().orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    .padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(artworkOf(model, queued, 160), Modifier.size(44.dp))
-                Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text(
-                        queued.title(),
-                        color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        queued.mediaMetadata.artist?.toString().orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    if (state.canEditQueue && !playing) {
+                        if (!state.shuffled) {
+                            IconButton(
+                                onClick = { controller.moveQueuedTrack(index, queued, -1) },
+                                enabled = index > 0 && index - 1 != state.index,
+                                modifier = Modifier.size(40.dp),
+                            ) { Icon(MujicaIcons.Up, "上に移動") }
+                            IconButton(
+                                onClick = { controller.moveQueuedTrack(index, queued, 1) },
+                                enabled = index + 1 < state.queue.size && index + 1 != state.index,
+                                modifier = Modifier.size(40.dp),
+                            ) { Icon(MujicaIcons.Down, "下に移動") }
+                        }
+                        IconButton(
+                            onClick = { controller.removeQueuedTrack(index, queued) },
+                            modifier = Modifier.size(40.dp),
+                        ) { Icon(MujicaIcons.Close, "キューから削除") }
+                    }
+                }
+            }
+            // 次に再生する曲だけを左に払って取り除ける。今の曲・過去の曲は既存の操作に任せる。
+            if (state.canEditQueue && current >= 0 && position > current) {
+                key(controller, index, queued) {
+                    SwipeToRemoveQueuedTrack(
+                        onRemove = { controller.removeQueuedTrack(index, queued, upcomingOnly = true) },
+                        content = row,
                     )
                 }
-                if (state.canEditQueue && !playing) {
-                    if (!state.shuffled) {
-                        IconButton(
-                            onClick = { controller.moveQueuedTrack(index, queued, -1) },
-                            enabled = index > 0 && index - 1 != state.index,
-                            modifier = Modifier.size(40.dp),
-                        ) { Icon(MujicaIcons.Up, "上に移動") }
-                        IconButton(
-                            onClick = { controller.moveQueuedTrack(index, queued, 1) },
-                            enabled = index + 1 < state.queue.size && index + 1 != state.index,
-                            modifier = Modifier.size(40.dp),
-                        ) { Icon(MujicaIcons.Down, "下に移動") }
-                    }
-                    IconButton(
-                        onClick = {
-                            if (controller.currentMediaItemIndex != index &&
-                                controller.mediaItemCount > index && controller.getMediaItemAt(index) == queued
-                            ) controller.removeMediaItem(index)
-                        },
-                        modifier = Modifier.size(40.dp),
-                    ) { Icon(MujicaIcons.Close, "キューから削除") }
-                }
+            } else {
+                row(Modifier)
             }
         }
     }
+}
+
+// 横に払ったときだけ削除の色を見せる。短い払いでは元に戻り、縦スクロールはいつも通り行える。
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeToRemoveQueuedTrack(onRemove: () -> Unit, content: @Composable (Modifier) -> Unit) {
+    val dismiss = rememberSwipeToDismissBoxState()
+    LaunchedEffect(dismiss.currentValue) {
+        if (dismiss.currentValue == SwipeToDismissBoxValue.EndToStart) {
+            onRemove()
+            // 削除の反映は再生セッションに任せ、表示の行に払いの状態を残さない。
+            dismiss.reset()
+        }
+    }
+    val swiping = dismiss.dismissDirection != SwipeToDismissBoxValue.Settled
+    SwipeToDismissBox(
+        state = dismiss,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            if (swiping) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error).padding(end = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(MujicaIcons.Close, null, tint = MaterialTheme.colorScheme.onError)
+                }
+            }
+        },
+    ) {
+        content(if (swiping) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)
+    }
+}
+
+// 曲送りや別の端末の操作が払いと重なっても、現在の曲や違う行を削除しない。
+private fun Player.removeQueuedTrack(index: Int, item: MediaItem, upcomingOnly: Boolean = false) {
+    if (!isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) || currentMediaItemIndex == index ||
+        index !in 0 until mediaItemCount || getMediaItemAt(index) != item
+    ) return
+    if (upcomingOnly) {
+        val queue = playbackQueue()
+        val current = queue.indexOfFirst { it.index == currentMediaItemIndex }
+        val target = queue.indexOfFirst { it.index == index }
+        if (current < 0 || target <= current) return
+    }
+    removeMediaItem(index)
 }
 
 private fun Player.moveQueuedTrack(index: Int, item: MediaItem, delta: Int) {

@@ -81,3 +81,9 @@ export function dropUpcoming<T>(queue: T[], order: number[], pos: number): { que
   const indices = [...kept].sort((a, b) => a - b); // 元の並び順は変えない
   return { queue: indices.map((i) => queue[i]), order: kept.map((i) => indices.indexOf(i)) };
 }
+
+// 「次に再生」の 1 曲だけを外す。同じ曲が複数あっても、指定した添字の分だけを外す。
+export function dropUpcomingItem<T>(queue: T[], order: number[], pos: number, id: number): { queue: T[]; order: number[] } | null {
+  if (pos < 0 || order.indexOf(id) <= pos) return null;
+  return { queue: queue.filter((_, i) => i !== id), order: withoutFromOrder(order, id) };
+}
