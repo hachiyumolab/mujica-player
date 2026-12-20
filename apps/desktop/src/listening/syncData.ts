@@ -3,22 +3,22 @@
 // 前回の同期との差を「変更」として送り、ほかの端末の変更を取り込む。
 // 書き込みの入口（印の付け外し、再生の記録、復元、履歴の消去）は変えず、差から変更を見つける。
 import { pinKey, pinsOf, type SeasonPin } from "./seasonPins";
-import { trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMemory } from "./listeningData";
+import { MARK_LISTS, trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMark, type TrackMemory } from "./listeningData";
 
-export type SyncKind = "like" | "star" | "order" | "past" | "since" | "listen" | "season";
+export type SyncKind = "like" | "star" | "dislike" | "order" | "past" | "since" | "listen" | "season";
 export type SyncRecord = { kind: SyncKind; key: string; value: unknown; at: number };
 
 // sig は中身が変わったかを見分ける短い印（null は「外した」）。at は操作した時刻。dirty はまだ送っていないもの
 type Entry = { sig: string | null; at: number; dirty: boolean };
 // seasons は、季節の調整を受け取れる状態で同期したか。古いバージョンのアプリのときに進んだ位置では、
 // 季節の記録を受け取りそこねているので、一度だけ最初から取り直す
-export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry>; seasons?: true };
+export type SyncState = { seq: number; started: boolean; entries: Record<string, Entry>; seasons?: true; dislikes?: true };
 
 export function emptySyncState(): SyncState {
   return { seq: 0, started: false, entries: {} };
 }
 
-const LISTS = [["like", "personal-current"], ["star", "personal-favorites"]] as const satisfies readonly (readonly [SyncKind, PersonalListId])[];
+const LISTS = [["like", "personal-current"], ["star", "personal-favorites"], ["dislike", "personal-dislikes"]] as const satisfies readonly (readonly [SyncKind, PersonalListId])[];
 
 type Local = { kind: SyncKind; key: string; sig: string; value: unknown };
 const entryId = (kind: SyncKind, key: string) => `${kind}\n${key}`;
@@ -33,7 +33,7 @@ function localRecords(profile: ListeningProfile, listens: Iterable<Listen>): Map
   const records = new Map<string, Local>();
   const add = (kind: SyncKind, key: string, sig: string, value: unknown) => records.set(entryId(kind, key), { kind, key, sig, value });
   for (const [kind, list] of LISTS) {
-    const keys = profile.lists[list].map((track) => {
+    const keys = (profile.lists[list] ?? []).map((track) => {
       add(kind, trackKey(track), "1", track);
       return trackKey(track);
     });
@@ -59,6 +59,24 @@ export function detectChanges(state: SyncState, profile: ListeningProfile, liste
     if (entry.sig !== null && !records.has(id)) entries[id] = { sig: null, at, dirty: true };
   }
   return { ...state, started: true, entries };
+}
+
+// 評価を選び直した時点で3種類の書き込みを記録する。未取得の古い ID 名義の印も復活させない。
+// 過去のマークの読み込みと同時に操作した場合にも、その操作の時刻を失わない。
+export type RatingChange = { memories: TrackMemory[]; selected: TrackMark | null };
+export function recordRatingChanges(state: SyncState, changes: RatingChange[], now: number): SyncState {
+  const entries = { ...state.entries };
+  for (const { memories, selected } of changes) {
+    for (const track of memories) {
+      const canonical = trackKey(track);
+      const keys = new Set([canonical, `id:${track.id}`]);
+      const at = Math.max(now, ...LISTS.flatMap(([kind]) => [...keys].map((key) => (entries[entryId(kind, key)]?.at ?? 0) + 1)));
+      for (const [kind] of LISTS) {
+        for (const key of keys) entries[entryId(kind, key)] = { sig: kind === selected && key === canonical ? "1" : null, at, dirty: true };
+      }
+    }
+  }
+  return { ...state, entries };
 }
 
 export function pendingChanges(state: SyncState, profile: ListeningProfile, listens: Iterable<Listen>): SyncRecord[] {
@@ -97,7 +115,7 @@ export function applyRemote(
     const entry = state.entries[entryId(kind, key)];
     return !(entry?.dirty && entry.at > at);
   });
-  const lists = { "personal-current": [...profile.lists["personal-current"]], "personal-favorites": [...profile.lists["personal-favorites"]] };
+  const lists = { "personal-current": [...profile.lists["personal-current"]], "personal-favorites": [...profile.lists["personal-favorites"]], "personal-dislikes": [...(profile.lists["personal-dislikes"] ?? [])] };
   let past = profile.past;
   let currentSince = profile.currentSince;
   let seasonPins = pinsOf(profile);
@@ -108,8 +126,8 @@ export function applyRemote(
   const orders = new Map<SyncKind, string[]>();
 
   for (const { kind, key, value } of accepted) {
-    if (kind === "like" || kind === "star") {
-      const list = kind === "like" ? "personal-current" : "personal-favorites";
+    if (kind === "like" || kind === "star" || kind === "dislike") {
+      const list = MARK_LISTS[kind];
       const index = lists[list].findIndex((track) => trackKey(track) === key);
       if (value === null && index >= 0) { lists[list].splice(index, 1); changed = true; }
       if (value !== null && index < 0) { lists[list].push(value as TrackMemory); changed = true; }
@@ -129,10 +147,10 @@ export function applyRemote(
     } else if (kind === "since") {
       const next = (value as { at: number } | null)?.at ?? null;
       if (next !== currentSince) { currentSince = next; changed = true; }
-    } else if (value === null) {
+    } else if (kind === "listen" && value === null) {
       if (events.delete(key)) remove.add(key);
       put.delete(key);
-    } else {
+    } else if (kind === "listen") {
       const incoming = value as Omit<Listen, "id" | "scope">;
       const current = events.get(key);
       if (current && (current.counted || !incoming.counted)) continue;

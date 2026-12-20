@@ -1,5 +1,5 @@
-// 端末の間で、お気に入り・スター付き・過去のリスト・再生の記録を合わせる。
-// サーバーは中身を解釈せず、(種類, キー) ごとの最新の値を持つ。値が null のものは「外した」という記録。
+// 端末の間で、曲の印・過去のリスト・再生の記録を合わせる。
+// (種類, キー) ごとの最新の値を持つ。値が null のものは「外した」という記録。
 // 端末は、自分の変更を送り、前回の続き（since）より後の変更を受け取る。
 use crate::{api::AppState, database, error::ApiError};
 use axum::{extract::State, routing::post, Json, Router};
@@ -9,10 +9,11 @@ use serde_json::Value;
 
 const MAX_CHANGES: usize = 1000;
 const PAGE: i64 = 2000;
-const KINDS: &[&str] = &["like", "star", "order", "past", "since", "listen", "season"];
+const KINDS: &[&str] = &["like", "dislike", "star", "order", "past", "since", "listen", "season"];
+const MARKS: &[&str] = &["like", "dislike", "star"];
 // 古いバージョンのアプリは、知らない種類の記録を「再生の記録」として取り込んでしまう。
 // そこで、この種類は、受け取れると申告した端末（`accepts`）にだけ返す
-const NEW_KINDS: &[&str] = &["season"];
+const NEW_KINDS: &[&str] = &["season", "dislike"];
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 pub struct Record {
@@ -32,9 +33,14 @@ pub struct SyncRequest {
     accepts: Vec<String>,
 }
 
-// この端末に返してよい記録か
+fn dislike_record(record: &Record) -> bool {
+    record.kind == "dislike" || (record.kind == "order" && record.key == "dislike")
+}
+
+// この端末に返してよい記録か（苦手の並び順も、対応した端末だけに返す）
 fn visible(record: &Record, accepts: &[String]) -> bool {
-    !NEW_KINDS.contains(&record.kind.as_str()) || accepts.iter().any(|kind| *kind == record.kind)
+    let kind = if dislike_record(record) { "dislike" } else { record.kind.as_str() };
+    !NEW_KINDS.contains(&kind) || accepts.iter().any(|accepted| accepted == kind)
 }
 
 #[derive(Serialize)]
@@ -103,6 +109,40 @@ fn merged(current: Option<&Record>, incoming: &Record) -> Option<Record> {
     (next != *current).then_some(next)
 }
 
+// 新しい印を選んだとき、同じ曲のほかの印を外す。競合したら新しい操作が勝ち、同時刻なら先に受理した操作を残す。
+// 同期前の記録（at = 0）や旧端末の like/star の併存には手を加えない。
+fn mark_records(connection: &Connection, next: Record, exclusive: bool, kept: &mut Vec<(String, String)>) -> Result<Vec<Record>, ApiError> {
+    if next.at <= 0 || next.value.is_none() || !MARKS.contains(&next.kind.as_str()) {
+        return Ok(vec![next]);
+    }
+    let mut others = Vec::new();
+    for &kind in MARKS {
+        if kind == next.kind || (!exclusive && kind != "dislike") {
+            continue;
+        }
+        let current = find(connection, kind, &next.key).map_err(failed)?;
+        // 旧端末は like と star を独立して扱うが、新たにどちらかを付ければ苦手の印は外れる。
+        if exclusive || current.as_ref().is_some_and(|record| record.value.is_some()) {
+            others.push((kind, current));
+        }
+    }
+    if let Some(winner) = others.iter().filter_map(|(_, record)| record.as_ref())
+        .filter(|record| record.value.is_some() && record.at >= next.at).max_by_key(|record| record.at) {
+        // 新しい印が既にあれば、古い付け直しを受け入れない。端末には勝った印も返す。
+        kept.push((winner.kind.clone(), winner.key.clone()));
+        return Ok(vec![Record { value: None, at: winner.at, ..next }]);
+    }
+    // まだ付けたことがない印も解除の記録を持たせ、圏外だった端末が古い操作を後から送っても復活させない。
+    let mut records: Vec<Record> = others.into_iter().filter_map(|(kind, current)| {
+        if current.is_some_and(|record| record.at > next.at || (record.at == next.at && record.value.is_none())) {
+            return None;
+        }
+        Some(Record { kind: kind.to_owned(), key: next.key.clone(), value: None, at: next.at })
+    }).collect();
+    records.insert(0, next);
+    Ok(records)
+}
+
 // 記録の形の検査。種類が決まったものの 1 つで、キーが空でなく 512 バイト以内であること
 pub fn validate_records(records: &[Record]) -> Result<(), ApiError> {
     if records.iter().any(|c| !KINDS.contains(&c.kind.as_str()) || c.key.is_empty() || c.key.len() > 512) {
@@ -116,7 +156,7 @@ pub fn validate_records(records: &[Record]) -> Result<(), ApiError> {
 pub fn restore_records(connection: &mut Connection, records: Vec<Record>) -> Result<usize, ApiError> {
     let total = records.len();
     for chunk in records.chunks(MAX_CHANGES) {
-        exchange(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec(), accepts: Vec::new() })?;
+        exchange_records(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec(), accepts: Vec::new() }, false)?;
     }
     Ok(total)
 }
@@ -131,6 +171,11 @@ pub fn all_records(connection: &Connection) -> Result<Vec<Record>, ApiError> {
 }
 
 pub fn exchange(connection: &mut Connection, request: SyncRequest) -> Result<SyncResponse, ApiError> {
+    exchange_records(connection, request, true)
+}
+
+// 復元では既に保存されていた記録を時刻で足し合わせるだけで、新たな印の付け外しとして解釈しない。
+fn exchange_records(connection: &mut Connection, request: SyncRequest, reconcile_marks: bool) -> Result<SyncResponse, ApiError> {
     if request.since < 0 || request.changes.len() > MAX_CHANGES {
         return Err(ApiError::bad_request("invalid_sync", "同期の指定が正しくありません"));
     }
@@ -141,14 +186,23 @@ pub fn exchange(connection: &mut Connection, request: SyncRequest) -> Result<Syn
         .query_row("SELECT COALESCE(MAX(seq), 0) FROM listening_sync", [], |row| row.get(0))
         .map_err(failed)?;
     let mut kept = Vec::new(); // 受け取らなかった記録。端末に今の値を返す
+    let exclusive = request.accepts.iter().any(|kind| kind == "dislike");
     for change in &request.changes {
+        // 旧端末が前の版に戻ったときなど、知らない苦手の記録を削除扱いで送っても反映しない。
+        if reconcile_marks && !exclusive && dislike_record(change) {
+            continue;
+        }
         let current = find(&transaction, &change.kind, &change.key).map_err(failed)?;
-        let next = merged(current.as_ref(), change);
-        let stored = next.as_ref().or(current.as_ref());
+        let records = match merged(current.as_ref(), change) {
+            Some(next) if reconcile_marks => mark_records(&transaction, next, exclusive, &mut kept)?,
+            Some(next) => vec![next],
+            None => Vec::new(),
+        };
+        let stored = records.first().or(current.as_ref());
         if stored.is_some_and(|record| record.value != change.value) {
             kept.push((change.kind.clone(), change.key.clone()));
         }
-        if let Some(next) = next {
+        for next in records {
             seq += 1;
             transaction
                 .execute(
@@ -204,6 +258,81 @@ mod tests {
 
     fn send(connection: &mut Connection, since: i64, changes: Vec<Record>) -> SyncResponse {
         exchange(connection, SyncRequest { since, changes, accepts: Vec::new() }).unwrap()
+    }
+
+    fn send_new(connection: &mut Connection, since: i64, changes: Vec<Record>) -> SyncResponse {
+        exchange(connection, SyncRequest { since, changes, accepts: vec!["dislike".into()] }).unwrap()
+    }
+
+    #[test]
+    fn 苦手とその並びは対応端末だけが同期する() {
+        let (_dir, mut c) = db();
+        let dislike = record("dislike", "id:a", Some(json!({"id": "a"})), 10);
+        let order = record("order", "dislike", Some(json!(["id:a"])), 10);
+        let first = send_new(&mut c, 0, vec![dislike.clone(), order.clone()]);
+        assert!(first.changes.contains(&dislike));
+        assert!(first.changes.contains(&order));
+        let old = send(&mut c, 0, vec![]);
+        assert_eq!(old.seq, first.seq);
+        assert!(old.changes.iter().all(|record| !dislike_record(record)));
+        // 同じ端末の古い版で、知らない記録を外したものとして送られても保持する。
+        let stale = send(&mut c, old.seq, vec![
+            record("dislike", "id:a", None, 50), record("order", "dislike", None, 50),
+        ]);
+        assert_eq!(stale.seq, first.seq);
+        let up_to_date = send_new(&mut c, 0, vec![]);
+        assert!(up_to_date.changes.contains(&dislike));
+        assert!(up_to_date.changes.contains(&order));
+        let removed = record("dislike", "id:a", None, 60);
+        let after = send_new(&mut c, up_to_date.seq, vec![removed.clone()]);
+        assert_eq!(after.changes, vec![removed]);
+    }
+
+    #[test]
+    fn 新しい印を付けるまでは従来の印を両方保持する() {
+        let (_dir, mut c) = db();
+        let value = Some(json!({"id": "a"}));
+        let liked = record("like", "id:a", value.clone(), 0);
+        let starred = record("star", "id:a", value.clone(), 0);
+        send_new(&mut c, 0, vec![liked, starred]);
+        // 旧端末からの後日の操作でも、従来通り好きと星の両方を保存する。
+        send(&mut c, 0, vec![record("like", "id:a", value.clone(), 10), record("star", "id:a", value.clone(), 20)]);
+        assert_eq!(all_records(&c).unwrap().iter().filter(|record| record.value.is_some()).count(), 2);
+        // 新しい端末で苦手に変えたら、ほかの印も同じ時刻で外す。
+        send_new(&mut c, 0, vec![record("dislike", "id:a", value.clone(), 30)]);
+        assert_eq!(find(&c, "like", "id:a").unwrap(), Some(record("like", "id:a", None, 30)));
+        assert_eq!(find(&c, "star", "id:a").unwrap(), Some(record("star", "id:a", None, 30)));
+        // オフライン中の古い印は、旧端末から送られても戻らない。
+        send(&mut c, 0, vec![record("star", "id:a", value.clone(), 25)]);
+        assert_eq!(find(&c, "star", "id:a").unwrap(), Some(record("star", "id:a", None, 30)));
+        // 旧端末で新しく選んだ印は苦手より優先する。旧端末同士の好き・星の区別は従来通り。
+        send(&mut c, 0, vec![record("star", "id:a", value.clone(), 40), record("like", "id:a", value.clone(), 45)]);
+        assert_eq!(find(&c, "dislike", "id:a").unwrap(), Some(record("dislike", "id:a", None, 40)));
+        assert_eq!(all_records(&c).unwrap().iter().filter(|record| record.value.is_some()).count(), 2);
+        send_new(&mut c, 0, vec![record("like", "id:a", value.clone(), 50)]);
+        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
+        assert_eq!(active, vec![record("like", "id:a", value, 50)]);
+    }
+
+    #[test]
+    fn 同じ曲の競合は新しい印を残し同時刻なら先に受理した印を残す() {
+        let (_dir, mut c) = db();
+        let value = Some(json!({"id": "a"}));
+        let star = record("star", "id:a", value.clone(), 20);
+        let first = send(&mut c, 0, vec![star.clone()]);
+        // 古い端末でまだ知らない苦手を選んだ操作が遅れて届いても、新しい星が勝つ。
+        let rejected = send_new(&mut c, first.seq, vec![record("dislike", "id:a", value.clone(), 10)]);
+        assert!(rejected.changes.contains(&star));
+        assert!(rejected.changes.contains(&record("dislike", "id:a", None, 20)));
+        let second = send_new(&mut c, rejected.seq, vec![record("dislike", "id:a", value.clone(), 30)]);
+        // 同時刻の別の印は、すでに保存された解除記録に負ける。
+        let tied = send_new(&mut c, second.seq, vec![record("like", "id:a", value.clone(), 30)]);
+        assert_eq!(tied.seq, second.seq);
+        assert_eq!(tied.changes, vec![record("like", "id:a", None, 30)]);
+        // より新しい操作だけが勝てる。別の曲の記録には影響しない。
+        send_new(&mut c, tied.seq, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value.clone(), 40)]);
+        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
+        assert_eq!(active, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value, 40)]);
     }
 
     #[test]

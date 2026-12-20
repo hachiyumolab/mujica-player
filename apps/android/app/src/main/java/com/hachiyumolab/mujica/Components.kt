@@ -72,17 +72,17 @@ internal class Actions(
     val pickPlaylist: (List<Track>) -> Unit,
 ) {
     // 一覧の曲を押したとき。利用者がキューに曲を足していれば、置き換える前に聞く
-    fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false) {
+    fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, allSongs: Boolean = false) {
         val player = player() ?: return
         val usable = model.savedIds
         val start = if (shuffle) tracks.indexOfFirst { !it.sourceMissing || it.id in usable } else index
-        val request = PlaybackRequest.from(tracks, start, usable)
+        val request = PlaybackRequest.from(tracks, start, usable, allSongs)
         if (request == null) {
             model.notify("ファイルが見つからないため、再生できません")
         } else if (!shuffle && player.hasQueuedByUser()) {
             askPlay(request)
         } else {
-            player.playList(context, model.baseUrl, request.tracks, request.index, shuffle)
+            player.playList(context, model.baseUrl, request.tracks, request.index, shuffle, request.allSongs)
         }
     }
 
@@ -267,10 +267,10 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
         add(MenuEntry("次に再生") { actions.addToQueue(listOf(track), next = true) })
         add(MenuEntry("キューの最後に追加") { actions.addToQueue(listOf(track), next = false) })
         if (!device) {
-            val favorite = model.isMarked(TrackMark.FAVORITE, track)
-            val starred = model.isMarked(TrackMark.STAR, track)
-            add(MenuEntry(if (favorite) "お気に入りから外す" else "お気に入りに追加") { model.toggleMark(TrackMark.FAVORITE, track) })
-            add(MenuEntry(if (starred) "スターを外す" else "スターを付ける") { model.toggleMark(TrackMark.STAR, track) })
+            val rating = model.rating(track)
+            for (kind in TrackMark.entries) {
+                add(MenuEntry(kind.actionLabel(rating == kind)) { model.toggleMark(kind, track) })
+            }
             if (server) add(MenuEntry("プレイリストに追加") { actions.pickPlaylist(listOf(track)) })
         }
         addAll(extra)
@@ -355,11 +355,8 @@ internal fun TrackRow(
             }
         }
         if (track.deviceUri == null) {
-            if (model.isMarked(TrackMark.FAVORITE, track)) {
-                Icon(MujicaIcons.Heart, "お気に入り", Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.like)
-            }
-            if (model.isMarked(TrackMark.STAR, track)) {
-                Icon(MujicaIcons.Star, "スター付き", Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.star)
+            model.rating(track)?.let { kind ->
+                Icon(MujicaIcons.trackMark(kind), kind.label, Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.of(kind))
             }
         }
         trailing?.let { Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = muted) }

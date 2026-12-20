@@ -1,7 +1,7 @@
 // 再生の順番（シャッフル・リピート）のテスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropUpcoming, dropUpcomingItem, hasHandPicked, moveInOrder, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
+import { allSongsShuffleOrder, reconcileAllSongsOrder, dropUpcoming, dropUpcomingItem, hasHandPicked, moveInOrder, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
 
 // 決まった数を順に返す「乱数」（テストの結果を毎回同じにするため）
 function fixedRandom(values: number[]) {
@@ -119,4 +119,21 @@ test("次に再生を 1 曲だけ削除：同じ曲とシャッフル順、再�
   assert.equal(dropUpcomingItem(queue, order, 1, 1), null); // 再生中
   assert.equal(dropUpcomingItem(queue, order, 1, 3), null); // 再生済み
   assert.equal(dropUpcomingItem(queue, order, 1, 99), null);
+});
+
+// イマイチの評価を全曲シャッフルにだけ使い、明示選択・手動で追加した曲は保つ。
+test("全曲シャッフルではイマイチを除外し、曲の元の並びは変えない", () => {
+  const queue = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const dislikes = new Set(["b", "d"]);
+  assert.deepEqual(allSongsShuffleOrder(queue, 0, dislikes, new Set(), () => 0), [0, 2]);
+  assert.deepEqual(allSongsShuffleOrder(queue, 1, dislikes, new Set([queue[3]]), () => 0).sort(), [0, 1, 2, 3]);
+  assert.deepEqual(straightOrder(queue.length), [0, 1, 2, 3]);
+  assert.deepEqual(allSongsShuffleOrder(queue, -1, new Set(["a", "b", "c", "d"])), []);
+});
+
+test("全曲シャッフル中の評価変更は残りの順番を保ち、手動追加された曲と再生中の曲を残す", () => {
+  const queue = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const order = [2, 1, 3, 0];
+  assert.deepEqual(reconcileAllSongsOrder(queue, order, 1, new Set(["a", "b", "c", "d"]), new Set([queue[3]])), [1, 3]);
+  assert.deepEqual(reconcileAllSongsOrder(queue, [1, 3], 0, new Set(["b", "c"]), new Set([queue[3]])), [1, 3, 0]);
 });

@@ -14,9 +14,18 @@ import androidx.media3.common.Player
 internal const val QUEUED_BY_USER = "mujica.queue.user"
 // そのうち、「次に再生」で足した曲の目印（シャッフル中の順番を決めるため）
 internal const val QUEUED_NEXT = "mujica.queue.next"
+// 全曲の一覧から自動でキューに入った曲の目印。手で足した曲には付けない。
+internal const val QUEUED_ALL_SONGS = "mujica.queue.all_songs"
 
 // 保存済みの音声を優先し、通知と再生画面に同じ曲情報を渡す。
-internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: Boolean = false, next: Boolean = false): MediaItem {
+internal fun mediaItem(
+    context: Context,
+    baseUrl: String,
+    track: Track,
+    queued: Boolean = false,
+    next: Boolean = false,
+    allSongs: Boolean = false,
+): MediaItem {
     val artwork = Covers.of(baseUrl, track, 480)?.takeIf { it.startsWith("http") }
     return MediaItem.Builder()
         .setMediaId(track.id)
@@ -33,6 +42,7 @@ internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: 
                     putString(HISTORY_CONTENT_HASH, track.contentHash)
                     putBoolean(QUEUED_BY_USER, queued)
                     putBoolean(QUEUED_NEXT, next)
+                    putBoolean(QUEUED_ALL_SONGS, allSongs)
                 })
                 .build(),
         )
@@ -40,13 +50,35 @@ internal fun mediaItem(context: Context, baseUrl: String, track: Track, queued: 
 }
 
 // 表示中の一覧を、選んだ曲を開始位置にして再生する。
-internal fun Player.playList(context: Context, baseUrl: String, list: List<Track>, index: Int, shuffle: Boolean = false) {
+internal fun Player.playList(
+    context: Context,
+    baseUrl: String,
+    list: List<Track>,
+    index: Int,
+    shuffle: Boolean = false,
+    allSongs: Boolean = false,
+) {
     if (list.isEmpty()) return
     shuffleModeEnabled = shuffle
     val start = if (shuffle) list.indices.random() else index.coerceIn(0, list.lastIndex)
-    setMediaItems(list.map { mediaItem(context, baseUrl, it) }, start, 0L)
+    setMediaItems(list.map { mediaItem(context, baseUrl, it, allSongs = allSongs) }, start, 0L)
     prepare()
     play()
+}
+
+// 全曲のキューに対してシャッフルをオンにする時だけ、自動で入ったイマイチの曲を除く。
+// Media3 ではキューから除くため、オフに戻した時には除外済みの曲を追加し直さない。
+internal fun Player.toggleShuffle(disliked: (String) -> Boolean) {
+    val enable = !shuffleModeEnabled
+    if (enable && currentMediaItemIndex in 0 until mediaItemCount && isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+        val ranges = shuffleRemovalRanges(mediaItemCount, currentMediaItemIndex) { index ->
+            val item = getMediaItemAt(index)
+            val extras = item.mediaMetadata.extras
+            extras != null && extras.getBoolean(QUEUED_ALL_SONGS) && !extras.getBoolean(QUEUED_BY_USER) && disliked(item.mediaId)
+        }
+        for (range in ranges) removeMediaItems(range.first, range.last + 1)
+    }
+    shuffleModeEnabled = enable
 }
 
 // これから再生する中に、利用者が足した曲があるか（あれば、置き換える前に確かめる）

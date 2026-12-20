@@ -22,6 +22,24 @@ export function shuffledOrder(length: number, first: number, random: () => numbe
   return first >= 0 && first < length ? [first, ...rest] : rest;
 }
 
+// 全曲シャッフルの候補からイマイチの曲を除く。利用者が明示的に再生・追加した曲は残せる。
+export function allSongsShuffleOrder<T extends { id: string }>(items: T[], first: number, dislikes: ReadonlySet<string>,
+  picked: ReadonlySet<T> = new Set(), random: () => number = Math.random): number[] {
+  const candidates = straightOrder(items.length).filter((i) => i === first || picked.has(items[i]) || !dislikes.has(items[i].id));
+  return shuffledOrder(candidates.length, candidates.indexOf(first), random).map((i) => candidates[i]);
+}
+
+// 評価の変更を再生中の全曲シャッフルにも反映する。残る曲の順番・今の曲・手で追加した曲は保つ。
+export function reconcileAllSongsOrder<T extends { id: string }>(items: T[], order: number[], pos: number,
+  dislikes: ReadonlySet<string>, picked: ReadonlySet<T>): number[] {
+  const current = order[pos];
+  const allowed = (i: number) => i === current || picked.has(items[i]) || !dislikes.has(items[i].id);
+  const kept = order.filter(allowed);
+  const seen = new Set(kept);
+  const added = straightOrder(items.length).filter((i) => !seen.has(i) && allowed(i));
+  return [...kept, ...added];
+}
+
 // 順番の中で、pos から dir の向きに 1 つ進めた位置。端で止まるなら null。
 // wrap が真（すべてリピート）なら、端から反対の端へ回る。
 export function stepOrder(pos: number, length: number, dir: 1 | -1, wrap: boolean): number | null {

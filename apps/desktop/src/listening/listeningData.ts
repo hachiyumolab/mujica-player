@@ -21,21 +21,78 @@ export type Listen = {
 };
 
 // 読むたびに、今の言語の名前にする。
-// personal-current は「お気に入り」（ハート）、personal-favorites は「スター付き」（星）。
-// 保存の名前（ID）は、前の「マイブーム」「マイベスト」のときのまま使い、入っている曲をそのまま引き継ぐ
+// 以前のお気に入りは「いいね」、スター付きは「お気に入り」として同じ記録を使う。
+// 「イマイチ」は評価と全曲シャッフルの除外に使い、プレイリストには並べない。
 export const PERSONAL_LISTS = {
   get "personal-current"() { return t("personal.current"); },
   get "personal-favorites"() { return t("personal.favorites"); },
+  get "personal-dislikes"() { return t("mark.dislikeShort"); },
 };
 export type PersonalListId = keyof typeof PERSONAL_LISTS;
+export const VISIBLE_PERSONAL_LISTS = ["personal-current", "personal-favorites"] as const;
+export type VisiblePersonalListId = (typeof VISIBLE_PERSONAL_LISTS)[number];
 
-export function isPersonalList(id: string): id is PersonalListId {
+export function isPersonalList(id: string): id is VisiblePersonalListId {
   return id === "personal-current" || id === "personal-favorites";
 }
 
-// 曲の印（ハート＝お気に入り、星＝スター付き）と、入れる個人リスト
-export type TrackMark = "like" | "star";
-export const MARK_LISTS: Record<TrackMark, PersonalListId> = { like: "personal-current", star: "personal-favorites" };
+// 曲の評価と保存先。既存の同期種別と ID はそのまま使う。
+export type TrackMark = "like" | "dislike" | "star";
+export const MARK_LISTS: Record<TrackMark, PersonalListId> = { like: "personal-current", dislike: "personal-dislikes", star: "personal-favorites" };
+const MARK_PRIORITY: TrackMark[] = ["star", "dislike", "like"];
+
+function memoryKeys(track: TrackMemory, resolve: (track: TrackMemory) => string | undefined): string[] {
+  return [trackKey(track), `id:${resolve(track) ?? track.id}`];
+}
+
+// 旧版でいいねとお気に入りの両方を付けていた曲は、お気に入りを優先して見せる。
+// 以前の保存内容は、利用者がその曲の評価を選び直すまで引き継ぐ。
+export function ratedLists(profile: ListeningProfile, resolve: (track: TrackMemory) => string | undefined): ListeningProfile["lists"] {
+  const lists = { ...profile.lists };
+  const used = new Set<string>();
+  for (const mark of MARK_PRIORITY) {
+    const id = MARK_LISTS[mark];
+    lists[id] = (profile.lists[id] ?? []).filter((track) => !memoryKeys(track, resolve).some((key) => used.has(key)));
+    for (const track of lists[id]) for (const key of memoryKeys(track, resolve)) used.add(key);
+  }
+  return lists;
+}
+
+// 一度の操作で他の評価を外す。同じ評価を選ぶ操作では、評価を全て解除する。
+export function withRatings(profile: ListeningProfile, memories: TrackMemory[], selected: TrackMark | null,
+  resolve: (track: TrackMemory) => string | undefined): ListeningProfile {
+  const targets = new Map(memories.flatMap((track) => memoryKeys(track, resolve).map((key) => [key, track] as const)));
+  if (!targets.size) return profile;
+  const lists = { ...profile.lists };
+  let changed = false;
+  for (const mark of MARK_PRIORITY) {
+    const id = MARK_LISTS[mark];
+    const before = profile.lists[id] ?? [];
+    const remaining: TrackMemory[] = [];
+    const used = new Set<string>();
+    for (const track of before) {
+      const target = memoryKeys(track, resolve).map((key) => targets.get(key)).find((value) => value !== undefined);
+      if (!target) { remaining.push(track); continue; }
+      if (mark !== selected || used.has(trackKey(target))) continue;
+      used.add(trackKey(target));
+      // 新しく操作した評価は、同期で使う音源の現在のキーへそろえる。
+      remaining.push(trackKey(track) === trackKey(target) && track.id === target.id ? track : target);
+    }
+    if (mark === selected) {
+      for (const track of memories) {
+        const key = trackKey(track);
+        if (used.has(key)) continue;
+        used.add(key);
+        remaining.push(track);
+      }
+    }
+    if (remaining.length !== before.length || remaining.some((track, i) => track !== before[i])) {
+      lists[id] = remaining;
+      changed = true;
+    }
+  }
+  return changed ? { ...profile, lists } : profile;
+}
 
 // 個人リストから、1 曲を外す（同じ音源として扱うものは、すべて外す）
 export function withoutTrack(tracks: TrackMemory[], memory: TrackMemory, resolve: (track: TrackMemory) => string | undefined): TrackMemory[] {
@@ -52,8 +109,19 @@ export type ListeningProfile = {
   seasonPins?: SeasonPin[]; // 季節の棚への調整（足した曲・外した曲）。古い記録には無い
 };
 
+function emptyRatings(): ListeningProfile["lists"] {
+  return { "personal-current": [], "personal-favorites": [], "personal-dislikes": [] };
+}
+
 export function emptyProfile(): ListeningProfile {
-  return { revision: 0, currentSince: null, lists: { "personal-current": [], "personal-favorites": [] }, past: [] };
+  return { revision: 0, currentSince: null, lists: emptyRatings(), past: [] };
+}
+
+// 古い端末の記録にはイマイチの一覧が無いので、空の一覧として読む。
+export function normalizeProfile(profile?: ListeningProfile): ListeningProfile {
+  if (!profile) return emptyProfile();
+  if (profile.lists["personal-dislikes"]) return profile;
+  return { ...profile, lists: { ...profile.lists, "personal-dislikes": [] } };
 }
 
 // お気に入り・スター付き（lists）と、過去の選曲（past）を、指定した分だけ空にする。何も消えなければ、渡されたものをそのまま返す
@@ -64,7 +132,7 @@ export function clearedProfile(profile: ListeningProfile, parts: { lists?: boole
   if (!clearLists && !clearPast) return profile;
   return {
     ...profile,
-    lists: clearLists ? { "personal-current": [], "personal-favorites": [] } : profile.lists,
+    lists: clearLists ? emptyRatings() : profile.lists,
     past: clearPast ? [] : profile.past,
   };
 }

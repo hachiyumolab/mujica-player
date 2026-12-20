@@ -117,7 +117,7 @@ pub struct Backup {
     pub playlists: Vec<BackupPlaylist>,
     #[serde(default)]
     pub history: Vec<BackupHistory>,
-    /// 端末の間で同期している記録（お気に入り・スター付き・過去の選曲・再生の記録）。
+    /// 端末の間で同期している記録（曲の印・過去の選曲・再生の記録）。
     /// キーは端末が決めたもので、内容の指紋を使っている。サーバーは中身を解釈しない
     #[serde(default)]
     pub listening: Vec<Record>,
@@ -1066,6 +1066,29 @@ mod tests {
         assert_eq!(records.len(), 2);
         assert!(records.iter().any(|r| r.kind == "like" && r.key == "hash:ha" && r.value.is_some()));
         assert!(records.iter().any(|r| r.kind == "star" && r.key == "hash:hb" && r.value.is_none()));
+    }
+
+    #[test]
+    fn 曲の印とその解除記録は従来の併存も含めて復元する() {
+        let mut source = setup();
+        let records = vec![
+            Record { kind: "like".into(), key: "hash:ha".into(), value: Some(json!({"id": "a"})), at: 10 },
+            Record { kind: "star".into(), key: "hash:ha".into(), value: Some(json!({"id": "a"})), at: 20 },
+            Record { kind: "dislike".into(), key: "hash:hb".into(), value: Some(json!({"id": "b"})), at: 30 },
+            Record { kind: "dislike".into(), key: "hash:hc".into(), value: None, at: 40 },
+            Record { kind: "order".into(), key: "dislike".into(), value: Some(json!(["hash:hb"])), at: 50 },
+        ];
+        listening_sync::restore_records(&mut source.connection, records.clone()).unwrap();
+        let backup = parse(&exported(&source)).unwrap();
+        let mut target = setup();
+        // 解除より古い記録を残しているときにも、復元すると解除が勝つ。
+        listening_sync::restore_records(&mut target.connection, vec![
+            Record { kind: "dislike".into(), key: "hash:hc".into(), value: Some(json!({"id": "c"})), at: 0 },
+        ]).unwrap();
+        for _ in 0..2 {
+            restore(&mut target.connection, &backup, false).unwrap();
+            assert_eq!(listening_sync::all_records(&target.connection).unwrap(), records);
+        }
     }
 
     #[test]

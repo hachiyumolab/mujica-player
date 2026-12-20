@@ -7,13 +7,13 @@ const song = (id: string): TrackMemory => ({ id, title: `曲${id}`, artist: "テ
 const filled = (): ListeningProfile => ({
   revision: 3,
   currentSince: 100,
-  lists: { "personal-current": [song("a"), song("b")], "personal-favorites": [song("c")] },
+  lists: { "personal-current": [song("a"), song("b")], "personal-favorites": [song("c")], "personal-dislikes": [song("d")] },
   past: [{ id: "p1", startedAt: 1, endedAt: 2, tracks: [song("a")] }],
 });
 
 test("リセット：お気に入り・スター付きだけを空にする。過去の選曲は残る", () => {
   const next = clearedProfile(filled(), { lists: true });
-  assert.deepEqual(next.lists, { "personal-current": [], "personal-favorites": [] });
+  assert.deepEqual(next.lists, { "personal-current": [], "personal-favorites": [], "personal-dislikes": [] });
   assert.equal(next.past.length, 1);
   assert.equal(next.revision, 3, "版の番号は、保存する側が上げる");
 });

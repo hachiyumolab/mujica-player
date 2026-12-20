@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import type { AudioHTMLAttributes, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMediaSession } from "./useMediaSession";
-import { hasHandPicked, moveInOrder, dropUpcoming, dropUpcomingItem, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
+import { allSongsShuffleOrder, reconcileAllSongsOrder, hasHandPicked, moveInOrder, dropUpcoming, dropUpcomingItem, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
 import { clampSeek, previousAction } from "./transport";
 import { mixModeOf, withMixMode, type MixMode, type PlaybackPreferences } from "./playbackPreferences";
 import { releaseAudio, useAudioEffects } from "./useAudioEffects";
@@ -51,10 +51,10 @@ type Player = {
   hasNext: boolean;
   shuffle: boolean;
   repeat: Repeat;
-  playQueue: (items: QueueItem[], start: number, order?: "straight" | "shuffle") => void;
-  requestQueue: (items: QueueItem[], start: number, order?: "straight" | "shuffle") => void;
-  restoreQueue: (items: QueueItem[], index: number, position: number, shuffled: boolean, picked?: number[], played?: number[]) => void;
-  setIdleQueue: (items: QueueItem[]) => void; // 何も流れていないとき、再生ボタンで流す並び
+  playQueue: (items: QueueItem[], start: number, order?: "straight" | "shuffle", allSongs?: boolean) => void;
+  requestQueue: (items: QueueItem[], start: number, order?: "straight" | "shuffle", allSongs?: boolean) => void;
+  restoreQueue: (items: QueueItem[], index: number, position: number, shuffled: boolean, picked?: number[], played?: number[], allSongs?: boolean) => void;
+  setIdleQueue: (items: QueueItem[], allSongs?: boolean) => void; // 何も流れていないとき、再生ボタンで流す並び
   toggle: () => void;
   pause: () => void; // 止めるだけ（何度呼んでも、再生が始まることはない）
   next: () => void;
@@ -131,8 +131,9 @@ function loadMode(): { shuffle: boolean; repeat: Repeat } {
   }
 }
 
-export function PlayerProvider({ children, preferences, onPreferences }: {
+export function PlayerProvider({ children, preferences, onPreferences, dislikes }: {
   children: ReactNode;
+  dislikes: ReadonlySet<string>;
   preferences: PlaybackPreferences;
   onPreferences: (next: PlaybackPreferences) => void; // 再生の設定を変えて保存する（App が持つ）
 }) {
@@ -174,7 +175,10 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
   const queueRef = useRef<QueueItem[]>([]);
   const orderRef = useRef<number[]>([]); // 流す順番（キューの添字の並び）
   const posRef = useRef(-1); // 順番の中の今の位置（何も読み込んでいなければ -1）
-  const idleRef = useRef<QueueItem[]>([]);
+  const idleRef = useRef<{ items: QueueItem[]; allSongs: boolean }>({ items: [], allSongs: false });
+  const allSongsRef = useRef(false);
+  const dislikesRef = useRef(dislikes);
+  dislikesRef.current = dislikes;
   const attemptRef = useRef<{ listen: Listen; heard: number; sample?: { pos: number; at: number } } | null>(null);
   const restorePosition = useRef<number | null>(null);
   const wantsPlayback = useRef(false); // 音源のエラーで再生器が止まっても、利用者の再生・停止の意思は残す
@@ -198,7 +202,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
   modeRef.current = mode;
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
-  const [pendingQueue, setPendingQueue] = useState<{ items: QueueItem[]; start: number; order?: "straight" | "shuffle" } | null>(null);
+  const [pendingQueue, setPendingQueue] = useState<{ items: QueueItem[]; start: number; order?: "straight" | "shuffle"; allSongs: boolean } | null>(null);
   const queueCancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!pendingQueue) return;
@@ -344,34 +348,39 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
 
   // 並びを差し替えて、start 番目から流す。シャッフル中なら、選んだ曲のあとをばらばらにする
   const playQueue = useCallback(
-    (items: QueueItem[], start: number, order?: "straight" | "shuffle") => {
+    (items: QueueItem[], start: number, order?: "straight" | "shuffle", allSongs = false) => {
       const shuffle = order === undefined ? null : order === "shuffle";
+      allSongsRef.current = allSongs;
       queueShuffleRef.current = shuffle;
       setQueueShuffle(shuffle);
       queueRef.current = items;
       pickedRef.current = new Set();
       playedRef.current = new Set();
-      orderRef.current = (shuffle ?? modeRef.current.shuffle) ? shuffledOrder(items.length, start) : straightOrder(items.length);
-      setQueueLength(items.length);
+      orderRef.current = shuffle ?? modeRef.current.shuffle
+        ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items.length, start))
+        : straightOrder(items.length);
+      setQueueLength(orderRef.current.length);
       loadAt(orderRef.current.indexOf(start));
     },
     [loadAt],
   );
 
-  const setIdleQueue = useCallback((items: QueueItem[]) => {
-    idleRef.current = items;
+  const setIdleQueue = useCallback((items: QueueItem[], allSongs = false) => {
+    idleRef.current = { items, allSongs };
   }, []);
 
-  const restoreQueue = useCallback((items: QueueItem[], index: number, position: number, shuffled: boolean, picked: number[] = [], played: number[] = []) => {
+  const restoreQueue = useCallback((items: QueueItem[], index: number, position: number, shuffled: boolean, picked: number[] = [], played: number[] = [], allSongs = false) => {
     if (!items.length || index < 0 || index >= items.length || posRef.current >= 0) return;
+    allSongsRef.current = allSongs;
     queueRef.current = items;
     pickedRef.current = new Set(picked.flatMap((i) => items[i] ?? []));
     playedRef.current = new Set(played.flatMap((i) => items[i] ?? []));
     orderRef.current = straightOrder(items.length);
+    if (allSongs && shuffled) orderRef.current = reconcileAllSongsOrder(items, orderRef.current, index, dislikesRef.current, pickedRef.current);
     queueShuffleRef.current = shuffled;
     setQueueShuffle(shuffled);
-    setQueueLength(items.length);
-    loadAt(index, true, position);
+    setQueueLength(orderRef.current.length);
+    loadAt(orderRef.current.indexOf(index), true, position);
   }, [loadAt]);
 
   // 曲 ID と再生順だけを保存し、音源 URL は次回ライブラリから組み立てる。
@@ -389,7 +398,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
       try {
         localStorage.setItem("mujica.resume", JSON.stringify({ scope, ids, index, picked, played,
           position: restorePosition.current ?? audioRef.current?.currentTime ?? 0,
-          shuffled: queueShuffleRef.current ?? modeRef.current.shuffle }));
+          shuffled: queueShuffleRef.current ?? modeRef.current.shuffle, allSongs: allSongsRef.current }));
       } catch { /* 保存できなくても再生は続ける。 */ }
     };
     const timer = window.setInterval(save, 2000);
@@ -529,8 +538,10 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
     const audio = audioRef.current;
     if (!audio) return;
     if (posRef.current < 0) {
-      const n = idleRef.current.length;
-      if (n > 0) playQueue(idleRef.current, modeRef.current.shuffle ? Math.floor(Math.random() * n) : 0);
+      const { items, allSongs } = idleRef.current;
+      const shuffled = modeRef.current.shuffle;
+      const candidates = straightOrder(items.length).filter((i) => !shuffled || !allSongs || !dislikesRef.current.has(items[i].id));
+      if (candidates.length) playQueue(items, shuffled ? candidates[Math.floor(Math.random() * candidates.length)] : 0, undefined, allSongs);
       return;
     }
     // 読み込みに失敗した曲は、そのまま鳴らそうとしても鳴らないので、今の位置から読み込み直して鳴らす
@@ -605,12 +616,29 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
     const length = queueRef.current.length;
     if (length === 0) return;
     const at = posRef.current >= 0 ? orderRef.current[posRef.current] : 0;
-    orderRef.current = on ? shuffledOrder(length, at) : straightOrder(length);
+    orderRef.current = on
+      ? (allSongsRef.current ? allSongsShuffleOrder(queueRef.current, at, dislikesRef.current, pickedRef.current) : shuffledOrder(length, at))
+      : straightOrder(length);
+    setQueueLength(orderRef.current.length);
     if (posRef.current >= 0) {
       posRef.current = orderRef.current.indexOf(at);
       setPos(posRef.current);
     }
   }, []);
+
+  // 評価を変えた曲が、開いたままの全曲シャッフルに入り続けないようにする。
+  useEffect(() => {
+    if (!allSongsRef.current || !(queueShuffleRef.current ?? modeRef.current.shuffle) || posRef.current < 0) return;
+    const before = orderRef.current;
+    const currentIndex = before[posRef.current];
+    const next = reconcileAllSongsOrder(queueRef.current, before, posRef.current, dislikes, pickedRef.current);
+    if (next.length === before.length && next.every((value, i) => value === before[i])) return;
+    orderRef.current = next;
+    posRef.current = next.indexOf(currentIndex);
+    setPos(posRef.current);
+    setQueueLength(next.length);
+    setOrderVersion((version) => version + 1);
+  }, [dislikes, pos, queueShuffle, mode.shuffle]);
 
   const cycleRepeat = useCallback(() => setMode((m) => ({ ...m, repeat: nextRepeat(m.repeat) })), []);
 
@@ -626,7 +654,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
       pickedRef.current.delete(removed);
       playedRef.current.delete(removed);
     }
-    setQueueLength(rest.queue.length);
+    setQueueLength(rest.order.length);
     setOrderVersion((version) => version + 1);
   }, []);
 
@@ -656,7 +684,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
     const rest = dropUpcoming(queueRef.current, orderRef.current, posRef.current);
     queueRef.current = rest.queue;
     orderRef.current = rest.order;
-    setQueueLength(rest.queue.length);
+    setQueueLength(rest.order.length);
     setOrderVersion((version) => version + 1);
   }, []);
 
@@ -678,32 +706,34 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
       } else {
         orderRef.current = [...orderRef.current, ...added];
       }
-      setQueueLength(queueRef.current.length);
+      setQueueLength(orderRef.current.length);
     },
     [playQueue],
   );
   const playNext = useCallback((items: QueueItem[]) => enqueue(items, true), [enqueue]);
   const addToQueue = useCallback((items: QueueItem[]) => enqueue(items, false), [enqueue]);
 
-  const requestQueue = useCallback((items: QueueItem[], start: number, order?: "straight" | "shuffle") => {
+  const requestQueue = useCallback((items: QueueItem[], start: number, order?: "straight" | "shuffle", allSongs = false) => {
     if (!items.length) return;
     // 尋ねるのは、置き換えると自分で組んだ順番が消えるときだけ。それ以外は、選んだ曲をすぐ流す
     if (posRef.current >= 0 && hasHandPicked(queueRef.current, orderRef.current, posRef.current, pickedRef.current)) {
-      setPendingQueue({ items, start, order });
-    } else playQueue(items, start, order);
+      setPendingQueue({ items, start, order, allSongs });
+    } else playQueue(items, start, order, allSongs);
   }, [playQueue]);
 
   function resolveQueue(choice: "replace" | "next" | "append") {
     if (!pendingQueue) return;
-    const { items, start, order } = pendingQueue;
+    const { items, start, order, allSongs } = pendingQueue;
     setPendingQueue(null);
     if (choice === "replace") {
-      playQueue(items, start, order);
+      playQueue(items, start, order, allSongs);
       return;
     }
     // 選んだ曲から先を追加する。シャッフルの場合も、指定した曲を先頭にする。
     const shuffled = order === "shuffle" || (order === undefined && modeRef.current.shuffle);
-    const selected = shuffled ? shuffledOrder(items.length, start).map((index) => items[index]) : items.slice(start);
+    const selected = shuffled
+      ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items.length, start)).map((index) => items[index])
+      : items.slice(start);
     if (choice === "next") playNext(selected);
     else addToQueue(selected);
   }
@@ -723,7 +753,7 @@ export function PlayerProvider({ children, preferences, onPreferences }: {
         posRef.current = now >= 0 ? orderRef.current.indexOf(now) : -1;
       }
     }
-    setQueueLength(queueRef.current.length);
+    setQueueLength(orderRef.current.length);
     if (playingId !== id || !audio) {
       setPos(posRef.current);
       return;

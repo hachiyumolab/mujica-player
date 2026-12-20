@@ -70,7 +70,7 @@ function Matched({ report }: { report: ServerRestoreReport }) {
   );
 }
 
-// サーバーに保存されているもの（プレイリスト・お気に入り・スター付き・再生の記録）のバックアップ。
+// サーバーに保存されているもの（プレイリスト・曲の評価・再生の記録）のバックアップ。
 // 曲は内容の指紋で見分けるので、フォルダ構成が変わっても、サーバーを入れ直しても戻せる
 export function ServerBackupSettings() {
   const { listeningScope } = useLibrary();

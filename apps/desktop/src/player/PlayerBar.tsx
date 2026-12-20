@@ -91,6 +91,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
   letterActions.current = {
     s: hasEntry && canMark ? () => mark("star") : undefined,
     l: hasEntry && canMark ? () => mark("like") : undefined,
+    d: hasEntry && canMark ? () => mark("dislike") : undefined,
     p: hasEntry && !loading ? onOpenPlaylist : undefined,
     n: currentId ? onToggleNow : undefined,
     r: p.cycleRepeat,

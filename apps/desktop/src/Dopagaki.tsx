@@ -175,11 +175,12 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       // 再生・曲送り・シャッフル・リピート・削除は、それぞれの形で光る（描くのは DopagakiTrail）
       const kind = pressKindOf(button.getAttribute("data-dopa") ?? button.getAttribute("aria-label") ?? button.textContent ?? "");
       if (kind !== "default") {
-        // シャッフル・お気に入り・スターは、オンとオフで形を変える。ここは切り替わる前に呼ばれるので、押された状態ならオフになる
+        // シャッフル・曲の評価は、オンとオフで形を変える。ここは切り替わる前に呼ばれるので、押された状態ならオフになる
         const toggled = button.getAttribute("aria-pressed") === "true";
         const press = toggled && kind === "shuffle" ? "shuffle-off"
           : toggled && kind === "like" ? "like-off"
-            : toggled && kind === "star" ? "star-off" : kind;
+            : toggled && kind === "dislike" ? "dislike-off"
+              : toggled && kind === "star" ? "star-off" : kind;
         burstDopaGlitter({ kind: "press", press, x, y, row: button });
         return;
       }

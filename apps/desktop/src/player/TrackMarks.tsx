@@ -1,17 +1,21 @@
-// 曲のお気に入り（ハート）とスター（星）のボタン。押すたびに付ける・外すを切り替える。
+// 曲の評価（いいね・イマイチ・お気に入り）のボタン。押すたびに付ける・外すを切り替える。
 // 付いていないときは線だけ、付いているときは塗りつぶす。付けた瞬間だけ弾む（D.P.G.K. では、光の演出も出る：DopagakiTrail）
 import { useState } from "react";
 import { useLibrary } from "../library/LibraryContext";
 import type { TrackMark } from "../listening/listeningData";
-import { HeartIcon, StarIcon } from "../icons";
+import { HeartIcon, ThumbsDownIcon, ThumbsUpIcon } from "../icons";
 import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 import "./TrackMarks.css";
 
-const LABELS: Record<TrackMark, { on: "mark.unlike" | "mark.unstar"; off: "mark.like" | "mark.star" }> = {
+export const MARK_LABELS = {
   like: { on: "mark.unlike", off: "mark.like" },
+  dislike: { on: "mark.undislike", off: "mark.dislike" },
   star: { on: "mark.unstar", off: "mark.star" },
-};
+} as const satisfies Record<TrackMark, { on: string; off: string }>;
+
+export const MARK_ICONS = { like: ThumbsUpIcon, dislike: ThumbsDownIcon, star: HeartIcon } as const;
+export const MARK_CHOICES = ["like", "dislike", "star"] as const;
 
 export function MarkButton({ mark, trackId, className, onNotice }: {
   mark: TrackMark;
@@ -23,8 +27,8 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   const on = marks[mark].has(trackId);
   const [pop, setPop] = useState(0); // 付けた回数（弾む動きを、押すたびに最初から動かす）
   const [busy, setBusy] = useState(false);
-  const label = t(on ? LABELS[mark].on : LABELS[mark].off);
-  const Icon = mark === "like" ? HeartIcon : StarIcon;
+  const label = t(on ? MARK_LABELS[mark].on : MARK_LABELS[mark].off);
+  const Icon = MARK_ICONS[mark];
   return (
     <button type="button" className={["mark", `mark-${mark}`, on && "on", className].filter(Boolean).join(" ")}
       data-dopa={mark} aria-pressed={on} aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
@@ -47,12 +51,11 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   );
 }
 
-// ハートと星を並べる
+// 3種類の評価を並べる
 export function TrackMarks({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>
-      <MarkButton mark="like" trackId={trackId} onNotice={onNotice} />
-      <MarkButton mark="star" trackId={trackId} onNotice={onNotice} />
+      {MARK_CHOICES.map((mark) => <MarkButton key={mark} mark={mark} trackId={trackId} onNotice={onNotice} />)}
     </span>
   );
 }

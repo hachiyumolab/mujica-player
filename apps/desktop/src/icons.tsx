@@ -346,7 +346,24 @@ export const PlaylistIcon = (p: IconProps) => (
   </Line>
 );
 
-// お気に入り（ハート）とスター（星）。filled で塗りつぶす（付いているとき）。付いていないときは線だけ
+// 曲の評価。filled で塗りつぶす（付いているとき）。付いていないときは線だけ
+export const ThumbsUpIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
+  <Line {...p} fill={filled ? "currentColor" : "none"}>
+    <path d="M7 10 12 3.5a2 2 0 0 1 2.5 2.5l-1 3.5h5.2a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H7Z" />
+    <rect x="2.5" y="10" width="4.5" height="11" rx="1.2" />
+  </Line>
+);
+
+export const ThumbsDownIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
+  <Line {...p} fill={filled ? "currentColor" : "none"}>
+    <g transform="translate(0 24) scale(1 -1)">
+      <path d="M7 10 12 3.5a2 2 0 0 1 2.5 2.5l-1 3.5h5.2a2.8 2.8 0 0 1 2.7 3.4l-1.6 6A2.5 2.5 0 0 1 17.4 21H7Z" />
+      <rect x="2.5" y="10" width="4.5" height="11" rx="1.2" />
+    </g>
+  </Line>
+);
+
+
 export const HeartIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
   <Line {...p} fill={filled ? "currentColor" : "none"}>
     <path d="M20.5 9c0 4.4-8.5 9.5-8.5 9.5S3.5 13.4 3.5 9a4.2 4.2 0 0 1 8.5-.7 4.2 4.2 0 0 1 8.5.7Z" />
