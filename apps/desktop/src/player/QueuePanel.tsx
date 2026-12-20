@@ -10,6 +10,7 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
+import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { useEscape } from "../useEscape";
 
@@ -25,9 +26,10 @@ export function QueuePanel({ onClose }: Props) {
   const upcoming = p.upcoming();
   const played = p.played();
   const reorder = useQueueReorder(p.move);
+  const swipeRemove = useQueueSwipeRemove();
   const scroll = useQueueScroll<HTMLDivElement>();
-  const row = (item: QueueItem, pos: number) => (
-    <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}>
+  const row = (item: QueueItem, pos: number, remove?: () => void) => (
+    <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")} {...swipeRemove(remove)}>
       <span className="queue-art" aria-hidden="true">
         {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
       </span>
@@ -116,9 +118,9 @@ export function QueuePanel({ onClose }: Props) {
           </p>
         ) : (
           <ol className="queue-list">
-            {upcoming.slice(0, MAX_ROWS).map(({ item, pos, id }) => (
-              <li key={id} {...reorder.rowProps(id)}>
-                {row(item, pos)}
+            {upcoming.slice(0, MAX_ROWS).map(({ item, pos, id, remove }) => (
+              <li key={id} data-queue-delete-label={t("common.delete")} {...reorder.rowProps(id)}>
+                {row(item, pos, remove)}
                 <QueueGrip id={id} title={item.title} reorder={reorder} />
               </li>
             ))}

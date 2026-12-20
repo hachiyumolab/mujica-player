@@ -26,12 +26,12 @@ import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
-import { useAndroidBack } from "./useAndroidBack";
+import { useMobileBack } from "./useMobileBack";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
 import { useSwipe } from "./useSwipe";
-import { useDrawerSwipe } from "./useDrawerSwipe";
+import { useBackSwipe } from "./useBackSwipe";
 import { DopagakiEffects, useDopagakiEnabled, useDopagakiExiting } from "./Dopagaki";
 import { DopagakiGalaxy } from "./DopagakiGalaxy";
 import { DopagakiTrail } from "./DopagakiTrail";
@@ -408,9 +408,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   }, [playlists, loading]);
 
   const backEnabled = canGoBack(nav);
-  useAndroidBack(nowOpen || backEnabled, () => {
+  const backFromGesture = useMobileBack(nowOpen || overlayOpen || backEnabled, () => {
     if (nowOpen) setNowOpen(false);
-    else if (!runBackGuard()) setNav((h) => goBack(h));
+    else if (overlayOpen) setDrawerOpen(false);
+    else if (backEnabled) navigate("back");
   });
   const forwardEnabled = canGoForward(nav);
 
@@ -422,8 +423,14 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     onSwipe: (dir) => navigate(dir === "right" ? "back" : "forward"),
   });
 
-  // スマホ：移動は下のタブで行うので、サイドバーは使わない。タブの奥のページでは、指を右へ払うと前のページに戻る
-  useDrawerSwipe({ enabled: isMobile && !nowOpen && !atTabRoot && backEnabled, open: false, onOpen: () => navigate("back"), onClose: () => {} });
+  // 指の端末では、詳細・設定などの画面から戻れる。再生画面では曲送りと区別するため左端からだけ閉じる。
+  const detailBack = backEnabled && (!atTabRoot || (place.game !== undefined && place.game.name !== "home"));
+  const touchBack = isMobile || !isTauri();
+  useBackSwipe({
+    enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
+    anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
+    onBack: backFromGesture,
+  });
 
   // キー（Mac は ⌘[ ⌘]、Windows は Alt＋← →）とマウスの「戻る」「進む」ボタン
   useEffect(() => {
@@ -648,7 +655,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           <div className="content-foot" ref={setFootSlot} />
 
           {/* 再生画面は、内容のパネルにかぶせる（プレーヤーは、パネルの外にある） */}
-          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile}
+          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} edgeBack={touchBack}
             playlistRequest={playlistRequest} onPlaylistRequestHandled={consumePlaylistRequest}
             onOpenTrackDetail={openTrackDetail} />}
         </div>

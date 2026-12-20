@@ -84,3 +84,31 @@ li[data-queue-id][data-drop="after"]::after {
     margin-block: -6px; /* 押せる高さを取りつつ、見出しの位置は変えない */
   }
 }
+
+/* 曲のボタンを左へ払った間だけ、右側から削除の印を出す。縦スクロールとピンチはブラウザに任せる。 */
+[data-queue-swipe-target] {
+  touch-action: pan-y pinch-zoom;
+}
+li[data-queue-swiping] {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+li[data-queue-swiping]::before {
+  content: attr(data-queue-delete-label);
+  position: absolute;
+  inset: 0 32px 0 auto;
+  width: var(--queue-swipe-distance, 0px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--danger) 17%, var(--surface-raised));
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  pointer-events: none;
+}
+li[data-queue-swiping] > button:first-child {
+  transform: translateX(calc(-1 * var(--queue-swipe-distance, 0px)));
+  background: var(--surface-raised);
+}

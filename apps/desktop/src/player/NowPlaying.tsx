@@ -22,6 +22,7 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
+import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { TOUCH } from "../screens/useLongPress";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
@@ -40,6 +41,7 @@ type Props = {
   notify: (message: string) => void;
   canDragToPlaylist: boolean; // 再生画面とサイドバーの一覧を同時に操作できる幅か
   onOpenTrackDetail: OpenTrackDetail;
+  edgeBack?: boolean; // 左端の払いで再生画面を閉じられるか
   mobile?: boolean; // スマホ幅か（操作ボタンをこの画面の中に出す）
 };
 
@@ -210,11 +212,12 @@ function QueueList() {
   const upcoming = p.upcoming();
   const played = p.played();
   const reorder = useQueueReorder(p.move);
+  const swipeRemove = useQueueSwipeRemove();
   const scroll = useQueueScroll<HTMLOListElement>();
   if (!upcoming.length && !played.length) return null;
 
-  const row = (item: QueueItem, pos: number) => (
-    <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}>
+  const row = (item: QueueItem, pos: number, remove?: () => void) => (
+    <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")} {...swipeRemove(remove)}>
       <span className="now-next-title">{item.title}</span>
       <span className="now-next-artist">{formatArtists(item.artist)}</span>
       <span className="now-next-time">{formatTime(item.durationSec)}</span>
@@ -239,9 +242,9 @@ function QueueList() {
         {played.slice(-PLAYED_MAX).map(({ item, pos, id }) => <li key={id} className="now-next-played">{row(item, pos)}</li>)}
         {played.length > 0 && <li className="now-next-label"><span>{t("now.upNext")}</span>{clear}</li>}
         {upcoming.length === 0 && <li className="now-next-note" data-queue-now="">{t(p.repeat === "all" ? "queue.loop" : "queue.end")}</li>}
-        {upcoming.slice(0, nextLimit).map(({ item, pos, id }, i) => (
-          <li key={id} data-queue-now={i === 0 ? "" : undefined} {...reorder.rowProps(id)}>
-            {row(item, pos)}
+        {upcoming.slice(0, nextLimit).map(({ item, pos, id, remove }, i) => (
+          <li key={id} data-queue-now={i === 0 ? "" : undefined} data-queue-delete-label={t("common.delete")} {...reorder.rowProps(id)}>
+            {row(item, pos, remove)}
             <QueueGrip id={id} title={item.title} reorder={reorder} />
           </li>
         ))}
@@ -251,7 +254,7 @@ function QueueList() {
   );
 }
 
-export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, playlistRequest, onPlaylistRequestHandled }: Props) {
+export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, edgeBack, playlistRequest, onPlaylistRequestHandled }: Props) {
   const p = usePlayer();
   const screenRef = useRef<HTMLElement>(null);
   const dragPreview = useRef<HTMLSpanElement>(null);
@@ -262,7 +265,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     setNewPlaylistTrack(null);
     window.requestAnimationFrame(() => playlistTrigger.current?.focus());
   };
-  const swipe = usePlayerSwipe(screenRef, p);
+  const swipe = usePlayerSwipe(screenRef, p, undefined, edgeBack);
   const { byId } = useLibrary();
 
   // P でこの画面を開いたあとは、通常の追加ボタンと同じメニューを出す。

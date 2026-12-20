@@ -11,10 +11,12 @@ export function usePlayerSwipe(
   ref: RefObject<HTMLElement | null>,
   player: SwipePlayer,
   onCommit?: (dir: SwipeDir, before: SwipeProgress | null) => void,
+  reserveLeftEdge = false,
 ) {
   return useSwipe(ref, {
     enabled: player.current !== null,
     player: true,
+    reserveLeftEdge,
     canSwipe: (dir) => dir === "left" ? player.hasNext : player.hasPreviousTrack,
     onSwipe: (dir, before) => {
       onCommit?.(dir, before);
