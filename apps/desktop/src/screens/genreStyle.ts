@@ -38,10 +38,11 @@ export function hashOf(text: string): number {
   return h >>> 0;
 }
 
-// ジャンルのタグには、「; 」で区切って複数のジャンルが入る。1 つずつに分ける（空と重複は除く）。
-// ジャンルが無ければ空の配列
+// ジャンルのタグには、半角セミコロンと半角スペースの組み合わせ「; 」で区切って、複数のジャンルが入る。
+// アーティストと同じく、この組み合わせだけで分ける（「R&amp;B」や「Pop;Jazz」は 1 つのジャンル）。
+// 1 つずつに分けて返す（空と重複は除く）。ジャンルが無ければ空の配列
 export function genreNames(value: string): string[] {
-  return [...new Set(value.split(";").map((name) => name.trim()).filter(Boolean))];
+  return [...new Set(value.split("; ").map((name) => name.trim()).filter(Boolean))];
 }
 
 // 曲のジャンルのタグに、name のジャンルが入っているか。name が空文字なら「ジャンルの無い曲」か

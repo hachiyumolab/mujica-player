@@ -42,9 +42,11 @@ test("ジャンルの色：数の多い主なジャンルは、色相が 20 度�
 
 test("ジャンルの分け方：「; 」で区切り、空と重複は除く", () => {
   assert.deepEqual(genreNames("Pop; Jazz"), ["Pop", "Jazz"]);
-  assert.deepEqual(genreNames("Pop;Jazz ;  Pop"), ["Pop", "Jazz"]);
+  assert.deepEqual(genreNames("Pop; Jazz;  Pop; Jazz"), ["Pop", "Jazz"]);
+  assert.deepEqual(genreNames("Pop;Jazz"), ["Pop;Jazz"]);
+  assert.deepEqual(genreNames("R&amp;B"), ["R&amp;B"]);
   assert.deepEqual(genreNames(""), []);
-  assert.deepEqual(genreNames(" ; "), []);
+  assert.deepEqual(genreNames("  "), []);
   assert.equal(formatGenres("Pop; Jazz"), "Pop、Jazz");
 });
 

@@ -132,9 +132,9 @@ internal fun artistsOf(albums: List<Album>): List<TrackGroup> {
         }
 }
 
-// ジャンルのタグには、「; 」で区切って複数のジャンルが入る。1 つずつに分ける（空と重複は除く）
+// ジャンルのタグには、「; 」（半角セミコロンと半角スペース）で区切って複数のジャンルが入る。1 つずつに分ける（空と重複は除く）
 internal fun genreNamesOf(genre: String?): List<String> =
-    genre.orEmpty().split(';').map(String::trim).filter(String::isNotEmpty).distinct()
+    genre.orEmpty().split("; ").map(String::trim).filter(String::isNotEmpty).distinct()
 
 // ジャンルは曲の多い順。ジャンルの無い曲は最後。複数のジャンルが付いた曲は、そのジャンルすべてに入る
 internal fun genresOf(albums: List<Album>): List<TrackGroup> {

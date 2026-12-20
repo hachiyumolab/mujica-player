@@ -434,8 +434,8 @@ test("ジャンルの一覧：「; 」で区切られた複数のジャンルは
   const list = [
     { ...track("1"), genre: "Pop; Jazz" },
     { ...track("2"), genre: "Pop" },
-    { ...track("3"), genre: "Jazz;  Pop; Pop" },
-    { ...track("4"), genre: " ; " },
+    { ...track("3"), genre: "Jazz; Pop; Pop" },
+    { ...track("4"), genre: "  " },
   ];
   assert.deepEqual(groupGenres(list).map((g) => [g.genre, g.trackIds]), [["Pop", ["1", "2", "3"]], ["Jazz", ["1", "3"]], ["", ["4"]]]);
 });
