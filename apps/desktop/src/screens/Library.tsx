@@ -2,7 +2,7 @@
 // Mujica API（または端末・デモ）の曲を一覧にし、行をクリックするとその曲から再生する。
 // 再生そのものは画面の外のプレーヤー（PlayerContext）が受け持つので、別の画面に移っても音は止まらない。
 // 同じカタログを使い、検索と絞り込みは画面で行う。
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { t, t as tr, useI18n } from "../i18n";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import "./Library.css";
@@ -139,6 +139,7 @@ import {
   CloseIcon,
   DownloadedIcon,
   EqIcon,
+  HistoryIcon,
   StarIcon,
   ThumbsDownIcon,
   MoreIcon,
@@ -167,6 +168,8 @@ function TrackSelectionMark() {
 }
 
 const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
+const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
 const NOTICE_MS = 4000; // 操作の結果を出しておく時間
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
@@ -205,12 +208,13 @@ type Props = {
   headSlot: HTMLElement | null; // 一覧の見出しを置く場所（上部のバーのすぐ下。スクロールする本文の外）
   footSlot: HTMLElement | null; // ステータスバーを置く場所（本文の下。スクロールする本文の外）
   reveal: { id: string; n: number; detail?: true } | null; // プレーヤーから曲やその詳細を開く
+  searchReset?: number; // 増えたら、検索語を消す（スマホで、今いるタブをもう一度押したとき）
   onOpenSettings: () => void;
   onOpenQiDrive: () => void;
   onOpenDeviceSync: () => void;
 };
 
-export function Library({ active, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, headSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
@@ -295,6 +299,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const pendingReveal = useRef<string | null>(null); // 一覧を切り替えてから見せる曲
   const detailTitle = useRef<HTMLHeadingElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [recents, setRecents] = useState(() => readPref("recentSearches", [], isStringList)); // 最近の検索（新しい順）
+  const rememberRecents = (next: string[]) => { setRecents(next); writePref("recentSearches", next); };
   const [rowLimit, setRowLimit] = useState(ROW_STEP); // 曲の表で描く行数
   // プレイリストの行をドラッグで並べ替えているとき：動かしている曲と、落とす先（その曲の前か後ろ）
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
@@ -491,6 +497,11 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const sortable = source === "songs";
   const artists = useMemo(() => (source === "artists" ? groupArtists(visible, albumArtistsOnly, search) : []), [source, visible, albumArtistsOnly, search]);
   const genres = useMemo(() => (source === "genres" ? groupGenres(visible) : []), [source, visible]);
+  // 検索ページで、まだ何も入れていないとき（最近の検索と「ジャンルから探す」を出す）。ジャンルは曲の多い順に 12 まで
+  const searchStart = searchPage && !search && !loading;
+  const startGenres = useMemo(() => (searchPage && !search
+    ? groupGenres(visible).filter((g) => g.genre !== "").sort((x, y) => y.trackIds.length - x.trackIds.length).slice(0, 12)
+    : []), [searchPage, search, visible]);
   // 曲ごとの、最後に聴いた時刻（ミリ秒。30 秒以上聴いた回だけ）。スマートダウンロードで、聴かなくなった曲を見分けるのに使う
   const lastHeard = useMemo(() => {
     const map = new Map<string, number>();
@@ -523,6 +534,29 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     return sortable ? sortTracks(visible, sort, playsOf, (track) => stars.get(track.id) ?? 0) : visible;
   }, [searchPage, search, visible, album, artistPage, source, genreKey, sortable, sort, playsOf, stars]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
+  // 検索ページ：結果が見つかった検索語を、「最近の検索」に残す。入力の途中の語（「ab」→「abc」）は、新しい語で置き換える
+  const found = shown.length > 0;
+  useEffect(() => {
+    if (!searchPage || !search || !found) return;
+    setRecents((cur) => {
+      if (cur[0] === search) return cur;
+      const next = [search, ...cur.filter((q) => q !== search && !search.startsWith(q))].slice(0, RECENT_SEARCH_MAX);
+      writePref("recentSearches", next);
+      return next;
+    });
+  }, [searchPage, search, found]);
+  // 今いるタブをもう一度押したら、検索語を消す（検索ページでは、そのまま入力を続けられるように、検索欄を選ぶ）
+  useEffect(() => {
+    if (!searchReset) return;
+    setQuery("");
+    setSettledQuery("");
+    setPlaylistQuery("");
+    if (searchPage && searchInHead) searchRef.current?.focus();
+  }, [searchReset]); // eslint-disable-line react-hooks/exhaustive-deps
+  // スマホ：検索ページを開いたら、すぐ入力できるように、検索欄を選んでおく（結果を見ているときは、キーボードで隠さない）
+  useLayoutEffect(() => {
+    if (active && searchPage && searchInHead && !search) searchRef.current?.focus();
+  }, [active, searchPage, searchInHead]); // eslint-disable-line react-hooks/exhaustive-deps
   // 一覧（タイル）を出すか：アルバムなどで、個別の詳細を開いていないとき
   const gridKind: "home" | GridKind | null =
     source === "home"
@@ -2390,7 +2424,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     {t("lib.albumArtistsOnly")}
                   </button>
                 </div>
-              ) : !playlistIndex && sortControl}
+              ) : !playlistIndex && !(searchPage && !search) && sortControl}
             </div>
             {!playlistIndex && !(searchPage && !search) && collectionPlayback}
             {searchInHead && <div className="lib-head-search">{searchTools}</div>}
@@ -3074,7 +3108,60 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       )}
 
       {/* 読み込みに失敗したときは「空」と誤解させないよう、出さない */}
-      {!loading && (!error || (playlistIndex && !noServerAndNothing) || (deviceOnly && !deviceError)) && (showGrid ? gridCount === 0 : shown.length === 0) && (
+      {/* 検索ページで、まだ何も入れていないとき：最近の検索と、ジャンルから探す */}
+      {searchStart && (
+        <div className="lib-search-start">
+          {recents.length > 0 && (
+            <section className="lib-recents" aria-label={t("lib.recentSearches")}>
+              <div className="lib-search-start-head">
+                <h3>{t("lib.recentSearches")}</h3>
+                <button type="button" className="link" onClick={() => rememberRecents([])}>{t("lib.clearRecentSearches")}</button>
+              </div>
+              <ul>
+                {recents.map((term) => (
+                  <li key={term}>
+                    <button type="button" className="lib-recent-pick" onClick={() => { setQuery(term); setSettledQuery(term); }}>
+                      <HistoryIcon />
+                      <span>{term}</span>
+                    </button>
+                    <button type="button" className="lib-recent-remove" aria-label={t("lib.removeRecentSearch", { term })} title={t("lib.removeRecentSearch", { term })}
+                      onClick={() => rememberRecents(recents.filter((q) => q !== term))}>
+                      <CloseIcon />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {startGenres.length > 0 && (
+            <section aria-label={t("lib.browseGenres")}>
+              <div className="lib-search-start-head"><h3>{t("lib.browseGenres")}</h3></div>
+              <div className="lib-genre-cards">
+                {startGenres.map((g) => {
+                  const hue = genreHue(g.genre);
+                  const art = g.coverTrackIds.map((id) => artOf(id, true)).find((a): a is string => a !== null);
+                  return (
+                    <button key={g.genre} type="button" className={hue === null ? "lib-album-cover genre-tile none" : "lib-album-cover genre-tile"}
+                      style={hue === null ? undefined : ({ "--genre-hue": hue } as CSSProperties)}
+                      aria-label={t("lib.open", { name: g.genre })} onClick={() => onView("genres", { detail: { genre: g.genre } })}>
+                      <span className="genre-name">{g.genre}</span>
+                      <span className="genre-count">{t("common.songCount", { count: g.trackIds.length })}</span>
+                      {art && <img className="genre-art" src={art} alt="" loading="lazy" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          {recents.length === 0 && startGenres.length === 0 && (
+            <div className="empty">
+              <div className="empty-icon"><SearchIcon /></div>
+              <h2>{t("lib.searchPlaceholder")}</h2>
+            </div>
+          )}
+        </div>
+      )}
+      {!searchStart && !loading && (!error || (playlistIndex && !noServerAndNothing) || (deviceOnly && !deviceError)) && (showGrid ? gridCount === 0 : shown.length === 0) && (
         <div className="empty">
           <div className="empty-icon">{search ? <SearchIcon /> : <NoteIcon />}</div>
           <h2>{emptyLibrary.title}</h2>
@@ -3086,12 +3173,12 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           {!playlist && source.startsWith("pl:") && (
             <button type="button" className="btn" onClick={() => setSource("playlists", { replace: true })}>{t("lib.toPlaylistList")}</button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !searchPage && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
             <button type="button" className="btn primary" onClick={onOpenQiDrive}>
               {t("lib.openQiDrive")}
             </button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !playlist && !deviceOnly && !baseUrl && !demo && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !searchPage && !playlist && !deviceOnly && !baseUrl && !demo && (
             <button type="button" className="btn primary" onClick={onOpenDeviceSync}>{t("lib.importDeviceAudio")}</button>
           )}
         </div>
@@ -3255,7 +3342,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       )}
 
       {/* 一覧の下端のステータスバー：件数と、表／タイル・タイルの大きさ。スクロールする本文の外（下）に描く */}
-      {active && browseTitle && footSlot && createPortal(
+      {active && browseTitle && footSlot && !(searchPage && !search) && createPortal(
         <LibraryStatusBar
           count={(groupKind === "albums" ? t("lib.albumsN", { count: sortedAlbums.length })
             : groupKind === "artists" ? t("lib.artistsN", { count: sortedArtists.length })

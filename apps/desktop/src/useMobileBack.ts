@@ -12,6 +12,7 @@ export function useMobileBack(canBack: boolean, back: () => void) {
   const latest = useRef(back);
   latest.current = back;
   const [generation, setGeneration] = useState(0);
+  const poppedAt = useRef(-Infinity); // OS の「戻る」を受け取った時刻
 
   useLayoutEffect(() => {
     if (!MOBILE || pending.current) return;
@@ -30,6 +31,7 @@ export function useMobileBack(canBack: boolean, back: () => void) {
     const onPop = () => {
       if (!armed.current) return;
       armed.current = false;
+      poppedAt.current = performance.now();
       const disarming = pending.current === "disarm";
       pending.current = null;
       if (!disarming) {
@@ -47,6 +49,8 @@ export function useMobileBack(canBack: boolean, back: () => void) {
 
   return useCallback(() => {
     if (pending.current) return; // 履歴が移る途中に、もう一度戻らない。
+    // 1 回の払いを、OS の戻る（端末の払い）とアプリの払いの両方が受け取ったときは、2 段戻らない
+    if (performance.now() - poppedAt.current < 700) return;
     if (MOBILE && armed.current) {
       pending.current = "gesture";
       window.history.back();

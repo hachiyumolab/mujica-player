@@ -1714,3 +1714,93 @@
 .lib-table .c-stars {
   width: 100px;
 }
+
+/* ===== 検索ページ：検索語が空のとき（最近の検索と、ジャンルから探す）===== */
+.lib-search-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.lib-search-start-head {
+  display: flex;
+  align-items: baseline; /* 見出しと「すべて消去」は、文字の大きさが違うので、文字の下端でそろえる */
+  justify-content: space-between;
+  min-height: 32px;
+}
+.lib-search-start-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.lib-recents ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* ジャンルのタイルを、横長のカードにして 2 列に並べる（広い画面では列を増やす） */
+.lib-genre-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.lib-genre-cards .lib-album-cover.genre-tile {
+  aspect-ratio: 16 / 9;
+  padding: var(--space-3);
+}
+.lib-genre-cards .genre-name {
+  font-size: var(--text-md);
+}
+.lib-genre-cards .lib-album-cover.genre-tile .genre-art {
+  width: 46%;
+  right: -8%;
+  bottom: -18%;
+}
+.lib-recents li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.lib-recent-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: start;
+  cursor: pointer;
+}
+.lib-recent-pick svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+.lib-recent-pick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-recent-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.lib-recent-remove svg {
+  width: 16px;
+  height: 16px;
+}
