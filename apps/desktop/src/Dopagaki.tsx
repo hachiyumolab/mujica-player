@@ -13,6 +13,7 @@ import { appHidden, watchAppVisibility } from "./appVisibility";
 
 const KEY = "mujica.dopagaki";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const LEVEL_TARGETS = ".dopa-layer, .player, .now"; // 音の強さ（--dopa-energy・--dopa-bass）で光る要素を含む、小さな範囲
 const CHARGE_SECONDS = 0.7; // 盛り上がりの入りの、この秒数前から溜める
 const EXIT_MS = 360; // フェードを終えてから描画を外す
 export { MAX_DOPAGAKI_INTENSITY, MIN_DOPAGAKI_INTENSITY };
@@ -275,7 +276,6 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
     const app = layer?.parentElement;
     if (!active || !isPlaying || !layer || !app) return;
     const effects = layer;
-    const shell = app;
     // 音を読み直す場合もオートミックスと同じ計測・待ち行列を使う。
     // 演出から audio の src、音量、出力経路は変更しない。
     const recent = new Map<string, AudioProfile | null>();
@@ -283,6 +283,7 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
     let analyzing = false;
     let frame = 0;
     let sampledAt = 0;
+    let written = ""; // 前の回に書いた音の強さ（変わらなければ、書き直さない）
     let lastPulse = -Infinity;
     let bassAverage = 0;
     let previousBass = 0;
@@ -343,8 +344,7 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       }
       if (volumes > 0) frameData.drive /= volumes; // 曲が重なっているときは、音量の割合で混ぜる
       const power = strength.current;
-      shell.style.setProperty("--dopa-energy", String(Math.min(1, energy * (0.45 + 1.65 * power))));
-      shell.style.setProperty("--dopa-bass", String(Math.min(1, bass * (0.4 + 1.7 * power))));
+      writeLevels(Math.min(1, energy * (0.45 + 1.65 * power)), Math.min(1, bass * (0.4 + 1.7 * power)));
       // 低音が直前より立ち上がったときだけ光の輪を出す。連続した強い明滅は避ける（拍と拍は 0.39 秒以上あける）。
       // 感度は強さに合わせる：強くするほど、ちょっとした「ズンッ」でも拍として拾う
       // （強さ 35 で、低音 0.1・平均の 1.25 倍・立ち上がり 0.045。100 で 0.05・1.1 倍・0.02）
@@ -363,9 +363,24 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       bassAverage += (bass - bassAverage) * 0.14;
       previousBass = bass;
     }
+    // 音の強さは、光らせる要素にだけ書く。CSS の変数は子へ受け継がれるので、アプリ全体に書くと、
+    // 書くたびに全部の要素（曲の一覧では 1 万個を超える）の見た目を計算し直すことになり、再生中ずっと重くなる
+    function writeLevels(energy: number, bass: number) {
+      const next = `${Math.round(energy * 50) / 50}|${Math.round(bass * 50) / 50}`;
+      if (next === written) return;
+      written = next;
+      const [e, b] = next.split("|");
+      for (const el of document.querySelectorAll<HTMLElement>(LEVEL_TARGETS)) {
+        el.style.setProperty("--dopa-energy", e);
+        el.style.setProperty("--dopa-bass", b);
+      }
+    }
     function clearLevels() {
-      shell.style.removeProperty("--dopa-energy");
-      shell.style.removeProperty("--dopa-bass");
+      written = "";
+      for (const el of document.querySelectorAll<HTMLElement>(LEVEL_TARGETS)) {
+        el.style.removeProperty("--dopa-energy");
+        el.style.removeProperty("--dopa-bass");
+      }
       publishDopaFrame(silentFrame(performance.now()));
     }
     function syncVisibility() {
