@@ -51,7 +51,7 @@ export function QueuePanel({ onClose }: Props) {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [onClose]);
-  useEscape(onClose);
+  useEscape(onClose, { modal: false }); // キューは窓ではない（再生の操作は止めない）
 
   return (
     <aside ref={ref} className="queue" aria-label={t("player.queue")} data-swipe-ignore="">
@@ -110,7 +110,7 @@ export function QueuePanel({ onClose }: Props) {
 
         <div className="queue-label">
           {t("now.upNext")}{upcoming.length > 0 && <span className="queue-count">{t("common.songCount", { count: upcoming.length })}</span>}
-          {upcoming.length > 0 && <button type="button" className="queue-clear" onClick={p.clearUpcoming}>{t("queue.clear")}</button>}
+          {upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>}
         </div>
         {upcoming.length === 0 ? (
           <p className="queue-empty">

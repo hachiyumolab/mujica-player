@@ -16,6 +16,9 @@ import { startAutoServerBackup } from "../deviceBackup/serverBackupAuto";
 import { t } from "../i18n";
 
 // ライブラリで見ている一覧。`pl:` の後ろはプレイリストの ID。
+// プレイリストや評価に曲を足した結果。added は、実際に増えた曲の数（すでに入っていた曲は数えない）
+export type AddResult = { message: string; added: number };
+
 export type View = "home" | "reflection" | "game" | "search" | "songs" | "albums" | "artists" | "genres" | "playlists" | `pl:${string}`;
 
 // ドラッグで曲を運ぶときの種類（サイドバーのプレイリストに落とすと追加する）
@@ -51,13 +54,13 @@ export function readTrackDrag(data: Pick<DataTransfer, "getData">): { ids: strin
 
 type Library = ReturnType<typeof useCatalog> & {
   reload: () => void;
-  addToPlaylist: (id: string, trackIds: string[]) => Promise<string>;
+  addToPlaylist: (id: string, trackIds: string[]) => Promise<AddResult>;
   listening: ReturnType<typeof useListening>;
   listeningScope: string;
   resolveMemory: (track: TrackMemory) => string | undefined;
   marks: Record<TrackMark, Set<string>>; // 印の付いた曲の ID
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
-  setMark: (mark: TrackMark, trackIds: string[]) => Promise<string>; // 複数曲を同じ評価にする
+  setMark: (mark: TrackMark, trackIds: string[]) => Promise<AddResult>; // 複数曲を同じ評価にする
   toggleMark: (mark: TrackMark, trackId: string) => Promise<boolean>; // 付けたら true、外したら false
   stars: ReadonlyMap<string, number>; // スター（1〜5）の付いた曲の ID → スターの数
   setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
@@ -143,14 +146,15 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     },
   };
 
-  async function addToPlaylist(id: string, trackIds: string[]) {
+  async function addToPlaylist(id: string, trackIds: string[]): Promise<AddResult> {
     const target = playlists.find((p) => p.id === id);
     if (!target) throw new Error(t("err.playlistNotFound"));
     if (isPersonalList(id)) return setMark(id === "personal-current" ? "like" : "star", trackIds);
     const next = appendTrackIds(target.track_ids, trackIds);
-    if (!next) return t("lib.alreadyInSelected", { name: target.name });
+    if (!next) return { message: t("lib.alreadyInSelected", { name: target.name }), added: 0 };
     await library.api.setPlaylistTracks(target, next);
-    return t("lib.addedCount", { name: target.name, count: next.length - target.track_ids.length });
+    const added = next.length - target.track_ids.length;
+    return { message: t("lib.addedCount", { name: target.name, count: added }), added };
   }
 
   // 曲の評価。イマイチは一覧にせず、評価とシャッフルの除外に利用する。
@@ -160,7 +164,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     star: new Set(shownIds(ratings[MARK_LISTS.star], resolveMemory)),
   }), [ratings, resolveMemory]);
 
-  async function setMark(mark: TrackMark, trackIds: string[]) {
+  async function setMark(mark: TrackMark, trackIds: string[]): Promise<AddResult> {
     if (!ready) throw new Error(t("err.deviceListFailed"));
     const memories = [...new Set(trackIds)].flatMap((id) => memoryOf(id) ?? []);
     const id = MARK_LISTS[mark];
@@ -173,7 +177,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
       return mark === "like" && added && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
     }, () => [{ memories, selected: mark }]);
     const name = PERSONAL_LISTS[id];
-    return added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name });
+    return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added };
   }
 
   async function toggleMark(mark: TrackMark, trackId: string) {

@@ -2,11 +2,12 @@
 // 曲ごとの操作（プレイリストに追加・タグの読み直し・ライブラリから外す など）は、ここにまとめる。
 // 画面に常にボタンを並べると、どの曲に効くのか分かりにくく、押せないボタンばかりになるため。
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEscape } from "../useEscape";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
-import { TOUCH } from "./useLongPress";
+import { TOUCH } from "../device";
 
 export type MenuEntry =
   // dopa と stars は、D.P.G.K. モードの光り方を直接決めるとき（スターの項目：dopa は "rating"、stars はスターの数）
@@ -44,28 +45,22 @@ export function TrackMenu({ x, y, above = false, anchor = false, entries, onClos
     setPos({ left: Math.max(EDGE, left), top });
   }, [x, y, above]);
 
-  // 外側をクリック・Esc・スクロール・ウィンドウの大きさ変更で閉じる
+  useEscape(onClose);
+  // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       // 背景の薄い膜は、指を離したとき（click）に閉じる。下の画面に操作が抜けないように
       if (!ref.current?.contains(e.target as Node) && e.target !== scrimRef.current) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault(); // この Esc は使った（ほかの「Esc で閉じる・外す」に重ねて効かせない）
-      onClose();
     };
     const onScroll = (e: Event) => {
       // プレイリストが多いときは、メニューの中を最後までスクロールできるようにする。
       if (e.target !== ref.current) onClose();
     };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
     window.addEventListener("resize", onClose);
     document.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onClose);
       document.removeEventListener("scroll", onScroll, true);
     };

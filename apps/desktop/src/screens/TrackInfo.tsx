@@ -25,7 +25,7 @@ export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refr
 
   // 開いたら「閉じる」にフォーカスする
   useEffect(() => closeRef.current?.focus(), []);
-  useEscape(onClose, "window");
+  useEscape(onClose);
 
   // 場所をクリップボードにコピーする（コピーできない環境では何もしない）
   async function copyPath() {

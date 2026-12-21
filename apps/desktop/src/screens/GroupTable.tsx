@@ -11,7 +11,8 @@ import { ChevronRightIcon, PlayIcon } from "../icons";
 import { MarqueeLabel } from "../MarqueeLabel";
 import { dirLabels, type GroupSort, type GroupSortKey } from "./gridView";
 import { t } from "../i18n";
-import { TOUCH, useLongPress } from "./useLongPress";
+import { TOUCH } from "../device";
+import { useLongPress } from "./useLongPress";
 import { useStickyHeadClip } from "./stickyHeadClip";
 
 export type GroupRow = {
@@ -153,6 +154,7 @@ export function GroupTable({
                   onPlay(row);
                 }}
                 title={t("player.play")}
+                data-dopa="play"
               >
                 {row.thumb}
                 <PlayIcon className="art-play" />

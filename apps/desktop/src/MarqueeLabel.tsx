@@ -3,6 +3,7 @@
 //   ・はみ出しが小さい（MIN_OVERFLOW 未満）ときは流さない。「…」のまま（全文は title で出る）
 //   ・auto（プレーヤーの曲名）は、自動で AUTO_CYCLES 周だけ流して止める。乗せる・フォーカスすると、また流れる
 import { useLayoutEffect, useRef, useState } from "react";
+import { REDUCED_MOTION_QUERY } from "./device";
 
 const SPEED = 34; // px／秒
 const PAUSE_MS = 2400;
@@ -30,7 +31,7 @@ export function MarqueeLabel({ text, className = "lbl", auto = false, title }: P
     const content = original.current;
     const host = el?.closest<HTMLElement>(".nav, td, .lib-album") ?? el?.parentElement;
     if (!el || !content || !host || !strip.current?.animate) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motion = window.matchMedia(REDUCED_MOTION_QUERY);
     const measure = () => {
       const width = content.offsetWidth;
       setDistance(el.clientWidth > 0 && width - el.clientWidth >= MIN_OVERFLOW ? width + GAP : 0);

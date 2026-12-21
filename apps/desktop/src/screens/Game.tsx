@@ -2,6 +2,7 @@
 // 流れ：ホーム（クイズ・アーティスト検定・ランナー・3D レーン・サークルタップ。後ろの 3 つは準備中）→（検定なら）アーティスト → 設定（形式と難易度）→ 問題 → 結果。
 // クイズと検定は、同じ設定の画面を使う（検定は、出題の範囲がそのアーティストの曲に固定される）。
 // 問題の間は、曲名・アーティスト・ジャケットを一切見せない（下のプレーヤーも隠し、OS の再生情報も、ゲームの名前に差し替える）。
+import { useEscape } from "../useEscape";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
 import { useScrollTopOnFilter } from "./listScroll";
 import { createPortal } from "react-dom";
@@ -21,6 +22,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
 import { parentOf, sameGamePage, setBackGuard, type GamePage } from "../game/gamePage";
 import "./Game.css";
+import { reducedMotion } from "../device";
 
 /** 出題に使う曲：出題の計算に要る情報に、流すための URL と、答えを見せるときのジャケット・アルバム名を足したもの */
 export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; heardAt?: number };
@@ -659,7 +661,9 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
     return () => window.clearTimeout(timer);
   }, [confirming, next, phase]);
 
-  // キーボード：1〜4 で答える、Enter・スペースで次へ、Esc でやめる
+  // Esc（とスマホの戻る操作）で「やめますか？」を出す
+  useEscape(() => setConfirming(true), { active: !confirming, modal: false });
+  // キーボード：1〜4 で答える、Enter・スペースで次へ
   useEffect(() => {
     if (confirming) return;
     const onKey = (event: KeyboardEvent) => {
@@ -673,9 +677,6 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
       } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ")) {
         event.preventDefault();
         next();
-      } else if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        setConfirming(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -848,7 +849,7 @@ function GradeEmblem({ grade }: { grade: Grade }) {
 function useCountUp(target: number, ms = 1100): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion()) {
       setValue(target);
       return;
     }

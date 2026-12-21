@@ -8,6 +8,7 @@ import type { SwipeDir, SwipeProgress } from "../swipe";
 import type { QueueItem } from "./PlayerContext";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
 import { coverAt } from "../screens/libraryData";
+import { reducedMotion } from "../device";
 
 export type TrackSlide = {
   dir: SwipeDir;
@@ -100,7 +101,7 @@ export function PlayerTrackInfo({ track, error, reconnecting, swipe, slide, onSl
 
   useLayoutEffect(() => {
     if (!slide || !currentRef.current) return;
-    if (!currentRef.current.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!currentRef.current.animate || reducedMotion()) {
       onSlideEnd(slide);
       return;
     }

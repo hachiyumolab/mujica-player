@@ -20,10 +20,10 @@ export function CollectionPlayback({ canPlay, canShuffle, onAction }: {
   return (
     <div className="lib-collection-playback" role="group" aria-label={t("coll.group")}
       onKeyDown={(event) => { if (menu && event.key === "Tab") closeMenu(); }}>
-      <button type="button" className="btn primary" disabled={!canPlay} onClick={() => onAction("play")}>
+      <button type="button" className="btn primary" data-dopa="play" disabled={!canPlay} onClick={() => onAction("play")}>
         <PlayIcon />{t("player.play")}
       </button>
-      <button type="button" className="btn" disabled={!canShuffle} onClick={() => onAction("shuffle")}>
+      <button type="button" className="btn" data-dopa="shuffle" disabled={!canShuffle} onClick={() => onAction("shuffle")}>
         <ShuffleIcon />{t("lib.shufflePlay")}
       </button>
       <button

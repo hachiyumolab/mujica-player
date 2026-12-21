@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { DragEvent, ReactNode } from "react";
+import { useEscape } from "./useEscape";
 import { createPortal } from "react-dom";
 import { useLibrary, readTrackDrag, PLAYLIST_MIME, TRACKS_MIME, type View } from "./library/LibraryContext";
 import type { LibraryPlaylist } from "./library/catalog";
@@ -17,7 +18,7 @@ import type { ImportJob } from "./qiDrive/client";
 import { jobTarget, progressRatio, progressText } from "./screens/jobs";
 import { appendTrackIds, moveBefore, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
 import { MarqueeLabel } from "./MarqueeLabel";
-import { TOUCH } from "./screens/useLongPress";
+import { TOUCH } from "./device";
 import "./player/QueueGrip.css";
 import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
@@ -76,6 +77,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
   const [renameText, setRenameText] = useState("");
   const renaming = useRef<string | null>(null); // 書き換え中のプレイリスト（Enter・Esc・フォーカスが外れたときに、保存が二重に走らないための印）
   const [popOpen, setPopOpen] = useState(false); // 取り込みの進み具合の小さな窓
+  useEscape(() => setPopOpen(false), { active: popOpen, modal: false });
   const [dragging, setDragging] = useState(false); // 曲（アルバムなども含む）をつかんで運んでいる最中か
   const revealTimer = useRef<number | undefined>(undefined);
   const [dropNew, setDropNew] = useState(false); // 何も無いところ（新しいプレイリストの場所）の上に運んでいるか
@@ -148,7 +150,9 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
       setNewName("");
       setNewTracks([]);
       setCreating(false);
-      celebrateCreated(created.id, created.name, ids.length);
+      const point = droppedAt.current;
+      droppedAt.current = null;
+      setBurst({ kind: "create", id: created.id, label: point ? created.name : undefined, count: ids.length, ...(point ?? {}) });
       if (ids.length) {
         // 曲を運んで作ったときは、今のページのまま（作業を中断させないため）
         notify(t("sidebar.createdWith", { name: created.name, count: ids.length }));
@@ -163,15 +167,15 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     }
   }
 
-  // D.P.G.K.モード：新しくできたプレイリストの行から、グリッターを噴き上げる（行が並ぶのを待ってから）
-  function celebrateCreated(id: string, name: string, count: number) {
-    const point = droppedAt.current;
-    droppedAt.current = null;
-    window.setTimeout(() => {
-      const row = document.querySelector(`.side [data-playlist-id="${CSS.escape(id)}"]`);
-      burstDopaGlitter({ kind: "create", row, label: point ? name : undefined, count, ...(point ?? {}) });
-    }, 60);
-  }
+  // D.P.G.K.モード：プレイリストを作った・曲を足した行から、グリッターを噴き上げる。
+  // 行は作った・足したあとに並び直すので、描き直してから（effect で）その行の位置を探す
+  const [burst, setBurst] = useState<{ kind: "create" | "add"; id: string; label?: string; count: number; x?: number; y?: number } | null>(null);
+  useEffect(() => {
+    if (!burst) return;
+    const { id, ...rest } = burst;
+    burstDopaGlitter({ ...rest, row: document.querySelector(`.side [data-playlist-id="${CSS.escape(id)}"]`) });
+    setBurst(null);
+  }, [burst]);
 
   // 曲の行をプレイリストの上へ運んでいるとき。入ったときにも「落としてよい」と返す
   // （すばやく落とすと、上を動く出来事が起きないまま離されるため）
@@ -272,17 +276,11 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     if (loading || e.dataTransfer.types.includes(PLAYLIST_MIME)) return;
     const dragged = readTrackDrag(e.dataTransfer);
     if (!dragged) return;
-    const row = e.currentTarget; // 待っている間に出来事の中身は変わるので、先に控える
-    const point = { x: e.clientX, y: e.clientY };
-    const before = playlists.find((p) => p.id === id)?.track_ids.length;
+    const point = { x: e.clientX, y: e.clientY }; // 待っている間に出来事の中身は変わるので、先に控える
     try {
-      notify(await addToPlaylist(id, dragged.ids));
-      // 増えた曲の数は、並び直した行の曲数（data-count）から読む（読めなければ、運んだ曲の数）。表示の文言は言語で変わるので読まない
-      window.setTimeout(() => {
-        const after = Number(row.querySelector(".nav-pl")?.getAttribute("data-count") ?? NaN);
-        const count = before !== undefined && Number.isFinite(after) ? Math.max(0, after - before) : dragged.ids.length;
-        burstDopaGlitter({ kind: "add", row, label: dragged.label, count, ...point });
-      }, 40);
+      const result = await addToPlaylist(id, dragged.ids);
+      notify(result.message);
+      setBurst({ kind: "add", id, label: dragged.label, count: result.added, ...point });
     } catch (err) {
       notify(t("sidebar.addFailed", { error: describeError(String(err)) }));
     }
@@ -373,6 +371,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
         danger: true,
         disabled: !p.connected,
         label: t("sidebar.deleteMenu"), // 「…」は、押すと確認の窓が出る合図（macOS の決まり）
+        dopa: "remove",
         onSelect: () => setConfirmDelete(p),
       },
     );
@@ -603,6 +602,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
+                    e.preventDefault(); // 新しいプレイリストの入力だけをやめる
                     setCreating(false);
                     setNewName("");
                     setNewTracks([]);
@@ -706,6 +706,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
           title={t("sidebar.deleteConfirm", { name: confirmDelete.name })}
           message={t("sidebar.deleteConfirmMessage")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => {
             const target = confirmDelete;
             setConfirmDelete(null);

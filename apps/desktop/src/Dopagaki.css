@@ -229,16 +229,6 @@
   opacity: 0.3;
 }
 
-/* オフにした直後は光だけをフェードさせ、本文と操作部品は読みやすいまま残す。 */
-@media (prefers-reduced-motion: no-preference) {
-  .app[data-dpgk-exit] :is(.dopa-space, .dopa-drifters, .dopa-dim, .dopa-veil, .dopa-layer, .dopa-pointer-trail, .dopa-spectrum) {
-    animation: dopa-fade-out 320ms ease-out both;
-  }
-}
-@keyframes dopa-fade-out {
-  to { opacity: 0; }
-}
-
 /* 動きの有無とは別に、D.P.G.K. の見た目を選ぶ。body に出す選択肢やメニューにも届かせる。 */
 :root:has(.app[data-dpgk="on"]) {
   --dpgk-popup-fill: 64%;

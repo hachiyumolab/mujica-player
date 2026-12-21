@@ -183,7 +183,7 @@ export function DataSettings() {
                   <span className="set-note">{t("data.countSize", { count: smart.length, size: sizeText(total(smart)) })}</span>
                 </div>
                 {smart.length > 0 && (
-                  <button type="button" className="link" disabled={busy} onClick={() => setConfirm("clear-smart")}>{t("data.clearAll")}</button>
+                  <button type="button" className="link" data-dopa="remove" disabled={busy} onClick={() => setConfirm("clear-smart")}>{t("data.clearAll")}</button>
                 )}
               </div>
             )}
@@ -195,7 +195,7 @@ export function DataSettings() {
         <div className="set-section-heading">
           <h2>{t("data.savedHeading")}</h2>
           {entries && entries.length > 0 && (
-            <button type="button" className="link" disabled={busy} onClick={() => setConfirm("clear-all")}>{t("data.clearAll")}</button>
+            <button type="button" className="link" data-dopa="remove" disabled={busy} onClick={() => setConfirm("clear-all")}>{t("data.clearAll")}</button>
           )}
         </div>
         <p className="set-note">
@@ -245,6 +245,7 @@ export function DataSettings() {
           title={t("data.clearSmartTitle", { count: smart.length })}
           message={t("data.clearSmartMsg")}
           confirmLabel={t("data.clearConfirm")}
+          dopa="remove"
           onConfirm={() => void remove(smart, t("data.clearSmartDone", { count: smart.length }))}
           onCancel={() => setConfirm(null)}
         />
@@ -254,6 +255,7 @@ export function DataSettings() {
           title={t("data.clearAllTitle", { count: entries.length })}
           message={t("data.clearAllMsg")}
           confirmLabel={t("data.clearAllConfirm")}
+          dopa="remove"
           onConfirm={() => void remove(entries, t("data.clearAllDone", { count: entries.length }))}
           onCancel={() => setConfirm(null)}
         />

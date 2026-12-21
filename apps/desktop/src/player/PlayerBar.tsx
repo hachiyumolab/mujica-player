@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { CSSProperties } from "react";
+import { hasModal } from "../escapeStack";
 import "./PlayerBar.css";
 import { ModeFx } from "./ModeFx";
 import { usePlayer, usePlayerLive } from "./PlayerContext";
@@ -23,6 +24,7 @@ import { MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeni
 import { TrackMarks } from "./TrackMarks";
 import { AudioOutputButton } from "./AudioOutputButton";
 import { isGamePlaying } from "../game/gamePlaying";
+import { reducedMotion } from "../device";
 
 // ページから音量を変えられない端末か（iPhone・iPad のブラウザは、音量を決めても 1 のまま）。実際に決めてみて確かめる
 const VOLUME_FIXED = (() => {
@@ -55,7 +57,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
     setSlide((current) => current === finished ? null : current);
   }, []);
   const swipe = usePlayerSwipe(barRef, p, (dir, before) => {
-    if (p.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (p.current && !reducedMotion()) {
       setSlide({ dir, previous: p.current, previousError: p.error, before });
     }
   });
@@ -104,7 +106,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable ||
           target.closest("input, textarea, select, [role='textbox'], [role='combobox'], [role='menu'], [role='slider']"))) return;
-      if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+      if (hasModal()) return;
       const action = letterActions.current[key];
       if (action) {
         event.preventDefault();
@@ -144,7 +146,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className={p.shuffle ? "pl-btn pl-mode on" : "pl-btn pl-mode"}
             onClick={p.toggleShuffle}
             aria-pressed={p.shuffle}
-            aria-label={t("player.shuffle")}
+            data-dopa="shuffle" aria-label={t("player.shuffle")}
             title={t(p.shuffle ? "player.shuffleOn" : "player.shuffleOff")}
           >
             <ModeFx state={p.shuffle ? "shuffle-on" : "shuffle-off"}>
@@ -156,7 +158,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className="pl-btn"
             onClick={p.prev}
             disabled={!p.hasPrev}
-            aria-label={t("player.prev")}
+            data-dopa="prev" aria-label={t("player.prev")}
             title={t("player.prevHint", { key: commandKey("←") })}
           >
             <PrevIcon />
@@ -165,7 +167,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             type="button"
             className="pl-btn pl-play"
             onClick={p.toggle}
-            aria-label={t(p.isPlaying ? "player.pause" : "player.play")}
+            data-dopa={p.isPlaying ? "pause" : "play"} aria-label={t(p.isPlaying ? "player.pause" : "player.play")}
             title={t(p.isPlaying ? "player.pauseHint" : "player.playHint")}
           >
             {p.isPlaying ? <PauseIcon /> : <PlayIcon />}
@@ -175,7 +177,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className="pl-btn"
             onClick={p.next}
             disabled={!p.hasNext}
-            aria-label={t("player.next")}
+            data-dopa="next" aria-label={t("player.next")}
             title={t("player.nextHint", { key: commandKey("→") })}
           >
             <NextIcon />
@@ -184,7 +186,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             type="button"
             className={p.repeat !== "off" ? "pl-btn pl-mode on" : "pl-btn pl-mode"}
             onClick={p.cycleRepeat}
-            aria-label={t("player.repeat")}
+            data-dopa="repeat" aria-label={t("player.repeat")}
             title={t("app.withKey", { label: t(REPEAT_LABEL[p.repeat]), key: "R" })}
           >
             <ModeFx state={`repeat-${p.repeat}`}>

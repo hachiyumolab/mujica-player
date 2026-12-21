@@ -26,8 +26,6 @@ export function commitsBack(dx: number, dy: number, speed: number, width: number
   return isBackSwipe(dx, dy) && (dx >= width * BACK_COMMIT_RATIO || speed >= BACK_FLICK_SPEED);
 }
 
-export const BACK_OVERLAY = "[role='dialog'], [role='alertdialog'], [role='menu'], [aria-modal='true'], .queue";
-
 // 横スクロールの列・つまみ・入力欄・窓など、その場所の操作を優先したい場所か。
 // 下のプレーヤーの上では、横に払うと曲送りなので、ページを戻さない
 const IGNORED = "[data-swipe-ignore], input, textarea, select, dialog, [aria-modal='true'], [role='menu'], .player, .now-next ol, .queue";

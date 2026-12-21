@@ -3,6 +3,8 @@
 // App の一番外側に置き、どの画面からも usePlayer() で操作する。
 // 流す順番は「順番」（キューの添字の並び）で持ち、シャッフルのときはこれを並べ替える。
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { hasModal } from "../escapeStack";
+import { useEscape } from "../useEscape";
 import { t } from "../i18n";
 import type { AudioHTMLAttributes, ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -204,19 +206,12 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   const [reconnecting, setReconnecting] = useState(false);
   const [pendingQueue, setPendingQueue] = useState<{ items: QueueItem[]; start: number; order?: "straight" | "shuffle"; allSongs: boolean } | null>(null);
   const queueCancelRef = useRef<HTMLButtonElement>(null);
+  useEscape(() => setPendingQueue(null), { active: !!pendingQueue });
   useEffect(() => {
     if (!pendingQueue) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     queueCancelRef.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setPendingQueue(null);
-    };
-    document.addEventListener("keydown", key, true);
     return () => {
-      document.removeEventListener("keydown", key, true);
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [pendingQueue]);
@@ -847,7 +842,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || el.closest("input, textarea, select, [role='slider'], [role='menu'], [role='combobox']"))) return;
       // 小さな窓（曲の情報など）が開いているあいだは、裏の操作をしない
-      if (document.querySelector("[aria-modal='true']")) return;
+      if (hasModal()) return;
       const k = keysRef.current;
       const mod = e.metaKey || e.ctrlKey;
       if (e.code === "Space" && (!el?.closest("button, summary") || pointerLast)) {

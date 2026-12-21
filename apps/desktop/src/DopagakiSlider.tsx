@@ -25,7 +25,6 @@ export function DopagakiSlider({ compact = false }: { compact?: boolean }) {
   function breakLimit() {
     saveDopagaki({ ...latest.current, intensity: LIMIT_BREAK_INTENSITY });
     setPopped(true);
-    window.setTimeout(() => setPopped(false), 900);
   }
 
   function turnOff() {
@@ -103,7 +102,7 @@ export function DopagakiSlider({ compact = false }: { compact?: boolean }) {
   const position = (displayed - MIN_SHOWN) / (MAX_DOPAGAKI_INTENSITY - MIN_SHOWN) * 100;
   return (
     <>
-      <label className={className} style={{ "--overdrag": `${stretch}px`, "--push": String(Math.abs(stretch) / 28) } as CSSProperties}>
+      <label className={className} onAnimationEnd={(event) => { if (event.animationName === "dopa-limit-pop") setPopped(false); }} style={{ "--overdrag": `${stretch}px`, "--push": String(Math.abs(stretch) / 28) } as CSSProperties}>
         {!compact && <span className="set-label">{t("dopa.strength")}</span>}
         <input type="range" className="set-range-control" min={MIN_SHOWN} max={MAX_DOPAGAKI_INTENSITY} step={SHOWN_STEP}
           aria-label={compact ? t("dopa.strengthLabel") : undefined}

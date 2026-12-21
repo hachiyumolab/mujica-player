@@ -3,6 +3,7 @@
 // 押すとボタンの上に小さな窓が開き、オンのときはスライダー（限界突破の押し込みも）を、オフのときは「オンにする」ボタンを出す。
 // 窓はボタンの真ん中にそろえて開き、窓の右端に寄りすぎるときだけ左へずらす。スライダーの右に、限界突破で押し込む余白を残すため。
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEscape } from "./useEscape";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { saveDopagaki, useDopagaki } from "./Dopagaki";
@@ -45,7 +46,12 @@ export function DopagakiQuick({ className }: { className: string }) {
   }, [open]);
   const popId = useId();
 
-  // 窓の外を押す・Esc で閉じる（Esc は再生画面を閉じる操作より先に受け、窓だけを閉じる）
+  // Esc で閉じる。再生画面より後に開くので、再生画面より先に閉じる（順番は escapeStack.ts）
+  useEscape(() => {
+    setOpen(false);
+    button.current?.focus();
+  }, { active: open, modal: false });
+  // 窓の外を押すと閉じる
   useEffect(() => {
     if (!open) return;
     const down = (event: PointerEvent) => {
@@ -54,20 +60,11 @@ export function DopagakiQuick({ className }: { className: string }) {
       if (panel.current && path.includes(panel.current)) return;
       setOpen(false);
     };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      button.current?.focus();
-    };
     document.addEventListener("pointerdown", down, true);
-    window.addEventListener("keydown", key, true);
     // キーボードで開いたら、すぐ動かせるようにスライダーへ（マウスのときは、枠が出ないよう移さない）
     if (byKey.current) panel.current?.querySelector<HTMLInputElement>('input[type="range"]')?.focus();
     return () => {
       document.removeEventListener("pointerdown", down, true);
-      window.removeEventListener("keydown", key, true);
     };
   }, [open]);
 

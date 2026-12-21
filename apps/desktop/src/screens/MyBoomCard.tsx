@@ -58,8 +58,8 @@ export function MyBoomCard({ tracks, artOf, totalText, mixable, playable, onPlay
             <button type="button" className="btn" onClick={onBrowse}>{t("mb.browse")}</button>
           ) : (
             <>
-              <button type="button" className="btn primary" disabled={!canPlay} onClick={onPlay}><PlayIcon />{t("player.play")}</button>
-              <button type="button" className="btn" disabled={!canPlay || tracks.length < 2} onClick={onShuffle}><ShuffleIcon />{t("player.shuffle")}</button>
+              <button type="button" className="btn primary" data-dopa="play" disabled={!canPlay} onClick={onPlay}><PlayIcon />{t("player.play")}</button>
+              <button type="button" className="btn" data-dopa="shuffle" disabled={!canPlay || tracks.length < 2} onClick={onShuffle}><ShuffleIcon />{t("player.shuffle")}</button>
               {mixable && <button type="button" className="btn" onClick={onMix}>{t("lib.playMixed")}</button>}
             </>
           )}

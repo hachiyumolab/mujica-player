@@ -413,16 +413,16 @@ export function DopagakiTrail() {
       const distance = Math.hypot(to.x - from.x, to.y - from.y);
       if (request.label && distance > 12) {
         const ms = Math.min(560, 280 + distance * 0.5);
-        fly(request.label, from, to, ms);
-        window.setTimeout(() => {
+        // 着いたら（取り消されたときは何もしない）、受け止める
+        fly(request.label, from, to, ms).then(() => {
           if (alive) arrive(request, to);
-        }, ms);
+        }, () => {});
       } else {
         arrive(request, to);
       }
     }
 
-    function fly(label: string, from: { x: number; y: number }, to: { x: number; y: number }, ms: number) {
+    function fly(label: string, from: { x: number; y: number }, to: { x: number; y: number }, ms: number): Promise<Animation> {
       const card = overlay("dopa-flyer", label);
       // 弧：途中を上へ持ち上げる（2 次ベジェ曲線）
       const lift = Math.min(120, 40 + Math.hypot(to.x - from.x, to.y - from.y) * 0.35);
@@ -445,8 +445,7 @@ export function DopagakiTrail() {
         card.remove();
         floating.delete(card);
       };
-      motion.onfinish = done;
-      window.setTimeout(done, ms + 200); // 動きが止められても、カードを残さない
+      motion.finished.then(done, done); // 取り消されたときも、カードを残さない
       // 飛んだ跡に、細かいグリッターをこぼす
       const time = performance.now();
       const level = dopaLevels(strength.current);
@@ -456,6 +455,7 @@ export function DopagakiTrail() {
         glitter.push(bit(x, y, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, time + ms * Math.sqrt(t) * 0.95, level.glitterLife * 0.8, level.glitterSize * (0.5 + Math.random() * 0.6)));
       }
       if (!frame) frame = window.requestAnimationFrame(draw);
+      return motion.finished;
     }
 
     // ゲームの正解：答えが出た場所（ジャケット）の中心から、全方向へグリッターが広がり、光の輪が走る。
@@ -575,8 +575,7 @@ export function DopagakiTrail() {
           badge.remove();
           floating.delete(badge);
         };
-        rise.onfinish = gone;
-        window.setTimeout(gone, 2000);
+        rise.finished.then(gone, gone);
       }
       if (glitter.length > MAX_GLITTER) glitter.splice(0, glitter.length - MAX_GLITTER);
       if (!frame) frame = window.requestAnimationFrame(draw);
