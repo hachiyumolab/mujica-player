@@ -53,8 +53,9 @@
   --radius-lg: 20px;
   --radius-xl: 24px;
 }
-/* 木漏れ日は本文の奥（.main）に描くので、上のバーと一覧の見出しを塗ると、光がバーの下端で横一直線に切れる。透かして、上端から差して見せる */
-:root[data-theme="forest"] :is(.topbar, .lib-browse-head) {
+/* 木漏れ日は本文の奥（.main）に描くので、上のバー・一覧の見出し・表の列見出しを塗ると、光がその下端や左右の端で切れる。透かして、上端から差して見せる
+   （スマホで一覧をたたむと、列見出しが光の中まで上がってくる） */
+:root[data-theme="forest"] :is(.topbar, .lib-browse-head, .lib-table-head th) {
   background-color: transparent;
 }
 :root[data-theme="forest"] .main {
