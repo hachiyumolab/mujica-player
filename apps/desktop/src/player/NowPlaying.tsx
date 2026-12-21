@@ -68,7 +68,7 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
   async function add(playlistId: string) {
     setAdding(true);
     try {
-      notify(await addToPlaylist(playlistId, [id]));
+      notify((await addToPlaylist(playlistId, [id])).message);
     } catch (error) {
       notify(t("now.addFailed", { error: describeError(String(error)) }));
     } finally {

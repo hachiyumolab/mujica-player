@@ -1161,7 +1161,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   async function addToPersonalList(id: string, ids: string[]) {
     try {
-      setNotice(await addToPlaylist(id, ids));
+      setNotice((await addToPlaylist(id, ids)).message);
     } catch (error) {
       setNotice(t("sidebar.addFailed", { error: describeError(String(error)) }));
     }
@@ -3254,7 +3254,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                 const Icon = MARK_ICONS[mark];
                 return (
                   <button key={mark} type="button" className={`btn mark-${mark}-btn`} data-dopa={mark} disabled={busy || !selectedIds.length}
-                    onClick={() => void setMark(mark, selectedIds).then(setNotice, (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) })))}>
+                    onClick={() => void setMark(mark, selectedIds).then((result) => setNotice(result.message), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) })))}>
                     <Icon />{t(mark === "like" ? "personal.current" : mark === "dislike" ? "mark.dislikeShort" : "personal.favorites")}
                   </button>
                 );
