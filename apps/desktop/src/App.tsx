@@ -30,6 +30,7 @@ import { useMobileBack } from "./useMobileBack";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
+import { useDismissKeyboard } from "./useDismissKeyboard";
 import { useSwipe } from "./useSwipe";
 import { useBackSwipe } from "./useBackSwipe";
 import { DopagakiEffects, useDopagakiEnabled, useDopagakiExiting } from "./Dopagaki";
@@ -486,10 +487,13 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   // 指の端末では、詳細・設定などの画面から戻れる。再生画面では曲送りと区別するため左端からだけ閉じる。
   const detailBack = isMobile ? !!up : backEnabled && !atTabRoot;
   const touchBack = isMobile || !isTauri();
+  useDismissKeyboard();
   useBackSwipe({
     enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
     anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
     onBack: backFromGesture,
+    pane: () => (nowOpen || overlayOpen ? null : mainRef.current),
+    pageKey: JSON.stringify(place),
   });
 
   // キー（Mac は ⌘[ ⌘]、Windows は Alt＋← →）とマウスの「戻る」「進む」ボタン

@@ -38,6 +38,30 @@ export function hashOf(text: string): number {
   return h >>> 0;
 }
 
+// ジャンルのタグには、半角セミコロンと半角スペースの組み合わせ「; 」で区切って、複数のジャンルが入る。
+// アーティストと同じく、この組み合わせだけで分ける（「R&amp;B」や「Pop;Jazz」は 1 つのジャンル）。
+// 1 つずつに分けて返す（空と重複は除く）。ジャンルが無ければ空の配列
+export function genreNames(value: string): string[] {
+  return [...new Set(value.split("; ").map((name) => name.trim()).filter(Boolean))];
+}
+
+// 曲のジャンルのタグに、name のジャンルが入っているか。name が空文字なら「ジャンルの無い曲」か
+export function inGenre(value: string, name: string): boolean {
+  const names = genreNames(value);
+  return name === "" ? names.length === 0 : names.includes(name);
+}
+
+// 2 曲のジャンルに、同じジャンルが 1 つでもあるか（ジャンルの無い曲どうしは同じとしない）
+export function sharesGenre(a: string, b: string): boolean {
+  const names = genreNames(b);
+  return genreNames(a).some((name) => names.includes(name));
+}
+
+// 画面に出すジャンル。タグの区切り（「; 」）を、読みやすい「、」に変える
+export function formatGenres(value: string): string {
+  return genreNames(value).join("、");
+}
+
 // ジャンルの色相（0〜359）。決めてあるジャンルはその色、知らないジャンルは名前から自動で決める。
 // ジャンルが無い（空）ときは null（色を付けず、無彩色のタイルにする）
 export function genreHue(genre: string): number | null {

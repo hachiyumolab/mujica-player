@@ -7,6 +7,8 @@
 //   ・クイズ（すべての曲）：ミス（不正解・時間切れ）は「制限時間＋3秒」を足して、最後まで続ける
 //   ・アーティスト検定（選んだアーティストの曲だけ）：ミスで即終了。出題数の 6 割以上の正解で合格
 
+import { sharesGenre } from "../screens/genreStyle";
+
 export type Rng = () => number; // 0 以上 1 未満の乱数（テストでは決まった値を返す関数に差し替える）
 
 export type Rule = "intro" | "guess";
@@ -115,9 +117,9 @@ export function buildChoices(correct: QuizTrack, scope: readonly QuizTrack[], li
     }
   };
   take(scope.filter((t) => t.artist === correct.artist));
-  take(scope.filter((t) => t.genre !== "" && t.genre === correct.genre));
+  take(scope.filter((t) => sharesGenre(t.genre, correct.genre)));
   take(scope);
-  take(library.filter((t) => t.genre !== "" && t.genre === correct.genre));
+  take(library.filter((t) => sharesGenre(t.genre, correct.genre)));
   take(library);
   if (picked.length < CHOICE_COUNT - 1) return null;
   return shuffle([correct, ...picked], rng).map((t) => ({ id: t.id, label: t.title }));

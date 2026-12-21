@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { genreHue } from "./genreStyle";
+import { formatGenres, genreHue, genreNames, inGenre, sharesGenre } from "./genreStyle";
 
 test("ジャンルの色：決めてあるジャンルは、いつも同じ色", () => {
   assert.equal(genreHue("JPop"), genreHue("JPop"));
@@ -38,4 +38,24 @@ test("ジャンルの色：数の多い主なジャンルは、色相が 20 度�
       assert.ok(Math.min(d, 360 - d) >= 20, `${i} と ${j} が近すぎる`);
     }
   }
+});
+
+test("ジャンルの分け方：「; 」で区切り、空と重複は除く", () => {
+  assert.deepEqual(genreNames("Pop; Jazz"), ["Pop", "Jazz"]);
+  assert.deepEqual(genreNames("Pop; Jazz;  Pop; Jazz"), ["Pop", "Jazz"]);
+  assert.deepEqual(genreNames("Pop;Jazz"), ["Pop;Jazz"]);
+  assert.deepEqual(genreNames("R&amp;B"), ["R&amp;B"]);
+  assert.deepEqual(genreNames(""), []);
+  assert.deepEqual(genreNames("  "), []);
+  assert.equal(formatGenres("Pop; Jazz"), "Pop、Jazz");
+});
+
+test("ジャンルの判定：複数のジャンルのどれかに入っていればよい。空のジャンルは「ジャンルの無い曲」", () => {
+  assert.equal(inGenre("Pop; Jazz", "Jazz"), true);
+  assert.equal(inGenre("Pop; Jazz", "Rock"), false);
+  assert.equal(inGenre("Pop; Jazz", ""), false);
+  assert.equal(inGenre("", ""), true);
+  assert.equal(sharesGenre("Pop; Jazz", "Rock; Jazz"), true);
+  assert.equal(sharesGenre("Pop", "Rock"), false);
+  assert.equal(sharesGenre("", ""), false);
 });

@@ -1,6 +1,7 @@
 // 曲の情報（曲のメニューの「曲の情報」で開く小さな窓）。
 // タグの内容と、ファイルの場所・形式・状態を見せる。自宅サーバーで管理しているので、場所を確かめたい場面が多い。
 import { useEffect, useRef, useState } from "react";
+import { formatGenres } from "./genreStyle";
 import type { Track } from "./libraryData";
 import { formatTime } from "./playback";
 import { CheckIcon } from "../icons";
@@ -43,7 +44,7 @@ export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refr
     [t("sort.artist"), track.artist],
     [t("lib.albumArtistKind"), track.albumArtist],
     [t("sort.album"), track.album],
-    [t("sort.genre"), track.genre || "—"],
+    [t("sort.genre"), formatGenres(track.genre) || "—"],
     [t("ti.length"), formatTime(track.durationSec)],
     [t("ti.format"), track.format || "—"],
     ...(savedQuality ? [[t("ti.savedQuality"), savedQuality] as [string, string]] : []),

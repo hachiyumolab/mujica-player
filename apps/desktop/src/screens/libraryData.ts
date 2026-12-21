@@ -2,6 +2,7 @@
 // 曲の情報は Mujica API（タグから読んだもの）をそのまま使い、ファイル名からは推測しない。
 import type { ApiTrack } from "../qiDrive/client";
 import { compareText, inEveryLanguage, t } from "../i18n";
+import { genreNames } from "./genreStyle";
 
 // 画面で使う1曲分の情報。durationSec は秒。missing は音楽フォルダのファイルが見つからない（参照切れ）。
 export type Track = {
@@ -465,7 +466,8 @@ export function groupArtists(tracks: Track[], albumOnly = false, query = ""): Ar
     .sort((a, b) => order.compare(a.name, b.name));
 }
 
-// ジャンルの一覧の 1 項目。genre はタグの値そのまま（ジャンルの無い曲は空文字）。
+// ジャンルの一覧の 1 項目。genre は 1 つのジャンルの名前（ジャンルの無い曲は空文字）。
+// 複数のジャンルが付いた曲は、そのジャンルすべての項目に入る。
 export type GenreGroup = {
   genre: string;
   trackIds: string[];
@@ -476,16 +478,19 @@ export type GenreGroup = {
 export function groupGenres(tracks: Track[]): GenreGroup[] {
   const byGenre = new Map<string, GenreGroup & { albums: Set<string> }>();
   for (const t of tracks) {
-    let g = byGenre.get(t.genre);
-    if (!g) {
-      g = { genre: t.genre, trackIds: [], coverTrackIds: [], albums: new Set() };
-      byGenre.set(t.genre, g);
-    }
-    g.trackIds.push(t.id);
-    const albumKey = `${t.albumArtist}\u0000${t.album}`;
-    if (t.hasCover && g.coverTrackIds.length < 4 && !g.albums.has(albumKey)) {
-      g.coverTrackIds.push(t.id);
-      g.albums.add(albumKey);
+    const names = genreNames(t.genre);
+    for (const name of names.length ? names : [""]) {
+      let g = byGenre.get(name);
+      if (!g) {
+        g = { genre: name, trackIds: [], coverTrackIds: [], albums: new Set() };
+        byGenre.set(name, g);
+      }
+      g.trackIds.push(t.id);
+      const albumKey = `${t.albumArtist}\u0000${t.album}`;
+      if (t.hasCover && g.coverTrackIds.length < 4 && !g.albums.has(albumKey)) {
+        g.coverTrackIds.push(t.id);
+        g.albums.add(albumKey);
+      }
     }
   }
   const order = { compare: compareText };
