@@ -229,34 +229,29 @@
 .app.mobile.tab-head-on .main {
   --content-pad-top: var(--space-2);
 }
-/* 一覧を下へ送っている間は、タブの名前の行と、一覧の見出し（検索・並べ替え・再生）と下の件数の行をたたむ（App.tsx の folded）。
-   切り替えのチップは残す。高さをなめらかに 0 にし、たたんだあとは、操作できないようにする */
-.app.mobile .tab-head-row,
-.app.mobile .content-head .lib-browse-head,
-.app.mobile .content-foot {
-  max-height: 320px;
-  overflow: hidden;
-  transition: max-height 0.2s ease, padding 0.2s ease, opacity 0.2s ease, visibility 0s;
+/* 一覧を下へ送ると、タブの名前の行と、一覧の見出し（検索・並べ替え・再生）を、スクロールした分だけ少しずつたたむ。
+   動きは useBrowseFold.ts が、それぞれの要素に直接書く（位置・切り取り・濃さ）。切り替えのチップと、下の件数の行は残す。
+   行は、本文の上に重ねて動かす（本文は、行の下まで広げてあり、行がかぶさっていない範囲だけを見せる）。
+   たたみ切ったあと（browse-folded）は、キー操作やタップが届かないようにする */
+.app.mobile .tab-head,
+.app.mobile .content-head {
+  position: relative;
+  z-index: 1;
+}
+/* 切り替えのチップは、上がってきた見出しの置き場所より手前に出し、置き場所の枠そのものは、タップを通す（中の行だけが受ける） */
+.app.mobile .tab-head {
+  z-index: 2;
+}
+.app.mobile .content-head {
+  pointer-events: none;
+}
+.app.mobile .content-head > * {
+  pointer-events: auto;
 }
 .app.mobile.browse-folded .tab-head-row,
-.app.mobile.browse-folded .content-head .lib-browse-head,
-.app.mobile.browse-folded .content-foot {
-  min-height: 0;
-  max-height: 0;
-  padding-block: 0;
-  border-width: 0;
-  opacity: 0;
+.app.mobile.browse-folded .content-head .lib-browse-head {
   visibility: hidden;
-  transition: max-height 0.2s ease, padding 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .app.mobile .tab-head-row,
-  .app.mobile .content-head .lib-browse-head,
-  .app.mobile .content-foot { transition: none; }
-}
-/* たたんだ名前の行の下のあき（.tab-head の gap）も詰める */
-.app.mobile.browse-folded .tab-head-row {
-  margin-bottom: calc(-1 * var(--space-3));
+  pointer-events: none;
 }
 /* 一覧の見出しは、検索欄と並べ替えを 1 段にまとめ、その下に再生の操作を置く（中身が始まるまでを短くする）。
    並べ替えは、検索欄の右にアイコンだけのボタンで置く（今の並び順は、押して開くメニューで分かる。読み上げには名前で伝える）。
