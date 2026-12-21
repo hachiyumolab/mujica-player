@@ -486,7 +486,10 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--content-pad-top) var(--content-pad-x) var(--content-pad-bottom);
+  /* 上余白は、ページごとに --content-top で決める。--fold-top は、スマホで上の行をたたむ分（useBrowseFold.ts）。
+     本文は、行をたたんだときの大きさに広げ、同じ高さの余白で、行が全部出ているときの見た目に合わせる */
+  padding: calc(var(--content-top, var(--content-pad-top)) + var(--fold-top, 0px)) var(--content-pad-x) var(--content-pad-bottom);
+  margin-top: calc(-1 * var(--fold-top, 0px));
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -506,21 +509,21 @@
 /* 見出しがあるときの、本文の上余白。見出しとのあきは本文の側に置き、スクロールした中身がそこを通って見出しの下端で消える。
    表は列見出しまでを外に置いているので、行はそのすぐ下から始める */
 .main:has(> .content-head > .lib-browse-head) > .content {
-  padding-top: var(--space-2);
+  --content-top: var(--space-2);
 }
 .main:has(> .content-head > .lib-browse-head.over-grid) > .content {
-  padding-top: var(--space-4);
+  --content-top: var(--space-4);
 }
 .main:has(> .content-head > .lib-col-head:not(:empty)) > .content {
-  padding-top: 0;
+  --content-top: 0px;
 }
 /* 設定：タブの下のあきは、本文の側（.set-panel の上余白）で持つ */
 .main:has(> .content-head > .settings-head) > .content {
-  padding-top: 0;
+  --content-top: 0px;
 }
 /* 振り返り：タブと、その下の絞り込みとのあき */
 .main:has(> .content-head > .reflection-head) > .content {
-  padding-top: var(--space-4);
+  --content-top: var(--space-4);
 }
 
 /* ===== 画面共通 ===== */

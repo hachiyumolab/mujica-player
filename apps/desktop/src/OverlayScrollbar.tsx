@@ -1,6 +1,7 @@
 // OS 標準のスクロールバーを隠し、中身の上に細いつまみを浮かせて描く（別のアプリの同じ名前の部品を移したもの）。
 // 使い方は、スクロールする要素の最後の子として置くだけ。置いた場所の親が対象になる。レイアウトの幅は使わない。
 // スクロール中とドラッグ中だけ見せ、触れていないときは、マウスを乗せていても何も出さない。
+// 上の一部を、ほかの要素が覆っているときは、覆われた高さ（px）を host の data-covered-top に書いておく。つまみは、見えている範囲の中だけを動く。
 import { useEffect, useRef, useState } from "react";
 import "./OverlayScrollbar.css";
 
@@ -27,8 +28,9 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
     el.classList.add("overlay-scroll-host");
     if (getComputedStyle(el).position === "static") el.style.position = "relative";
 
+    const covered = () => (vertical ? Number(el.dataset.coveredTop) || 0 : 0);
     const sizes = () => {
-      const view = vertical ? el.clientHeight : el.clientWidth;
+      const view = vertical ? el.clientHeight - covered() : el.clientWidth;
       const content = vertical ? el.scrollHeight : el.scrollWidth;
       return { view, content, max: Math.max(0, content - view) };
     };
@@ -57,7 +59,7 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
       const length = Math.max(24, Math.round((view / content) * view));
       const scrolled = Math.min(max, Math.max(0, position()));
       // つまみは中身と一緒に流れるので、スクロールした分を足して、見えている範囲に留める
-      const offset = scrolled + (max > 0 ? (scrolled / max) * (view - length) : 0);
+      const offset = covered() + scrolled + (max > 0 ? (scrolled / max) * (view - length) : 0);
       thumb.style[vertical ? "height" : "width"] = `${length}px`;
       thumb.style.transform = vertical ? `translateY(${offset}px)` : `translateX(${offset}px)`;
     };

@@ -26,6 +26,7 @@ import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
+import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { useNoticeTimeout } from "./useNoticeTimeout";
 import { BackIcon, GearIcon } from "./icons";
@@ -229,7 +230,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const dpgkEnabled = useDopagakiEnabled();
   const dpgkExiting = useDopagakiExiting();
   const [searchReset, setSearchReset] = useState(0); // 今いるタブをもう一度押した回数（一覧の検索語を消す合図）
-  const [folded, setFolded] = useState(false); // スマホ：一覧を下へ送っている間は、一覧の上下の操作の行をたたむ
+  const [folded, setFolded] = useState(false); // スマホ：一覧の上下の行をたたみ切ったとき（操作できないようにする）
   const overlayOpen = drawerOpen && (isMedium || isMobile); // 暗幕付きオーバーレイ表示中か
   const appClass = [
     "app",
@@ -327,37 +328,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     if (contentRef.current) contentRef.current.scrollTop = scrollPos.current[scrollKey] ?? 0;
   }, [scrollKey]);
 
-  // スマホ：下へ送ると、検索・並べ替え・再生の行と件数の行をたたんで一覧を広く見せ、上へ戻すと出す。
-  // 検索欄に文字を入れているときは、たたまない（キーボードが閉じてしまうため）
-  // 本文は、接続の画面のあとから現れることもあるので、文書全体でスクロールを受け取り、本文のものだけを見る
-  useEffect(() => {
-    if (!isMobile) return;
-    let last = 0;
-    let lockedUntil = 0;
-    const onScroll = (event: Event) => {
-      const el = contentRef.current;
-      if (!el || event.target !== el) return;
-      const top = el.scrollTop;
-      if (top < 48) { setFolded(false); last = top; return; }
-      if (performance.now() < lockedUntil) { last = top; return; }
-      const moved = top - last;
-      if (Math.abs(moved) < 16) return;
-      last = top;
-      const next = moved > 0;
-      if (next && document.activeElement?.closest(".lib-browse-head")) return;
-      // たたむと一覧が画面に収まる長さなら、たたまない（スクロールが先頭へ戻って、すぐ開き直してしまう）
-      const freed = [".tab-head-row", ".content-head .lib-browse-head", ".content-foot"]
-        .reduce((sum, selector) => sum + (document.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0), 0);
-      if (next && el.scrollHeight - el.clientHeight - freed < 96) return;
-      setFolded((cur) => {
-        if (cur !== next) lockedUntil = performance.now() + 400; // たたむ・出すで本文の高さが変わり、スクロール位置が動くので、その間は見ない
-        return next;
-      });
-    };
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [isMobile]);
-  useEffect(() => setFolded(false), [scrollKey]); // ページを移ったら、出しておく
+  // スマホ：一覧を下へ送ると、上下の操作の行を、スクロールした分だけ少しずつたたむ（上へ戻すと出る）
+  useBrowseFold(isMobile, contentRef, scrollKey, setFolded);
 
   // 今のページのスクロール位置を覚えておく（戻ったときに同じ位置から見られるように）
   const rememberScroll = useCallback(() => {
