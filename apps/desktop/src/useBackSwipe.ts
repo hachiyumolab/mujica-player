@@ -55,6 +55,8 @@ export function useBackSwipe(options: Options) {
     let pane: HTMLElement | null = null; // 指についてきている画面
     let last = { x: 0, t: 0 }; // 直近の 2 回の指の位置（離したときの速さを出す）
     let before = last;
+    // この払いの間に、OS の「戻る」を受け取ったか。受け取っていれば、OS がすでに戻したので、アプリは戻さない
+    let osBack = false;
     const dropPane = (animate: boolean) => {
       const dropped = pane;
       pane = null;
@@ -67,11 +69,13 @@ export function useBackSwipe(options: Options) {
     const cancel = () => { start = null; axis = null; dropPane(true); };
     // OS の「戻る」と重なったときは、画面を動かさず、すぐ元に戻す
     const cancelNow = () => { start = null; axis = null; dropPane(false); };
+    const onPop = () => { osBack = true; cancelNow(); };
     const onStart = (e: TouchEvent) => {
       cancel();
       const t = e.touches[0];
       if (e.touches.length !== 1 || !canStartBackSwipe(t.clientX, anywhere) || keepsTouch(e.target) || document.querySelector(BACK_OVERLAY)) return;
       start = { x: t.clientX, y: t.clientY, id: t.identifier };
+      osBack = false;
       last = before = { x: t.clientX, t: e.timeStamp };
     };
     const onMove = (e: TouchEvent) => {
@@ -119,7 +123,7 @@ export function useBackSwipe(options: Options) {
       leaving.current = entry;
       window.setTimeout(() => {
         if (leaving.current !== entry) return;
-        latest.current.onBack();
+        if (!osBack) latest.current.onBack();
         entry.timer = window.setTimeout(() => settle(false), GIVE_UP_MS);
       }, SLIDE_MS);
     };
@@ -127,14 +131,14 @@ export function useBackSwipe(options: Options) {
     window.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onEnd, { passive: true });
     window.addEventListener("touchcancel", cancel);
-    window.addEventListener("popstate", cancelNow);
+    window.addEventListener("popstate", onPop);
     window.addEventListener("blur", cancelNow);
     return () => {
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
       window.removeEventListener("touchcancel", cancel);
-      window.removeEventListener("popstate", cancelNow);
+      window.removeEventListener("popstate", onPop);
       window.removeEventListener("blur", cancelNow);
       dropPane(false);
     };
