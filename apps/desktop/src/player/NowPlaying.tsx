@@ -1,7 +1,7 @@
 // 再生画面（プレーヤーのジャケットを押すと開く）。
 // 今の曲を大きなジャケットで見せる。操作は画面下部のプレーヤーをそのまま使う（同じボタンを二重に置かない）。
 import { NowControls } from "./NowControls";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -12,22 +12,22 @@ import { BackIcon, NoteIcon, PlusIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
 import { TrackMenu, type MenuEntry } from "../screens/TrackMenu";
+import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
+import { OverlayScrollbar } from "../OverlayScrollbar";
+import { useEscape } from "../useEscape";
 import { usePlayerSwipe } from "./usePlayerSwipe";
-import { playlistNameError } from "../screens/libraryData";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
 import { StarRating } from "./StarRating";
 import { TrackMarks } from "./TrackMarks";
 import { isPersonalList } from "../listening/listeningData";
 import { describeError } from "../qiDrive/errors";
 import { coverAt, formatArtists } from "../screens/libraryData";
-import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
 import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { reducedMotion, TOUCH } from "../device";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
-import { useEscape } from "../useEscape";
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
@@ -116,76 +116,6 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
       </button>
       {menu && createPortal(<TrackMenu {...menu} anchor entries={entries} onClose={closeMenu} />, document.body)}
     </div>
-  );
-}
-
-function NewPlaylistDialog({ track, onClose, notify }: {
-  track: { id: string; title: string };
-  onClose: () => void;
-  notify: Props["notify"];
-}) {
-  const { api } = useLibrary();
-  const panel = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const titleId = useId();
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useLayoutEffect(() => {
-    const dialog = panel.current;
-    dialog?.showModal();
-    input.current?.focus();
-    return () => dialog?.close();
-  }, []);
-
-  useEscape(() => {
-    if (!saving) onClose();
-  });
-
-  async function save() {
-    if (saving) return;
-    const problem = playlistNameError(name);
-    if (problem) {
-      setError(problem);
-      input.current?.focus();
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      const created = await api.createPlaylist(name.trim(), [track.id]);
-      notify(t("now.createdWithOne", { name: created.name }));
-      onClose();
-    } catch (error) {
-      setError(t("now.createFailed", { error: describeError(String(error)) }));
-      setSaving(false);
-    }
-  }
-
-  return createPortal(
-    <dialog ref={panel} className="modal now-new-playlist" aria-labelledby={titleId} aria-modal="true"
-      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
->
-      <h2 className="modal-title" id={titleId}>{t("now.newPlaylist")}</h2>
-      <p className="now-new-playlist-track">{t("now.trackToAdd", { title: track.title })}</p>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label className="now-new-playlist-name">
-          {t("now.playlistName")}
-          <input ref={input} value={name} disabled={saving}
-            onChange={(event) => { setName(event.currentTarget.value); setError(null); }} />
-        </label>
-        {error && <p className="now-new-playlist-error" role="alert">{error}</p>}
-        <div className="modal-actions">
-          <button type="button" className="btn" disabled={saving} onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn primary" disabled={saving || !name.trim()}>
-            {t(saving ? "now.creating" : "now.createAndAdd")}
-          </button>
-        </div>
-      </form>
-      <OverlayScrollbar />
-    </dialog>,
-    document.body,
   );
 }
 
@@ -547,7 +477,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
         </div>
         <OverlayScrollbar />
       </div>
-      {newPlaylistTrack && <NewPlaylistDialog track={newPlaylistTrack} onClose={closeNewPlaylist} notify={notify} />}
+      {newPlaylistTrack && <NewPlaylistDialog tracks={{ ids: [newPlaylistTrack.id], label: newPlaylistTrack.title }} onClose={closeNewPlaylist} notify={notify} />}
     </section>
   );
 }

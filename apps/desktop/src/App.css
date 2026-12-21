@@ -1677,6 +1677,10 @@ a.track-metadata-link:hover {
   z-index: 89;
   background: var(--scrim);
 }
+/* シート以外のメニュー：背景は暗くせず、外を押した操作だけを受ける */
+.menu-scrim.clear {
+  background: transparent;
+}
 .menu.sheet {
   position: fixed;
   z-index: 96;

@@ -124,10 +124,12 @@ export function TrackMenu({ x, y, above = false, anchor = false, entries, onClos
   );
   // 開いた場所（一覧の見出しなど）の重なりの中に置くと、後ろの一覧の行がメニューより手前に描かれることがある。
   // いつもページのいちばん外（body）に描いて、ほかのすべての上に出す
-  if (!sheet) return createPortal(menu, document.body);
+  // 指の端末では、メニューの外を押したときは、メニューを閉じるだけにする（下の曲の行などは押したことにしない）。
+  // シートは背景を暗くし、そのほかのメニューは、見えない膜で受ける
+  if (!TOUCH) return createPortal(menu, document.body);
   return createPortal(
     <>
-      <div ref={scrimRef} className="menu-scrim" aria-hidden="true" onClick={(e) => { e.stopPropagation(); onClose(); }} />
+      <div ref={scrimRef} className={sheet ? "menu-scrim" : "menu-scrim clear"} aria-hidden="true" onClick={(e) => { e.stopPropagation(); onClose(); }} />
       {menu}
     </>,
     document.body,

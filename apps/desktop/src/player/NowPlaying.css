@@ -213,43 +213,6 @@
 .now-playlist {
   margin-top: var(--space-3);
 }
-.now-new-playlist {
-  color: var(--text);
-  width: min(400px, calc(100% - 2 * var(--space-5)));
-  max-height: calc(100% - 2 * var(--space-5));
-}
-.now-new-playlist::backdrop {
-  background: var(--scrim);
-}
-.now-new-playlist-track {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-.now-new-playlist-name {
-  display: grid;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-.now-new-playlist-name input {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--field);
-  color: var(--text);
-}
-.now-new-playlist-name input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-}
-.now-new-playlist-error {
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-sm);
-  color: var(--danger);
-}
-
 /* 次に再生（数曲だけ） */
 .now-next {
   margin-top: var(--space-8);
