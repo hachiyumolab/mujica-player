@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { useEscape } from "../useEscape";
 import { createPortal } from "react-dom";
 import { CalendarIcon, ChevronRightIcon } from "../icons";
 import { todayKey } from "./homeData";
@@ -87,6 +88,14 @@ export function ReflectionDateFilter({ value, onChange, historyDays }: {
     if (yearsOpen) dialog.current?.querySelector<HTMLButtonElement>('[data-year="' + year + '"]')?.focus();
   }, [yearsOpen, year]);
 
+  // Esc：年の一覧を開いていれば、それだけを閉じる
+  useEscape(() => {
+    if (yearsOpen) {
+      setYearsOpen(false);
+      yearToggle.current?.focus();
+    } else close();
+  }, { active: open });
+
   function close() {
     dialog.current?.close();
     setOpen(false);
@@ -99,15 +108,6 @@ export function ReflectionDateFilter({ value, onChange, historyDays }: {
   }
 
   function onCalendarKey(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (yearsOpen) {
-        setYearsOpen(false);
-        yearToggle.current?.focus();
-      } else close();
-      return;
-    }
     if (!(event.target instanceof HTMLElement) || !event.target.dataset.day) return;
     const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -cursor.getDay(), End: 6 - cursor.getDay() }[event.key];
     let next: Date;

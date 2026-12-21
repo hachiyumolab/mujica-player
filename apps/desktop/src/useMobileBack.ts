@@ -1,20 +1,22 @@
 // スマホ・タブレットのブラウザの「戻る」を、アプリ内の画面を戻す操作につなぐ。
 // 戻れるものがある間は履歴を 1 段用意し、OS と指の払いの両方から同じ処理を使う。
+// 窓・メニュー・選択などが開いていれば、戻る操作は、そのいちばん上を閉じる（順番は escapeStack.ts）。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BACK_OVERLAY } from "./backSwipe";
+import { TOUCH } from "./device";
+import { closeTopEscape } from "./escapeStack";
 
-const MOBILE = typeof navigator !== "undefined" && (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-
-export function useMobileBack(canBack: boolean, back: () => void) {
+// back：戻る処理。画面が移ったら true、止められた（ゲームの確認の窓を出したなど）・戻る先が無いなら false。
+// 返す関数は、戻る操作をして、その結果（閉じた・移ったら true）を返す
+export function useMobileBack(canBack: boolean, back: () => boolean): () => Promise<boolean> {
   const armed = useRef(false);
   const pending = useRef<"gesture" | "disarm" | null>(null);
+  const waiting = useRef<((handled: boolean) => void) | null>(null); // 指の払いから履歴を戻したとき、結果を待っている人
   const latest = useRef(back);
   latest.current = back;
   const [generation, setGeneration] = useState(0);
 
   useLayoutEffect(() => {
-    if (!MOBILE || pending.current) return;
+    if (!TOUCH || pending.current) return;
     if (canBack && !armed.current) {
       window.history.pushState({ mujica: true }, "");
       armed.current = true;
@@ -26,18 +28,15 @@ export function useMobileBack(canBack: boolean, back: () => void) {
   }, [canBack, generation]);
 
   useEffect(() => {
-    if (!MOBILE) return;
+    if (!TOUCH) return;
     const onPop = () => {
       if (!armed.current) return;
       armed.current = false;
       const disarming = pending.current === "disarm";
       pending.current = null;
-      if (!disarming) {
-        // 窓やメニューが開いていれば、Esc と同じように閉じる。
-        if (document.querySelector(BACK_OVERLAY)) {
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-        } else latest.current();
-      }
+      const handled = !disarming && (closeTopEscape() || latest.current());
+      waiting.current?.(handled);
+      waiting.current = null;
       // 戻った先にも履歴があるなら、次の「戻る」のための段を用意する。
       setGeneration((n) => n + 1);
     };
@@ -45,11 +44,15 @@ export function useMobileBack(canBack: boolean, back: () => void) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  return useCallback(() => {
-    if (pending.current) return; // 履歴が移る途中に、もう一度戻らない。
-    if (MOBILE && armed.current) {
+  return useCallback(() => new Promise<boolean>((resolve) => {
+    if (pending.current) {
+      resolve(false); // 履歴が移る途中に、もう一度戻らない。
+    } else if (TOUCH && armed.current) {
       pending.current = "gesture";
+      waiting.current = resolve; // 結果は、履歴が戻った（popstate）ときに返す
       window.history.back();
-    } else latest.current();
-  }, []);
+    } else {
+      resolve(closeTopEscape() || latest.current());
+    }
+  }), []);
 }

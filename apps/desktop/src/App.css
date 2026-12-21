@@ -1577,17 +1577,6 @@
   will-change: transform;
   box-shadow: var(--shadow-md);
 }
-/* 戻った先の画面は、左から少し滑り込む */
-.main.back-enter {
-  animation: back-enter 0.22s ease-out;
-}
-@keyframes back-enter {
-  from { transform: translateX(-18%); opacity: 0.6; }
-  to { transform: none; opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .main.back-enter { animation: none; }
-}
 
 .swipe-hint {
   position: absolute;

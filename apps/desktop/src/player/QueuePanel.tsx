@@ -51,7 +51,7 @@ export function QueuePanel({ onClose }: Props) {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [onClose]);
-  useEscape(onClose);
+  useEscape(onClose, { modal: false }); // キューは窓ではない（再生の操作は止めない）
 
   return (
     <aside ref={ref} className="queue" aria-label={t("player.queue")} data-swipe-ignore="">

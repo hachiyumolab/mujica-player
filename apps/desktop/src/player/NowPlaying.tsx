@@ -25,7 +25,7 @@ import { QueueGrip } from "./QueueGrip";
 import { useQueueReorder } from "./useQueueReorder";
 import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
-import { TOUCH } from "../screens/useLongPress";
+import { reducedMotion, TOUCH } from "../device";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
 import { useEscape } from "../useEscape";
 
@@ -139,6 +139,10 @@ function NewPlaylistDialog({ track, onClose, notify }: {
     return () => dialog?.close();
   }, []);
 
+  useEscape(() => {
+    if (!saving) onClose();
+  });
+
   async function save() {
     if (saving) return;
     const problem = playlistNameError(name);
@@ -162,12 +166,7 @@ function NewPlaylistDialog({ track, onClose, notify }: {
   return createPortal(
     <dialog ref={panel} className="modal now-new-playlist" aria-labelledby={titleId} aria-modal="true"
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (!saving) onClose();
-      }}>
+>
       <h2 className="modal-title" id={titleId}>{t("now.newPlaylist")}</h2>
       <p className="now-new-playlist-track">{t("now.trackToAdd", { title: track.title })}</p>
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -197,7 +196,6 @@ const SHEET_AXIS_PX = 6; // 縦か横かを決めるまでの動き
 const SHEET_SETTLE_MS = 280; // 離したあと、閉じる・戻る動きの長さ
 const SHEET_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 // 動きを減らす設定のときは、滑らせずにすぐ閉じる・戻す
-const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // ダブルタップの対象にしない場所（それぞれの操作がある所）
 const TAP_IGNORE = "button, a, input, select, label, ol, dialog, .menu, .queue, [role=slider], [data-swipe-ignore]";
@@ -278,7 +276,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     }
   }, [playlistRequest, onPlaylistRequestHandled]);
 
-  useEscape(onClose, "window");
+  useEscape(onClose, { modal: false }); // 再生画面は窓ではない（下の画面のキー操作は止めない）
 
   // 指の端末：再生画面を、下から出るシートとして扱う。
   //   ・縦に動かすと、画面そのものが指に付いて下がる（スクロールの途中や、一覧・バーの上からは始めない）
@@ -299,7 +297,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     const app = screen.closest<HTMLElement>(".app");
     const reveal = (ratio: number, animate: boolean) => {
       app?.style.setProperty("--now-behind", String(Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 1000));
-      app?.style.setProperty("--now-settle", animate && !reduceMotion() ? `${SHEET_SETTLE_MS}ms` : "0s");
+      app?.style.setProperty("--now-settle", animate && !reducedMotion() ? `${SHEET_SETTLE_MS}ms` : "0s");
     };
     let start: { x: number; y: number } | null = null;
     let axis: "vertical" | "horizontal" | null = null;
@@ -309,7 +307,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
 
     const place = (y: number, animate: boolean) => {
       offset = y;
-      screen.style.transition = animate && !reduceMotion() ? `transform ${SHEET_SETTLE_MS}ms ${SHEET_EASE}, background-color ${SHEET_SETTLE_MS}ms ${SHEET_EASE}` : "none";
+      screen.style.transition = animate && !reducedMotion() ? `transform ${SHEET_SETTLE_MS}ms ${SHEET_EASE}, background-color ${SHEET_SETTLE_MS}ms ${SHEET_EASE}` : "none";
       screen.style.transform = y > 0 ? `translateY(${y}px)` : "";
       reveal(y / Math.max(1, screen.clientHeight), animate);
       if (y > 0) screen.setAttribute("data-sheet-dragging", "");
@@ -318,7 +316,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     // 下まで滑らせてから閉じる（閉じるボタンからも使う）
     const close = () => {
       window.clearTimeout(settling);
-      if (reduceMotion()) {
+      if (reducedMotion()) {
         onClose();
         return;
       }

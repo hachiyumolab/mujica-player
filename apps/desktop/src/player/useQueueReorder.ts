@@ -3,6 +3,7 @@
 // 一覧の行（li）には data-queue-id を付ける。
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { pushEscape } from "../escapeStack";
 
 const EDGE_PX = 40; // 端からこの距離に入ったら、一覧を自動で送る
 const SCROLL_PX = 10; // 1 コマで送る量
@@ -66,29 +67,24 @@ export function useQueueReorder(move: (id: number, target: number, after: boolea
       y = e.clientY;
       locate();
     };
+    let removeEscape = () => {};
     const finish = (apply: boolean) => {
+      removeEscape();
       window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
-      window.removeEventListener("keydown", onKey, true);
       stop.current = undefined;
       setDrag(null);
       if (apply && current.target !== null) move(current.id, current.target, current.after);
     };
     const onUp = () => finish(true);
     const onCancel = () => finish(false);
-    // Esc は並び替えだけをやめる（キューや再生画面は閉じない）
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      finish(false);
-    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
-    window.addEventListener("keydown", onKey, true);
+    // Esc は並び替えだけをやめる（あとから積むので、キューや再生画面より先に閉じる）
+    removeEscape = pushEscape(() => finish(false), false);
     frame = window.requestAnimationFrame(tick);
     stop.current = () => finish(false);
   }

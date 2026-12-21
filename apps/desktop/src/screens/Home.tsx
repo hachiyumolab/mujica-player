@@ -12,7 +12,7 @@ import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
 import { albumKeyOf, albumOfTheDay, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
-import { TOUCH } from "./useLongPress";
+import { TOUCH } from "../device";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { formatArtists } from "./libraryData";

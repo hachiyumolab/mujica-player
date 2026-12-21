@@ -10,9 +10,9 @@ import "./Dopagaki.css";
 import { burstDopaGlitter, lastDopaNav } from "./dopagakiBus";
 import { deckLevel } from "./player/djfxGraph";
 import { appHidden, watchAppVisibility } from "./appVisibility";
+import { REDUCED_MOTION_QUERY, reducedMotion } from "./device";
 
 const KEY = "mujica.dopagaki";
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const LEVEL_TARGETS = ".dopa-layer, .player, .now"; // 音の強さ（--dopa-energy・--dopa-bass）で光る要素を含む、小さな範囲
 const CHARGE_SECONDS = 0.7; // 盛り上がりの入りの、この秒数前から溜める
 const EXIT_MS = 360; // フェードを終えてから描画を外す
@@ -44,7 +44,7 @@ export function saveDopagaki(next: DopagakiPreferences) {
   if (next.enabled) {
     window.clearTimeout(exitTimer);
     exitTimer = undefined;
-  } else if (preferences.enabled && !window.matchMedia(REDUCED_MOTION).matches) {
+  } else if (preferences.enabled && !reducedMotion()) {
     exitTimer = window.setTimeout(() => {
       exitTimer = undefined;
       listeners.forEach((listener) => listener());
@@ -98,9 +98,9 @@ function windowVisible() {
 
 // OS の「視差効果を減らす」がオンかどうか（切り替えにも追従する）
 function useReducedMotion() {
-  const [reduced, setReduced] = useState(() => window.matchMedia(REDUCED_MOTION).matches);
+  const [reduced, setReduced] = useState(() => reducedMotion());
   useEffect(() => {
-    const media = window.matchMedia(REDUCED_MOTION);
+    const media = window.matchMedia(REDUCED_MOTION_QUERY);
     const update = () => setReduced(media.matches);
     media.addEventListener("change", update);
     update();

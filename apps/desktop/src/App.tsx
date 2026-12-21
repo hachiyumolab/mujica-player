@@ -30,6 +30,7 @@ import { useMobileBack } from "./useMobileBack";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
+import { hasEscape, hasModal } from "./escapeStack";
 import { useDismissKeyboard } from "./useDismissKeyboard";
 import { useSwipe } from "./useSwipe";
 import { useBackSwipe } from "./useBackSwipe";
@@ -44,6 +45,7 @@ import { albumKeyOf } from "./screens/homeData";
 import { artistNames, composerNamesOf, toTrack } from "./screens/libraryData";
 import { t } from "./i18n";
 import { OverlayScrollbar } from "./OverlayScrollbar";
+import { reducedMotion } from "./device";
 
 // 表示する画面：ライブラリの一覧（サイドバーで選ぶ）か、設定。
 type Screen = View | "settings";
@@ -255,7 +257,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       root.dataset.tone = themeTone;
     }
 
-    if (!previous || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!previous || reducedMotion()) {
       applyTheme();
       return;
     }
@@ -434,13 +436,14 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const navigate = useCallback(
     (dir: "back" | "forward") => {
       // ゲームを遊んでいる最中・結果の画面では、ゲームが先に受け取る（「やめますか？」を出す・結果を閉じる）
-      if (dir === "back" && !nowOpen && runBackGuard()) return;
+      if (dir === "back" && !nowOpen && runBackGuard()) return false;
       rememberScroll();
       noteDopaNav(dir === "back" ? -1 : 1); // D.P.G.K.モード：移る向き
       setNav((h) => (dir === "back" ? goBack(h) : goForward(h)));
       setDrawerOpen(false);
       setNowOpen(false);
       setReveal(null);
+      return true;
     },
     [rememberScroll, nowOpen],
   );
@@ -462,17 +465,21 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const backEnabled = canGoBack(nav);
   // スマホの「戻る」（左端からの払い・OS の戻る）は、1 つ上の階層へ移る。タブのいちばん上では、どこへも移らない
   const up = isMobile ? upOf(place) : null;
+  // 移ったら true。ゲームを遊んでいる最中は、ゲームが先に受け取る（「やめますか？」を出し、移らない）
   const goUp = () => {
-    if (!up || runBackGuard()) return; // ゲームを遊んでいる最中は、ゲームが先に受け取る
+    if (!up || runBackGuard()) return false;
     onView(up.view, { detail: up.detail, up: true });
     setReveal(null);
+    return true;
   };
   const canBack = isMobile ? !!up : backEnabled;
   const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack, () => {
     if (nowOpen) setNowOpen(false);
     else if (overlayOpen) setDrawerOpen(false);
-    else if (isMobile) goUp();
-    else if (backEnabled) navigate("back");
+    else if (isMobile) return goUp();
+    else if (backEnabled) return navigate("back");
+    else return false;
+    return true;
   });
   const forwardEnabled = canGoForward(nav);
 
@@ -492,7 +499,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
     anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
     onBack: backFromGesture,
-    pane: () => (nowOpen || overlayOpen ? null : mainRef.current),
+    // 窓・メニュー・選択などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
+    pane: () => (nowOpen || overlayOpen || hasEscape() ? null : mainRef.current),
     pageKey: JSON.stringify(place),
   });
 
@@ -504,13 +512,13 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       // 入力欄の中の Alt＋← → は、文字の移動に使う。小さな窓が開いているあいだは、裏のページを動かさない
       if (e.altKey && e.target instanceof Element && e.target.closest("input, textarea, select")) return;
       e.preventDefault();
-      if (document.querySelector("[aria-modal='true']")) return;
+      if (hasModal()) return;
       navigate(action);
     };
     const onMouse = (e: MouseEvent) => {
       if (e.button !== 3 && e.button !== 4) return;
       e.preventDefault();
-      if (document.querySelector("[aria-modal='true']")) return;
+      if (hasModal()) return;
       navigate(e.button === 3 ? "back" : "forward");
     };
     window.addEventListener("keydown", onKey);

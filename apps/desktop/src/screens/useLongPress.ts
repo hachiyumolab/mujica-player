@@ -3,7 +3,6 @@ import { useRef } from "react";
 import type { PointerEvent } from "react";
 
 // マウスのように「乗せる」操作ができない端末（スマホ・タブレット）
-export const TOUCH = typeof window !== "undefined" && !!window.matchMedia?.("(hover: none)").matches;
 
 const HOLD_MS = 450; // 端末の長押し（約 500ms）より先に反応する
 const MOVE_PX = 10; // これより動いたら、スクロールとみなす

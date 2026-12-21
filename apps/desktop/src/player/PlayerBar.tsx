@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { CSSProperties } from "react";
+import { hasModal } from "../escapeStack";
 import "./PlayerBar.css";
 import { ModeFx } from "./ModeFx";
 import { usePlayer, usePlayerLive } from "./PlayerContext";
@@ -23,6 +24,7 @@ import { MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeni
 import { TrackMarks } from "./TrackMarks";
 import { AudioOutputButton } from "./AudioOutputButton";
 import { isGamePlaying } from "../game/gamePlaying";
+import { reducedMotion } from "../device";
 
 // ページから音量を変えられない端末か（iPhone・iPad のブラウザは、音量を決めても 1 のまま）。実際に決めてみて確かめる
 const VOLUME_FIXED = (() => {
@@ -55,7 +57,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
     setSlide((current) => current === finished ? null : current);
   }, []);
   const swipe = usePlayerSwipe(barRef, p, (dir, before) => {
-    if (p.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (p.current && !reducedMotion()) {
       setSlide({ dir, previous: p.current, previousError: p.error, before });
     }
   });
@@ -104,7 +106,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable ||
           target.closest("input, textarea, select, [role='textbox'], [role='combobox'], [role='menu'], [role='slider']"))) return;
-      if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+      if (hasModal()) return;
       const action = letterActions.current[key];
       if (action) {
         event.preventDefault();

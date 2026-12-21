@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { hasModal } from "../escapeStack";
 import { createPortal } from "react-dom";
 import { getVersion } from "@tauri-apps/api/app";
 import "./Settings.css";
@@ -21,7 +22,7 @@ import { diagnosticsText } from "../qiDrive/diagnostics";
 import { applyZoom, loadZoom, saveZoom, stepZoom, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from "../zoom";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
-import { TOUCH } from "./useLongPress";
+import { TOUCH } from "../device";
 import { commandKey, IS_MAC } from "../keyboard";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 
@@ -118,7 +119,7 @@ export function Settings({
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Tab" || !event.ctrlKey || event.metaKey || event.altKey) return;
-      if (document.querySelector('[aria-modal="true"]')) return; // 小窓を開いている間は動かさない
+      if (hasModal()) return; // 小窓を開いている間は動かさない
       event.preventDefault();
       const next = TABS[(TABS.indexOf(tab) + (event.shiftKey ? TABS.length - 1 : 1)) % TABS.length];
       onTab(next);

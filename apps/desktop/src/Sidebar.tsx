@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { DragEvent, ReactNode } from "react";
+import { useEscape } from "./useEscape";
 import { createPortal } from "react-dom";
 import { useLibrary, readTrackDrag, PLAYLIST_MIME, TRACKS_MIME, type View } from "./library/LibraryContext";
 import type { LibraryPlaylist } from "./library/catalog";
@@ -17,7 +18,7 @@ import type { ImportJob } from "./qiDrive/client";
 import { jobTarget, progressRatio, progressText } from "./screens/jobs";
 import { appendTrackIds, moveBefore, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
 import { MarqueeLabel } from "./MarqueeLabel";
-import { TOUCH } from "./screens/useLongPress";
+import { TOUCH } from "./device";
 import "./player/QueueGrip.css";
 import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
@@ -76,6 +77,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
   const [renameText, setRenameText] = useState("");
   const renaming = useRef<string | null>(null); // 書き換え中のプレイリスト（Enter・Esc・フォーカスが外れたときに、保存が二重に走らないための印）
   const [popOpen, setPopOpen] = useState(false); // 取り込みの進み具合の小さな窓
+  useEscape(() => setPopOpen(false), { active: popOpen, modal: false });
   const [dragging, setDragging] = useState(false); // 曲（アルバムなども含む）をつかんで運んでいる最中か
   const revealTimer = useRef<number | undefined>(undefined);
   const [dropNew, setDropNew] = useState(false); // 何も無いところ（新しいプレイリストの場所）の上に運んでいるか
@@ -603,6 +605,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
+                    e.preventDefault(); // 新しいプレイリストの入力だけをやめる
                     setCreating(false);
                     setNewName("");
                     setNewTracks([]);

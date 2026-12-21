@@ -5,6 +5,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { t, t as tr, useI18n } from "../i18n";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { hasModal } from "../escapeStack";
+import { useEscape } from "../useEscape";
 import "./Library.css";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
@@ -89,7 +91,8 @@ import { LibraryStatusBar } from "./LibraryStatusBar";
 import { GroupTable, type GroupColumn, type GroupRow } from "./GroupTable";
 import { startDragReorder } from "../dragReorder";
 import { useMarquee } from "./useMarquee";
-import { TOUCH, useLongPress } from "./useLongPress";
+import { TOUCH } from "../device";
+import { useLongPress } from "./useLongPress";
 import { useStickyHeadClip } from "./stickyHeadClip";
 import { useScrollTopOnFilter } from "./listScroll";
 import { burstDopaGlitter, snapshotForDopa } from "../dopagakiBus";
@@ -1066,20 +1069,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     };
   }, [active, zoom?.id]);
 
-  // Esc で選択を外す（メニューなどが開いていれば、そちらが先に閉じる）
-  useEffect(() => {
-    if (!active || selected.size === 0) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // ほかの部品（メニューや小さな窓）がこの Esc で閉じたときは、選択はそのままにする。
-      // どの部品が先に Esc を受け取るかは登録の順で変わるので、Esc の処理が全部終わってから確かめる
-      window.setTimeout(() => {
-        if (!e.defaultPrevented) clearSelection();
-      }, 0);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, selected.size]);
+  // Esc（とスマホの戻る操作）で選択を外す。メニューや窓が開いていれば、そちらが先に閉じる（順番は escapeStack.ts）
+  useEscape(clearSelection, { active: active && selected.size > 0, modal: false });
 
   // ⌘A（Windows は Ctrl+A）で、表の曲をすべて選ぶ（Web ページの「画面の文字を全部選ぶ」ではなく、音楽アプリの全選択）
   useEffect(() => {
@@ -1088,7 +1079,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       if (!(e.key === "a" || e.key === "A") || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select") || el?.isContentEditable) return; // 入力欄では、文字の全選択のまま
-      if (document.querySelector("[aria-modal='true']")) return;
+      if (hasModal()) return;
       e.preventDefault();
       if (!showGrid) setSelected(new Set(shownIds));
     };
@@ -1109,7 +1100,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       if (!pressed) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select") || el?.isContentEditable) return; // 入力欄では、文字を消す操作のまま
-      if (document.querySelector("[aria-modal='true']")) return; // 小さな窓が開いているあいだは受け取らない
+      if (hasModal()) return; // 小さな窓が開いているあいだは受け取らない
       const deletable = playlists.filter((p) => selectedTiles.has(p.id) && p.scope !== "personal");
       if (deletable.length === 0 || busy) return;
       e.preventDefault();
@@ -1127,7 +1118,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       const typing = el?.closest("input, textarea, select") || el?.isContentEditable;
       const find = (e.key === "f" || e.key === "F") && (e.metaKey || e.ctrlKey);
       if (!find && (e.key !== "/" || typing)) return;
-      if (document.querySelector("[aria-modal='true']")) return; // 小さな窓が開いているあいだは移らない
+      if (hasModal()) return; // 小さな窓が開いているあいだは移らない
       e.preventDefault();
       searchRef.current?.focus();
       searchRef.current?.select();
@@ -1306,7 +1297,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       if (!pressed) return;
       const el = e.target;
       if (el instanceof HTMLElement && (el.isContentEditable || el.closest("input, textarea, select, [role='textbox'], [role='combobox']"))) return;
-      if (document.querySelector("dialog[open], [aria-modal='true'], [role='menu']")) return;
+      if (hasModal()) return;
       e.preventDefault();
       removeSelectedFromPlaylist();
     };
@@ -2347,7 +2338,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         onClick={(event) => {
           event.stopPropagation();
           if (!sent) void uploadTracks([track.id]);
-          else if (event.detail > 0 && window.matchMedia("(hover: none)").matches) openMenu(event, track.id);
+          else if (event.detail > 0 && TOUCH) openMenu(event, track.id);
           else askRemoveFromDevice([track.id]);
         }}>
         {working ? <span className="lib-download-spinner" aria-hidden="true" /> : sent ? (
@@ -2380,7 +2371,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           event.stopPropagation();
           if (!downloaded) void saveOffline([track.id]);
           else if (auto) void keepOffline(track.id);
-          else if (event.detail > 0 && window.matchMedia("(hover: none)").matches) openMenu(event, track.id);
+          else if (event.detail > 0 && TOUCH) openMenu(event, track.id);
           else void dropOffline([track.id]);
         }}>
         {working ? <span className="lib-download-spinner" aria-hidden="true" /> : auto ? (
@@ -2483,7 +2474,9 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                   value={renameText}
                   onChange={(e) => setRenameText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape") setRenaming(false);
+                    if (e.key !== "Escape") return;
+                    e.preventDefault(); // 名前の変更だけをやめる（選択などは外さない）
+                    setRenaming(false);
                   }}
                 />
                 <button type="submit" className="btn primary" disabled={busy || !renameText.trim()}>
