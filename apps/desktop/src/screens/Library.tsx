@@ -162,6 +162,7 @@ import {
 } from "../icons";
 import { describeError } from "../qiDrive/errors";
 import { enqueueWork, isWorking } from "../library/workQueue";
+import { useNoticeTimeout } from "../useNoticeTimeout";
 
 // 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
@@ -173,7 +174,6 @@ function TrackSelectionMark() {
 const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
 const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
-const NOTICE_MS = 4000; // 操作の結果を出しておく時間
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 
@@ -459,12 +459,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     () => [...new Set(recent.map((id) => byId.get(id)?.track.id ?? id))],
     [recent, byId],
   );
-  // 操作の結果は、少しすると消す
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+  useNoticeTimeout(notice, setNotice);
   useEffect(() => {
     if (!undo) return;
     const timer = window.setTimeout(() => setUndo(null), UNDO_MS);

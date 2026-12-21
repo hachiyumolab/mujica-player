@@ -26,8 +26,8 @@ import { t } from "../i18n";
 import { enqueueWork, isWorking } from "../library/workQueue";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
+import { useNoticeTimeout } from "../useNoticeTimeout";
 
-const NOTICE_MS = 6000; // 操作の結果を出しておく時間
 
 type Props = {
   onOpenSettings: () => void; // 接続先が無いときに「接続先を設定する」で、設定の「一般」へ移る
@@ -74,12 +74,8 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
     };
   }, [baseUrl, path, reload]);
 
-  // 操作の結果は、少しすると消す（アップロードの途中経過は、終わるまで出しておく）
-  useEffect(() => {
-    if (!notice || busy || sending > 0) return;
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [notice, busy, sending]);
+  // アップロードの途中経過は、終わるまで出しておく
+  useNoticeTimeout(notice, setNotice, busy || sending > 0);
 
   // 端末の音声ファイルを選んで、今のフォルダにアップロードする（音楽フォルダに保存して登録する）
   async function uploadHere() {

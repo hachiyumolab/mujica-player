@@ -27,6 +27,7 @@ import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
 import { useMobileBack } from "./useMobileBack";
+import { useNoticeTimeout } from "./useNoticeTimeout";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
@@ -114,7 +115,6 @@ export type ViewOptions = {
   up?: boolean; // 1 つ上のページへ移る。直前のページがそれなら、履歴を戻る（戻るボタンと同じ動きにして、履歴に行き来を積まない）
 };
 
-const NOTICE_MS = 5000; // 全体の通知を出しておく時間
 const HEALTH_MS = 60_000; // サーバーにつながるかを確かめ直す間隔
 // macOS のアプリでは、タイトルバーを透明にして（tauri.conf.json の titleBarStyle: Overlay）、信号機のボタンを土台の上に置く
 const TITLEBAR_OVERLAY = IS_MAC && isTauri();
@@ -572,11 +572,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   useEffect(() => {
     if (synced) notify(synced.text);
   }, [synced, notify]);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+  useNoticeTimeout(notice, setNotice);
 
   // 取り込みを見張る。終わったら知らせて、ライブラリを読み直す（取り込んだ曲がすぐ一覧に出るように）
   const importing = useImportMonitor(baseUrl, health === "ok", (job) => {
