@@ -174,7 +174,7 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       const power = strength.current;
       if (event.detail === 0) bounce(button); // キーボードで押したときも、沈んで戻る
       // 再生・曲送り・シャッフル・リピート・削除は、それぞれの形で光る（描くのは DopagakiTrail）
-      const kind = pressKindOf(button.getAttribute("data-dopa") ?? button.getAttribute("aria-label") ?? button.textContent ?? "");
+      const kind = pressKindOf(button.getAttribute("data-dopa"));
       if (kind !== "default") {
         // シャッフル・曲の評価は、オンとオフで形を変える。ここは切り替わる前に呼ばれるので、押された状態ならオフになる
         // （メニューの項目は aria-checked で、押された状態を持つ）

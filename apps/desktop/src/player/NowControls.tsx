@@ -35,25 +35,25 @@ export function NowControls({ extra }: { extra?: ReactNode } = {}) {
 
       <div className="now-transport">
         <button type="button" className={p.shuffle ? "pl-btn pl-mode on" : "pl-btn pl-mode"} onClick={p.toggleShuffle}
-          aria-pressed={p.shuffle} aria-label={t("player.shuffle")} title={t(p.shuffle ? "player.shuffleOn" : "player.shuffleOff")}>
+          aria-pressed={p.shuffle} data-dopa="shuffle" aria-label={t("player.shuffle")} title={t(p.shuffle ? "player.shuffleOn" : "player.shuffleOff")}>
           <ModeFx state={p.shuffle ? "shuffle-on" : "shuffle-off"}>
             <ShuffleIcon />
           </ModeFx>
         </button>
         <button type="button" className="pl-btn" onClick={p.prev} disabled={!p.hasPrev}
-          aria-label={t("player.prev")} title={t("player.prevHint", { key: commandKey("←") })}>
+          data-dopa="prev" aria-label={t("player.prev")} title={t("player.prevHint", { key: commandKey("←") })}>
           <PrevIcon />
         </button>
         <button type="button" className="pl-btn pl-play" onClick={p.toggle}
-          aria-label={t(p.isPlaying ? "player.pause" : "player.play")} title={t(p.isPlaying ? "player.pauseHint" : "player.playHint")}>
+          data-dopa={p.isPlaying ? "pause" : "play"} aria-label={t(p.isPlaying ? "player.pause" : "player.play")} title={t(p.isPlaying ? "player.pauseHint" : "player.playHint")}>
           {p.isPlaying ? <PauseIcon /> : <PlayIcon />}
         </button>
         <button type="button" className="pl-btn" onClick={p.next} disabled={!p.hasNext}
-          aria-label={t("player.next")} title={t("player.nextHint", { key: commandKey("→") })}>
+          data-dopa="next" aria-label={t("player.next")} title={t("player.nextHint", { key: commandKey("→") })}>
           <NextIcon />
         </button>
         <button type="button" className={p.repeat !== "off" ? "pl-btn pl-mode on" : "pl-btn pl-mode"} onClick={p.cycleRepeat}
-          aria-label={t("player.repeat")} title={t("app.withKey", { label: t(REPEAT_LABEL[p.repeat]), key: "R" })}>
+          data-dopa="repeat" aria-label={t("player.repeat")} title={t("app.withKey", { label: t(REPEAT_LABEL[p.repeat]), key: "R" })}>
           <ModeFx state={`repeat-${p.repeat}`}>
             <RepeatIcon one={p.repeat === "one"} />
           </ModeFx>

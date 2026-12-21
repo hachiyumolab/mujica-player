@@ -1513,7 +1513,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           setRenameText(playlist.name);
           setRenaming(true);
         } },
-        { kind: "item", label: t("lib.deletePlaylistMenu"), danger: true, disabled: busy, onSelect: () => setConfirmDelete(true) },
+        { kind: "item", label: t("lib.deletePlaylistMenu"), danger: true, dopa: "remove", disabled: busy, onSelect: () => setConfirmDelete(true) },
       );
     }
     return entries;
@@ -1898,7 +1898,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         disabled: busy || !playlist.writable || i < 0 || i >= playlist.track_ids.length - 1,
         onSelect: () => moveInPlaylist(track.id, 1),
       });
-      add({ kind: "item", label: t("lib.removeFromPlaylist"), disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
+      add({ kind: "item", label: t("lib.removeFromPlaylist"), dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
     const others = playlists.filter((p) => p.id !== playlist?.id && !isPersonalList(p.id));
     if (others.length) {
@@ -1926,7 +1926,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       if (!entry.server && baseUrl) {
         add({ kind: "item", label: t("lib.upload"), disabled: !online || uploading.has(track.id), onSelect: () => void uploadTracks([track.id]) });
       }
-      add({ kind: "item", label: t("lib.removeLocal"), danger: true, disabled: uploading.has(track.id), onSelect: () => askRemoveFromDevice([track.id]) });
+      add({ kind: "item", label: t("lib.removeLocal"), danger: true, dopa: "remove", disabled: uploading.has(track.id), onSelect: () => askRemoveFromDevice([track.id]) });
     }
 
     // ここから下はサーバーの曲だけの操作（端末のライブラリでは使えない）
@@ -1934,7 +1934,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (!demo && !server) return done();
     add({ kind: "divider" });
     if (downloadedIds.has(track.id)) {
-      add({ kind: "item", label: t("lib.deleteDownload"), disabled: !!offlineWork, onSelect: () => void dropOffline([track.id]) });
+      add({ kind: "item", label: t("lib.deleteDownload"), dopa: "remove", disabled: !!offlineWork, onSelect: () => void dropOffline([track.id]) });
     } else if (downloadSources.has(track.id)) {
       add({ kind: "item", label: t("lib.saveToDevice"), disabled: savingNow([track.id]), onSelect: () => void saveOffline([track.id]) });
     }
@@ -1951,6 +1951,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       // 「…」は、押すと確認の窓が出る合図（macOS の決まり）
       label: t("lib.unregisterMenu"),
       danger: true,
+      dopa: "remove",
       disabled: busy,
       onSelect: () => setConfirmRemove(track),
     });
@@ -2232,7 +2233,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           </span>
         )}
         <div className="lib-card-actions">
-          <button type="button" className="lib-album-play" aria-label={t("lib.playNamed", { name: label })} title={t("player.play")}
+          <button type="button" className="lib-album-play" data-dopa="play" aria-label={t("lib.playNamed", { name: label })} title={t("player.play")}
             onClick={() => playInOrder(tracksOf(trackIds))}><PlayIcon /></button>
         </div>
       </>
@@ -2255,8 +2256,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const saved = !!baseUrl && trackIds.length > 0 && trackIds.every((id) => localPaths.has(id));
     const entries: MenuEntry[] = [
       { kind: "heading", label },
-      { kind: "item", label: t("player.play"), onSelect: () => playCollection("play", list) },
-      { kind: "item", label: t("lib.shufflePlay"), disabled: list.length < 2, onSelect: () => playCollection("shuffle", list) },
+      { kind: "item", label: t("player.play"), dopa: "play", onSelect: () => playCollection("play", list) },
+      { kind: "item", label: t("lib.shufflePlay"), dopa: "shuffle", disabled: list.length < 2, onSelect: () => playCollection("shuffle", list) },
       { kind: "item", label: t("queueChoice.next"), onSelect: () => playCollection("next", list) },
       { kind: "item", label: t("lib.queueAppend"), onSelect: () => playCollection("append", list) },
     ];
@@ -2297,7 +2298,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       if (downloaded.length > 0) {
         const label = t("lib.deleteDownloadsN", { count: downloaded.length });
         return (
-          <button ref={bulkOfflineButton} type="button" className="lib-track-download saved" disabled={!!offlineWork}
+          <button ref={bulkOfflineButton} type="button" className="lib-track-download saved" data-dopa="remove" disabled={!!offlineWork}
             aria-label={label} title={label} aria-haspopup="dialog" onClick={() => setConfirmDropOffline(downloaded)}>
             <SavedOnDeviceIcon className="lib-download-check" />
             <TrashIcon className="lib-download-trash" />
@@ -2328,7 +2329,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const working = uploading.has(track.id);
     const action = t(sent ? "lib.removeLocal" : "lib.upload");
     return (
-      <button type="button" className={`lib-track-download${sent ? " saved" : ""}`}
+      <button type="button" className={`lib-track-download${sent ? " saved" : ""}`} data-dopa={sent ? "remove" : undefined}
         aria-label={`「${track.title}」：${action}`}
         title={sent ? t("lib.removeLocalHint") : online ? action : t("lib.uploadOffline")}
         disabled={working || (!sent && !online)}
@@ -2359,7 +2360,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const auto = downloaded && (downloadedIds.get(track.id) ?? []).every((id) => offlineMeta.get(id)?.origin === "smart");
     const action = t(auto ? "lib.pinAction" : downloaded ? "lib.deleteDownload" : "lib.download");
     return (
-      <button type="button" className={`lib-track-download${downloaded ? " saved" : ""}${auto ? " auto" : ""}`}
+      <button type="button" className={`lib-track-download${downloaded ? " saved" : ""}${auto ? " auto" : ""}`} data-dopa={downloaded && !auto ? "remove" : undefined}
         aria-label={`「${track.title}」：${action}`}
         title={auto ? t("lib.autoSavedHint")
           : downloaded ? t("lib.deleteDownloadHint") : action}
@@ -2702,7 +2703,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             {discovery.tracks.slice(0, 5).map((track, index) => (
               <li key={track.id}>
                 <span className="reflection-track"><strong>{track.title}</strong><span>{formatArtists(track.artist)}</span></span>
-                <button type="button" className="btn" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => playFrom(discovery.tracks, index)}><PlayIcon /></button>
+                <button type="button" className="btn" data-dopa="play" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => playFrom(discovery.tracks, index)}><PlayIcon /></button>
               </li>
             ))}
           </ul>
@@ -2941,7 +2942,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                       </span>
                     )}
                     <div className="lib-card-actions">
-                      <button type="button" className="lib-album-play" aria-label={t.title && tr("lib.playNamed", { name: t.title })} title={tr("player.play")}
+                      <button type="button" className="lib-album-play" data-dopa="play" aria-label={t.title && tr("lib.playNamed", { name: t.title })} title={tr("player.play")}
                         onClick={(e) => playButton(e, t.id, i)}>
                         {playing && player.isPlaying ? <PauseIcon /> : <PlayIcon />}
                       </button>
@@ -3035,7 +3036,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                             ホバーで ▶ が重なり、押すと再生（再生中の曲なら一時停止）。どの一覧でも同じ場所・同じ操作にする */}
                         {rowArt && (
                         <button type="button" className="row-art" disabled={!playable(t)}
-                          aria-label={`${tr(playing && player.isPlaying ? "player.pause" : "player.play")} ${t.title}`}
+                          data-dopa={playing && player.isPlaying ? "pause" : "play"} aria-label={`${tr(playing && player.isPlaying ? "player.pause" : "player.play")} ${t.title}`}
                           onClick={(e) => playButton(e, t.id, i)} onDoubleClick={(e) => e.stopPropagation()}>
                           {artOf(t.id, t.hasCover) ? <img src={coverAt(artOf(t.id, t.hasCover) ?? "", 160)} alt="" loading="lazy" /> : <NoteIcon />}
                           {playing && player.isPlaying ? <PauseIcon className="art-play" /> : <PlayIcon className="art-play" />}
@@ -3117,7 +3118,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                       <HistoryIcon />
                       <span>{term}</span>
                     </button>
-                    <button type="button" className="lib-recent-remove" aria-label={t("lib.removeRecentSearch", { term })} title={t("lib.removeRecentSearch", { term })}
+                    <button type="button" className="lib-recent-remove" data-dopa="remove" aria-label={t("lib.removeRecentSearch", { term })} title={t("lib.removeRecentSearch", { term })}
                       onClick={() => rememberRecents(recents.filter((q) => q !== term))}>
                       <CloseIcon />
                     </button>
@@ -3204,7 +3205,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         const downloaded = selectedIds.filter((id) => downloadedIds.get(id)?.length).length;
         const moreEntries: MenuEntry[] = [];
         if (showDownloadColumn && downloaded > 0) {
-          moreEntries.push({ kind: "item", label: t("lib.deleteDownloadsMenu", { count: downloaded }), disabled: !!offlineWork,
+          moreEntries.push({ kind: "item", label: t("lib.deleteDownloadsMenu", { count: downloaded }), dopa: "remove", disabled: !!offlineWork,
             onSelect: () => { const ids = selectedIds; clearSelection(); void dropOffline(ids); } });
         }
         if (supportsDownloads) {
@@ -3215,18 +3216,18 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               onSelect: () => { clearSelection(); void uploadTracks(unsent); } });
           }
           if (onDevice.length > 0) {
-            moreEntries.push({ kind: "item", label: t("lib.removeLocalN", { count: onDevice.length }), danger: true,
+            moreEntries.push({ kind: "item", label: t("lib.removeLocalN", { count: onDevice.length }), danger: true, dopa: "remove",
               onSelect: () => { clearSelection(); askRemoveFromDevice(onDevice); } });
           }
         }
         if (playlist?.writable) {
-          moreEntries.push({ kind: "item", label: t("lib.removeFromPlaylist"), danger: true, disabled: busy, onSelect: removeSelectedFromPlaylist });
+          moreEntries.push({ kind: "item", label: t("lib.removeFromPlaylist"), danger: true, dopa: "remove", disabled: busy, onSelect: removeSelectedFromPlaylist });
         }
         // プレイリストのページで選んだときは、まとめて削除できる（最初からあるマイブーム・マイベストは消せないので、数えない）
         if (groupKind === "playlists") {
           const deletable = playlists.filter((p) => selectedTiles.has(p.id) && p.scope !== "personal");
           if (deletable.length > 0) {
-            moreEntries.push({ kind: "item", label: t("lib.deletePlaylistsMenu", { count: deletable.length }), danger: true, disabled: busy,
+            moreEntries.push({ kind: "item", label: t("lib.deletePlaylistsMenu", { count: deletable.length }), danger: true, dopa: "remove", disabled: busy,
               onSelect: () => setConfirmDeleteMany(deletable) });
           }
         }
@@ -3429,6 +3430,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           title={t("sidebar.deleteConfirm", { name: playlist.name })}
           message={t("sidebar.deleteConfirmMessage")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => void deleteCurrent()}
           onCancel={() => setConfirmDelete(false)}
         />
@@ -3438,6 +3440,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           title={confirmDeleteMany.length === 1 ? t("sidebar.deleteConfirm", { name: confirmDeleteMany[0].name }) : t("lib.confirmDeleteMany", { count: confirmDeleteMany.length })}
           message={t("sidebar.deleteConfirmMessage")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => void deleteMany(confirmDeleteMany)}
           onCancel={() => setConfirmDeleteMany(null)}
         />
@@ -3447,6 +3450,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           title={t("lib.confirmRemoveTitle", { title: confirmRemove.title })}
           message={t("lib.confirmRemoveMsg")}
           confirmLabel={t("lib.remove")}
+          dopa="remove"
           onConfirm={() => {
             const id = confirmRemove.id;
             setConfirmRemove(null);
@@ -3460,6 +3464,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           title={t("lib.confirmRemoveLocalTitle", { count: confirmRemoveLocal.length })}
           message={t("lib.confirmRemoveLocalMsg")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => {
             const ids = confirmRemoveLocal;
             setConfirmRemoveLocal(null);
@@ -3473,6 +3478,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           title={t("lib.confirmDropDlTitle", { count: confirmDropOffline.length })}
           message={t("lib.confirmDropDlMsg")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => {
             const ids = confirmDropOffline;
             setConfirmDropOffline(null);

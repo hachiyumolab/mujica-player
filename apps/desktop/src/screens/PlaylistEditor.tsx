@@ -113,7 +113,7 @@ export function PlaylistEditor({ name, trackIds, tracks, art, onSave, onClose }:
                 <li key={track.id} {...reorder.rowProps(numberOf(track.id))}>
                   {thumb(track)}
                   {text(track)}
-                  <button type="button" className="pledit-remove" aria-label={t("pledit.remove", { title: track.title })}
+                  <button type="button" className="pledit-remove" data-dopa="remove" aria-label={t("pledit.remove", { title: track.title })}
                     title={t("lib.removeFromPlaylist")} onClick={() => setDraft((cur) => withoutTrackId(cur, track.id) ?? cur)}>
                     <CloseIcon />
                   </button>

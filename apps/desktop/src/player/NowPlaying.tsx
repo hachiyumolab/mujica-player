@@ -222,7 +222,7 @@ function QueueList() {
       <span className="now-next-time">{formatTime(item.durationSec)}</span>
     </button>
   );
-  const clear = upcoming.length > 0 && <button type="button" className="queue-clear" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
+  const clear = upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
   return (
     <div className="now-next">
       {/* この一覧だけがスクロールする。見出しは動かず、再生済みの曲が見えている間だけ「再生済み」に変わる */}

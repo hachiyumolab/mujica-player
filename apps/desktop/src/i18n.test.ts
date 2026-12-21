@@ -73,23 +73,6 @@ test("訳の表：数で言い方が変わる文には other がある", () => {
   }
 });
 
-test("言語をまたぐ判定：ボタンの名前から光り方を決める処理は、どの言語の名前でも同じ答えになる", async () => {
-  const { pressKindOf } = await import("./dopagakiSpace.ts");
-  const { MESSAGES } = await import("./i18n/messages/index.ts");
-  const text = (value: Message, locale: (typeof LANGUAGES)[number]["code"]) => format(value, locale, { name: "x" });
-  for (const { code } of LANGUAGES) {
-    const m = MESSAGES[code];
-    assert.equal(pressKindOf(text(m["player.shuffle"], code)), "shuffle", code);
-    assert.equal(pressKindOf(text(m["player.repeat"], code)), "repeat", code);
-    assert.equal(pressKindOf(text(m["player.next"], code)), "next", code);
-    assert.equal(pressKindOf(text(m["player.prev"], code)), "prev", code);
-    assert.equal(pressKindOf(text(m["player.pause"], code)), "pause", code);
-    assert.equal(pressKindOf(text(m["player.play"], code)), "play", code);
-    assert.equal(pressKindOf(text(m["lib.playNamed"], code)), "play", code);
-    assert.equal(pressKindOf(text(m["common.delete"], code)), "remove", code);
-  }
-});
-
 test("タグが無いときの目印は、言語を変えたあとでも見分けられる", async () => {
   const { isUnsetLabel } = await import("./screens/libraryData.ts");
   for (const { code } of LANGUAGES) {

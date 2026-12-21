@@ -88,7 +88,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
                 {formatArtists(resume.track.artist)} ・ {resume.track.album}
               </div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" onClick={() => onPlayTrack(resume.list, Math.max(0, resume.index))}>
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlayTrack(resume.list, Math.max(0, resume.index))}>
                   <PlayIcon />
                   {t("player.play")}
                 </button>
@@ -120,7 +120,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
                 {formatArtists(today.artist)} ・ {t("common.songCount", { count: today.trackIds.length })}
               </div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" onClick={() => onPlayAlbum(today.key)}>
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlayAlbum(today.key)}>
                   <PlayIcon />
                   {t("player.play")}
                 </button>
@@ -175,7 +175,7 @@ function AlbumRow({
                   onClick={() => onOpen(a.key)}>
                   {art.node}
                 </button>
-                <button type="button" className="lib-album-play" aria-label={t("lib.playNamed", { name: a.title })} title={t("player.play")} onClick={() => onPlay(a.key)}>
+                <button type="button" className="lib-album-play" data-dopa="play" aria-label={t("lib.playNamed", { name: a.title })} title={t("player.play")} onClick={() => onPlay(a.key)}>
                   <PlayIcon />
                 </button>
               </div>

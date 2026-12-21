@@ -371,6 +371,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
         danger: true,
         disabled: !p.connected,
         label: t("sidebar.deleteMenu"), // 「…」は、押すと確認の窓が出る合図（macOS の決まり）
+        dopa: "remove",
         onSelect: () => setConfirmDelete(p),
       },
     );
@@ -705,6 +706,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
           title={t("sidebar.deleteConfirm", { name: confirmDelete.name })}
           message={t("sidebar.deleteConfirmMessage")}
           confirmLabel={t("common.delete")}
+          dopa="remove"
           onConfirm={() => {
             const target = confirmDelete;
             setConfirmDelete(null);

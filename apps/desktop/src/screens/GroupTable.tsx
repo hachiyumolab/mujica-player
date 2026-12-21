@@ -154,6 +154,7 @@ export function GroupTable({
                   onPlay(row);
                 }}
                 title={t("player.play")}
+                data-dopa="play"
               >
                 {row.thumb}
                 <PlayIcon className="art-play" />

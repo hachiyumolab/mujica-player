@@ -144,22 +144,14 @@ test("押し込むと、ゴムのように伸びにくくなる", () => {
   assert.ok(rubberBand(1000) < 30);
 });
 
-test("ボタンの名前から、光り方を決める", () => {
-  assert.equal(pressKindOf("再生"), "play");
-  assert.equal(pressKindOf("一時停止"), "pause");
-  assert.equal(pressKindOf("次の曲"), "next");
-  assert.equal(pressKindOf("前の曲"), "prev");
-  assert.equal(pressKindOf("シャッフル"), "shuffle");
-  assert.equal(pressKindOf("シャッフルして再生"), "shuffle");
-  assert.equal(pressKindOf("リピート"), "repeat");
-  assert.equal(pressKindOf("like"), "like"); // ハートと星は data-dopa で決める
-  assert.equal(pressKindOf("star"), "star");
-  assert.equal(pressKindOf("rating"), "rating"); // スターの点数も data-dopa で決める
-  assert.equal(pressKindOf("削除"), "remove");
-  assert.equal(pressKindOf("プレイリストから外す"), "remove");
-  assert.equal(pressKindOf("再生キュー"), "default");
-  assert.equal(pressKindOf("設定"), "default");
+test("ボタンの印（data-dopa）から、光り方を決める", () => {
+  assert.equal(pressKindOf("play"), "play");
   assert.equal(pressKindOf("next"), "next");
+  assert.equal(pressKindOf("remove"), "remove");
+  assert.equal(pressKindOf("rating"), "rating");
+  assert.equal(pressKindOf("automix"), "default"); // つなぎ方は別に決める
+  assert.equal(pressKindOf("再生"), "default"); // 文言では決めない
+  assert.equal(pressKindOf(null), "default");
 });
 
 test("曲のつなぎ方に応じて3種類の演出を選ぶ", () => {

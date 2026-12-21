@@ -146,7 +146,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className={p.shuffle ? "pl-btn pl-mode on" : "pl-btn pl-mode"}
             onClick={p.toggleShuffle}
             aria-pressed={p.shuffle}
-            aria-label={t("player.shuffle")}
+            data-dopa="shuffle" aria-label={t("player.shuffle")}
             title={t(p.shuffle ? "player.shuffleOn" : "player.shuffleOff")}
           >
             <ModeFx state={p.shuffle ? "shuffle-on" : "shuffle-off"}>
@@ -158,7 +158,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className="pl-btn"
             onClick={p.prev}
             disabled={!p.hasPrev}
-            aria-label={t("player.prev")}
+            data-dopa="prev" aria-label={t("player.prev")}
             title={t("player.prevHint", { key: commandKey("←") })}
           >
             <PrevIcon />
@@ -167,7 +167,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             type="button"
             className="pl-btn pl-play"
             onClick={p.toggle}
-            aria-label={t(p.isPlaying ? "player.pause" : "player.play")}
+            data-dopa={p.isPlaying ? "pause" : "play"} aria-label={t(p.isPlaying ? "player.pause" : "player.play")}
             title={t(p.isPlaying ? "player.pauseHint" : "player.playHint")}
           >
             {p.isPlaying ? <PauseIcon /> : <PlayIcon />}
@@ -177,7 +177,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             className="pl-btn"
             onClick={p.next}
             disabled={!p.hasNext}
-            aria-label={t("player.next")}
+            data-dopa="next" aria-label={t("player.next")}
             title={t("player.nextHint", { key: commandKey("→") })}
           >
             <NextIcon />
@@ -186,7 +186,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
             type="button"
             className={p.repeat !== "off" ? "pl-btn pl-mode on" : "pl-btn pl-mode"}
             onClick={p.cycleRepeat}
-            aria-label={t("player.repeat")}
+            data-dopa="repeat" aria-label={t("player.repeat")}
             title={t("app.withKey", { label: t(REPEAT_LABEL[p.repeat]), key: "R" })}
           >
             <ModeFx state={`repeat-${p.repeat}`}>

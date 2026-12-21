@@ -126,7 +126,7 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
                     <time dateTime={new Date(startedAt).toISOString()}>{timeFormat.format(startedAt)}</time>
                     <TrackLabel track={track} />
                     <button type="button" className="btn" disabled={!available(track)}
-                      aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlay([track])}><PlayIcon /></button>
+                      data-dopa="play" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlay([track])}><PlayIcon /></button>
                   </li>
                 ))}
               </ul>
@@ -150,7 +150,7 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
                     <span className="reflection-rank">{index + 1}</span>
                     <span className="reflection-track"><strong>{label}</strong>{detail && <span>{detail}</span>}</span>
                     <span className="reflection-count">{t("ref.times", { count })}</span>
-                    {track && <button type="button" className="btn" disabled={!available(track)} aria-label={t("lib.playNamed", { name: label })}
+                    {track && <button type="button" className="btn" disabled={!available(track)} data-dopa="play" aria-label={t("lib.playNamed", { name: label })}
                       onClick={() => onPlay([track])}><PlayIcon /></button>}
                   </li>
                 ))}
@@ -165,7 +165,7 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
                   <li key={trackKey(track)}>
                     <TrackLabel track={track} />
                     <time dateTime={new Date(last).toISOString()}>{t("ref.lastPlayed", { date: dateFormat.format(last) })}</time>
-                    <button type="button" className="btn" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlay([track])}><PlayIcon /></button>
+                    <button type="button" className="btn" data-dopa="play" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlay([track])}><PlayIcon /></button>
                   </li>
                 ))}
               </ul>

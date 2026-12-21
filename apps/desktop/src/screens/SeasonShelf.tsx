@@ -38,10 +38,10 @@ export function SeasonShelf({ season, tracks, onPlayAll, onPlayFrom, onRemove }:
               <strong>{track.title}</strong>
               <span>{formatArtists(track.artist)}</span>
             </span>
-            <button type="button" className="btn" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlayFrom(index)}>
+            <button type="button" className="btn" data-dopa="play" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlayFrom(index)}>
               <PlayIcon />
             </button>
-            <button type="button" className="btn season-remove" aria-label={t("season.remove", { name: track.title })} title={t("season.removeShort")} onClick={() => onRemove(track)}>
+            <button type="button" className="btn season-remove" data-dopa="remove" aria-label={t("season.remove", { name: track.title })} title={t("season.removeShort")} onClick={() => onRemove(track)}>
               <CloseIcon />
             </button>
           </li>

@@ -54,7 +54,7 @@ export function MissingTracks() {
       <div className="set-section-heading">
         <h2 id="missing-tracks-heading">{t("data.missingHeading")}</h2>
         {tracks.length > 1 && (
-          <button type="button" className="link" disabled={busy || !online} onClick={() => setConfirm(tracks)}>{t("data.missingRemoveAll")}</button>
+          <button type="button" className="link" data-dopa="remove" disabled={busy || !online} onClick={() => setConfirm(tracks)}>{t("data.missingRemoveAll")}</button>
         )}
       </div>
       {tracks.length > 0 && (
@@ -71,7 +71,7 @@ export function MissingTracks() {
                   </span>
                   <span className="missing-track-actions">
                     <button type="button" className="btn" disabled={busy || !online} onClick={() => void find(track)}>{t("lib.findNewLocation")}</button>
-                    <button type="button" className="btn" disabled={busy || !online} onClick={() => setConfirm([track])}>{t("lib.unregisterMenu")}</button>
+                    <button type="button" className="btn" data-dopa="remove" disabled={busy || !online} onClick={() => setConfirm([track])}>{t("lib.unregisterMenu")}</button>
                   </span>
                 </div>
                 {relink?.track.id === track.id && (
@@ -89,6 +89,7 @@ export function MissingTracks() {
           title={confirm.length === 1 ? t("lib.confirmRemoveTitle", { title: confirm[0].title }) : t("data.missingRemoveTitle", { count: confirm.length })}
           message={t("data.missingRemoveMsg")}
           confirmLabel={t("lib.remove")}
+          dopa="remove"
           onConfirm={() => { setConfirm(null); void remove(confirm); }}
           onCancel={() => setConfirm(null)}
         />

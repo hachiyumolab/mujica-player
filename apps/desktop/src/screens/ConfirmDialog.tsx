@@ -15,13 +15,14 @@ type Props = {
   confirmLabel: string; // 実行のボタンの文字（例：「削除」）
   cancelLabel?: string; // 取りやめのボタンの文字（指定しなければ「キャンセル」）。実行が「やめる」のときなど、紛らわしい場面で使う
   tone?: "danger" | "primary"; // 実行のボタンの色（消す操作は赤、入れ直しなど消さない操作は青）
+  dopa?: string; // D.P.G.K.モードの光り方（消す・外す操作は "remove"）
   typeWord?: string; // 指定すると、この言葉を入力するまで、実行のボタンが押せない（リセットなど、重い操作の最後の確認）
   typeLabel?: string; // 入力欄の読み上げ用の名前
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone = "danger", typeWord, typeLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone = "danger", dopa, typeWord, typeLabel, onConfirm, onCancel }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
@@ -59,7 +60,7 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone 
           <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
             {cancelLabel ?? t("common.cancel")}
           </button>
-          <button type="button" className={tone === "danger" ? "btn danger" : "btn primary"} disabled={!allowed} onClick={onConfirm}>
+          <button type="button" className={tone === "danger" ? "btn danger" : "btn primary"} data-dopa={dopa} disabled={!allowed} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

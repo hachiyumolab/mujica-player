@@ -565,7 +565,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
         </form>}
 
         {!IS_PWA && saved && (
-          <button type="button" className="link set-forget" disabled={busy} onClick={forget}>
+          <button type="button" className="link set-forget" data-dopa="remove" disabled={busy} onClick={forget}>
             {t("settings.server.forget")}
           </button>
         )}
