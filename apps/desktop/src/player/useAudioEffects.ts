@@ -7,6 +7,7 @@ import { MIN_CONFIDENCE, planRemix, type RemixPlan, type RemixSide } from "./rem
 import { cancelFx, deckLevel, fxReady, prepareSource, registerDecks, setDeckVolume, startFx, wantFx } from "./djfxGraph";
 import type { Technique } from "./djfxEngine";
 import { isSavingStream } from "../library/savingStream";
+import { reducedMotion } from "../device";
 import { planFx, planSkip, type FxPlan, type FxSide } from "./djfxPlan";
 
 // Dpgk-Remix：つなぐ位置の、この秒数前になったら、ぴったりの時刻に始める予約をする（再生位置の知らせは 1 秒に数回しか来ないため）
@@ -16,7 +17,7 @@ const REMIX_NUDGE_AFTER_SECONDS = 0.15;
 const REMIX_NUDGE_SECONDS = 0.015; // これより小さいずれは直さない
 // 再生位置を動かした先が、Dpgk-Remix のつなぐ位置のこの秒数前より後ろなら、拍ではつながない（動かした直後に切り替わらないように）
 const REMIX_SEEK_CLEARANCE = 3;
-const HANDOFF_FADE_MS = 700; // 表示を次の曲へ入れ替えるときの、ふわっとする長さ（index.css の mix-handoff と同じ）
+const HANDOFF_FADE_MS = 700; // 表示を次の曲へ入れ替えるときの、ふわっとする長さ
 // 手で「次の曲」「前の曲」へ進むときに重ねる長さ。自動のつなぎ（6〜10 秒）よりずっと短く、押した手応えを残す（2.5 秒では長いと言われて 1.2 秒に）
 export const SKIP_FADE_SECONDS = 1.2;
 // DJ の技：技が始まるこの秒数前に、始める予約をする（再生位置の知らせは 1 秒に数回しか来ないため）
@@ -26,13 +27,13 @@ const FX_NOTICE_SECONDS = 0.3;
 const RECENT_TECHNIQUES = 3;
 const FX_SKIP_DELAY = 0.03; // 「次の曲」を押してから技が始まるまで（作業場所へ知らせが届く余裕） // 「直前と同じ技は出さない」「大技のあとは控えめに」のために覚えておく数
 
-// 表示が次の曲に入れ替わったことを、画面全体に短いあいだ知らせる（ジャケットと曲名をふわっと出す）
-let handoffTimer = 0;
+// 表示が次の曲に入れ替わったら、再生バーと再生画面のジャケットと曲名を、ふわっと出す
+const HANDOFF_TARGETS = ".player .pl-art, .player .pl-meta, .now-art-stage, .now-info";
 function markHandoff() {
-  const root = document.documentElement;
-  window.clearTimeout(handoffTimer);
-  root.dataset.mixHandoff = "";
-  handoffTimer = window.setTimeout(() => delete root.dataset.mixHandoff, HANDOFF_FADE_MS);
+  if (reducedMotion()) return;
+  for (const element of document.querySelectorAll(HANDOFF_TARGETS)) {
+    element.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: HANDOFF_FADE_MS, easing: "ease-out" });
+  }
 }
 
 const fxSide = (profile: AudioProfile, duration: number): FxSide => ({

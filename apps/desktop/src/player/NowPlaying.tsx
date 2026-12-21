@@ -303,7 +303,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     let axis: "vertical" | "horizontal" | null = null;
     let offset = 0; // 今、下げている量
     let samples: { y: number; at: number }[] = []; // 離す直前の速さを測るための記録
-    let settling = 0;
+    let closing = false; // 下まで滑らせている途中。滑り終えたら（transitionend）閉じる
 
     const place = (y: number, animate: boolean) => {
       offset = y;
@@ -315,14 +315,17 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     };
     // 下まで滑らせてから閉じる（閉じるボタンからも使う）
     const close = () => {
-      window.clearTimeout(settling);
-      if (reducedMotion()) {
+      if (closing) return;
+      if (reducedMotion() || offset >= screen.clientHeight) {
         onClose();
         return;
       }
+      closing = true;
       screen.style.pointerEvents = "none";
       place(screen.clientHeight, true);
-      settling = window.setTimeout(onClose, SHEET_SETTLE_MS);
+    };
+    const slid = (event: TransitionEvent) => {
+      if (closing && event.target === screen && event.propertyName === "transform") onClose();
     };
     sheet.current = { close };
 
@@ -382,8 +385,11 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     screen.addEventListener("touchmove", onMove, { passive: false });
     screen.addEventListener("touchend", onEnd, { passive: true });
     screen.addEventListener("touchcancel", onCancel, { passive: true });
+    screen.addEventListener("transitionend", slid);
+    screen.addEventListener("transitioncancel", slid);
     return () => {
-      window.clearTimeout(settling);
+      screen.removeEventListener("transitionend", slid);
+      screen.removeEventListener("transitioncancel", slid);
       sheet.current = null;
       app?.style.removeProperty("--now-behind");
       app?.style.removeProperty("--now-settle");

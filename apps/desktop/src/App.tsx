@@ -592,7 +592,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   return (
     <PlayerProvider preferences={playbackPreferences} onPreferences={choosePlaybackPreferences} dislikes={marks.dislike}>
       <div className={appClass} data-dpgk={dpgkEnabled || dpgkExiting ? "on" : undefined}
-        data-dpgk-exit={dpgkExiting ? "" : undefined} data-titlebar={TITLEBAR_OVERLAY ? "overlay" : undefined}>
+        data-titlebar={TITLEBAR_OVERLAY ? "overlay" : undefined}>
         <DopagakiGalaxy nowOpen={nowOpen} />
         <DopagakiTrail />
         <DopagakiEffects page={place} nowOpen={nowOpen} />
