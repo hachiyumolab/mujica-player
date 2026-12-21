@@ -27,7 +27,7 @@ internal class PlaybackCrossfade(private val context: Context, private val main:
 
     private sealed interface Phase {
         data object Preparing : Phase
-        data class Mixing(val startedAt: Long, val endPosition: Long) : Phase
+        data class Mixing(val endPosition: Long) : Phase
         data class Handoff(val startedAt: Long, val expectedPosition: Long, var readyAt: Long? = null, var ownSeek: Boolean = true) : Phase
     }
 
@@ -134,13 +134,14 @@ internal class PlaybackCrossfade(private val context: Context, private val main:
                     abort()
                 } else if (remaining <= OVERLAP_MS && deck.player.playbackState == Player.STATE_READY) {
                     originalVolume = main.volume
-                    phase = Phase.Mixing(SystemClock.elapsedRealtime(), main.duration)
+                    phase = Phase.Mixing(main.duration)
                     deck.player.play()
                 }
             }
             is Phase.Mixing -> {
                 if (!deck.player.isPlaying) {
-                    if (SystemClock.elapsedRealtime() - state.startedAt > 300) abort()
+                    // 鳴り始めるまでは待つ。読み込み待ちになったら重ねるのをやめる（遅れて急に大きく鳴らさないため）
+                    if (deck.player.playbackState != Player.STATE_READY) abort()
                     return
                 }
                 val fraction = mixFraction(state.endPosition - main.currentPosition)
