@@ -1775,7 +1775,7 @@ a.track-metadata-link:hover {
   overscroll-behavior: contain;
   border-radius: var(--radius-xl);
 }
-/* 下から出るシート（メニュー・再生キュー・選択中の帯）のつまみ。シートにならない幅では出さない */
+/* 下から出るシート（メニュー・再生キュー）のつまみ。シートにならない幅では出さない */
 .sheet-grip {
   display: none;
   flex: none;
@@ -1783,8 +1783,7 @@ a.track-metadata-link:hover {
   background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat;
 }
 .menu.sheet .sheet-grip,
-.app.mobile .now .queue .sheet-grip,
-.app.mobile .selbar .sheet-grip {
+.app.mobile .now .queue .sheet-grip {
   display: block;
 }
 /* メニューは全体がスクロールするので、つまみを上に残す */

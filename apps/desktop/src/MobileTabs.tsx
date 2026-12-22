@@ -1,7 +1,7 @@
 // スマホ幅の、画面の下のタブ（ホーム・ライブラリ・検索）。
 // 主な行き先をいつも見せておき、親指の届く場所から 1 回で移れるようにする（サイドバーを開く手間をなくす）。
 // 振り返り（とゲーム）は、ホームのタブの中の切り替えに置く（毎日の入口ではないので、タブの枠を取らせない）
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { HomeIcon, LibraryIcon, SearchIcon } from "./icons";
 import { t } from "./i18n";
 import type { MessageKey } from "./i18n/messages";
@@ -15,13 +15,14 @@ const TABS: { tab: MobileTab; label: MessageKey; icon: ReactNode }[] = [
 ];
 
 type Props = {
+  slot: Ref<HTMLElement>; // 一覧で複数を選んでいる間、タブの場所に、選んだものの操作を重ねて出す（Library.tsx）
   current: MobileTab;
   onTab: (tab: MobileTab) => void;
 };
 
-export function MobileTabs({ current, onTab }: Props) {
+export function MobileTabs({ slot, current, onTab }: Props) {
   return (
-    <nav className="tabbar" aria-label={t("sidebar.menu")}>
+    <nav ref={slot} className="tabbar" aria-label={t("sidebar.menu")}>
       {TABS.map(({ tab, label, icon }) => (
         <button
           key={tab}

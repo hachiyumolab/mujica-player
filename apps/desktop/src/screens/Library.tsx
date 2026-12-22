@@ -80,7 +80,6 @@ import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
 import { PlaylistEditor } from "./PlaylistEditor";
-import { SheetGrip } from "../SheetGrip";
 import { MyBoomCard } from "./MyBoomCard";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
@@ -220,6 +219,7 @@ type Props = {
   searchSlot: HTMLElement | null; // 検索欄を置く場所（上部のバーの右）
   searchInHead?: boolean; // 検索欄を、上部のバーではなく一覧の見出し（ページ名の下）に置く（スマホ）
   headSlot: HTMLElement | null; // 一覧の見出しを置く場所（上部のバーのすぐ下。スクロールする本文の外）
+  tabSlot: HTMLElement | null; // スマホの下のタブ。選んでいる間、操作の帯をここに重ねる
   footSlot: HTMLElement | null; // ステータスバーを置く場所（本文の下。スクロールする本文の外）
   reveal: { id: string; n: number; detail?: true } | null; // プレーヤーから曲やその詳細を開く
   searchReset?: number; // 増えたら、検索語を消す（スマホで、今いるタブをもう一度押したとき）
@@ -228,7 +228,7 @@ type Props = {
   onOpenDeviceSync: () => void;
 };
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, tabSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -3213,10 +3213,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
       {/* 選んだ曲をまとめて操作する帯（一覧の下端に、スクロールしても見えるように置く）。
           1 曲を選んだだけ（クリックしただけ）のときは出さない。1 曲の操作は行の「…」メニューでできる */}
-      {/* 並びは「左：×と件数（いま何を選んでいるか）」「右：操作」。
+      {/* 並びは「左：×と件数」「右：操作」。
           操作は、キュー・プレイリスト・ダウンロード・評価 だけを見せる（スマホでは同じ幅で 1 列に並べる）。
-          消す系の操作（プレイリストから外す・ダウンロードを削除）は「…」にしまう（足す操作と並べると押し間違えるため）。
-          「キュー」は、ページの見出しの「キュー ⌄」と同じ形にそろえる */}
+          消す系の操作（プレイリストから外す・ダウンロードを削除）は「…」にしまう（足す操作と並べると押し間違えるため） */}
       {((groupKind !== null && selectedTiles.size > (groupTiles || TOUCH ? 0 : 1)) || (selectedIds.length > (TOUCH ? 0 : 1) && !showGrid)) && (() => {
         const toDownload = selectedIds.filter((id) => downloadSources.has(id)).length;
         const downloaded = selectedIds.filter((id) => downloadedIds.get(id)?.length).length;
@@ -3253,24 +3252,23 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           const r = e.currentTarget.getBoundingClientRect();
           setSelMenu((cur) => (cur?.kind === kind ? null : { kind, x: r.left, y: r.top - 6 }));
         };
-        return (
+        const bar = (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
-            <SheetGrip onClose={clearSelection} />
-            <div className="selbar-status">
-              <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
-                <CloseIcon />
-              </button>
-              <span className="selbar-count" title={t("common.songCount", { count: selectedIds.length })}>
-                {groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}
-              </span>
-            </div>
+            <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
+              <CloseIcon />
+            </button>
+            {/* 件数は、選んだ印と同じ色の数字だけにする（何を選んだかは、一覧に付いたチェックで分かる） */}
+            <span className="selbar-count" role="img" title={t("common.songCount", { count: selectedIds.length })}
+              aria-label={groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}>
+              {groupKind !== null ? selectedTiles.size : selectedIds.length}
+            </span>
             <div className="selbar-actions">
-              <button type="button" className="btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} onClick={openAbove("queue")}>
-                <QueueIcon />{t("lib.queueShort")}<ChevronRightIcon className="lib-queue-chevron" />
+              <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} onClick={openAbove("queue")}>
+                <QueueIcon /><span>{t("lib.queueShort")}</span>
               </button>
               <button
                 type="button"
-                className="btn"
+                className="selbar-btn"
                 disabled={busy}
                 title={t("now.addToPlaylist")}
                 onClick={(e) => {
@@ -3279,28 +3277,28 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                 }}
               >
                 <PlaylistIcon />
-                {t("nav.playlists")}
+                <span>{t("nav.playlists")}</span>
               </button>
               {showDownloadColumn && (
                 <button
                   type="button"
-                  className="btn"
+                  className="selbar-btn"
                   disabled={savingNow(selectedIds) || toDownload === 0}
                   title={toDownload === 0 ? t("lib.allOnDevice") : t("lib.downloadRemaining", { count: toDownload })}
                   onClick={() => { const ids = selectedIds; clearSelection(); void saveOffline(ids); }}
                 >
                   <DownloadedIcon />
-                  {t("lib.download")}
+                  <span>{t("lib.download")}</span>
                 </button>
               )}
               {canMark && (
-                <button type="button" className="btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "rate"} disabled={busy || !selectedIds.length} onClick={openAbove("rate")}>
-                  <ThumbsUpIcon />{t("mark.rate")}<ChevronRightIcon className="lib-queue-chevron" />
+                <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "rate"} disabled={busy || !selectedIds.length} onClick={openAbove("rate")}>
+                  <ThumbsUpIcon /><span>{t("mark.rate")}</span>
                 </button>
               )}
             </div>
             {moreEntries.length > 0 && (
-              <button type="button" className="btn selbar-more" aria-haspopup="menu" aria-expanded={selMenu?.kind === "more"}
+              <button type="button" className="selbar-btn selbar-more" aria-haspopup="menu" aria-expanded={selMenu?.kind === "more"}
                 aria-label={t("lib.moreActions")} title={t("lib.moreActions")} onClick={openAbove("more")}>
                 <MoreIcon />
               </button>
@@ -3323,6 +3321,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             )}
           </div>
         );
+        // スマホは、下のタブと同じ場所・同じ高さで入れ替える（一覧を隠さず、画面も動かない）
+        return tabSlot ? visiblePage && createPortal(bar, tabSlot) : bar;
       })()}
       {picker && (
         <TrackMenu

@@ -17,6 +17,7 @@
 
 /* ===== 下のタブ ===== */
 .tabbar {
+  position: relative; /* 選択中の帯を重ねる */
   grid-area: tabs;
   display: grid;
   grid-template-columns: repeat(3, 1fr);

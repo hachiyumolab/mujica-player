@@ -171,6 +171,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const atTabRoot = atTabRootOf(place);
   const slots = usePageSlots();
   const behindSlots = usePageSlots();
+  const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null); // スマホの下のタブ（無い幅では null）
   const browse = useBrowseState();
   const [behindPlace, setBehindPlace] = useState<Place | null>(null); // 戻る操作の間だけ、後ろに見せる 1 つ前のページ
   const pageKey = JSON.stringify(place);
@@ -661,6 +662,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               searchReset={searchReset}
               headSlot={slots.head}
               footSlot={slots.foot}
+              tabSlot={behind ? null : tabSlot}
               reveal={behind ? null : reveal}
               onOpenSettings={() => go("settings", "general")}
               onOpenQiDrive={() => go("settings", "add")}
@@ -768,7 +770,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           }}
         />
         {/* 再生画面を開いている間も置いたままにする（シートの動きに合わせて、薄くしたり戻したりする） */}
-        {isMobile && <MobileTabs current={tabOf(screen)} onTab={chooseTab} />}
+        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(screen)} onTab={chooseTab} />}
         {overlayOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} />}
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />
