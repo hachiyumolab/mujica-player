@@ -1291,14 +1291,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     return true;
   }
 
-  // 表の行を指で払ったときの操作。右へ短く払うと次に再生、深く払うと最後に追加。左へ払うとプレイリストに追加。
+  // 表の行を指で払ったときの操作。左へ短く払うと次に再生、深く払うと最後に追加。右へ払うとプレイリストに追加。
+  // 深く払う操作は、右手の親指を長く動かせて、左端からの「戻る」とも重ならない左向きに置く。
   // 払うだけで済む操作なので、プレイリストから外すなど、元に戻しにくいものは入れない
   const swipeActions = (list: Track[]): RowSwipeActions => ({
-    right: [
+    left: [
       { label: t("queueChoice.next"), run: () => queueTracks(list, true) },
       { label: t("queueChoice.append"), run: () => queueTracks(list, false) },
     ],
-    left: [{
+    right: [{
       label: t("now.addToPlaylist"),
       run: () => setPicker({ x: 0, y: 0, ids: list.map((track) => track.id), anchor: false }),
     }],
