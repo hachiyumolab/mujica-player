@@ -1715,14 +1715,60 @@ a.track-metadata-link:hover {
   overscroll-behavior: contain;
   border-radius: var(--radius-xl);
 }
-/* 下から出るシートのつまみ。中身をスクロールしても、上に残す */
+/* 下から出るシート（メニュー・再生キュー・選択中の帯）のつまみ。シートにならない幅では出さない */
 .sheet-grip {
+  display: none;
+  flex: none;
+  height: 20px;
+  background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat;
+}
+.menu.sheet .sheet-grip,
+.app.mobile .now .queue .sheet-grip,
+.app.mobile .selbar .sheet-grip {
+  display: block;
+}
+/* メニューは全体がスクロールするので、つまみを上に残す */
+.menu.sheet .sheet-grip {
   position: sticky;
   z-index: 1;
   top: -6px; /* メニューの上の余白の分 */
-  height: 20px;
   margin-top: -6px;
-  background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat, var(--surface-raised);
+  background-color: var(--surface-raised);
+}
+/* シートの題（曲名・アーティスト名・プレイリスト名など）。項目より大きくして、何のメニューかを先に見せる */
+.menu.sheet .sheet-grip + .menu-head {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0 10px var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+/* シートは、下からせり上がり、少しだけ行きすぎてから止まる。「視差効果を減らす」がオンなら、動かさない */
+@media (prefers-reduced-motion: no-preference) {
+  .menu.sheet,
+  .app.mobile .now .queue,
+  .app.mobile .selbar {
+    animation: sheet-up 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
+  .menu-scrim {
+    animation: fade-in 0.2s ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .queue,
+  .app .selbar {
+    animation: none;
+  }
+}
+/* transform は指で動かすときに使うので、translate で動かす */
+@keyframes sheet-up {
+  from {
+    translate: 0 calc(100% + var(--space-4));
+  }
 }
 .menu:is(.sheet, .touch) .menu-item {
   min-height: 44px;

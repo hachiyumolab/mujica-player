@@ -3175,7 +3175,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         };
         return (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
-            {TOUCH && <SheetGrip onClose={clearSelection} />}
+            <SheetGrip onClose={clearSelection} />
             <div className="selbar-status">
               <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
                 <CloseIcon />

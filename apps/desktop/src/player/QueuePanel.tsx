@@ -8,6 +8,7 @@ import { MIX_MODES, mixModeDescription, mixModeLabel } from "./playbackPreferenc
 import { AutoMixIcon, EqIcon, NoteIcon } from "../icons";
 import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
+import { SheetGrip } from "../SheetGrip";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueMenu } from "./useQueueMenu";
 import { useQueueSort } from "./useQueueSort";
@@ -26,6 +27,7 @@ type Props = {
 export function QueuePanel({ onClose, notify }: Props) {
   const p = usePlayer();
   const ref = useRef<HTMLElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   const upcoming = p.upcoming();
   const played = p.played();
   const shownPlayed = played.slice(-MAX_ROWS);
@@ -58,7 +60,7 @@ export function QueuePanel({ onClose, notify }: Props) {
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!hasModal() && !ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
+      if (!hasModal() && el !== scrim.current && !ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
     };
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);
@@ -66,7 +68,11 @@ export function QueuePanel({ onClose, notify }: Props) {
   useEscape(onClose, { modal: false }); // キューは窓ではない（再生の操作は止めない）
 
   return (
+    <>
+    {/* スマホ：後ろを暗くする膜。指を離したとき（click）に閉じ、下のボタンを押したことにしない */}
+    <div ref={scrim} className="menu-scrim queue-scrim" aria-hidden="true" data-swipe-ignore="" onClick={onClose} />
     <aside ref={ref} className="queue" aria-label={t("player.queue")} data-swipe-ignore="">
+      <SheetGrip onClose={onClose} scrim={scrim} />
       <div className="queue-head">
         <h2>{t("player.queue")}</h2>
         {p.repeat !== "off" && <span className="queue-tag">{t(p.repeat === "one" ? "queue.repeatOne" : "queue.repeat")}</span>}
@@ -138,5 +144,6 @@ export function QueuePanel({ onClose, notify }: Props) {
       </div>
       {menu.element}
     </aside>
+    </>
   );
 }

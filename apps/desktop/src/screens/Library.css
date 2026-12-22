@@ -1677,17 +1677,13 @@
   gap: var(--space-1);
   width: 100%;
 }
-.selbar .sheet-grip {
-  position: static;
-  height: 12px;
-  margin: 0;
-  background-color: transparent;
-}
 .app.mobile .selbar .sheet-grip {
   grid-column: 1 / -1;
+  height: 12px;
 }
-.app:not(.mobile) .selbar .sheet-grip {
-  display: none;
+.app.mobile .selbar-count {
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 .app.mobile .selbar-status {
   padding-right: 0;

@@ -18,7 +18,7 @@ export function SheetGrip({ onClose, scrim }: { onClose: () => void; scrim?: Ref
   useEffect(() => {
     const grip = ref.current;
     const sheet = grip?.parentElement;
-    if (!sheet) return;
+    if (!grip || !sheet) return;
     let start: { x: number; y: number } | null = null;
     let vertical = false;
     let offset = 0;
@@ -43,7 +43,10 @@ export function SheetGrip({ onClose, scrim }: { onClose: () => void; scrim?: Ref
 
     const onStart = (e: TouchEvent) => {
       const touch = e.touches[0];
-      start = e.touches.length === 1 && (sheet.scrollTop <= 0 || e.target === grip) ? { x: touch.clientX, y: touch.clientY } : null;
+      // つまみを出していない幅では、シートではない。中身がスクロールしている場所と、並べ替えのつまみなどは、その操作に任せる
+      let blocked = e.touches.length !== 1 || !grip.offsetHeight || (e.target !== grip && sheet.scrollTop > 0);
+      for (let el = e.target as Element | null; el && el !== sheet; el = el.parentElement) blocked ||= el.scrollTop > 0 || el.hasAttribute("data-swipe-ignore");
+      start = blocked ? null : { x: touch.clientX, y: touch.clientY };
       vertical = false;
       samples = start ? addSample([], { y: start.y, at: e.timeStamp }) : [];
     };
