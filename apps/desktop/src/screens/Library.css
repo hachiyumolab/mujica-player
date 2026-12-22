@@ -1672,18 +1672,64 @@
 
 /* スマホの選択中のバー：上の段に「×と件数」、下の段に操作（横並び用の区切り線は出さない） */
 .app.mobile .selbar {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1);
   width: 100%;
 }
+.selbar .sheet-grip {
+  position: static;
+  height: 12px;
+  margin: 0;
+  background-color: transparent;
+}
+.app.mobile .selbar .sheet-grip {
+  grid-column: 1 / -1;
+}
+.app:not(.mobile) .selbar .sheet-grip {
+  display: none;
+}
 .app.mobile .selbar-status {
-  justify-content: flex-start;
   padding-right: 0;
   border-right: 0;
 }
+.app.mobile .selbar-more.btn {
+  grid-area: 2 / 2;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+/* 操作は、上に印・下に名前を置き、同じ幅で 1 列に並べる */
 .app.mobile .selbar-actions {
-  justify-content: center;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+.app.mobile .selbar-actions .btn {
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  height: auto;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+.app.mobile .selbar-actions .btn svg {
+  width: 22px;
+  height: 22px;
+}
+.app.mobile .selbar .lib-queue-chevron {
+  display: none;
 }
 /* スマホの見出しのボタンは、まとまりの枠を外して 1 つの並びにする（段が散らばらないように） */
 .app.mobile .lib-head-actions .lib-collection-playback {

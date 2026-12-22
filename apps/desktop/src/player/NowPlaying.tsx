@@ -15,6 +15,7 @@ import { TrackMenu } from "../screens/TrackMenu";
 import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { useEscape } from "../useEscape";
+import { addSample, closesSheet, SHEET_AXIS_PX, SHEET_EASE, SHEET_SETTLE_MS, type SheetSample } from "../sheetDrag";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
 import { StarRating } from "./StarRating";
@@ -91,14 +92,6 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
     </div>
   );
 }
-
-// 指の端末の再生画面は、下から出るシート。指に付いて下がり、離したところで閉じるか戻るかを決める
-const SHEET_CLOSE_RATIO = 0.25; // 画面の高さのこの割合より下げて離したら閉じる
-const SHEET_FLICK_SPEED = 0.6; // 下向きにこれより速く（px/ms）払って離したら、短くても閉じる
-const SHEET_AXIS_PX = 6; // 縦か横かを決めるまでの動き
-const SHEET_SETTLE_MS = 280; // 離したあと、閉じる・戻る動きの長さ
-const SHEET_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-// 動きを減らす設定のときは、滑らせずにすぐ閉じる・戻す
 
 // ダブルタップの対象にしない場所（それぞれの操作がある所）
 const TAP_IGNORE = "button, a, input, select, label, ol, dialog, .menu, .queue, [role=slider], [data-swipe-ignore]";
@@ -212,7 +205,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     let start: { x: number; y: number } | null = null;
     let axis: "vertical" | "horizontal" | null = null;
     let offset = 0; // 今、下げている量
-    let samples: { y: number; at: number }[] = []; // 離す直前の速さを測るための記録
+    let samples: SheetSample[] = []; // 離す直前の速さを測るための記録
     let closing = false; // 下まで滑らせている途中。滑り終えたら（transitionend）閉じる
 
     const place = (y: number, animate: boolean) => {
@@ -247,7 +240,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       start = e.touches.length === 1 && !scrolled && !target.closest("ol, input, .menu, .queue, dialog, [data-swipe-ignore]")
         ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
       axis = null;
-      samples = start ? [{ y: start.y, at: e.timeStamp }] : [];
+      samples = start ? addSample([], { y: start.y, at: e.timeStamp }) : [];
     };
     const onMove = (e: TouchEvent) => {
       if (!start || e.touches.length !== 1) return;
@@ -271,8 +264,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
         return;
       }
       e.preventDefault();
-      samples.push({ y: e.touches[0].clientY, at: e.timeStamp });
-      if (samples.length > 6) samples.shift();
+      samples = addSample(samples, { y: e.touches[0].clientY, at: e.timeStamp });
       place(Math.max(0, dy), false);
     };
     const onEnd = () => {
@@ -281,10 +273,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
         return;
       }
       start = null;
-      const first = samples[0];
-      const last = samples[samples.length - 1];
-      const speed = first && last && last.at > first.at ? (last.y - first.y) / (last.at - first.at) : 0;
-      if (offset > 0 && (offset > screen.clientHeight * SHEET_CLOSE_RATIO || speed > SHEET_FLICK_SPEED)) close();
+      if (closesSheet(offset, screen.clientHeight, samples)) close();
       else place(0, true);
     };
     const onCancel = () => {

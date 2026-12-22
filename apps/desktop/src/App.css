@@ -763,6 +763,21 @@
   font-weight: 600;
   color: var(--text-faint);
 }
+.menu-rating {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+/* 指の端末でも、評価とスターを 1 行に収める（狭い画面では、スターの幅を縮める） */
+.menu:is(.sheet, .touch) .menu-rating .star-rating {
+  flex: 0 1 180px;
+}
+.menu:is(.sheet, .touch) .menu-rating .star {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
 .menu-item {
   display: block;
   width: 100%;
@@ -1697,7 +1712,17 @@ a.track-metadata-link:hover {
   max-width: none;
   max-height: 70%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: var(--radius-xl);
+}
+/* 下から出るシートのつまみ。中身をスクロールしても、上に残す */
+.sheet-grip {
+  position: sticky;
+  z-index: 1;
+  top: -6px; /* メニューの上の余白の分 */
+  height: 20px;
+  margin-top: -6px;
+  background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat, var(--surface-raised);
 }
 .menu:is(.sheet, .touch) .menu-item {
   min-height: 44px;

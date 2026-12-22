@@ -3,16 +3,18 @@
 // 画面に常にボタンを並べると、どの曲に効くのか分かりにくく、押せないボタンばかりになるため。
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEscape } from "../useEscape";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
+import { SheetGrip } from "../SheetGrip";
 import { TOUCH } from "../device";
 
 export type MenuEntry =
-  // dopa と stars は、D.P.G.K. モードの光り方を直接決めるとき（スターの項目：dopa は "rating"、stars はスターの数）
-  | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string; stars?: number }
+  // dopa は、D.P.G.K. モードの光り方を直接決めるとき
+  | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string }
   | { kind: "heading"; label: string }
+  | { kind: "content"; content: ReactNode } // 評価のボタンなど、押しても閉じないもの
   | { kind: "divider" };
 
 type Props = {
@@ -91,8 +93,10 @@ export function TrackMenu({ x, y, above = false, anchor = false, cascade = false
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {sheet && <SheetGrip onClose={onClose} scrim={scrimRef} />}
       {entries.map((entry, i) => {
         if (entry.kind === "divider") return <div key={i} className="menu-div" role="separator" />;
+        if (entry.kind === "content") return <div key={i}>{entry.content}</div>;
         if (entry.kind === "heading")
           return (
             <div key={i} className="menu-head">
@@ -106,7 +110,6 @@ export function TrackMenu({ x, y, above = false, anchor = false, cascade = false
             role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
             aria-checked={entry.checked}
             data-dopa={entry.dopa}
-            data-stars={entry.stars}
             className={entry.danger ? "menu-item danger" : "menu-item"}
             disabled={entry.disabled}
             onClick={() => {
