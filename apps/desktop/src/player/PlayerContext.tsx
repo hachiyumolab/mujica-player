@@ -791,7 +791,9 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     const src = audio.getAttribute("src");
     audio.play().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === "AbortError") return;
-      if (audioRef.current === audio && audio.getAttribute("src") === src && !audio.error) setError(t("player.errorPlay"));
+      if (audioRef.current !== audio || audio.getAttribute("src") !== src || audio.error) return;
+      setIsPlaying(false);
+      setError(t("player.errorPlay"));
     });
   }
 
@@ -981,7 +983,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       if (e.currentTarget !== audioRef.current || !e.currentTarget.paused) return;
       if (e.currentTarget.ended && mixPending()) return; // 曲の終わりの「停止」。重ねている次の曲は止めない（onEnded で引き継ぐ）
       resetMix();
-      setIsPlaying(false);
+      if (!e.currentTarget.ended) setIsPlaying(false); // 曲の終わりでは、次へ進むか止まるかを onEnded が決める
       stopSampling();
     },
     onSeeking: (e) => { if (e.currentTarget === audioRef.current) stopSampling(); },

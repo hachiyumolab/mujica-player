@@ -2649,7 +2649,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             const list = visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === key);
             playFirst(list);
           }}
-          onPlayTrack={playFrom}
+          playing={isPlaying}
+          onResume={(list, index) => (list[index].id === playingId ? player.toggle() : playFrom(list, index))}
         />
       ) : likesCard())}
       {gridKind === "home" && discovery && (
