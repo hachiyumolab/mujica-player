@@ -9,24 +9,47 @@ li[data-queue-id] > button:first-child {
   flex: 1;
   min-width: 0;
 }
-li[data-queue-id][data-dragging] {
-  opacity: 0.45;
+li[data-queue-id][data-selected] {
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
 }
-/* 入る場所を示す線 */
-li[data-queue-id][data-drop]::after {
-  content: "";
+/* つかんでいる行：一覧から浮き上がらせ、ポインターに付いて動かす（動きは queueSortDrag.ts） */
+li[data-queue-id][data-dragging] {
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  outline: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  will-change: transform;
+}
+/* まとめて動かすときの曲数 */
+li[data-queue-id][data-drag-count]::after {
+  content: attr(data-drag-count);
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
+  top: calc(50% - 10px);
+  right: 6px;
+  box-sizing: border-box;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
+  color: var(--text-on-accent-button);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
   pointer-events: none;
 }
-li[data-queue-id][data-drop="before"]::after {
-  top: -1px;
+/* 印の下に来る時間は、重ならないように隠す（再生画面） */
+[data-drag-count] .now-next-time {
+  visibility: hidden;
 }
-li[data-queue-id][data-drop="after"]::after {
-  bottom: -1px;
+[data-queue-sorting],
+[data-queue-sorting] * {
+  cursor: grabbing;
+}
+/* 動かしている間は、ポインターの下を通る行を光らせない */
+[data-queue-scope][data-queue-sorting] li > button:first-child:hover {
+  background: transparent;
 }
 .queue-grip {
   flex: none;
@@ -58,10 +81,15 @@ li[data-queue-id][data-drop="after"]::after {
   stroke-width: 2;
   stroke-linecap: round;
 }
-/* 並び替えできない「再生済み」も、つまみの幅を空けて、時間の列をそろえる */
-.queue-played li,
-.now-next-played {
-  padding-right: 32px;
+/* 再生画面では、マウスなら行そのものをつかめるので、つまみは出さない。キーボードでフォーカスしたときだけ出す（↑↓ で動かせる） */
+@media (hover: hover) {
+  .now-next .queue-grip:not(:focus-visible) {
+    position: absolute;
+    right: 0;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 /* 「次に再生」の見出しの右端：すべて削除 */
 .queue-clear {

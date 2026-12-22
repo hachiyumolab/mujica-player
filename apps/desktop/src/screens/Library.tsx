@@ -52,7 +52,7 @@ import {
   playlistTracks,
   artistNames,
   matchTracks,
-  rangeIds,
+  clickSelection,
   sortTracks,
   toTrack,
   withoutTrackId,
@@ -93,6 +93,8 @@ import { startDragReorder } from "../dragReorder";
 import { useMarquee } from "./useMarquee";
 import { TOUCH } from "../device";
 import { useLongPress } from "./useLongPress";
+import { useRowSwipe } from "./useRowSwipe";
+import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { useStickyHeadClip } from "./stickyHeadClip";
 import { useScrollTopOnFilter } from "./listScroll";
 import { burstDopaGlitter, snapshotForDopa } from "../dopagakiBus";
@@ -312,6 +314,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const multiSelected = selected.size > 1; // 選択の印は、2 曲以上を選んでいるときだけ出す
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number } | null>(null); // 選んだ曲を足すプレイリストの選択肢
+  const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | null>(null); // 曲を入れて新しく作るプレイリストの窓
   const [selMenu, setSelMenu] = useState<{ kind: "queue" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「…」のメニュー
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
@@ -926,15 +929,15 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     setSelectedTiles(new Set(keys));
     setSelected(new Set(keys.flatMap((key) => tileTracks.get(key) ?? [])));
   }
-  // ⌘ / Ctrl を押しながらタイルを押すと、開かずに、選ぶ／外す
-  function toggleTile(e: MouseEvent, key: string) {
-    if (!e.metaKey && !e.ctrlKey) return;
+  // ⌘・Ctrl・Shift を押しながらタイルを押すと、開かずに選ぶ（選び方は表と同じ）
+  function selectTile(e: MouseEvent, key: string) {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) return;
     e.preventDefault();
     e.stopPropagation();
-    const next = new Set(selectedTiles);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    selectTiles([...next]);
+    clickGroupRow(e, key, groupKind === "artists" ? sortedArtists.map((a) => a.name)
+      : groupKind === "genres" ? sortedGenres.map((g) => g.genre)
+        : groupKind === "albums" ? sortedAlbums.map((a) => a.key)
+          : [...pinnedPlaylists, ...madePlaylists].map((p) => p.id));
   }
 
   // 何も無いところからのドラッグで、タイルを四角で囲んで選ぶ
@@ -1209,27 +1212,15 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 行のクリック：⌘ なら選ぶ／外す、Shift なら起点からここまでを選ぶ、何も押していなければその 1 曲だけを選ぶ。
   // 再生はダブルクリック（か Enter、行頭の再生ボタン）。曲の一覧の定番の操作に合わせている
   function clickRow(e: MouseEvent, id: string) {
-    if (e.metaKey || e.ctrlKey) {
-      setSelected((cur) => {
-        const next = new Set(cur);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
-      anchorRef.current = id;
-      return;
-    }
-    if (e.shiftKey) {
-      setSelected(new Set(rangeIds(shownIds, anchorRef.current ?? id, id)));
-      return;
-    }
-    setSelected(new Set([id]));
-    setPicker(null);
-    anchorRef.current = id;
+    setSelected((cur) => clickSelection(shownIds, cur, anchorRef.current, id, e));
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setPicker(null);
+    if (!e.shiftKey || !anchorRef.current) anchorRef.current = id;
   }
 
   // 指の端末：1 回押すと再生、長押しで選ぶ。選んでいるあいだは、押すと追加・解除
   const longPress = useLongPress();
+  const rowSwipe = useRowSwipe();
+  const swipeLabel = t("queueChoice.next"); // 行を払っている間に出す行き先
   const toggleIn = (id: string) => (cur: Set<string>) => {
     const next = new Set(cur);
     if (next.has(id)) next.delete(id);
@@ -1242,7 +1233,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       clickRow(e, id);
       return;
     }
-    if (longPress.consumed() || (e.target as HTMLElement).closest("button, a, input")) return;
+    if (longPress.consumed() || rowSwipe.consumed() || (e.target as HTMLElement).closest("button, a, input")) return;
     if (selected.size > 0) setSelected(toggleIn(id));
     else if (playingId !== id) playFrom(shown, i);
     else if (!player.isPlaying) player.toggle();
@@ -1301,6 +1292,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   }, [active, nowOpen, playlist, busy, loading, selectedIds, dragIds.length]);
 
   // 選んだ曲を再生キューへ（next が真なら次に再生、偽ならキューの最後）
+  // 行を左へ払ったとき：その曲を「次に再生」へ入れる
+  function queueOne(track: Track) {
+    const items = toQueue([track]);
+    if (!items.length) {
+      setNotice(t("lib.selectionUnplayable"));
+      return;
+    }
+    player.playNext(items);
+    setNotice(t("lib.queuedNext", { count: 1 }));
+  }
+
   function queueSelected(next: boolean) {
     const items = toQueue(shown.filter((t) => selected.has(t.id)));
     if (!items.length) {
@@ -1520,22 +1522,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     writePref(`sort.${kind}`, next);
   }
 
-  // 表の行のクリック：⌘ なら選ぶ／外す、Shift なら起点からここまで、何も押していなければその 1 つだけ（曲の表と同じ）
+  // 表の行を、⌘・Ctrl・Shift を押しながらクリックしたとき：⌘ なら選ぶ／外す、Shift なら起点からここまで（普通のクリックは、その行を開く）
   function clickGroupRow(e: MouseEvent, key: string, order: string[]) {
-    if (e.metaKey || e.ctrlKey) {
-      const next = new Set(selectedTiles);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      selectTiles([...next]);
-      anchorTileRef.current = key;
-      return;
-    }
-    if (e.shiftKey && anchorTileRef.current) {
-      selectTiles(rangeIds(order, anchorTileRef.current, key));
-      return;
-    }
-    selectTiles([key]);
-    anchorTileRef.current = key;
+    selectTiles([...clickSelection(order, selectedTiles, anchorTileRef.current, key, e)]);
+    if (!e.shiftKey || !anchorTileRef.current) anchorTileRef.current = key;
   }
 
   // 一覧で使うプレイリストのジャケットは、中にある曲のうち画像を読める最初のもの。
@@ -1896,18 +1886,17 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       add({ kind: "item", label: t("lib.removeFromPlaylist"), dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
     const others = playlists.filter((p) => p.id !== playlist?.id && !isPersonalList(p.id));
-    if (others.length) {
-      add({ kind: "heading", label: t("now.addToPlaylist") });
-      for (const p of others) {
-        const already = p.track_ids.includes(track.id);
-        add({
-          kind: "item",
-          label: already ? t("now.alreadyAdded", { name: p.name })
-            : p.scope === "server" && unsentIds.has(track.id) ? t("now.uploadAndAdd", { name: p.name }) : p.name,
-          disabled: busy || !p.writable || already,
-          onSelect: () => addTo(p, track.id),
-        });
-      }
+    add({ kind: "heading", label: t("now.addToPlaylist") });
+    add({ kind: "item", label: t("now.newPlaylistMenu"), disabled: busy || loading, onSelect: () => setNewPlaylistFor({ ids: [track.id], label: track.title }) });
+    for (const p of others) {
+      const already = p.track_ids.includes(track.id);
+      add({
+        kind: "item",
+        label: already ? t("now.alreadyAdded", { name: p.name })
+          : p.scope === "server" && unsentIds.has(track.id) ? t("now.uploadAndAdd", { name: p.name }) : p.name,
+        disabled: busy || !p.writable || already,
+        onSelect: () => addTo(p, track.id),
+      });
     }
 
     add({ kind: "divider" });
@@ -2102,7 +2091,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const cover = playlistCover(p.id, p.track_ids);
     return (
       <div key={p.id} data-tile-key={p.id} className={selectedTiles.has(p.id) ? "lib-album selected" : "lib-album"}
-        onClickCapture={(e) => toggleTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
+        onClickCapture={(e) => selectTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
         onPointerDown={(e) => holdCard(e, p.track_ids, p.name)}>
         <div className="lib-album-art" draggable={!TOUCH && p.track_ids.length > 0}
           onDragStart={(e) => startTrackDrag(e, p.track_ids, p.name)}>
@@ -2777,7 +2766,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const art = a.coverTrackId ? artOf(a.coverTrackId, true) : null;
             return (
               <div key={a.name} data-tile-key={a.name} className={selectedTiles.has(a.name) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, a.name)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.name))}
+                onClickCapture={(e) => selectTile(e, a.name)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.name))}
         onPointerDown={(e) => holdCard(e, a.trackIds, a.name)}>
                 <div
                   className="lib-album-art"
@@ -2814,7 +2803,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const hue = genreHue(g.genre);
             return (
               <div key={g.genre} data-tile-key={g.genre} className={selectedTiles.has(g.genre) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, g.genre)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, g.trackIds, g.genre || noGenre()))}
+                onClickCapture={(e) => selectTile(e, g.genre)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, g.trackIds, g.genre || noGenre()))}
         onPointerDown={(e) => holdCard(e, g.trackIds, g.genre || noGenre())}>
                 <div
                   className="lib-album-art"
@@ -2851,7 +2840,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const stack = albumStackOf(a, coverSeed.seed, artOf);
             return (
               <div key={a.key} data-tile-key={a.key} className={selectedTiles.has(a.key) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, a.key)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.title))}
+                onClickCapture={(e) => selectTile(e, a.key)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.title))}
         onPointerDown={(e) => holdCard(e, a.trackIds, a.title)}>
                 {/* ジャケット（押すとアルバムを開く）と、その上に重ねる再生ボタン */}
                 <div
@@ -3011,7 +3000,11 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                       if (ids.length === 1) reorderTrack(e.currentTarget, t.id, e);
                     }}
                     onDragEnd={endDrag}
-                    onPointerDown={(e) => longPress.start(e, () => setSelected(toggleIn(t.id)))}
+                    data-row-swipe={TOUCH && selected.size === 0 ? "" : undefined}
+                    onPointerDown={(e) => {
+                      longPress.start(e, () => setSelected(toggleIn(t.id)));
+                      if (TOUCH && selected.size === 0) rowSwipe.start(e, () => queueOne(t), swipeLabel);
+                    }}
                     onClick={(e) => tapRow(e, t.id, i)}
                     onDoubleClick={(e) => {
                       if (!TOUCH && !e.metaKey && !e.ctrlKey && !e.shiftKey) playFrom(shown, i);
@@ -3255,20 +3248,18 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                   </button>
                 );
               })}
-              {playlists.some((p) => p.id !== playlist?.id && !isPersonalList(p.id)) && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    setPicker((cur) => (cur ? null : { x: r.left, y: r.top - 6 }));
-                  }}
-                >
-                  <PlusIcon />
-                  {t("now.addToPlaylist")}
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setPicker((cur) => (cur ? null : { x: r.left, y: r.top - 6 }));
+                }}
+              >
+                <PlusIcon />
+                {t("now.addToPlaylist")}
+              </button>
               {showDownloadColumn && (
                 <button
                   type="button"
@@ -3313,6 +3304,12 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           onClose={() => setPicker(null)}
           entries={[
             { kind: "heading", label: t("lib.addSelectedTo", { count: selectedIds.length }) },
+            {
+              kind: "item",
+              label: t("now.newPlaylistMenu"),
+              disabled: busy || loading,
+              onSelect: () => setNewPlaylistFor({ ids: selectedIds, label: t("common.songCount", { count: selectedIds.length }) }),
+            },
             ...playlists
               .filter((p) => p.id !== playlist?.id && !isPersonalList(p.id))
               .map(
@@ -3328,6 +3325,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               ),
           ]}
         />
+      )}
+
+      {newPlaylistFor && (
+        <NewPlaylistDialog tracks={newPlaylistFor} notify={setNotice} onClose={() => setNewPlaylistFor(null)} onCreated={clearSelection} />
       )}
 
       {/* 一覧の下端のステータスバー：件数と、表／タイル・タイルの大きさ。スクロールする本文の外（下）に描く */}

@@ -1,7 +1,7 @@
 // 再生画面（プレーヤーのジャケットを押すと開く）。
 // 今の曲を大きなジャケットで見せる。操作は画面下部のプレーヤーをそのまま使う（同じボタンを二重に置かない）。
 import { NowControls } from "./NowControls";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -11,23 +11,23 @@ import { formatTime } from "../screens/playback";
 import { BackIcon, NoteIcon, PlusIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
-import { TrackMenu, type MenuEntry } from "../screens/TrackMenu";
+import { TrackMenu } from "../screens/TrackMenu";
+import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
+import { OverlayScrollbar } from "../OverlayScrollbar";
+import { useEscape } from "../useEscape";
 import { usePlayerSwipe } from "./usePlayerSwipe";
-import { playlistNameError } from "../screens/libraryData";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
 import { StarRating } from "./StarRating";
 import { TrackMarks } from "./TrackMarks";
-import { isPersonalList } from "../listening/listeningData";
-import { describeError } from "../qiDrive/errors";
 import { coverAt, formatArtists } from "../screens/libraryData";
-import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
-import { useQueueReorder } from "./useQueueReorder";
+import { useQueueMenu } from "./useQueueMenu";
+import { useQueueSort } from "./useQueueSort";
+import { usePlaylistEntries } from "./usePlaylistEntries";
 import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { reducedMotion, TOUCH } from "../device";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
-import { useEscape } from "../useEscape";
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
@@ -54,42 +54,15 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
   onCreate: (id: string) => void;
   compact?: boolean;
 }) {
-  const { addToPlaylist, byId, online, playlists, loading } = useLibrary();
+  const { byId, loading } = useLibrary();
+  const playlistEntries = usePlaylistEntries(notify);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [adding, setAdding] = useState(false);
   const entry = byId.get(trackId);
   const id = entry?.track.id ?? trackId;
-  const deviceOnly = !!entry?.device && !entry.server;
   const closeMenu = useCallback(() => {
     setMenu(null);
     if (document.activeElement?.closest('[role="menu"]')) trigger.current?.focus();
   }, [trigger]);
-
-  async function add(playlistId: string) {
-    setAdding(true);
-    try {
-      notify((await addToPlaylist(playlistId, [id])).message);
-    } catch (error) {
-      notify(t("now.addFailed", { error: describeError(String(error)) }));
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  // いいね・お気に入りは、曲名の下で評価を付け外しするので、ここには出さない
-  const entries: MenuEntry[] = playlists.filter((playlist) => !isPersonalList(playlist.id)).map((playlist) => {
-    const alreadyAdded = playlist.track_ids.includes(id);
-    const needsUpload = playlist.scope === "server" && deviceOnly;
-    return {
-      kind: "item",
-      label: alreadyAdded ? t("now.alreadyAdded", { name: playlist.name })
-        : needsUpload && online ? t("now.uploadAndAdd", { name: playlist.name }) : playlist.name,
-      disabled: !playlist.writable || alreadyAdded || (needsUpload && !online),
-      onSelect: () => void add(playlist.id),
-    };
-  });
-  if (entries.length) entries.unshift({ kind: "divider" });
-  entries.unshift({ kind: "item", label: t("now.newPlaylistMenu"), onSelect: () => onCreate(id) });
 
   return (
     <div className={compact ? "now-playlist-mini" : "now-playlist"} onKeyDown={(event) => { if (menu && event.key === "Tab") closeMenu(); }}>
@@ -101,7 +74,7 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
         title={compact ? t("now.addToPlaylist") : t("app.withKey", { label: t("now.addToPlaylist"), key: "P" })}
         aria-haspopup="menu"
         aria-expanded={!!menu}
-        disabled={!entry || adding || loading}
+        disabled={!entry || loading}
         onMouseDown={(event) => { if (menu) event.stopPropagation(); }}
         onClick={(event) => {
           if (menu) {
@@ -114,78 +87,8 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
       >
         <PlusIcon />{!compact && t("now.addToPlaylist")}
       </button>
-      {menu && createPortal(<TrackMenu {...menu} anchor entries={entries} onClose={closeMenu} />, document.body)}
+      {menu && createPortal(<TrackMenu {...menu} anchor entries={playlistEntries([id], () => onCreate(id))} onClose={closeMenu} />, document.body)}
     </div>
-  );
-}
-
-function NewPlaylistDialog({ track, onClose, notify }: {
-  track: { id: string; title: string };
-  onClose: () => void;
-  notify: Props["notify"];
-}) {
-  const { api } = useLibrary();
-  const panel = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const titleId = useId();
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useLayoutEffect(() => {
-    const dialog = panel.current;
-    dialog?.showModal();
-    input.current?.focus();
-    return () => dialog?.close();
-  }, []);
-
-  useEscape(() => {
-    if (!saving) onClose();
-  });
-
-  async function save() {
-    if (saving) return;
-    const problem = playlistNameError(name);
-    if (problem) {
-      setError(problem);
-      input.current?.focus();
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      const created = await api.createPlaylist(name.trim(), [track.id]);
-      notify(t("now.createdWithOne", { name: created.name }));
-      onClose();
-    } catch (error) {
-      setError(t("now.createFailed", { error: describeError(String(error)) }));
-      setSaving(false);
-    }
-  }
-
-  return createPortal(
-    <dialog ref={panel} className="modal now-new-playlist" aria-labelledby={titleId} aria-modal="true"
-      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
->
-      <h2 className="modal-title" id={titleId}>{t("now.newPlaylist")}</h2>
-      <p className="now-new-playlist-track">{t("now.trackToAdd", { title: track.title })}</p>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label className="now-new-playlist-name">
-          {t("now.playlistName")}
-          <input ref={input} value={name} disabled={saving}
-            onChange={(event) => { setName(event.currentTarget.value); setError(null); }} />
-        </label>
-        {error && <p className="now-new-playlist-error" role="alert">{error}</p>}
-        <div className="modal-actions">
-          <button type="button" className="btn" disabled={saving} onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn primary" disabled={saving || !name.trim()}>
-            {t(saving ? "now.creating" : "now.createAndAdd")}
-          </button>
-        </div>
-      </form>
-      <OverlayScrollbar />
-    </dialog>,
-    document.body,
   );
 }
 
@@ -205,22 +108,32 @@ const TAP_MAX_MS = 300; // これより長く触れていたら、タップで�
 const SKIPPED_MS = 700; // 「+10」を出しておく時間
 
 // 「次に再生」の一覧。上へスクロールすると、再生済みの曲が見える
-function QueueList() {
+function QueueList({ notify }: { notify: Props["notify"] }) {
   const p = usePlayer();
   const [nextLimit, setNextLimit] = useState(NEXT_PAGE);
   const upcoming = p.upcoming();
   const played = p.played();
-  const reorder = useQueueReorder(p.move);
+  const shownPlayed = played.slice(-PLAYED_MAX);
+  const shownUpcoming = upcoming.slice(0, nextLimit);
+  // 今の曲は、この一覧には無い。再生済みとの境目の見出し「次に再生」を、今の曲の目印にする
+  const sort = useQueueSort([...shownPlayed, ...(p.current && played.length ? [{ id: p.currentId, item: p.current, fixed: true }] : []), ...shownUpcoming], p.move);
+  const menu = useQueueMenu(notify);
   const swipeRemove = useQueueSwipeRemove();
   const scroll = useQueueScroll<HTMLOListElement>();
   if (!upcoming.length && !played.length) return null;
 
-  const row = (item: QueueItem, pos: number, remove?: () => void) => (
-    <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")} {...swipeRemove(remove)}>
-      <span className="now-next-title">{item.title}</span>
-      <span className="now-next-artist">{formatArtists(item.artist)}</span>
-      <span className="now-next-time">{formatTime(item.durationSec)}</span>
-    </button>
+  const row = ({ item, pos, id }: { item: QueueItem; pos: number; id: number }, waiting: boolean, now = false) => (
+    <li key={id} className={waiting ? undefined : "now-next-played"} data-queue-now={now ? "" : undefined}
+      data-queue-delete-label={t("common.delete")} {...sort.rowProps(id)} {...sort.rowEvents(id, true)}
+      {...menu.events(() => sort.groupOf(id).map((r) => r.item as QueueItem), swipeRemove.cancel)}>
+      <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}
+        {...swipeRemove.props(waiting ? () => p.removeFromQueue([item]) : undefined)}>
+        <span className="now-next-title">{item.title}</span>
+        <span className="now-next-artist">{formatArtists(item.artist)}</span>
+        <span className="now-next-time">{formatTime(item.durationSec)}</span>
+      </button>
+      <QueueGrip id={id} title={item.title} sort={sort} />
+    </li>
   );
   const clear = upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
   return (
@@ -229,6 +142,7 @@ function QueueList() {
       <div className="now-next-label" data-played={scroll.above || undefined}>{t(scroll.above ? "queue.played" : "now.upNext")}{clear}</div>
       <ol
         ref={scroll.ref}
+        {...sort.scopeProps}
         onScroll={(e) => {
           scroll.onScroll();
           const el = e.currentTarget;
@@ -237,18 +151,14 @@ function QueueList() {
           }
         }}
       >
-        {played.length > PLAYED_MAX && <li className="now-next-note">{t("queue.more", { count: played.length - PLAYED_MAX })}</li>}
-        {played.slice(-PLAYED_MAX).map(({ item, pos, id }) => <li key={id} className="now-next-played">{row(item, pos)}</li>)}
-        {played.length > 0 && <li className="now-next-label"><span>{t("now.upNext")}</span>{clear}</li>}
-        {upcoming.length === 0 && <li className="now-next-note" data-queue-now="">{t(p.repeat === "all" ? "queue.loop" : "queue.end")}</li>}
-        {upcoming.slice(0, nextLimit).map(({ item, pos, id, remove }, i) => (
-          <li key={id} data-queue-now={i === 0 ? "" : undefined} data-queue-delete-label={t("common.delete")} {...reorder.rowProps(id)}>
-            {row(item, pos, remove)}
-            <QueueGrip id={id} title={item.title} reorder={reorder} />
-          </li>
-        ))}
+        {played.length > PLAYED_MAX && <li className="now-next-note" data-queue-anchor="note">{t("queue.more", { count: played.length - PLAYED_MAX })}</li>}
+        {shownPlayed.map((r) => row(r, false))}
+        {played.length > 0 && <li className="now-next-label" {...sort.currentProps(p.currentId)}><span>{t("now.upNext")}</span>{clear}</li>}
+        {upcoming.length === 0 && <li className="now-next-note" data-queue-now="" data-queue-anchor="note">{t(p.repeat === "all" ? "queue.loop" : "queue.end")}</li>}
+        {shownUpcoming.map((r, i) => row(r, true, i === 0))}
         <OverlayScrollbar as="li" />
       </ol>
+      {menu.element}
     </div>
   );
 }
@@ -533,7 +443,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
           {/* 曲送りで古い曲の追加メニューを閉じ、次の曲を誤って追加しない。
               スマホでは、キューなどと同じ下の列に＋だけで並べて、画面の高さに収める（縦にはみ出してスクロールさせない） */}
           {mobile && (
-            <NowControls extra={
+            <NowControls notify={notify} extra={
               <NowPlayingPlaylistButton key={track.id} compact trackId={track.id} notify={notify} trigger={playlistTrigger}
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
             } />
@@ -543,11 +453,11 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
               onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
           )}
 
-          <QueueList />
+          <QueueList notify={notify} />
         </div>
         <OverlayScrollbar />
       </div>
-      {newPlaylistTrack && <NewPlaylistDialog track={newPlaylistTrack} onClose={closeNewPlaylist} notify={notify} />}
+      {newPlaylistTrack && <NewPlaylistDialog tracks={{ ids: [newPlaylistTrack.id], label: newPlaylistTrack.title }} onClose={closeNewPlaylist} notify={notify} />}
     </section>
   );
 }

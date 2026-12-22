@@ -904,6 +904,7 @@ export const th: Messages = {
   "pledit.done": "เสร็จสิ้น",
   "pledit.saved": "บันทึก “{name}” แล้ว",
   "queue.clear": "ล้างทั้งหมด",
+  "queue.remove": "นำออกจากคิว",
   "lib.noSongsYetTouch": "เพิ่มเพลงได้จาก “แก้ไข”",
   "add.dropDevice": "วางเพื่อเพิ่มลงในอุปกรณ์นี้",
   "add.dropUpload": "วางเพื่ออัปโหลดไปยังเซิร์ฟเวอร์",

@@ -28,7 +28,7 @@ export function useQueueSwipeRemove() {
   };
   useEffect(() => reset, []);
 
-  return (remove?: () => void) => remove ? {
+  const props = (remove?: () => void) => remove ? {
     "data-queue-swipe-target": "",
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       reset();
@@ -85,4 +85,5 @@ export function useQueueSwipeRemove() {
       remove();
     },
   } : {};
+  return { props, cancel: reset }; // cancel：長押しでメニューが開いたとき、払う操作をやめる
 }

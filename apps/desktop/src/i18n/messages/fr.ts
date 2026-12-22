@@ -904,6 +904,7 @@ export const fr: Messages = {
   "pledit.done": "Terminé",
   "pledit.saved": "« {name} » enregistrée",
   "queue.clear": "Tout effacer",
+  "queue.remove": "Retirer de la file d’attente",
   "lib.noSongsYetTouch": "Ajoutez des morceaux avec « Modifier ».",
   "add.dropDevice": "Déposez pour ajouter à cet appareil",
   "add.dropUpload": "Déposez pour envoyer sur le serveur",

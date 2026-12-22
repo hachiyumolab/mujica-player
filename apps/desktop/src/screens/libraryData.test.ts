@@ -11,6 +11,7 @@ import {
   appendTrackIds,
   withoutTrackIds,
   rangeIds,
+  clickSelection,
   withoutTrackId,
   moveTrackId,
   moveTrackIdTo,
@@ -516,4 +517,17 @@ test("編集の窓の保存：開いているあいだにほかで足された�
   assert.deepEqual(keepAddedElsewhere(["a", "b"], ["a", "b"], ["b"]), ["b"]);
   // 窓で外した曲は、今の中身に残っていても戻さない
   assert.deepEqual(keepAddedElsewhere(["a", "b"], ["a", "b", "x"], ["a"]), ["a", "x"]);
+});
+
+test("⌘・Ctrl・Shift のクリックで選ぶ：1 つずつ、起点から続けて、両方で範囲を足す", () => {
+  const order = ["a", "b", "c", "d", "e"];
+  const none = { metaKey: false, ctrlKey: false, shiftKey: false };
+  const click = (selected: string[], anchor: string | null, key: string, mods: Partial<typeof none> = {}) =>
+    [...clickSelection(order, new Set(selected), anchor, key, { ...none, ...mods })].sort();
+  assert.deepEqual(click(["a", "b"], "a", "d"), ["d"]);
+  assert.deepEqual(click(["a"], "a", "c", { ctrlKey: true }), ["a", "c"]);
+  assert.deepEqual(click(["a", "c"], "a", "c", { metaKey: true }), ["a"]);
+  assert.deepEqual(click(["a", "e"], "b", "d", { shiftKey: true }), ["b", "c", "d"]); // 前の選択は残さない
+  assert.deepEqual(click(["a"], "e", "d", { shiftKey: true, ctrlKey: true }), ["a", "d", "e"]);
+  assert.deepEqual(click([], null, "c", { shiftKey: true }), ["c"]); // 起点がまだ無い
 });

@@ -245,7 +245,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
           </>
         )}
       </div>
-      {queueOpen && <QueuePanel onClose={closeQueue} />}
+      {queueOpen && <QueuePanel onClose={closeQueue} notify={notify} />}
     </footer>
   );
 }

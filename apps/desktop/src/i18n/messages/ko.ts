@@ -904,6 +904,7 @@ export const ko: Messages = {
   "pledit.done": "완료",
   "pledit.saved": "“{name}”을(를) 저장했습니다",
   "queue.clear": "모두 삭제",
+  "queue.remove": "재생 대기열에서 삭제",
   "lib.noSongsYetTouch": "“편집”에서 곡을 추가할 수 있습니다.",
   "add.dropDevice": "놓으면 이 기기에 추가됩니다",
   "add.dropUpload": "놓으면 서버에 업로드합니다",

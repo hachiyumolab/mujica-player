@@ -9,47 +9,59 @@ import { AutoMixIcon, EqIcon, NoteIcon } from "../icons";
 import { coverAt, formatArtists } from "../screens/libraryData";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "./QueueGrip";
-import { useQueueReorder } from "./useQueueReorder";
+import { useQueueMenu } from "./useQueueMenu";
+import { useQueueSort } from "./useQueueSort";
 import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
+import { hasModal } from "../escapeStack";
 import { useEscape } from "../useEscape";
 
 const MAX_ROWS = 100; // 一度に並べる数（キューが長くても重くならないように）
 
 type Props = {
   onClose: () => void;
+  notify: (message: string) => void;
 };
 
-export function QueuePanel({ onClose }: Props) {
+export function QueuePanel({ onClose, notify }: Props) {
   const p = usePlayer();
   const ref = useRef<HTMLElement>(null);
   const upcoming = p.upcoming();
   const played = p.played();
-  const reorder = useQueueReorder(p.move);
+  const shownPlayed = played.slice(-MAX_ROWS);
+  const shownUpcoming = upcoming.slice(0, MAX_ROWS);
+  const sort = useQueueSort([...shownPlayed, ...(p.current ? [{ id: p.currentId, item: p.current, fixed: true }] : []), ...shownUpcoming], p.move);
+  const menu = useQueueMenu(notify);
   const swipeRemove = useQueueSwipeRemove();
   const scroll = useQueueScroll<HTMLDivElement>();
-  const row = (item: QueueItem, pos: number, remove?: () => void) => (
-    <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")} {...swipeRemove(remove)}>
-      <span className="queue-art" aria-hidden="true">
-        {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
-      </span>
-      <span className="queue-meta">
-        <span className="queue-title">{item.title}</span>
-        <span className="queue-sub">{formatArtists(item.artist)}</span>
-        {item.discoveryReason && <span className="queue-sub">{item.discoveryReason}</span>}
-      </span>
-      <span className="queue-time">{formatTime(item.durationSec)}</span>
-    </button>
+  const row = ({ item, pos, id }: { item: QueueItem; pos: number; id: number }, waiting: boolean) => (
+    <li key={id} data-queue-delete-label={t("common.delete")} {...sort.rowProps(id)} {...sort.rowEvents(id, false)}
+      {...menu.events(() => sort.groupOf(id).map((r) => r.item as QueueItem), swipeRemove.cancel)}>
+      <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}
+        {...swipeRemove.props(waiting ? () => p.removeFromQueue([item]) : undefined)}>
+        <span className="queue-art" aria-hidden="true">
+          {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
+        </span>
+        <span className="queue-meta">
+          <span className="queue-title">{item.title}</span>
+          <span className="queue-sub">{formatArtists(item.artist)}</span>
+          {item.discoveryReason && <span className="queue-sub">{item.discoveryReason}</span>}
+        </span>
+        <span className="queue-time">{formatTime(item.durationSec)}</span>
+      </button>
+      <QueueGrip id={id} title={item.title} sort={sort} />
+    </li>
   );
 
-  // 外側をクリック・Esc で閉じる（キューのボタンそのものは、ボタンの側で開閉する）
+  // 外側をクリック・Esc で閉じる（キューのボタンそのものは、ボタンの側で開閉する）。
+  // 曲のメニューや窓が開いているときは、そちらだけを閉じる。メニューが先に片付くと区別できないので、capture で先に受ける
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
+      if (!hasModal() && !ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("mousedown", onDown, true);
+    return () => document.removeEventListener("mousedown", onDown, true);
   }, [onClose]);
   useEscape(onClose, { modal: false }); // キューは窓ではない（再生の操作は止めない）
 
@@ -79,21 +91,21 @@ export function QueuePanel({ onClose }: Props) {
         </div>
       </div>
 
-      <div className="queue-body" ref={scroll.ref} onScroll={scroll.onScroll}>
+      <div className="queue-body" ref={scroll.ref} onScroll={scroll.onScroll} {...sort.scopeProps}>
         {played.length > 0 && (
           <>
-            <div className="queue-label">
+            <div className="queue-label" data-queue-anchor="label">
               {t("queue.played")}<span className="queue-count">{t("common.songCount", { count: played.length })}</span>
             </div>
-            {played.length > MAX_ROWS && <p className="queue-more">{t("queue.more", { count: played.length - MAX_ROWS })}</p>}
+            {played.length > MAX_ROWS && <p className="queue-more" data-queue-anchor="note">{t("queue.more", { count: played.length - MAX_ROWS })}</p>}
             <ol className="queue-list queue-played">
-              {played.slice(-MAX_ROWS).map(({ item, pos, id }) => <li key={id}>{row(item, pos)}</li>)}
+              {shownPlayed.map((r) => row(r, false))}
             </ol>
           </>
         )}
-        <div className="queue-label" data-queue-now="">{t("queue.nowPlaying")}</div>
+        <div className="queue-label" data-queue-now="" data-queue-anchor="label">{t("queue.nowPlaying")}</div>
         {p.current ? (
-          <div className="queue-row is-current">
+          <div className="queue-row is-current" {...sort.currentProps(p.currentId)} {...menu.events(() => (p.current ? [p.current] : []))}>
             <span className="queue-art" aria-hidden="true">
               {p.current.art ? <img src={coverAt(p.current.art, 160)} alt="" /> : <NoteIcon />}
             </span>
@@ -108,27 +120,23 @@ export function QueuePanel({ onClose }: Props) {
           <p className="queue-empty">{t("player.idle")}</p>
         )}
 
-        <div className="queue-label">
+        <div className="queue-label" data-queue-anchor="label">
           {t("now.upNext")}{upcoming.length > 0 && <span className="queue-count">{t("common.songCount", { count: upcoming.length })}</span>}
           {upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>}
         </div>
         {upcoming.length === 0 ? (
-          <p className="queue-empty">
+          <p className="queue-empty" data-queue-anchor="note">
             {t(p.repeat === "all" && p.current ? "queue.loop" : "queue.end")}
           </p>
         ) : (
           <ol className="queue-list">
-            {upcoming.slice(0, MAX_ROWS).map(({ item, pos, id, remove }) => (
-              <li key={id} data-queue-delete-label={t("common.delete")} {...reorder.rowProps(id)}>
-                {row(item, pos, remove)}
-                <QueueGrip id={id} title={item.title} reorder={reorder} />
-              </li>
-            ))}
+            {shownUpcoming.map((r) => row(r, true))}
           </ol>
         )}
-        {upcoming.length > MAX_ROWS && <p className="queue-more">{t("queue.more", { count: upcoming.length - MAX_ROWS })}</p>}
+        {upcoming.length > MAX_ROWS && <p className="queue-more" data-queue-anchor="note">{t("queue.more", { count: upcoming.length - MAX_ROWS })}</p>}
         <OverlayScrollbar />
       </div>
+      {menu.element}
     </aside>
   );
 }

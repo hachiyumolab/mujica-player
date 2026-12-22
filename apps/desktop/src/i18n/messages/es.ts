@@ -904,6 +904,7 @@ export const es: Messages = {
   "pledit.done": "Listo",
   "pledit.saved": "Se guardó «{name}»",
   "queue.clear": "Borrar todo",
+  "queue.remove": "Quitar de la cola",
   "lib.noSongsYetTouch": "Añade canciones desde «Editar».",
   "add.dropDevice": "Suelta para añadir a este dispositivo",
   "add.dropUpload": "Suelta para subir al servidor",

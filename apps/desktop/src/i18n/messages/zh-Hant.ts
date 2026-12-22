@@ -904,6 +904,7 @@ export const zhHant: Messages = {
   "pledit.done": "完成",
   "pledit.saved": "已儲存「{name}」",
   "queue.clear": "全部清除",
+  "queue.remove": "從播放佇列中移除",
   "lib.noSongsYetTouch": "可以從「編輯」加入歌曲。",
   "add.dropDevice": "放開即可加入此裝置",
   "add.dropUpload": "放開即可上傳到伺服器",

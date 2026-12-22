@@ -153,11 +153,23 @@ export function withoutTrackIds(trackIds: string[], ids: string[]): string[] | n
 
 // 一覧の並び（order）の中で、from から to までの曲 ID を並びの順で返す（Shift を押したままのクリックでの範囲選択）。
 // どちらかが一覧に無ければ、to だけを返す。
-export function rangeIds(order: string[], from: string, to: string): string[] {
+export function rangeIds<T>(order: T[], from: T, to: T): T[] {
   const a = order.indexOf(from);
   const b = order.indexOf(to);
   if (a < 0 || b < 0) return order.includes(to) ? [to] : [];
   return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+// ⌘・Ctrl・Shift を押しながらのクリックで、選んだものがどう変わるか（曲の表・まとまりの表とタイル・再生キューで共通）。
+// ⌘・Ctrl：その 1 つを選ぶ／外す。Shift：起点からここまで。両方：今の選択に、起点からここまでを足す。どれも無し：その 1 つだけ
+export function clickSelection<T>(order: T[], selected: ReadonlySet<T>, anchor: T | null, key: T,
+  mods: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): Set<T> {
+  const toggle = mods.metaKey || mods.ctrlKey;
+  if (mods.shiftKey) return new Set([...(toggle ? selected : []), ...rangeIds(order, anchor ?? key, key)]);
+  if (!toggle) return new Set([key]);
+  const next = new Set(selected);
+  if (!next.delete(key)) next.add(key);
+  return next;
 }
 
 // 曲 ID を末尾に足した並びを返す。すでに入っていれば null（重複させない）。

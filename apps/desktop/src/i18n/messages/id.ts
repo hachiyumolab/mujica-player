@@ -904,6 +904,7 @@ export const id: Messages = {
   "pledit.done": "Selesai",
   "pledit.saved": "“{name}” disimpan",
   "queue.clear": "Hapus semua",
+  "queue.remove": "Hapus dari antrean",
   "lib.noSongsYetTouch": "Tambahkan lagu dari “Edit”.",
   "add.dropDevice": "Lepaskan untuk menambahkan ke perangkat ini",
   "add.dropUpload": "Lepaskan untuk mengunggah ke server",
