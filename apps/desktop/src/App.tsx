@@ -634,7 +634,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={settingsButton} />
         )}
         <div className="content-head" ref={slots.setHead} />
-        <div className="content" ref={behind ? behindContentRef : contentRef}>
+        <div className="content" data-queue-scope="" ref={behind ? behindContentRef : contentRef}>
           {/* ライブラリの見出しは、表示範囲と再生操作を同じ行に置くため Library 内に置く。 */}
           {/* 振り返り・設定のページ名は、タブと一緒に、スクロールする本文の外（.content-head）に描く */}
           {screen === "home" && (

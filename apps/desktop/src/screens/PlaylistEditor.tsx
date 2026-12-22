@@ -7,7 +7,7 @@ import { CloseIcon, NoteIcon, PlusIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "../player/QueueGrip";
 import { useQueueSort } from "../player/useQueueSort";
-import { appendTrackId, formatArtists, matchTracks, moveTrackIdTo, withoutTrackId, type Track } from "./libraryData";
+import { appendTrackId, formatArtists, matchTracks, moveTrackIdsTo, withoutTrackId, type Track } from "./libraryData";
 import "./PlaylistEditor.css";
 import { useEscape } from "../useEscape";
 
@@ -39,7 +39,7 @@ export function PlaylistEditor({ name, trackIds, tracks, art, onSave, onClose }:
   useScrollTopOnFilter(list, adding ? "add" : "edit", query.trim(), true);
 
   const sort = useQueueSort(rows.map((track, i) => ({ id: i, item: track.id })), ([from], to, after) => {
-    setDraft((cur) => moveTrackIdTo(cur, rows[from].id, rows[to].id, after) ?? cur);
+    setDraft((cur) => moveTrackIdsTo(cur, [rows[from].id], rows[to].id, after) ?? cur);
   });
 
   // Esc：追加の画面なら戻る。変更が無ければ閉じる（変更があるときは、うっかり捨てないようにする）

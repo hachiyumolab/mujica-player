@@ -45,7 +45,7 @@ import {
   artistPageTracks,
   groupGenres,
   moveTrackId,
-  moveTrackIdTo,
+  moveTrackIdsTo,
   nextSort,
   playlistNameError,
   playlistTracks,
@@ -88,6 +88,8 @@ import { QUALITY_LABELS, getDownloadPreferences, useDownloadPreferences, type Sa
 import { LibraryStatusBar } from "./LibraryStatusBar";
 import { GroupTable, type GroupColumn, type GroupRow } from "./GroupTable";
 import { startDragReorder } from "../dragReorder";
+import { QueueGrip } from "../player/QueueGrip";
+import { useQueueSort } from "../player/useQueueSort";
 import { useMarquee } from "./useMarquee";
 import { TOUCH } from "../device";
 import { useLongPress } from "./useLongPress";
@@ -1171,17 +1173,27 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     stopReorder.current = null;
   }
 
-  function reorderTrack(row: HTMLTableRowElement, id: string, event: { clientX: number; clientY: number; dataTransfer: DataTransfer }) {
-    if (!playlist?.writable || busy || loading) return;
+  // 並べ替えられるのは、プレイリストを本来の順で見ているときだけ（検索中は、入れる場所が分からなくなるため）
+  const orderable = !!playlist?.writable && !search;
+  const gripShown = orderable && TOUCH; // 指の端末は、行の右端の ≡ で動かす
+
+  // ids の曲を、target の曲の前（after なら後ろ）へ動かして保存する。保存が終わるまでは、動かした順で見せる
+  function moveTracks(ids: string[], target: string, after: boolean) {
+    if (!playlist || busy || loading) return;
+    const next = moveTrackIdsTo(playlist.track_ids, ids, target, after);
+    if (!next) return;
+    setPendingReorder({ playlistId: playlist.id, ids: next });
+    void saveTracks(playlist, next, t("lib.reordered")).finally(() => setPendingReorder(null));
+  }
+  const reorder = useQueueSort(gripShown ? shown.slice(0, rowLimit).map((track, i) => ({ id: i, item: track.id })) : [],
+    (moved, target, after) => moveTracks(moved.map((i) => shown[i].id), shown[target].id, after), selected);
+
+  function reorderTracks(row: HTMLTableRowElement, ids: string[], event: { clientX: number; clientY: number; dataTransfer: DataTransfer }) {
+    if (!orderable || busy || loading) return;
     const scroller = row.closest<HTMLElement>(".content");
     if (!scroller) return;
     stopReorder.current?.();
-    stopReorder.current = startDragReorder(row, scroller, event, (target, after) => {
-      const next = moveTrackIdTo(playlist.track_ids, id, target, after);
-      if (!next) return;
-      setPendingReorder({ playlistId: playlist.id, ids: next });
-      void saveTracks(playlist, next, t("lib.reordered")).finally(() => setPendingReorder(null));
-    });
+    stopReorder.current = startDragReorder(row, scroller, event, new Set(ids), (target, after) => moveTracks(ids, target, after));
   }
 
   // ===== まとめての操作（⌘ / Shift を押しながらのクリックで選んだ曲） =====
@@ -1850,14 +1862,17 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     add({ kind: "item", label: t("lib.addToPlaylistMenu"), disabled: busy || loading, onSelect: () => { if (menu) setPicker({ x: menu.x, y: menu.y, ids: [track.id], anchor: false }); } });
     add({ kind: "divider" });
     if (playlist !== null) {
-      const i = playlist.track_ids.indexOf(track.id);
-      add({ kind: "item", label: t("lib.moveUp"), disabled: busy || !playlist.writable || i <= 0, onSelect: () => moveInPlaylist(track.id, -1) });
-      add({
-        kind: "item",
-        label: t("lib.moveDown"),
-        disabled: busy || !playlist.writable || i < 0 || i >= playlist.track_ids.length - 1,
-        onSelect: () => moveInPlaylist(track.id, 1),
-      });
+      // ≡ で動かせるときは、メニューには出さない
+      if (!gripShown) {
+        const i = playlist.track_ids.indexOf(track.id);
+        add({ kind: "item", label: t("lib.moveUp"), disabled: busy || !playlist.writable || i <= 0, onSelect: () => moveInPlaylist(track.id, -1) });
+        add({
+          kind: "item",
+          label: t("lib.moveDown"),
+          disabled: busy || !playlist.writable || i < 0 || i >= playlist.track_ids.length - 1,
+          onSelect: () => moveInPlaylist(track.id, 1),
+        });
+      }
       add({ kind: "item", label: t("lib.removeFromPlaylist"), dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
     add({ kind: "divider" });
@@ -2106,6 +2121,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         {cols.time && headCell("time", t("sort.time"), "c-time")}
         <th className="c-more" aria-label={t("lib.colActions")} />
         {showDownloadColumn && <th className="c-download" scope="col" aria-label={t("lib.colSaved")}>{downloadAllCell()}</th>}
+        {gripShown && <th className="c-grip" />}
       </tr>
     </thead>
   );
@@ -2897,7 +2913,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
           <div className="lib-table-frame" ref={setTableFrame}>
           {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-          <table key={Object.values(cols).join()} ref={trackHeadClip} className="lib-table lib-track-table" style={trackTableStyle}>
+          <table key={[...Object.values(cols), gripShown].join()} ref={trackHeadClip} className="lib-table lib-track-table" style={trackTableStyle}>
             {browseTitle && colHead
               // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
               ? createPortal(
@@ -2927,7 +2943,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     aria-current={playing || undefined}
                     tabIndex={0}
                     draggable={draggable}
-                    data-reorder-id={playlist?.writable ? t.id : undefined}
+                    data-reorder-id={orderable ? t.id : undefined}
+                    {...(gripShown ? reorder.rowProps(i) : undefined)}
                     className={[
                       playing && "playing",
                       menu?.id === t.id && "menu-open",
@@ -2946,7 +2963,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                       // サイドバーのプレイリストに落とすと追加できるよう、曲の ID も運ぶ
                       e.dataTransfer.setData(TRACKS_MIME, JSON.stringify(ids));
                       if (ids.length === 1) e.dataTransfer.setData(TRACKS_LABEL_MIME, t.title); // 何も無いところに落とすと、曲名のプレイリストができる
-                      if (ids.length === 1) reorderTrack(e.currentTarget, t.id, e);
+                      reorderTracks(e.currentTarget, ids, e);
                     }}
                     onDragEnd={endDrag}
                     data-row-swipe={TOUCH && selected.size === 0 ? "" : undefined}
@@ -3015,6 +3032,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                       </button>
                     </td>
                     {showDownloadColumn && <td className="c-download">{trackDownload(t)}</td>}
+                    {gripShown && <td className="c-grip"><QueueGrip id={i} title={t.title} sort={reorder} /></td>}
                   </tr>
                   </Fragment>
                 );
@@ -3023,7 +3041,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
               {rowLimit < shown.length && (
                 <tr ref={setMoreEl} className="lib-more" aria-hidden="true">
                   {/* 列の数とちょうど同じにする（多いと見えない列ができて、余った幅をその列が取ってしまう）。曲名と「…」の 2 列はいつもある */}
-                  <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.stars, cols.time, showDownloadColumn].filter(Boolean).length} />
+                  <td colSpan={2 + [cols.num, cols.artist, album === null && cols.album, cols.genre, cols.stars, cols.time, showDownloadColumn, gripShown].filter(Boolean).length} />
                 </tr>
               )}
             </tbody>

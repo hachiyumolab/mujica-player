@@ -1,7 +1,7 @@
-// 曲の並びを、つかんで並び替える（再生キュー・再生画面・プレイリストの編集で共通）。選んでいる行をつかむと、まとめて動かす。
+// 曲の並びを、つかんで並び替える（再生キュー・再生画面・プレイリストの表と編集で共通）。選んでいる行をつかむと、まとめて動かす。
 // 指でも動かせるように、ブラウザのドラッグ＆ドロップではなく、ポインターの動きで作る。動かしている間の描画は queueSortDrag.ts。
 //
-// 画面の側の決まり：スクロールする要素に scopeProps、行（li）に rowProps、今の曲の目印に currentProps、
+// 画面の側の決まり：スクロールする要素に scopeProps、行（li か tr）に rowProps、今の曲の目印に currentProps、
 // 行と行のあいだに入る見出しと文に data-queue-anchor（"label" か "note"）を付ける。
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
@@ -17,7 +17,8 @@ const GRAB_PX = 4; // 行そのものをつかむときは、これだけ動か�
 // fixed：今の曲（動かせないが、その前後には入れられる）
 export type SortRow = { id: number; item: unknown; fixed?: boolean };
 
-export function useQueueSort(rows: SortRow[], move: (ids: number[], target: number, after: boolean) => void) {
+// picked：選んでいる曲を画面の側で持つとき（曲の表）に渡す。省くと、ここで持つ
+export function useQueueSort(rows: SortRow[], move: (ids: number[], target: number, after: boolean) => void, picked?: ReadonlySet<unknown>) {
   const latest = useRef({ rows, move });
   latest.current = { rows, move };
   const [selected, setSelected] = useState<ReadonlySet<unknown>>(new Set());
@@ -26,9 +27,9 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
   const drag = useRef<SortDrag | null>(null);
   const cancelPress = useRef<() => void>(undefined);
 
-  const chosen = rows.filter((row) => !row.fixed && selected.has(row.item));
+  const chosen = rows.filter((row) => !row.fixed && (picked ?? selected).has(row.item));
   const clear = () => { if (selected.size) setSelected(new Set()); };
-  useEscape(clear, { active: chosen.length > 0, modal: false });
+  useEscape(clear, { active: !picked && chosen.length > 0, modal: false });
 
   // つかんでいる間に曲が進んだり、一覧の続きが描かれたりしたら、測り直す
   const layoutKey = rows.map((row) => (row.fixed ? `[${row.id}]` : row.id)).join();

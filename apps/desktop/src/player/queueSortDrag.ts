@@ -11,6 +11,12 @@ const SLIDE = "transform 160ms ease";
 const STACK_PX = 4; // まとめて動かすとき、後ろに重ねる行をずらす量
 const STACK_MAX = 2; // 後ろに見せる行の数
 
+// まとめて動かす曲数の印（見た目は QueueGrip.css）
+export function showDragCount(el: HTMLElement, count: number) {
+  el.setAttribute("data-drag-count", "");
+  el.style.setProperty("--drag-count", JSON.stringify(String(count))); // CSS の文字列として渡す
+}
+
 type Options = {
   scope: HTMLElement; // スクロールする一覧
   grabbedId: number; // ポインターでつかんだ行
@@ -43,7 +49,7 @@ export function startSortDrag({ scope, grabbedId, pointerY, ids, move, onEnd }: 
     for (const el of elements) {
       el.removeAttribute("data-dragging");
       el.removeAttribute("data-drag-count");
-      for (const name of ["transition", "transform", "z-index", "opacity"]) el.style.removeProperty(name);
+      for (const name of ["transition", "transform", "z-index", "opacity", "--drag-count"]) el.style.removeProperty(name);
     }
   }
 
@@ -78,7 +84,7 @@ export function startSortDrag({ scope, grabbedId, pointerY, ids, move, onEnd }: 
       el.setAttribute("data-dragging", "");
       el.style.zIndex = i === grabbed ? "3" : "2";
     });
-    if (moving.size > 1) elements[grabbed].setAttribute("data-drag-count", String(moving.size));
+    if (moving.size > 1) showDragCount(elements[grabbed], moving.size);
     return true;
   }
 
