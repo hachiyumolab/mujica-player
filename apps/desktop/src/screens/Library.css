@@ -758,28 +758,6 @@
   filter: brightness(calc(1 - var(--depth) * 0.03));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--canvas) 55%, transparent), var(--shadow-md);
 }
-/* 何種類あるかの小さな札。右下は再生ボタンが出るので、左下に置く。並べている間は、絵を見せるために消す */
-.lib-stack-count {
-  position: absolute;
-  left: var(--space-2);
-  bottom: var(--space-2);
-  z-index: 11;
-  padding: 2px var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--canvas) 72%, transparent);
-  backdrop-filter: blur(6px);
-  color: var(--text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-.lib-album:hover .lib-stack-count,
-.lib-album:focus-within .lib-stack-count {
-  opacity: 0;
-}
 @media (prefers-reduced-motion: reduce) {
   .lib-stack-card {
     transition: none;

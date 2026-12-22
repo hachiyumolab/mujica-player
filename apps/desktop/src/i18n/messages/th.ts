@@ -558,7 +558,6 @@ export const th: Messages = {
   "lib.pendingSend": " · มีการเปลี่ยนแปลงที่ยังไม่ได้ส่งไปยังเซิร์ฟเวอร์ (จะส่งเมื่อเชื่อมต่อ)",
   "lib.playMixed": "เล่นพร้อมเพลงที่น่าค้นพบ",
   "lib.playlistActions": "การดำเนินการกับเพลย์ลิสต์",
-  "lib.kindsBadge": "{kinds} ปก",
   "lib.openStack": "เปิด “{name}” (ปกต่างกัน {kinds} แบบ)",
   "lib.albumArtistKind": "ศิลปินของอัลบั้ม",
   "lib.albumsN": "{count} อัลบั้ม",

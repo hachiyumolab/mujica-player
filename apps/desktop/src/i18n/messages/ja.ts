@@ -568,7 +568,6 @@ export const ja = {
   "lib.pendingSend": " ・ サーバーに未送信の変更あり（接続時に送信）",
   "lib.playMixed": "おすすめを混ぜて再生",
   "lib.playlistActions": "プレイリストの操作",
-  "lib.kindsBadge": "{kinds} 種",
   "lib.openStack": "「{name}」を開く（ジャケット {kinds} 種類）",
   "lib.albumArtistKind": "アルバムアーティスト",
   "lib.albumsN": "{count} 枚のアルバム",

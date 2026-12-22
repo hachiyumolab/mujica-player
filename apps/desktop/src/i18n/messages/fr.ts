@@ -558,7 +558,6 @@ export const fr: Messages = {
   "lib.pendingSend": " · Modifications non envoyées au serveur (envoi dès la connexion)",
   "lib.playMixed": "Lire avec des découvertes",
   "lib.playlistActions": "Actions de la playlist",
-  "lib.kindsBadge": "{kinds} pochettes",
   "lib.openStack": "Ouvrir « {name} » ({kinds} pochettes différentes)",
   "lib.albumArtistKind": "Artiste d’album",
   "lib.albumsN": { one: "{count} album", other: "{count} albums" },

@@ -83,7 +83,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
 import { PlaylistEditor } from "./PlaylistEditor";
 import { MyBoomCard } from "./MyBoomCard";
-import { AlbumStack, CoverStack, albumStackOf } from "./AlbumStack";
+import { CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
 import { isOwnerBusy, ownerKey } from "../library/downloadOwner";
 import { QUALITY_LABELS, getDownloadPreferences, useDownloadPreferences, type SavedEntry } from "../library/smartDownload";
@@ -2538,10 +2538,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                 title={t("lib.dragToAdd")}
               >
                 {stack.length > 1 ? (
-                  <>
-                    <CoverStack stack={stack} seed={coverSeed.seed} salt={album.key} />
-                    <span className="lib-stack-count">{t("lib.kindsBadge", { kinds })}</span>
-                  </>
+                  <CoverStack stack={stack} seed={coverSeed.seed} salt={album.key} />
                 ) : album.coverTrackId && artOf(album.coverTrackId, true) ? (
                   <img src={artOf(album.coverTrackId, true) ?? ""} alt="" />
                 ) : (
@@ -2854,7 +2851,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     aria-label={stack.length > 1 ? t("lib.openStack", { name: a.title, kinds }) : t("lib.open", { name: a.title })}
                     onClick={() => setAlbumKey(a.key)}
                   >
-                    {stack.length > 1 ? <AlbumStack album={a} stack={stack} seed={coverSeed.seed} /> : art ? <img src={art} alt="" loading="lazy" /> : <NoteIcon />}
+                    {stack.length > 1 ? <CoverStack stack={stack} seed={coverSeed.seed} salt={a.key} /> : art ? <img src={art} alt="" loading="lazy" /> : <NoteIcon />}
                   </button>
                   {cardActions(a.trackIds, a.title)}
                 </div>

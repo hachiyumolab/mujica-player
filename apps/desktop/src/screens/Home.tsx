@@ -6,7 +6,7 @@
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
 import { useMemo } from "react";
 import "./Home.css";
-import { AlbumStack, albumStackOf } from "./AlbumStack";
+import { CoverStack, albumStackOf } from "./AlbumStack";
 import { NoteIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
@@ -65,7 +65,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
   // ジャケット（何種類もあれば重ねる。無ければ ♪ の枠）
   const cover = (album: Album) => {
     const stack = albumStackOf(album, coverSeed, artOf);
-    if (stack.length > 1) return { stacked: true, node: <AlbumStack album={album} stack={stack} seed={coverSeed} /> };
+    if (stack.length > 1) return { stacked: true, node: <CoverStack stack={stack} seed={coverSeed} salt={album.key} /> };
     const url = album.coverTrackId ? artOf(album.coverTrackId, true) : null;
     return { stacked: false, node: url ? <img src={url} alt="" loading="lazy" /> : <NoteIcon /> };
   };

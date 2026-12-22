@@ -558,7 +558,6 @@ export const id: Messages = {
   "lib.pendingSend": " · Ada perubahan yang belum dikirim ke server (akan dikirim saat tersambung)",
   "lib.playMixed": "Putar dengan Temuan",
   "lib.playlistActions": "Aksi playlist",
-  "lib.kindsBadge": "{kinds} sampul",
   "lib.openStack": "Buka “{name}” ({kinds} sampul berbeda)",
   "lib.albumArtistKind": "Artis album",
   "lib.albumsN": "{count} album",

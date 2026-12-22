@@ -3,7 +3,6 @@
 import type { CSSProperties } from "react";
 import { stackLayout } from "./coverStack";
 import { pickCovers, type Album } from "./libraryData";
-import { t } from "../i18n";
 
 // 重ねる絵の URL（先頭が表の 1 枚）。1 種類しかない、または絵が 2 枚そろわないアルバムは空
 export function albumStackOf(album: Album, seed: number, artOf: (id: string, hasCover: boolean) => string | null): string[] {
@@ -30,15 +29,6 @@ export function CoverStack({ stack, seed, salt }: { stack: string[]; seed: numbe
           <img src={src} alt="" loading="lazy" draggable={false} />
         </span>
       ))}
-    </>
-  );
-}
-
-export function AlbumStack({ album, stack, seed }: { album: Album; stack: string[]; seed: number }) {
-  return (
-    <>
-      <CoverStack stack={stack} seed={seed} salt={album.key} />
-      <span className="lib-stack-count" aria-hidden="true">{t("lib.kindsBadge", { kinds: album.coverTrackIds.length })}</span>
     </>
   );
 }

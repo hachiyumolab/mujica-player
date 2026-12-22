@@ -573,7 +573,6 @@ export const ru: Messages = {
   "lib.pendingSend": " · Есть неотправленные изменения (отправятся при подключении)",
   "lib.playMixed": "Воспроизвести с открытиями",
   "lib.playlistActions": "Действия с плейлистом",
-  "lib.kindsBadge": "Обложек: {kinds}",
   "lib.openStack": "Открыть «{name}» (обложек: {kinds})",
   "lib.albumArtistKind": "Исполнитель альбома",
   "lib.albumsN": { one: "{count} альбом", few: "{count} альбома", many: "{count} альбомов", other: "{count} альбома" },

@@ -558,7 +558,6 @@ export const ko: Messages = {
   "lib.pendingSend": " · 서버에 보내지 않은 변경 있음(연결되면 보냅니다)",
   "lib.playMixed": "발견을 섞어서 재생",
   "lib.playlistActions": "플레이리스트 작업",
-  "lib.kindsBadge": "{kinds}종",
   "lib.openStack": "‘{name}’ 열기(앨범 아트 {kinds}종)",
   "lib.albumArtistKind": "앨범 아티스트",
   "lib.albumsN": "앨범 {count}장",

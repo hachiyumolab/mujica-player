@@ -558,7 +558,6 @@ export const vi: Messages = {
   "lib.pendingSend": " · Có thay đổi chưa gửi lên máy chủ (sẽ gửi khi có kết nối)",
   "lib.playMixed": "Phát kèm gợi ý mới",
   "lib.playlistActions": "Thao tác với danh sách phát",
-  "lib.kindsBadge": "{kinds} bìa",
   "lib.openStack": "Mở “{name}” ({kinds} bìa khác nhau)",
   "lib.albumArtistKind": "Nghệ sĩ album",
   "lib.albumsN": "{count} album",

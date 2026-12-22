@@ -558,7 +558,6 @@ export const zhHant: Messages = {
   "lib.pendingSend": " · 有尚未傳送到伺服器的變更（連線後會傳送）",
   "lib.playMixed": "混入新發現一起播放",
   "lib.playlistActions": "播放清單操作",
-  "lib.kindsBadge": "{kinds} 種",
   "lib.openStack": "開啟「{name}」（{kinds} 種封面）",
   "lib.albumArtistKind": "專輯藝人",
   "lib.albumsN": "{count} 張專輯",
