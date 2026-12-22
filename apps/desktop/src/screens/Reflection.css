@@ -144,12 +144,8 @@
 }
 
 /* 季節・行事の曲の棚：曲が多いときの「すべて表示」ボタン */
-.season-shelf .season-more {
-  margin-top: var(--space-2);
-}
-
-/* 季節の棚：1 曲を外すボタンと、追加先を選ぶ窓 */
-.season-shelf .season-remove {
+/* 季節の曲：1 曲を外すボタンと、追加先を選ぶ窓 */
+.season-songs .season-remove {
   padding: var(--space-1);
   color: var(--text-muted);
 }

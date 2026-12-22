@@ -1,4 +1,4 @@
-// 設定の「季節の棚」：棚に足した曲と、棚から外した曲の一覧。1 曲ずつ、または、まとめて元に戻せる。
+// 設定の「季節の曲」：追加した曲と、外した曲の一覧。1 曲ずつ、または、まとめて元に戻せる。
 import { useState } from "react";
 import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";

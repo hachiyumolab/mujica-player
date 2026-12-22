@@ -282,6 +282,13 @@ export function groupAlbums(tracks: Track[]): Album[] {
   return [...byKey.values()];
 }
 
+// 曲のジャケットを、同じ絵は 1 つにまとめて、曲の id で返す（プレイリストや季節の曲の顔に使う）
+export function distinctCovers(tracks: readonly Track[]): string[] {
+  const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
+  for (const t of tracks) if (t.hasCover && !kinds.has(t.coverHash ?? t.id)) kinds.set(t.coverHash ?? t.id, t.id);
+  return [...kinds.values()];
+}
+
 // 重ねて見せるジャケットの、いちばん多い枚数（表の 1 枚＋後ろ 4 枚）。小さいタイルでこれより重ねると、縁が細い線の束になって読めない
 export const MAX_STACKED_COVERS = 5;
 

@@ -1,7 +1,6 @@
 // ホーム画面のためのデータの計算（画面から切り離して、テストできるようにしている）。
 //   ・最近聴いた曲の記録（端末のブラウザ側の保存領域に、参照先ごとに残す。サーバーには送らない）
 //   ・新着のアルバム（追加から日が浅く、まだ聴き終えていないもの）／以前聴いたアルバム／最近聴いたアルバム
-//   ・きょうの 1 枚（同じ日は同じアルバム、日が変わると変わる）
 import type { Album, Track } from "./libraryData";
 import { trackKey } from "../listening/listeningData";
 import { hashOf } from "./genreStyle";
@@ -114,14 +113,6 @@ export function rediscoverAlbums(albums: Album[], tracks: Track[], heard: LastHe
     .sort((x, y) => x.rank - y.rank)
     .slice(0, max)
     .map((x) => x.album);
-}
-
-// きょうの 1 枚。ジャケットのあるアルバムの中から選ぶ（無ければ全部の中から）。アルバムが無ければ null
-export function albumOfTheDay(albums: Album[], day: string): Album | null {
-  const withCover = albums.filter((a) => a.coverTrackId !== null);
-  const pool = withCover.length > 0 ? withCover : albums;
-  if (pool.length === 0) return null;
-  return pool[hashOf(day) % pool.length];
 }
 
 // 端末の今日の日付（「2026-11-27」の形。日付の切り替わりは端末の時計に合わせる）

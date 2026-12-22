@@ -30,7 +30,7 @@ export function subscribeDopaFrames(listener: (frame: DopaFrame) => void): () =>
 
 // プレイリストに入れた・作ったときの「ぶわっ」を頼む口。描くのは DopagakiTrail（オフのときは誰も聞いていないので、何も起きない）
 export type DopaBurst = {
-  kind: "add" | "create" | "remove" | "press" | "correct"; // 入れた／作った／消した／ボタンを押した／ゲームで正解した
+  kind: "add" | "create" | "queue-next" | "queue-last" | "remove" | "press" | "correct"; // 入れた／作った／次に再生・最後に追加した／消した／ボタンを押した／ゲームで正解した
   x?: number; // 噴き上げる場所（画面の座標）。無ければ行の中央
   y?: number;
   row?: Element | null; // 入ったプレイリストの行（受け止めて弾み、光る）

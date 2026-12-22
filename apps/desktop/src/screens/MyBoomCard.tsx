@@ -1,4 +1,4 @@
-// ホームの一番上の「お気に入り」のカード（前の「マイブーム」）。文字だけの案内ではなく、プレイリストの顔として見せる。
+// ホームの「お気に入り」のカード（前の「マイブーム」）。文字だけの案内ではなく、プレイリストの顔として見せる。
 //   左：入っている曲のジャケットを重ねた絵（何種類もあるアルバムと同じ見せ方。押すとリストを開く）
 //   右上：名前・曲数と時間・再生の操作
 //   右下：最近入れた曲を 4 曲まで（押すと、その曲からリストを流す）
@@ -8,7 +8,7 @@ import { CoverStack } from "./AlbumStack";
 import { HeartIcon, NoteIcon, PlayIcon, ShuffleIcon } from "../icons";
 import type { Track } from "./libraryData";
 import { t, t as tr } from "../i18n";
-import { coverAt, formatArtists, pickCovers } from "./libraryData";
+import { coverAt, distinctCovers, formatArtists, pickCovers } from "./libraryData";
 
 type Props = {
   tracks: Track[]; // お気に入りの曲（リストの並び順）
@@ -31,10 +31,8 @@ export function MyBoomCard({ tracks, artOf, totalText, mixable, playable, onPlay
   // 最近入れた曲（リストの後ろのほうが新しい）
   const recent = tracks.map((t, index) => ({ t, index })).slice(-4).reverse();
 
-  // 同じ絵は 1 枚にまとめる。画像の場所を取れない曲（つながる前・オフライン）は使わない
-  const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
-  for (const song of tracks) if (song.hasCover && !kinds.has(song.coverHash ?? song.id)) kinds.set(song.coverHash ?? song.id, song.id);
-  const stack = pickCovers([...kinds.values()], seed, "star").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
+  // 画像の場所を取れない曲（つながる前・オフライン）は使わない
+  const stack = pickCovers(distinctCovers(tracks), seed, "star").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
 
   return (
     <section className="myboom" aria-label={t("personal.favorites")}>

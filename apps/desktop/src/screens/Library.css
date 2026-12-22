@@ -1561,52 +1561,70 @@
   display: block;
 }
 
-/* ===== プレイリストのページ：最初からあるもの（上）と、作ったもの（下）の区切り ===== */
-/* タイル：上の段とのあいだに線を引き、見出しを付ける（見出しの形はホームの段の見出しと同じ） */
-.lib-pl-made.divided {
-  margin-top: var(--space-2);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--border);
+/* ===== プレイリストのページ：いいね・お気に入りのカード（上）と、作ったプレイリスト（下） ===== */
+.lib-mark-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 340px));
+  gap: var(--space-3);
 }
-.lib-pl-made-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-md);
-  font-weight: 600;
+/* 評価の色を敷いたカード。左上に印、右上に重ねたジャケット、下に名前と曲数 */
+.lib-mark-card {
+  position: relative;
+  height: 156px;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--mark-color) 32%, var(--border));
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mark-color) 34%, var(--surface)), color-mix(in srgb, var(--mark-color) 8%, var(--surface)));
 }
-/* 表：作ったプレイリストの 1 つめの上に入る、見出しの行。スクロールで固定しない */
-.lib-table .group-divider th {
-  position: static;
-  /* タイルの段と同じく、線は見出しの上に引く（最初からある 2 つとの区切り） */
-  padding: var(--space-6) var(--table-cell-inset) var(--space-2);
-  border-top: 1px solid var(--border);
-  border-bottom: 0; /* 列見出しの下線は受け継がない */
-  background: none;
-  color: var(--text);
+.lib-mark-card.mark-like {
+  --mark-color: var(--mark-like);
+}
+.lib-mark-card.mark-star {
+  --mark-color: var(--mark-star);
+}
+.lib-mark-card.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.lib-mark-icon {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  width: 26px;
+  height: 26px;
+  color: var(--mark-color);
+  pointer-events: none;
+}
+.lib-mark-card .lib-album-art {
+  z-index: 1; /* カードいっぱいに広げた名前のボタンより、手前に置く */
+  width: 76px;
+  margin: 0 0 0 auto;
+}
+.lib-mark-card.selected .lib-album-cover {
+  outline: 0; /* 選んだ印は、カードの外側だけに出す */
+}
+.lib-mark-card .lib-album-title {
   font-size: var(--text-md);
-  font-weight: 600;
+}
+/* 名前のボタンを、カードいっぱいに広げる（どこを押しても開く） */
+.lib-mark-card .lib-album-text {
+  position: absolute;
+  inset: 0;
+  justify-content: flex-end;
+  padding: var(--space-4);
+  border-radius: inherit;
 }
 /* 作ったプレイリストの見出しと、その横の並び順（並び順は、効く範囲のすぐ上に置く） */
-.lib-pl-made-head,
-.group-divider-head {
+.lib-pl-made-head {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin: var(--space-1) 0 calc(-1 * var(--space-2)); /* 上のカードより、下の一覧に近づける */
 }
-.lib-pl-made-head {
-  margin-bottom: var(--space-3);
-}
-.lib-pl-made-head .lib-pl-made-title {
+.lib-pl-made-title {
   margin: 0;
-}
-/* 表の見出しの行の中では、ボタンの文字の大きさを、ページ名の横と同じにする */
-.group-divider-head .lib-sort {
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-/* 表の一番上が見出しの行のとき（検索で、最初からある 2 つが外れたとき）は、上の線と余白を付けない */
-.lib-table .group-divider:first-child th {
-  padding-top: var(--space-2);
-  border-top: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 /* 表のセルの文字（アーティスト・アルバム・ジャンル）。切れたら「…」、乗せたセルだけ横に流す（MarqueeLabel） */

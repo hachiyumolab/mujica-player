@@ -264,6 +264,10 @@
   order: 2;
   margin-inline-end: 0;
 }
+/* 並べ替えのボタンが無いページ（プレイリスト）では、見えない見出しの分のすき間を空けず、検索欄を右端までそろえる */
+.app.mobile .tab-head-on .lib-browse-title:not(:has(button)) {
+  position: absolute;
+}
 .app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) > :not(.lib-browse-title, .lib-head-search) {
   order: 3;
   flex-basis: 100%;

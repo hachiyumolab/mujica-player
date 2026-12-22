@@ -7,11 +7,11 @@
   min-width: 0;
 }
 
-/* 大きなカード（続きから／きょうの 1 枚）：幅があれば横に並べ、狭ければ縦に積む。
+/* 大きなカード（続きから／季節の曲）：幅があれば横に並べ、狭ければ縦に積む。
    カードが 1 枚だけでも、横いっぱいには伸ばさない（auto-fill で、並ぶ数のぶんの幅を保つ） */
 .home-hero {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); /* 「再生」と「アルバムを開く」が、横に並べる幅 */
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); /* 「再生」と「すべて表示」が、横に並べる幅 */
   gap: var(--space-5);
 }
 .home-card {
@@ -39,9 +39,6 @@
   overflow: hidden;
   box-shadow: var(--shadow-md);
 }
-button.home-card-art {
-  cursor: pointer;
-}
 .home-card-art svg {
   width: 36%;
   height: 36%;
@@ -51,7 +48,7 @@ button.home-card-art {
   height: 100%;
   object-fit: cover;
 }
-/* きょうの 1 枚が何種類もあるアルバムのとき：面と影はカードごとに付ける（Library.css の lib-stack-card） */
+/* 季節の曲のジャケットを重ねるとき：面と影はカードごとに付ける（Library.css の lib-stack-card） */
 .home-card-art.stack {
   position: relative;
   display: block;

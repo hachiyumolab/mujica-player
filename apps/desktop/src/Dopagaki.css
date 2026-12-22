@@ -452,6 +452,26 @@
   pointer-events: none;
 }
 
+/* 行を払ってプレイリストの一覧を開いたとき：払った向き（左から右）の光が、上の項目から順に走る */
+:root:has(.dopa-layer) .menu.cascade .menu-item {
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--dopa-1) 55%, transparent), color-mix(in srgb, var(--dopa-3) 70%, transparent), transparent);
+  background-repeat: no-repeat;
+  background-size: 60% 100%;
+  background-position: -160% 0;
+  animation: dopa-cascade 0.56s ease-out calc(0.12s + var(--order, 7) * 0.05s) backwards;
+}
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(2) { --order: 0; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(3) { --order: 1; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(4) { --order: 2; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(5) { --order: 3; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(6) { --order: 4; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(7) { --order: 5; }
+:root:has(.dopa-layer) .menu.cascade .menu-item:nth-child(8) { --order: 6; }
+@keyframes dopa-cascade {
+  from { background-position: -160% 0; translate: -6px 0; }
+  to { background-position: 260% 0; translate: 0 0; }
+}
+
 /* 盛り上がりの入り：レーザーが目に当たったときのホワイトアウトと、直前のブラックアウト（DopagakiGalaxy が濃さを決める）。
    画面全体を明るくするのは入りに 1 回だけで、最大 6 割。赤一色にはしない */
 .dopa-dim,

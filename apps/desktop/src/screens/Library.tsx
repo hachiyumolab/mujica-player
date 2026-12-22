@@ -4,7 +4,7 @@
 // 同じカタログを使い、検索と絞り込みは画面で行う。
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { t, t as tr, useI18n } from "../i18n";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { hasModal } from "../escapeStack";
 import { useEscape } from "../useEscape";
 import "./Library.css";
@@ -40,7 +40,7 @@ import {
   coverAt,
   coverUrl,
   groupAlbums,
-  pickCovers,
+  distinctCovers, pickCovers,
   MAX_STACKED_COVERS,
   groupArtists,
   artistPageTracks,
@@ -65,7 +65,6 @@ import {
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
-import { SeasonShelf } from "./SeasonShelf";
 import { seasonalPick, type SeasonId } from "./seasonalData";
 import { SeasonPicker } from "./SeasonPicker";
 import { SEASON_TITLE } from "./seasonTitles";
@@ -92,7 +91,7 @@ import { startDragReorder } from "../dragReorder";
 import { useMarquee } from "./useMarquee";
 import { TOUCH } from "../device";
 import { useLongPress } from "./useLongPress";
-import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
+import { useRowSwipe, type Point, type RowSwipeActions } from "./useRowSwipe";
 import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { useStickyHeadClip } from "./stickyHeadClip";
 import { useScrollTopOnFilter } from "./listScroll";
@@ -672,7 +671,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const currentList = playlists.find(({ id }) => id === MARK_LISTS.star);
   const currentTracks = useMemo(() => playlistTracks(tracks, currentList?.track_ids ?? []), [tracks, currentList]);
   const discoveryAvailable = source === "home" || playlist?.scope === "personal";
-  // おすすめ・季節の棚・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
+  // おすすめ・季節の曲・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
   const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter((track) => playable(track) && !marks.dislike.has(track.id)) : [],
     [discoveryAvailable, tracks, playable, marks.dislike]);
   const discovery = useMemo(() => source === "home" && listening.ready ? homeDiscovery(playableForDiscovery, listening.listens) : null,
@@ -682,7 +681,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const seasonal = useMemo(() => source === "home" ? seasonalPick(playableForDiscovery, new Date(), todayKey(), seasonPins) : null,
     [source, playableForDiscovery, seasonPins]);
 
-  // 季節の棚から 1 曲を外す。手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する。通知から元に戻せる
+  // 季節の曲から 1 曲を外す。手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する。通知から元に戻せる
   function removeFromSeason(track: Track) {
     if (!seasonal) return;
     const season = seasonal.season.id;
@@ -1131,25 +1130,25 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     }
   }
 
-  // 曲を、プレイリストの末尾に足す
-  function addTo(plist: LibraryPlaylist, id: string) {
-    if (plist.scope === "personal") {
-      void addToPersonalList(plist.id, [id]);
-      return;
-    }
+  // 曲を、プレイリストの末尾に足す。返すのは、増えた曲の数（足せなければ 0）
+  async function addTo(plist: LibraryPlaylist, id: string): Promise<number> {
+    if (plist.scope === "personal") return addToPersonalList(plist.id, [id]);
     const next = appendTrackId(plist.track_ids, id);
     if (next === null) {
       setNotice(t("lib.alreadyIn", { name: plist.name }));
-      return;
+      return 0;
     }
-    void saveTracks(plist, next, t("lib.addedTo", { name: plist.name }));
+    return (await saveTracks(plist, next, t("lib.addedTo", { name: plist.name }))) ? 1 : 0;
   }
 
-  async function addToPersonalList(id: string, ids: string[]) {
+  async function addToPersonalList(id: string, ids: string[]): Promise<number> {
     try {
-      setNotice((await addToPlaylist(id, ids)).message);
+      const { message, added } = await addToPlaylist(id, ids);
+      setNotice(message);
+      return added;
     } catch (error) {
       setNotice(t("sidebar.addFailed", { error: describeError(String(error)) }));
+      return 0;
     }
   }
 
@@ -1235,21 +1234,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }
 
   // 複数の曲を、プレイリストの末尾に足す（入っている曲は飛ばす）
-  function addManyTo(plist: LibraryPlaylist, ids: string[]) {
-    if (plist.scope === "personal") {
-      void addToPersonalList(plist.id, ids);
-      return;
-    }
-    if (ids.length === 1) {
-      addTo(plist, ids[0]);
-      return;
-    }
+  async function addManyTo(plist: LibraryPlaylist, ids: string[]): Promise<number> {
+    if (plist.scope === "personal") return addToPersonalList(plist.id, ids);
+    if (ids.length === 1) return addTo(plist, ids[0]);
     const next = appendTrackIds(plist.track_ids, ids);
     if (next === null) {
       setNotice(t("lib.allAlreadyIn", { name: plist.name }));
-      return;
+      return 0;
     }
-    void saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: next.length - plist.track_ids.length }));
+    const added = next.length - plist.track_ids.length;
+    return (await saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: added }))) ? added : 0;
   }
 
   // 選んだ曲を、表示中のプレイリストから外す
@@ -1279,7 +1273,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }, [active, nowOpen, playlist, busy, loading, selectedIds, dragIds.length]);
 
   // 曲を再生キューへ（next が真なら次に再生、偽ならキューの最後）。入れたら true
-  function queueTracks(list: Track[], next: boolean): boolean {
+  // 運ぶ曲の呼び名（1 曲なら曲名、まとめてなら曲数）
+  const labelOf = (list: Track[]) => (list.length === 1 ? list[0].title : t("common.songCount", { count: list.length }));
+
+  function queueTracks(list: Track[], next: boolean, from?: Point): boolean {
     const items = toQueue(list);
     if (!items.length) {
       setNotice(t("lib.selectionUnplayable"));
@@ -1288,6 +1285,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (next) player.playNext(items);
     else player.addToQueue(items);
     setNotice(t(next ? "lib.queuedNext" : "lib.queuedEnd", { count: items.length }));
+    // 指で払って入れたときは、曲が払った場所からプレーヤーへ飛んでいく（D.P.G.K.モード）
+    if (from) burstDopaGlitter({ kind: next ? "queue-next" : "queue-last", ...from, label: labelOf(list), row: document.querySelector(".player") });
     return true;
   }
 
@@ -1296,12 +1295,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 払うだけで済む操作なので、プレイリストから外すなど、元に戻しにくいものは入れない
   const swipeActions = (list: Track[]): RowSwipeActions => ({
     left: [
-      { label: t("queueChoice.next"), run: () => queueTracks(list, true) },
-      { label: t("queueChoice.append"), run: () => queueTracks(list, false) },
+      { label: t("queueChoice.next"), run: (at) => queueTracks(list, true, at) },
+      { label: t("queueChoice.append"), run: (at) => queueTracks(list, false, at) },
     ],
     right: [{
       label: t("now.addToPlaylist"),
-      run: () => setPicker({ x: 0, y: 0, ids: list.map((track) => track.id), anchor: false }),
+      run: (at) => setPicker({ ...at, ids: list.map((track) => track.id), anchor: false }),
     }],
   });
 
@@ -1469,12 +1468,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // small は表の行の小さな絵（重ねると見えないので 1 枚にする）
   function playlistCover(id: string, trackIds: string[], small = false) {
     const mark = MARK_CHOICES.find((kind) => MARK_LISTS[kind] === id);
-    const kinds = new Map<string, string>(); // 絵の見分け → 曲の id
-    for (const trackId of trackIds) {
-      const track = trackById.get(trackId);
-      if (track?.hasCover && !kinds.has(track.coverHash ?? track.id)) kinds.set(track.coverHash ?? track.id, track.id);
-    }
-    const covers = pickCovers([...kinds.values()], coverSeed, mark ?? id).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
+    const covers = pickCovers(distinctCovers(tracksOf(trackIds)), coverSeed, mark ?? id).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
     if (!covers.length) {
       if (mark) {
         const Icon = MARK_ICONS[mark];
@@ -1532,7 +1526,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }
 
   // まとまりの表に出す行と列
-  function groupTableModel(kind: GridKind): { rows: GroupRow[]; titleLabel: string; columns: GroupColumn[]; thumbShape: "square" | "round"; dividerBefore?: { key: string; label: string; extra?: ReactNode } } {
+  function groupTableModel(kind: GridKind): { rows: GroupRow[]; titleLabel: string; columns: GroupColumn[]; thumbShape: "square" | "round" } {
     const secOf = (ids: string[]) => ids.reduce((sum, id) => sum + (trackById.get(id)?.durationSec ?? 0), 0);
     // 追加日は日付だけ（「2026/11/26」）
     const dateOf = (ids: string[]) => addedOf(ids).slice(0, 10).replace(/-/g, "/");
@@ -1555,10 +1549,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         titleLabel: t("nav.playlists"),
         thumbShape: "square",
         columns: [cols.count, cols.time, { ...cols.added, label: t("sort.created") }],
-        // 作ったプレイリストの 1 つめの上に、見出しの行を入れる。並び順はここに置く（並び順が効くのは、この下の行だけなので、
-        // 効く範囲のすぐ上に置く。ページ名の横だと、最初からある 2 つも並べ替わるように見える）
-        dividerBefore: madePlaylists.length ? { key: madePlaylists[0].id, label: madePlaylistsLabel(), extra: sortControl } : undefined,
-        rows: [...pinnedPlaylists, ...madePlaylists].map((p) => {
+        rows: madePlaylists.map((p) => {
           return { key: p.id, title: p.name, trackIds: p.track_ids,
             thumb: playlistCover(p.id, p.track_ids, true)?.node ?? <PlaylistIcon />,
             cells: { ...common(p.track_ids), added: p.created_at.slice(0, 10).replace(/-/g, "/") } };
@@ -1889,7 +1880,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         label: already ? t("now.alreadyAdded", { name: p.name })
           : p.scope === "server" && unsentIds.has(track.id) ? t("now.uploadAndAdd", { name: p.name }) : p.name,
         disabled: busy || !p.writable || already,
-        onSelect: () => addTo(p, track.id),
+        onSelect: () => void addTo(p, track.id),
       });
     }
 
@@ -2080,13 +2071,33 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
   const cols = trackColumns(tableWidth);
-  // プレイリストのタイル 1 枚（プレイリストのページの、上の段と下の段で使う）
+  // ホームの「お気に入り」のカード
+  const favoritesCard = () => (
+    <MyBoomCard
+      seed={coverSeed}
+      tracks={currentTracks}
+      artOf={artOf}
+      totalText={formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}
+      mixable={mixable}
+      playable={playable}
+      onPlay={() => playFirst(currentTracks)}
+      onShuffle={() => playCollection("shuffle", currentTracks)}
+      onMix={playMixed}
+      onPlayFrom={(index) => playFrom(currentTracks, index)}
+      onOpen={() => setSource(`pl:${MARK_LISTS.star}`)}
+      onBrowse={() => setSource("songs")}
+    />
+  );
+  // プレイリストのタイル 1 枚。いいね・お気に入りは、評価の印と色を付けた大きなカードにする（中身と操作は同じ）
   function playlistTile(p: LibraryPlaylist) {
+    const mark = MARK_CHOICES.find((kind) => MARK_LISTS[kind] === p.id);
+    const MarkIcon = mark && MARK_ICONS[mark];
     const cover = playlistCover(p.id, p.track_ids);
     return (
-      <div key={p.id} data-tile-key={p.id} className={selectedTiles.has(p.id) ? "lib-album selected" : "lib-album"}
+      <div key={p.id} data-tile-key={p.id} className={`lib-album${mark ? ` lib-mark-card mark-${mark}` : ""}${selectedTiles.has(p.id) ? " selected" : ""}`}
         onClickCapture={(e) => selectTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
         onPointerDown={(e) => holdCard(e, p.track_ids, p.name)}>
+        {MarkIcon && <MarkIcon filled className="lib-mark-icon" />}
         <div className="lib-album-art" draggable={!TOUCH && p.track_ids.length > 0}
           onDragStart={(e) => startTrackDrag(e, p.track_ids, p.name)}>
           <button type="button" className={cover?.stacked ? "lib-album-cover stack" : "lib-album-cover"} aria-label={t("lib.open", { name: p.name })} onClick={() => openPlaylist(p.id)}>
@@ -2626,28 +2637,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         onPick={(path) => void relinkTo(path)} onClose={() => setRelink(null)} />}
 
       {/* ===== ホーム ===== */}
-      {gridKind === "home" && (
-        <MyBoomCard
-          seed={coverSeed}
-          tracks={currentTracks}
-          artOf={artOf}
-          totalText={formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}
-          mixable={mixable}
-          playable={playable}
-          onPlay={() => playFirst(currentTracks)}
-          onShuffle={() => playCollection("shuffle", currentTracks)}
-          onMix={playMixed}
-          onPlayFrom={(index) => playFrom(currentTracks, index)}
-          onOpen={() => setSource(`pl:${MARK_LISTS.star}`)}
-          onBrowse={() => setSource("songs")}
-        />
-      )}
-      {gridKind === "home" && !loading && albums.length > 0 && (
+      {gridKind === "home" && !loading && (albums.length > 0 ? (
         <Home
           albums={albums}
           tracks={visible}
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
+          season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
+          onRemoveFromSeason={removeFromSeason}
+          favorites={favoritesCard()}
           artOf={artOf}
           coverSeed={coverSeed}
           onOpenAlbum={openAlbumFromHome}
@@ -2657,16 +2655,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           }}
           onPlayTrack={playFrom}
         />
-      )}
-      {gridKind === "home" && seasonal && (
-        <SeasonShelf
-          season={seasonal.season.id}
-          tracks={seasonal.tracks}
-          onPlayAll={() => playFirst(seasonal.tracks)}
-          onPlayFrom={(index) => playFrom(seasonal.tracks, index)}
-          onRemove={removeFromSeason}
-        />
-      )}
+      ) : favoritesCard())}
       {gridKind === "home" && discovery && (
         <section className="listening-home-card">
           <header>
@@ -2685,8 +2674,18 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         </section>
       )}
 
+      {/* ===== 一覧：プレイリストの上の段（いいね・お気に入り）と、作ったプレイリストの見出し。タイルでも表でも同じ ===== */}
+      {playlistIndex && pinnedPlaylists.length > 0 && <div className="lib-mark-cards">{pinnedPlaylists.map(playlistTile)}</div>}
+      {playlistIndex && madePlaylists.length > 0 && (
+        // 並び順が効くのは、この下だけなので、ページ名の横ではなく、ここに置く
+        <div className="lib-pl-made-head">
+          <h2 className="lib-pl-made-title">{madePlaylistsLabel()}</h2>
+          {sortControl}
+        </div>
+      )}
+
       {/* ===== 一覧：アルバムなどのまとまりの表 ===== */}
-      {groupKind !== null && !groupTiles && (!playlistIndex || gridCount > 0) && (() => {
+      {groupKind !== null && !groupTiles && (!playlistIndex || madePlaylists.length > 0) && (() => {
         const kind = groupKind;
         const model = groupTableModel(kind);
         const order = model.rows.map((r) => r.key);
@@ -2699,10 +2698,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             headInto={colHead}
             headWidth={tableWidth}
             // プレイリストの表には、列見出しを出さない。
-            //   ・並び順は「マイプレイリスト」の見出しの横の 1 か所にしたので、列見出しを押す役目が無い
-            //   ・値に単位が付いている（「4 曲」「18分」）ので、列の名前が無くても読める
-            //   ・一番上に置くと、すぐ下のマイブーム・マイベストだけの見出しに見え、2 つの段の区切りがぼやける
-            sortable={kind !== "playlists"}
+            // 並び順は「マイプレイリスト」の見出しの横にあり、値には単位が付いている（「4 曲」「18分」）ので、無くても読める
             showHead={kind !== "playlists"}
             titleSortKey="name"
             sort={groupSort[kind]}
@@ -2732,23 +2728,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         );
       })()}
 
-      {playlistIndex && groupTiles && gridCount > 0 && (
-        <>
-          {pinnedPlaylists.length > 0 && (
-            <div className="lib-albums" style={tileStyle}>{pinnedPlaylists.map(playlistTile)}</div>
-          )}
-          {madePlaylists.length > 0 && (
-            // 作ったプレイリストの段。上の段とのあいだに線を引き、見出しを付ける
-            <section className={pinnedPlaylists.length ? "lib-pl-made divided" : "lib-pl-made"} aria-label={madePlaylistsLabel()}>
-              {/* 見出しと並び順。並び順が効くのはこの段だけなので、ページ名の横ではなく、ここに置く */}
-              <div className="lib-pl-made-head">
-                <h2 className="lib-pl-made-title">{madePlaylistsLabel()}</h2>
-                {sortControl}
-              </div>
-              <div className="lib-albums" style={tileStyle}>{madePlaylists.map(playlistTile)}</div>
-            </section>
-          )}
-        </>
+      {playlistIndex && groupTiles && madePlaylists.length > 0 && (
+        <div className="lib-albums" style={tileStyle}>{madePlaylists.map(playlistTile)}</div>
       )}
 
       {/* ===== 一覧：アーティストのタイル ===== */}
@@ -3293,6 +3274,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           y={picker.y}
           above={picker.anchor}
           anchor={picker.anchor}
+          cascade={!picker.anchor}
           onClose={() => setPicker(null)}
           entries={[
             { kind: "heading", label: t("lib.addSelectedTo", { count: picker.ids.length }) },
@@ -3310,7 +3292,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   label: p.name,
                   disabled: busy || !p.writable,
                   onSelect: () => {
-                    addManyTo(p, picker.ids);
+                    const { x, y, ids } = picker;
+                    void addManyTo(p, ids).then((count) => {
+                      // D.P.G.K.モード：入ったプレイリストの行へ、曲が飛んでいく。スマホは行が見えていないので、ライブラリのタブへ
+                      const row = document.querySelector('.tabbar [data-tab="library"]') ?? document.querySelector(`.side [data-playlist-id="${CSS.escape(p.id)}"]`);
+                      if (count) burstDopaGlitter({ kind: "add", x, y, row, label: labelOf(tracksOf(ids)), count });
+                    });
                     clearSelection();
                   },
                 }),
