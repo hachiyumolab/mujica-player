@@ -462,6 +462,9 @@
     transform: translateY(8px);
   }
 }
+.queue-scrim {
+  display: none;
+}
 .queue-head {
   display: flex;
   align-items: center;

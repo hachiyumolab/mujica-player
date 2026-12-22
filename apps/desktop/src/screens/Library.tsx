@@ -28,8 +28,7 @@ import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View }
 import { watchListening } from "../listening/listeningStore";
 import { isPersonalList, MARK_LISTS } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, TrackMarks } from "../player/TrackMarks";
-import { StarsView } from "../player/StarRating";
-import { MAX_STARS } from "../listening/starPoints";
+import { StarRating, StarsView } from "../player/StarRating";
 import { createPortal } from "react-dom";
 import { silentWavBytes } from "./silentWav";
 import { getStreamQuality } from "../library/streamQuality";
@@ -80,6 +79,7 @@ import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
 import { PlaylistEditor } from "./PlaylistEditor";
+import { SheetGrip } from "../SheetGrip";
 import { MyBoomCard } from "./MyBoomCard";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
@@ -151,7 +151,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlaylistIcon,
-  PlusIcon,
+  ThumbsUpIcon,
   QueueIcon,
   SearchIcon,
   SortIcon,
@@ -229,7 +229,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   } = browse;
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
-    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, setMark, stars, setStars, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
+    addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, setMark, stars, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
   const supportsDownloads = !demo && !IS_PWA;
   const error = serverError ?? deviceError;
   // 「検索」のページは、曲の一覧に検索欄を付けたもの。検索語を入れるまでは、曲を並べない
@@ -308,7 +308,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; ids: string[]; anchor: boolean } | null>(null); // 曲を足すプレイリストの選択肢（anchor：選択中の帯のボタンから開いたか）
   const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | null>(null); // 曲を入れて新しく作るプレイリストの窓
-  const [selMenu, setSelMenu] = useState<{ kind: "queue" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「…」のメニュー
+  const [selMenu, setSelMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「評価」「…」のメニュー
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
   const [editing, setEditing] = useState<LibraryPlaylist | null>(null); // 編集の窓で開いているプレイリスト（開いた時点の内容）
@@ -1813,6 +1813,21 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     // 最後に区切り線が残っていたら外して返す
     const done = () => (entries[entries.length - 1]?.kind === "divider" ? entries.slice(0, -1) : entries);
 
+    // いちばん上：曲名と、評価・スター（押しても閉じず、付いたことがその場で見える）
+    add({ kind: "heading", label: track.title });
+    if (canMark) {
+      add({
+        kind: "content",
+        content: (
+          <div className="menu-rating">
+            <TrackMarks trackId={track.id} onNotice={setNotice} />
+            <StarRating trackId={track.id} onNotice={setNotice} />
+          </div>
+        ),
+      });
+      add({ kind: "divider" });
+    }
+
     // 再生キューへの追加（どの一覧・参照先でも使える）
     add({
       kind: "item",
@@ -1832,33 +1847,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         setNotice(t("lib.appendNotice", { title: track.title }));
       },
     });
+    add({ kind: "item", label: t("lib.addToPlaylistMenu"), disabled: busy || loading, onSelect: () => { if (menu) setPicker({ x: menu.x, y: menu.y, ids: [track.id], anchor: false }); } });
     add({ kind: "divider" });
-    if (canMark) {
-      for (const mark of MARK_CHOICES) {
-        const on = marks[mark].has(track.id);
-        add({
-          kind: "item",
-          label: t(on ? MARK_LABELS[mark].on : MARK_LABELS[mark].off),
-          onSelect: () => void toggleMark(mark, track.id).catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
-        });
-      }
-      add({ kind: "divider" });
-      add({ kind: "heading", label: t("stars.name") });
-      const given = stars.get(track.id) ?? 0;
-      for (let count = 1; count <= MAX_STARS; count += 1) {
-        add({
-          kind: "item",
-          label: t("stars.value", { count }),
-          checked: given === count,
-          dopa: "rating",
-          stars: count,
-          // 付いているスターの数を選ぶと、外れる
-          onSelect: () => void setStars(track.id, given === count ? null : count).catch((error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
-        });
-      }
-      add({ kind: "divider" });
-    }
-
     if (playlist !== null) {
       const i = playlist.track_ids.indexOf(track.id);
       add({ kind: "item", label: t("lib.moveUp"), disabled: busy || !playlist.writable || i <= 0, onSelect: () => moveInPlaylist(track.id, -1) });
@@ -1870,20 +1860,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       });
       add({ kind: "item", label: t("lib.removeFromPlaylist"), dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
-    const others = playlists.filter((p) => p.id !== playlist?.id && !isPersonalList(p.id));
-    add({ kind: "heading", label: t("now.addToPlaylist") });
-    add({ kind: "item", label: t("now.newPlaylistMenu"), disabled: busy || loading, onSelect: () => setNewPlaylistFor({ ids: [track.id], label: track.title }) });
-    for (const p of others) {
-      const already = p.track_ids.includes(track.id);
-      add({
-        kind: "item",
-        label: already ? t("now.alreadyAdded", { name: p.name })
-          : p.scope === "server" && unsentIds.has(track.id) ? t("now.uploadAndAdd", { name: p.name }) : p.name,
-        disabled: busy || !p.writable || already,
-        onSelect: () => void addTo(p, track.id),
-      });
-    }
-
     add({ kind: "divider" });
     add({ kind: "item", label: t("lib.trackInfo"), onSelect: () => setInfo(track) });
     add({ kind: "item", label: t("season.menuAdd"), disabled: !canMark, onSelect: () => setSeasonTrack(track) });
@@ -3158,7 +3134,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 選んだ曲をまとめて操作する帯（一覧の下端に、スクロールしても見えるように置く）。
           1 曲を選んだだけ（クリックしただけ）のときは出さない。1 曲の操作は行の「…」メニューでできる */}
       {/* 並びは「左：×と件数（いま何を選んでいるか）」「右：操作」。
-          操作は、よく使う順に キュー・プレイリストに追加・ダウンロード の 3 つだけを見せ、
+          操作は、キュー・プレイリスト・ダウンロード・評価 だけを見せる（スマホでは同じ幅で 1 列に並べる）。
           消す系の操作（プレイリストから外す・ダウンロードを削除）は「…」にしまう（足す操作と並べると押し間違えるため）。
           「キュー」は、ページの見出しの「キュー ⌄」と同じ形にそろえる */}
       {((groupKind !== null && selectedTiles.size > (groupTiles || TOUCH ? 0 : 1)) || (selectedIds.length > (TOUCH ? 0 : 1) && !showGrid)) && (() => {
@@ -3193,12 +3169,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           }
         }
         // ボタンの上にメニューを開く（帯は画面の下にあるため）
-        const openAbove = (kind: "queue" | "more") => (e: MouseEvent<HTMLButtonElement>) => {
+        const openAbove = (kind: "queue" | "rate" | "more") => (e: MouseEvent<HTMLButtonElement>) => {
           const r = e.currentTarget.getBoundingClientRect();
           setSelMenu((cur) => (cur?.kind === kind ? null : { kind, x: r.left, y: r.top - 6 }));
         };
         return (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
+            <SheetGrip onClose={clearSelection} />
             <div className="selbar-status">
               <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
                 <CloseIcon />
@@ -3211,27 +3188,18 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
               <button type="button" className="btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} onClick={openAbove("queue")}>
                 <QueueIcon />{t("lib.queueShort")}<ChevronRightIcon className="lib-queue-chevron" />
               </button>
-              {/* 選んだ曲にまとめて評価を付ける。 */}
-              {canMark && MARK_CHOICES.map((mark) => {
-                const Icon = MARK_ICONS[mark];
-                return (
-                  <button key={mark} type="button" className={`btn mark-${mark}-btn`} data-dopa={mark} disabled={busy || !selectedIds.length}
-                    onClick={() => void setMark(mark, selectedIds).then((result) => setNotice(result.message), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) })))}>
-                    <Icon />{t(mark === "like" ? "personal.current" : mark === "dislike" ? "mark.dislikeShort" : "personal.favorites")}
-                  </button>
-                );
-              })}
               <button
                 type="button"
                 className="btn"
                 disabled={busy}
+                title={t("now.addToPlaylist")}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
                   setPicker((cur) => (cur ? null : { x: r.left, y: r.top - 6, ids: selectedIds, anchor: true }));
                 }}
               >
-                <PlusIcon />
-                {t("now.addToPlaylist")}
+                <PlaylistIcon />
+                {t("nav.playlists")}
               </button>
               {showDownloadColumn && (
                 <button
@@ -3245,13 +3213,18 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   {t("lib.download")}
                 </button>
               )}
-              {moreEntries.length > 0 && (
-                <button type="button" className="btn selbar-more" aria-haspopup="menu" aria-expanded={selMenu?.kind === "more"}
-                  aria-label={t("lib.moreActions")} title={t("lib.moreActions")} onClick={openAbove("more")}>
-                  <MoreIcon />
+              {canMark && (
+                <button type="button" className="btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "rate"} disabled={busy || !selectedIds.length} onClick={openAbove("rate")}>
+                  <ThumbsUpIcon />{t("mark.rate")}<ChevronRightIcon className="lib-queue-chevron" />
                 </button>
               )}
             </div>
+            {moreEntries.length > 0 && (
+              <button type="button" className="btn selbar-more" aria-haspopup="menu" aria-expanded={selMenu?.kind === "more"}
+                aria-label={t("lib.moreActions")} title={t("lib.moreActions")} onClick={openAbove("more")}>
+                <MoreIcon />
+              </button>
+            )}
             {selMenu && (
               <TrackMenu
                 x={selMenu.x}
@@ -3262,7 +3235,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                 entries={selMenu.kind === "queue" ? [
                   { kind: "item", label: t("queueChoice.next"), onSelect: () => queueSelected(true) },
                   { kind: "item", label: t("lib.queueAppend"), onSelect: () => queueSelected(false) },
-                ] : moreEntries}
+                ] : selMenu.kind === "rate" ? MARK_CHOICES.map((mark) => ({
+                  kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
+                  onSelect: () => void setMark(mark, selectedIds).then((result) => setNotice(result.message), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
+                })) : moreEntries}
               />
             )}
           </div>
@@ -3286,11 +3262,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             },
             ...playlists
               .filter((p) => p.id !== playlist?.id && !isPersonalList(p.id))
-              .map(
-                (p): MenuEntry => ({
+              .map((p): MenuEntry => {
+                const already = picker.ids.every((id) => p.track_ids.includes(id));
+                return {
                   kind: "item",
-                  label: p.name,
-                  disabled: busy || !p.writable,
+                  label: already ? t("now.alreadyAdded", { name: p.name })
+                    : p.scope === "server" && picker.ids.some((id) => unsentIds.has(id)) ? t("now.uploadAndAdd", { name: p.name }) : p.name,
+                  disabled: busy || !p.writable || already,
                   onSelect: () => {
                     const { x, y, ids } = picker;
                     void addManyTo(p, ids).then((count) => {
@@ -3300,8 +3278,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     });
                     clearSelection();
                   },
-                }),
-              ),
+                };
+              }),
           ]}
         />
       )}

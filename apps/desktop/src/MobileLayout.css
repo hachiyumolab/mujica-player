@@ -574,9 +574,23 @@
   max-height: 70dvh;
   z-index: 5;
   border-radius: 22px;
-  /* 後ろの再生画面が透けて、文字が重ならないようにする。窓の外は、暗くして目立たせる */
-  background: var(--bg);
-  box-shadow: 0 0 0 100vmax var(--scrim);
+  background: var(--bg); /* 後ろの再生画面が透けて、文字が重ならないようにする */
+}
+.app.mobile .now .queue-scrim {
+  display: block;
+  z-index: 5;
+}
+/* 題を大きく見せ、曲のつなぎ方のボタンは、その下の段に置く */
+.app.mobile .now .queue-head {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+.app.mobile .now .queue-head h2 {
+  font-size: var(--text-xl);
+  white-space: nowrap;
+}
+.app.mobile .now .queue-mix {
+  width: 100%;
 }
 
 /* ===== 横には動かさない =====
