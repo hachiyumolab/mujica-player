@@ -96,6 +96,16 @@ export function playedBefore<T>(queue: T[], order: number[], pos: number, played
   return order.slice(0, Math.max(0, pos)).map((id, at) => ({ item: queue[id], pos: at, id })).filter(({ item }) => played.has(item));
 }
 
+// 保存しておいたキューのうち、今もライブラリにある曲だけを残す。rows は残った曲の、元の並びでの番号。
+// 今の曲が無くなっていたら、その次に残っている曲（無ければ最後の曲）の頭から。1 曲も残っていなければ null
+export function survivingQueue(ids: string[], index: number, position: number, has: (id: string) => boolean): { rows: number[]; index: number; position: number } | null {
+  const rows = ids.flatMap((id, i) => (has(id) ? [i] : []));
+  if (rows.length === 0) return null;
+  const next = rows.findIndex((row) => row >= index);
+  const at = next < 0 ? rows.length - 1 : next;
+  return { rows, index: at, position: rows[at] === index ? position : 0 };
+}
+
 // 「前の曲」の位置。「再生済み」に見えている曲を、下から順にさかのぼる（見えている並びと、戻る順番を食い違わせない）。
 // 再生済みの曲が無ければ、並びの 1 つ前（アルバムの途中から再生して、その前の曲へ戻るとき）
 export function previousPosition<T>(queue: T[], order: number[], pos: number, played: ReadonlySet<T>, wrap: boolean): number | null {

@@ -1,7 +1,7 @@
 // 再生の順番（シャッフル・リピート）のテスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allSongsShuffleOrder, reconcileAllSongsOrder, dropUpcoming, dropUpcomingItem, hasHandPicked, moveBlock, insertAfter, nextRepeat, playedBefore, previousPosition, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
+import { allSongsShuffleOrder, reconcileAllSongsOrder, dropUpcoming, dropUpcomingItem, hasHandPicked, moveBlock, insertAfter, nextRepeat, playedBefore, previousPosition, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, survivingQueue, withoutFromOrder } from "./queue.ts";
 
 // 決まった数を順に返す「乱数」（テストの結果を毎回同じにするため）
 function fixedRandom(values: number[]) {
@@ -178,4 +178,14 @@ test("全曲シャッフル中の評価変更は残りの順番を保ち、手�
   const order = [2, 1, 3, 0];
   assert.deepEqual(reconcileAllSongsOrder(queue, order, 1, new Set(["a", "b", "c", "d"]), new Set([queue[3]])), [1, 3]);
   assert.deepEqual(reconcileAllSongsOrder(queue, [1, 3], 0, new Set(["b", "c"]), new Set([queue[3]])), [1, 3, 0]);
+});
+
+test("保存したキューは、ライブラリから消えた曲を除いて戻す", () => {
+  const ids = ["a", "b", "c", "d"];
+  const without = (...gone: string[]) => (id: string) => !gone.includes(id);
+  assert.deepEqual(survivingQueue(ids, 2, 30, without()), { rows: [0, 1, 2, 3], index: 2, position: 30 });
+  assert.deepEqual(survivingQueue(ids, 2, 30, without("a", "d")), { rows: [1, 2], index: 1, position: 30 }, "前後の曲が消えても、今の曲と位置は変わらない");
+  assert.deepEqual(survivingQueue(ids, 2, 30, without("c")), { rows: [0, 1, 3], index: 2, position: 0 }, "今の曲が消えたら、次の曲の頭から");
+  assert.deepEqual(survivingQueue(ids, 3, 30, without("d")), { rows: [0, 1, 2], index: 2, position: 0 }, "次の曲が無ければ、最後の曲");
+  assert.equal(survivingQueue(ids, 0, 0, () => false), null);
 });

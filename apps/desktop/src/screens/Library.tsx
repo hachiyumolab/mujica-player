@@ -63,6 +63,7 @@ import {
 } from "./libraryData";
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
+import { survivingQueue } from "../player/queue";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import { SEASONS, seasonalPick, type SeasonId } from "./seasonalData";
 import { SeasonPicker } from "./SeasonPicker";
@@ -571,24 +572,25 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const noServerAndNothing = !!serverError && !loading && !(playlistIndex ? playlistSearch : search)
     && !deviceOnly && (showGrid ? gridCount === 0 : shown.length === 0);
   // ジャケットの URL（サーバーの曲で、ジャケットがあるときだけ）
-  const artOf = useCallback(
+  const coverOf = useCallback(
     (id: string, hasCover: boolean) => {
       const server = byId.get(id)?.server;
-      return baseUrl && online && hasCover && server ? coverUrl(baseUrl, server.id, server.cover_hash ?? undefined) : null;
+      return baseUrl && hasCover && server ? coverUrl(baseUrl, server.id, server.cover_hash ?? undefined) : null;
     },
-    [baseUrl, byId, online],
+    [baseUrl, byId],
   );
+  const artOf = useCallback((id: string, hasCover: boolean) => (online ? coverOf(id, hasCover) : null), [online, coverOf]);
 
   // 曲をプレーヤーのキューの形にする。音声の場所は、参照先と端末の保存状況で決める
-  const toQueue = useCallback(
-    (list: Track[]): QueueItem[] =>
-      list.filter(playable).map((t) => ({
+  const toItems = useCallback(
+    (list: Track[], art = artOf): QueueItem[] =>
+      list.map((t) => ({
         id: t.id,
         title: t.title,
         artist: t.artist,
         album: t.album,
         durationSec: t.durationSec,
-        art: artOf(t.id, t.hasCover),
+        art: art(t.id, t.hasCover),
         listening: { scope: listeningScope, track: {
           id: t.id, contentHash: t.contentHash, title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist, genre: t.genre,
         } },
@@ -601,8 +603,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           return URL.createObjectURL(new Blob([silentWavBytes(t.durationSec || 1)], { type: "audio/wav" }));
         },
       })),
-    [artOf, baseUrl, byId, listeningScope, localPaths, playable],
+    [artOf, baseUrl, byId, listeningScope, localPaths],
   );
+  const toQueue = useCallback((list: Track[]) => toItems(list.filter(playable)), [toItems, playable]);
 
   // ゲームで出題に使う曲（ゲームを開いているときだけ作る。再生できる曲だけ）
   const gameTracks = useMemo<GameTrack[]>(() => source !== "game" ? [] : toQueue(tracks).map((q) => ({
@@ -613,7 +616,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   const resumeChecked = useRef(false);
   useEffect(() => {
-    if (preview || resumeChecked.current || loading || serverError || deviceError || player.current) return;
+    if (preview || resumeChecked.current || player.current) return;
     let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown; season?: unknown; allSongs?: unknown };
     try {
       saved = JSON.parse(localStorage.getItem("mujica.resume") ?? "null");
@@ -625,18 +628,26 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         saved.ids.some((id) => typeof id !== "string") || typeof saved.position !== "number" ||
         !Number.isFinite(saved.position) || saved.position < 0 || typeof saved.index !== "number" ||
         !Number.isInteger(saved.index) || saved.index < 0 || saved.index >= saved.ids.length) return;
+    const ids: string[] = saved.ids;
     const byTrackId = new Map(tracks.map((track) => [track.id, track]));
-    const current = byTrackId.get(saved.ids[saved.index]);
-    // 接続先が一時的に利用できない場合は、保存内容を残して次の読み込みを待つ。
-    if (!current || !playable(current)) return;
-    const restored = saved.ids.map((id) => byTrackId.get(id));
-    if (restored.some((track) => !track || !playable(track))) return;
+    const queue = survivingQueue(ids, saved.index, saved.position, (id) => byTrackId.has(id));
+    if (!queue) return;
+    const settled = !loading && !serverError && !deviceError;
+    // 端末に残した一覧だけで戻せるなら、サーバーの返事を待たずにプレーヤーを出す（通信が遅いときや、つながらないとき）。
+    // 見つからない曲があれば、一覧が古いだけかもしれないので、読み終えてから除く
+    if (!settled && queue.rows.length < ids.length) return;
+    // 曲を端末に保存できるアプリでは、どちらの音源を使うかが決まるまで待つ
+    if (supportsDownloads && (!settled || !playable(byTrackId.get(ids[queue.rows[queue.index]])!))) return;
     resumeChecked.current = true;
-    const indices = (value: unknown) => (Array.isArray(value) ? value.filter((i): i is number => Number.isInteger(i)) : []);
+    const indices = (value: unknown) => {
+      const kept = new Set(Array.isArray(value) ? value : []);
+      return queue.rows.flatMap((row, i) => (kept.has(row) ? [i] : []));
+    };
     const seasons: unknown[] = Array.isArray(saved.season) ? saved.season : [];
-    const items = toQueue(restored as Track[]).map((item, i) => ({ ...item, season: SEASONS.find(({ id }) => id === seasons[i])?.id }));
-    player.restoreQueue(items, saved.index, saved.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
-  }, [loading, serverError, deviceError, listeningScope, tracks, playable, player.current, player.restoreQueue, toQueue]);
+    const items = toItems(queue.rows.map((row) => byTrackId.get(ids[row])!), coverOf)
+      .map((item, i) => ({ ...item, season: SEASONS.find(({ id }) => id === seasons[queue.rows[i]])?.id }));
+    player.restoreQueue(items, queue.index, queue.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
+  }, [loading, serverError, deviceError, listeningScope, tracks, playable, supportsDownloads, player.current, player.restoreQueue, toItems, coverOf]);
 
   // 一覧の i 番目から再生する（同じ曲を選び直したときも、頭から流し直す）
   function playFrom(list: Track[], i: number) {
