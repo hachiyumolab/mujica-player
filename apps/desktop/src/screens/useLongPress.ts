@@ -1,5 +1,5 @@
 // 指で使う端末の長押し。曲や行は「1 回押すと再生・開く」「長押しで選ぶ」にする（スマホの一覧の定番の操作）。
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { PointerEvent } from "react";
 
 // マウスのように「乗せる」操作ができない端末（スマホ・タブレット）
@@ -8,20 +8,41 @@ const HOLD_MS = 450; // 端末の長押し（約 500ms）より先に反応す�
 const MOVE_PX = 10; // これより動いたら、スクロールとみなす
 const OWN_ACTION = "button, a, input, .group-thumb"; // ここは、それぞれの操作を優先する
 
-// 長押しのあとに指を離しても、押した扱いにしない（開いたメニューがすぐ閉じたり、タイルが開いたりしないように）
-function swallowRelease() {
-  const end = (e: TouchEvent) => {
-    if (e.type === "touchend" && e.cancelable) e.preventDefault();
-    window.removeEventListener("touchend", end, true);
-    window.removeEventListener("touchcancel", end, true);
-  };
-  window.addEventListener("touchend", end, { capture: true, passive: false });
-  window.addEventListener("touchcancel", end, true);
-}
-
 export function useLongPress() {
   const fired = useRef(false);
+  const holding = useRef(false); // 長押しが決まってから、その指を離すまで
   const cancel = useRef<() => void>(undefined);
+
+  // 長押しが決まった指は、離すまで何も動かさない。動きをスクロールやスワイプに渡すと、開いたメニューが閉じてしまう。
+  // iOS は、指が触れたあとに付けた touchmove ではスクロールを止められないので、先に付けておく
+  useEffect(() => {
+    const begin = (e: TouchEvent) => {
+      if (e.touches.length === 1) holding.current = false; // 押していた行が消えると、離したことが届かない
+    };
+    const move = (e: Event) => {
+      if (!holding.current) return;
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+    };
+    // 離しても、押した扱いにしない（開いたメニューがすぐ閉じたり、タイルが開いたりしないように）
+    const end = (e: TouchEvent) => {
+      if (holding.current && e.type === "touchend" && e.cancelable) e.preventDefault();
+      holding.current = false;
+    };
+    const options = { capture: true, passive: false };
+    window.addEventListener("touchstart", begin, { capture: true, passive: true });
+    window.addEventListener("touchmove", move, options);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("touchend", end, options);
+    window.addEventListener("touchcancel", end, true);
+    return () => {
+      window.removeEventListener("touchstart", begin, true);
+      window.removeEventListener("touchmove", move, true);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("touchend", end, true);
+      window.removeEventListener("touchcancel", end, true);
+    };
+  }, []);
 
   // ignore：ここから押し始めたときは、長押しにしない
   function start(event: PointerEvent, action: () => void, ignore = OWN_ACTION) {
@@ -41,7 +62,7 @@ export function useLongPress() {
     const timer = window.setTimeout(() => {
       stop();
       fired.current = true;
-      swallowRelease();
+      holding.current = true;
       action();
     }, HOLD_MS);
     window.addEventListener("pointermove", move);
