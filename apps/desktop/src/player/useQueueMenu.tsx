@@ -39,11 +39,10 @@ export function useQueueMenu(notify: Notify) {
         if (!TOUCH) setMenu({ x: event.clientX, y: event.clientY, items: items() }); // 指の端末は、長押しで開く
       },
       onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
-        const { clientX: x, clientY: y } = event;
-        longPress.start(event, (pressed) => {
+        longPress.start(event, (at) => {
           onHold?.();
-          setMenu({ x, y, pressed, items: items() });
-        }, ".queue-grip");
+          setMenu({ ...at, items: items() });
+        });
       },
     }),
     element: (

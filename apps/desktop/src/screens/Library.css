@@ -734,6 +734,7 @@
    位置と角度は coverStack.ts で計算して、カードごとの変数で渡す。タイル全体の大きさは、ほかのアルバムとそろえる */
 .lib-album-cover.stack {
   position: relative;
+  isolation: isolate; /* 重ねたジャケットの前後を、この中だけで決める（「選択中」の帯などの手前に出さない） */
   display: block;
   background: transparent;
   overflow: visible;

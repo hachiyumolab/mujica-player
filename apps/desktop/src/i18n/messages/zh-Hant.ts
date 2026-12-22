@@ -596,6 +596,7 @@ export const zhHant: Messages = {
   "lib.loadingSuffix": " · 正在讀取…",
   "lib.deleteDownloadsMenu": "刪除下載（{count} 首）",
   "lib.deletePlaylistsMenu": "刪除播放清單…（{count} 個）",
+  "lib.select": "選取",
   "lib.selectionToolbar": "所選項目的操作",
   "lib.clearSelection": "取消選取",
   "lib.clearSelectionHint": "取消選取（Esc）",

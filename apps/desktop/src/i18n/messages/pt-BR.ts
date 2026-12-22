@@ -596,6 +596,7 @@ export const ptBR: Messages = {
   "lib.loadingSuffix": " · Carregando…",
   "lib.deleteDownloadsMenu": { one: "Remover downloads ({count} música)", other: "Remover downloads ({count} músicas)" },
   "lib.deletePlaylistsMenu": { one: "Excluir playlists… ({count})", other: "Excluir playlists… ({count})" },
+  "lib.select": "Selecionar",
   "lib.selectionToolbar": "Ações para a seleção",
   "lib.clearSelection": "Limpar seleção",
   "lib.clearSelectionHint": "Limpar seleção (Esc)",

@@ -596,6 +596,7 @@ export const zhHans: Messages = {
   "lib.loadingSuffix": " · 正在读取…",
   "lib.deleteDownloadsMenu": "删除下载（{count} 首）",
   "lib.deletePlaylistsMenu": "删除播放列表…（{count} 个）",
+  "lib.select": "选择",
   "lib.selectionToolbar": "所选项的操作",
   "lib.clearSelection": "取消选择",
   "lib.clearSelectionHint": "取消选择（Esc）",

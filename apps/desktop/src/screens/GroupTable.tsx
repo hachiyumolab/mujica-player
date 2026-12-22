@@ -11,7 +11,7 @@ import { MarqueeLabel } from "../MarqueeLabel";
 import { dirLabels, type GroupSort, type GroupSortKey } from "./gridView";
 import { t } from "../i18n";
 import { TOUCH } from "../device";
-import { useLongPress } from "./useLongPress";
+import { useLongPress, type HoldPoint } from "./useLongPress";
 import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
 import { useStickyHeadClip } from "./stickyHeadClip";
 
@@ -43,6 +43,7 @@ type Props = {
   selected: Set<string>;
   onRowClick: (e: MouseEvent, key: string) => void;
   onToggle: (key: string) => void; // 指の端末：選ぶ・外す
+  onHold: (at: HoldPoint, row: GroupRow) => void; // 指の端末：長押し
   onOpen: (key: string) => void;
   onPlay: (row: GroupRow) => void;
   onMenu: (e: MouseEvent, row: GroupRow) => void;
@@ -56,7 +57,7 @@ type Props = {
 };
 
 export function GroupTable({
-  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onOpen, onPlay, onMenu, onDragRow, swipeActions,
+  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onHold, onOpen, onPlay, onMenu, onDragRow, swipeActions,
   headInto, headWidth, showHead = true,
 }: Props) {
   const longPress = useLongPress();
@@ -122,12 +123,12 @@ export function GroupTable({
             className={selected.has(row.key) ? "selected" : undefined}
             data-row-swipe={swipeable ? "" : undefined}
             onPointerDown={(e) => {
-              longPress.start(e, () => onToggle(row.key));
+              longPress.start(e, (at) => onHold(at, row));
               if (swipeable) rowSwipe.start(e, swipeActions(row));
             }}
             onClick={(e) => {
               // 1 回押すと開く（タイルの表示と同じ）。⌘・Ctrl・Shift を押しながらのクリックは、行の選択。
-              // 指の端末は、長押しで選び、選んでいるあいだは追加・解除
+              // 指の端末で選んでいるあいだは、押すと追加・解除
               if (!TOUCH) {
                 if (e.metaKey || e.ctrlKey || e.shiftKey) onRowClick(e, row.key);
                 else onOpen(row.key);
@@ -146,7 +147,7 @@ export function GroupTable({
               <span
                 className={thumbShape === "round" ? "group-thumb round" : "group-thumb"}
                 onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || rowSwipe.consumed()) return; // 修飾キー付きは、行の選択として扱う
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || (TOUCH && selected.size > 0) || rowSwipe.consumed()) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う
                   e.stopPropagation();
                   onPlay(row);
                 }}

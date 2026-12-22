@@ -1793,6 +1793,10 @@ a.track-metadata-link:hover {
 .menu.by-pressed > .menu-head:first-child {
   padding-top: var(--space-2); /* つまみが無い分 */
 }
+/* 評価とスターが 1 行に収まる幅にする */
+.menu.by-pressed:has(.menu-rating) {
+  width: 320px;
+}
 /* シートは、下からせり上がり、少しだけ行きすぎてから止まる。「視差効果を減らす」がオンなら、動かさない */
 @media (prefers-reduced-motion: no-preference) {
   .menu.sheet,

@@ -596,6 +596,7 @@ export const fr: Messages = {
   "lib.loadingSuffix": " · Chargement…",
   "lib.deleteDownloadsMenu": { one: "Supprimer les téléchargements ({count} morceau)", other: "Supprimer les téléchargements ({count} morceaux)" },
   "lib.deletePlaylistsMenu": { one: "Supprimer les playlists… ({count})", other: "Supprimer les playlists… ({count})" },
+  "lib.select": "Sélectionner",
   "lib.selectionToolbar": "Actions pour la sélection",
   "lib.clearSelection": "Désélectionner",
   "lib.clearSelectionHint": "Désélectionner (Échap)",

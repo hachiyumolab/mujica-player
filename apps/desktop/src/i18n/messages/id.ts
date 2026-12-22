@@ -596,6 +596,7 @@ export const id: Messages = {
   "lib.loadingSuffix": " · Memuat…",
   "lib.deleteDownloadsMenu": "Hapus Unduhan ({count} lagu)",
   "lib.deletePlaylistsMenu": "Hapus Playlist… ({count})",
+  "lib.select": "Pilih",
   "lib.selectionToolbar": "Aksi untuk pilihan",
   "lib.clearSelection": "Batalkan pilihan",
   "lib.clearSelectionHint": "Batalkan pilihan (Esc)",

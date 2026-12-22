@@ -1,4 +1,4 @@
-// 指で使う端末の長押し。曲や行は「1 回押すと再生・開く」「長押しで選ぶ」にする（スマホの一覧の定番の操作）。
+// 指で使う端末の長押し。どの一覧でも、1 回押すと再生・開く、長押しでメニュー（複数を選ぶのは、メニューの「選択」から）。
 import { useEffect, useRef } from "react";
 import type { PointerEvent } from "react";
 
@@ -6,7 +6,9 @@ import type { PointerEvent } from "react";
 
 const HOLD_MS = 450; // 端末の長押し（約 500ms）より先に反応する
 const MOVE_PX = 10; // これより動いたら、スクロールとみなす
-const OWN_ACTION = "button, a, input, .group-thumb"; // ここは、それぞれの操作を優先する
+const GRIP = ".queue-grip"; // 並べ替えのつまみは、つまむ操作を優先する
+
+export type HoldPoint = { x: number; y: number; pressed: HTMLElement }; // 指の位置と、押したもの（start を付けた要素）
 
 export function useLongPress() {
   const fired = useRef(false);
@@ -45,8 +47,7 @@ export function useLongPress() {
   }, []);
 
   // ignore：ここから押し始めたときは、長押しにしない
-  // action には、押したものの要素（start を付けた要素）を渡す
-  function start(event: PointerEvent<HTMLElement>, action: (pressed: HTMLElement) => void, ignore = OWN_ACTION) {
+  function start(event: PointerEvent<HTMLElement>, action: (at: HoldPoint) => void, ignore = GRIP) {
     cancel.current?.();
     fired.current = false;
     if (event.pointerType !== "touch" || (event.target as Element).closest(ignore)) return;
@@ -64,7 +65,7 @@ export function useLongPress() {
       stop();
       fired.current = true;
       holding.current = true;
-      action(pressed);
+      action({ x, y, pressed });
     }, HOLD_MS);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);

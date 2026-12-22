@@ -596,6 +596,7 @@ export const th: Messages = {
   "lib.loadingSuffix": " · กำลังโหลด…",
   "lib.deleteDownloadsMenu": "ลบการดาวน์โหลด ({count} เพลง)",
   "lib.deletePlaylistsMenu": "ลบเพลย์ลิสต์… ({count})",
+  "lib.select": "เลือก",
   "lib.selectionToolbar": "การดำเนินการกับที่เลือก",
   "lib.clearSelection": "ยกเลิกการเลือก",
   "lib.clearSelectionHint": "ยกเลิกการเลือก (Esc)",

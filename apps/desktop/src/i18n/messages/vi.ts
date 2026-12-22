@@ -596,6 +596,7 @@ export const vi: Messages = {
   "lib.loadingSuffix": " · Đang tải…",
   "lib.deleteDownloadsMenu": "Xóa bản tải ({count} bài)",
   "lib.deletePlaylistsMenu": "Xóa danh sách phát… ({count})",
+  "lib.select": "Chọn",
   "lib.selectionToolbar": "Thao tác với mục đã chọn",
   "lib.clearSelection": "Bỏ chọn",
   "lib.clearSelectionHint": "Bỏ chọn (Esc)",
