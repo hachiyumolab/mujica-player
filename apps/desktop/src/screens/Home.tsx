@@ -1,7 +1,7 @@
 // ホーム画面。開いてすぐ聴き始められる入口。
 //   ・続きから（最後に聴いていた曲を、そのアルバムの続きと一緒に流す）
 //   ・季節の曲（その時期に合う曲のまとまり。選び方は seasonalData.ts）
-//   ・お気に入り（MyBoomCard）
+//   ・いいね（MyBoomCard）
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
@@ -31,14 +31,14 @@ type Props = {
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
   season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
   onRemoveFromSeason: (track: Track) => void;
-  favorites: ReactNode; // 「お気に入り」のカード
+  likes: ReactNode; // 「いいね」のカード
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
   onOpenAlbum: (key: string) => void;
   onPlayAlbum: (key: string) => void;
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFromSeason, favorites, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
   const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
   // 続きから：最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
@@ -129,7 +129,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFro
         <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={(index) => onPlayTrack(season.tracks, index)} onRemove={onRemoveFromSeason} />
       )}
 
-      {favorites}
+      {likes}
 
       {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
       {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}

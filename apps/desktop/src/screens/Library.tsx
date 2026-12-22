@@ -668,7 +668,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }
 
   const openPastLists = () => setSource("reflection", { detail: { reflectionTab: "past" } });
-  const currentList = playlists.find(({ id }) => id === MARK_LISTS.star);
+  const currentList = playlists.find(({ id }) => id === MARK_LISTS.like);
   const currentTracks = useMemo(() => playlistTracks(tracks, currentList?.track_ids ?? []), [tracks, currentList]);
   const discoveryAvailable = source === "home" || playlist?.scope === "personal";
   // おすすめ・季節の曲・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
@@ -2071,8 +2071,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
   const cols = trackColumns(tableWidth);
-  // ホームの「お気に入り」のカード
-  const favoritesCard = () => (
+  // ホームの「いいね」のカード
+  const likesCard = () => (
     <MyBoomCard
       seed={coverSeed}
       tracks={currentTracks}
@@ -2084,7 +2084,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       onShuffle={() => playCollection("shuffle", currentTracks)}
       onMix={playMixed}
       onPlayFrom={(index) => playFrom(currentTracks, index)}
-      onOpen={() => setSource(`pl:${MARK_LISTS.star}`)}
+      onOpen={() => setSource(`pl:${MARK_LISTS.like}`)}
       onBrowse={() => setSource("songs")}
     />
   );
@@ -2645,7 +2645,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           lastHeard={listening.ready ? lastHeard : null}
           season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
           onRemoveFromSeason={removeFromSeason}
-          favorites={favoritesCard()}
+          likes={likesCard()}
           artOf={artOf}
           coverSeed={coverSeed}
           onOpenAlbum={openAlbumFromHome}
@@ -2655,7 +2655,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           }}
           onPlayTrack={playFrom}
         />
-      ) : favoritesCard())}
+      ) : likesCard())}
       {gridKind === "home" && discovery && (
         <section className="listening-home-card">
           <header>
