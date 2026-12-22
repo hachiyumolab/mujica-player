@@ -2636,6 +2636,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
           season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
+          seasonPlaying={!!seasonal && player.current?.season === seasonal.season.id}
+          onPlaySeason={(index) => {
+            if (seasonal) player.requestQueue(toQueue(seasonal.tracks).map((item) => ({ ...item, season: seasonal.season.id })), index);
+          }}
           onRemoveFromSeason={removeFromSeason}
           likes={likesCard()}
           artOf={artOf}
@@ -2645,7 +2649,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             const list = visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === key);
             playFirst(list);
           }}
-          onPlayTrack={playFrom}
+          playing={isPlaying}
+          onResume={(list, index) => (list[index].id === playingId ? player.toggle() : playFrom(list, index))}
         />
       ) : likesCard())}
       {gridKind === "home" && discovery && (

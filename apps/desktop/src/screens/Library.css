@@ -435,9 +435,14 @@
 .lib-table tbody td:last-child {
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
-.lib-table tbody tr:hover td,
+.lib-table tbody tr:active td,
 .lib-table tbody tr.menu-open td {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .lib-table tbody tr:hover td {
+    background: var(--hover);
+  }
 }
 .lib-table tbody tr:focus-visible {
   outline: 2px solid var(--focus);
@@ -1094,9 +1099,15 @@
   color: var(--text-muted);
   cursor: pointer;
 }
-.selbar-clear:hover {
+.selbar-clear:active {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .selbar-clear:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .selbar-clear svg {
   width: 16px;
@@ -1754,7 +1765,7 @@
   border-bottom: 1px solid var(--border);
   cursor: default;
 }
-.lib-track-table .lib-section-row:hover td {
+.lib-track-table .lib-section-row:is(:hover, :active) td {
   background: none;
 }
 

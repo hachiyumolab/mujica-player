@@ -525,8 +525,13 @@
 .queue-played .queue-title {
   color: var(--text-muted);
 }
-button.queue-row:hover {
+button.queue-row:active {
   background: var(--hover);
+}
+@media (hover: hover) {
+  button.queue-row:hover {
+    background: var(--hover);
+  }
 }
 .queue-row.is-current {
   background: var(--accent-soft);

@@ -641,8 +641,15 @@
 :root:not([data-tone="dark"]) .btn:not(.primary, .danger) {
   border-color: color-mix(in oklab, var(--accent) 22%, transparent);
 }
-.btn:hover:not(:disabled) {
+/* 指の端末では、長押しや画面の切り替えで指の下に出てきたものまで「乗せた」扱いになり、押したように光る。
+   乗せたときの色はマウスのある端末だけにし、指では、触れ始めたものだけを光らせる（:active）。メニューや一覧の行も同じ */
+.btn:active:not(:disabled) {
   background: var(--control-bg-hover);
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--control-bg-hover);
+  }
 }
 .btn:disabled {
   opacity: 0.5;
@@ -657,8 +664,13 @@
   background: var(--accent);
   color: var(--text-on-accent-button);
 }
-.btn.primary:hover:not(:disabled) {
+.btn.primary:active:not(:disabled) {
   background: var(--accent-hover);
+}
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 :root[data-tone="light"] .btn.primary:not(:disabled) {
   box-shadow: var(--shadow-control);
@@ -794,10 +806,21 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.menu-item:hover:not(:disabled),
+.menu-item:active:not(:disabled),
 .menu-item:focus-visible {
   background: var(--accent-soft);
   outline: none;
+}
+@media (hover: hover) {
+  .menu-item:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
+}
+/* iPhone は、押した要素の形に灰色を重ねる。長押しで開いたメニューより手前に残ることがあるので、長押しできるものでは出さない */
+.lib-table tbody tr,
+.lib-album,
+[data-queue-id] {
+  -webkit-tap-highlight-color: transparent;
 }
 /* 選べる項目（並び順など）の ✓。付かない行も同じ幅をとって、文字の頭をそろえる */
 .menu-check {
@@ -942,7 +965,10 @@
   text-align: left;
   cursor: pointer;
 }
-.queue-choice-option:hover { background: var(--hover); }
+.queue-choice-option:active { background: var(--hover); }
+@media (hover: hover) {
+  .queue-choice-option:hover { background: var(--hover); }
+}
 .queue-choice-option span { color: var(--text-muted); font-size: var(--text-sm); }
 
 /* 項目名と値の一覧（曲の情報など） */
