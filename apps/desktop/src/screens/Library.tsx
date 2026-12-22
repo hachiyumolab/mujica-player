@@ -92,7 +92,7 @@ import { startDragReorder } from "../dragReorder";
 import { useMarquee } from "./useMarquee";
 import { TOUCH } from "../device";
 import { useLongPress } from "./useLongPress";
-import { useRowSwipe } from "./useRowSwipe";
+import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
 import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { useStickyHeadClip } from "./stickyHeadClip";
 import { useScrollTopOnFilter } from "./listScroll";
@@ -307,7 +307,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const multiSelected = selected.size > 1; // 選択の印は、2 曲以上を選んでいるときだけ出す
   const anchorRef = useRef<string | null>(null);
-  const [picker, setPicker] = useState<{ x: number; y: number } | null>(null); // 選んだ曲を足すプレイリストの選択肢
+  const [picker, setPicker] = useState<{ x: number; y: number; ids: string[]; anchor: boolean } | null>(null); // 曲を足すプレイリストの選択肢（anchor：選択中の帯のボタンから開いたか）
   const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | null>(null); // 曲を入れて新しく作るプレイリストの窓
   const [selMenu, setSelMenu] = useState<{ kind: "queue" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「…」のメニュー
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
@@ -1290,6 +1290,19 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setNotice(t(next ? "lib.queuedNext" : "lib.queuedEnd", { count: items.length }));
     return true;
   }
+
+  // 表の行を指で払ったときの操作。右へ短く払うと次に再生、深く払うと最後に追加。左へ払うとプレイリストに追加。
+  // 払うだけで済む操作なので、プレイリストから外すなど、元に戻しにくいものは入れない
+  const swipeActions = (list: Track[]): RowSwipeActions => ({
+    right: [
+      { label: t("queueChoice.next"), run: () => queueTracks(list, true) },
+      { label: t("queueChoice.append"), run: () => queueTracks(list, false) },
+    ],
+    left: [{
+      label: t("now.addToPlaylist"),
+      run: () => setPicker({ x: 0, y: 0, ids: list.map((track) => track.id), anchor: false }),
+    }],
+  });
 
   function queueSelected(next: boolean) {
     if (queueTracks(shown.filter((t) => selected.has(t.id)), next)) clearSelection();
@@ -2707,6 +2720,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             onOpen={kind === "albums" ? setAlbumKey : kind === "artists" ? setArtistKey : kind === "genres" ? setGenreKey : openPlaylist}
             onPlay={(row) => playInOrder(tracksOf(row.trackIds))}
             onMenu={(e, row) => openCardMenu(e, row.trackIds, row.title)}
+            swipeActions={(row) => swipeActions(tracksOf(row.trackIds))}
             onDragRow={(e, row) => {
               // 選んだ行をつかんだら、選んだものの曲をまとめて運ぶ
               const ids = selectedTiles.has(row.key) && selectedTiles.size > 1 ? selectedIds : row.trackIds;
@@ -2980,10 +2994,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     data-row-swipe={TOUCH && selected.size === 0 ? "" : undefined}
                     onPointerDown={(e) => {
                       longPress.start(e, () => setSelected(toggleIn(t.id)));
-                      if (TOUCH && selected.size === 0) rowSwipe.start(e, {
-                        right: { run: () => queueTracks([t], true), label: tr("queueChoice.next") },
-                        left: { run: () => queueTracks([t], false), label: tr("queueChoice.append") },
-                      });
+                      if (TOUCH && selected.size === 0) rowSwipe.start(e, swipeActions([t]));
                     }}
                     onClick={(e) => tapRow(e, t.id, i)}
                     onDoubleClick={(e) => {
@@ -3234,7 +3245,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                 disabled={busy}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  setPicker((cur) => (cur ? null : { x: r.left, y: r.top - 6 }));
+                  setPicker((cur) => (cur ? null : { x: r.left, y: r.top - 6, ids: selectedIds, anchor: true }));
                 }}
               >
                 <PlusIcon />
@@ -3279,16 +3290,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <TrackMenu
           x={picker.x}
           y={picker.y}
-          above
-          anchor
+          above={picker.anchor}
+          anchor={picker.anchor}
           onClose={() => setPicker(null)}
           entries={[
-            { kind: "heading", label: t("lib.addSelectedTo", { count: selectedIds.length }) },
+            { kind: "heading", label: t("lib.addSelectedTo", { count: picker.ids.length }) },
             {
               kind: "item",
               label: t("now.newPlaylistMenu"),
               disabled: busy || loading,
-              onSelect: () => setNewPlaylistFor({ ids: selectedIds, label: t("common.songCount", { count: selectedIds.length }) }),
+              onSelect: () => setNewPlaylistFor({ ids: picker.ids, label: t("common.songCount", { count: picker.ids.length }) }),
             },
             ...playlists
               .filter((p) => p.id !== playlist?.id && !isPersonalList(p.id))
@@ -3298,7 +3309,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   label: p.name,
                   disabled: busy || !p.writable,
                   onSelect: () => {
-                    addManyTo(p, selectedIds);
+                    addManyTo(p, picker.ids);
                     clearSelection();
                   },
                 }),

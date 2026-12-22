@@ -3,7 +3,7 @@
 // 操作は「曲」の表とそろえる：クリックで選ぶ（⌘ で足す・Shift で範囲）、ダブルクリック・Enter で開く、
 // ジャケットにホバーで ▶（再生）、右クリックでメニュー、ドラッグでサイドバーのプレイリストへ。
 // 見出しを押すと、その列で並べ替える（並び順のメニューと同じ値）。
-// 指の端末では、1 回押すと開き、長押しで選ぶ。
+// 指の端末では、1 回押すと開き、長押しで選ぶ。横へ払ったときの操作も、曲の行と同じ（useRowSwipe.ts）。
 import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { Fragment } from "react";
 import { createPortal } from "react-dom";
@@ -13,6 +13,7 @@ import { dirLabels, type GroupSort, type GroupSortKey } from "./gridView";
 import { t } from "../i18n";
 import { TOUCH } from "../device";
 import { useLongPress } from "./useLongPress";
+import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
 import { useStickyHeadClip } from "./stickyHeadClip";
 
 export type GroupRow = {
@@ -47,6 +48,7 @@ type Props = {
   onPlay: (row: GroupRow) => void;
   onMenu: (e: MouseEvent, row: GroupRow) => void;
   onDragRow: (e: DragEvent, row: GroupRow) => void;
+  swipeActions: (row: GroupRow) => RowSwipeActions; // 指で行を横へ払ったときの操作
   // 列見出しを、スクロールする本文の外に描くときの置き場所と、表の幅（px）。
   // 本文の表と同じ幅の枠に入れるので、列の幅がそろう
   headInto?: HTMLElement | null;
@@ -58,10 +60,11 @@ type Props = {
 };
 
 export function GroupTable({
-  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onOpen, onPlay, onMenu, onDragRow,
+  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onOpen, onPlay, onMenu, onDragRow, swipeActions,
   headInto, headWidth, dividerBefore, sortable = true, showHead = true,
 }: Props) {
   const longPress = useLongPress();
+  const rowSwipe = useRowSwipe();
   // 列見出しが本文の中で上に止まるとき、見出しの下に入った行を切り取る
   const headClip = useStickyHeadClip();
   const showSubtitle = !columns.some((column) => column.id === "artist");
@@ -114,7 +117,9 @@ export function GroupTable({
         )
         : thead}
       <tbody>
-        {rows.map((row) => (
+        {rows.map((row) => {
+          const swipeable = TOUCH && selected.size === 0 && row.trackIds.length > 0; // 選んでいるあいだと、曲の無い行は、払っても何もしない
+          return (
           <Fragment key={row.key}>
           {dividerBefore?.key === row.key && (
             <tr className="group-divider">
@@ -127,14 +132,18 @@ export function GroupTable({
             tabIndex={0}
             draggable={!TOUCH}
             className={selected.has(row.key) ? "selected" : undefined}
-            onPointerDown={(e) => longPress.start(e, () => onToggle(row.key))}
+            data-row-swipe={swipeable ? "" : undefined}
+            onPointerDown={(e) => {
+              longPress.start(e, () => onToggle(row.key));
+              if (swipeable) rowSwipe.start(e, swipeActions(row));
+            }}
             onClick={(e) => {
               // 1 回押すと開く（タイルの表示と同じ）。⌘・Ctrl・Shift を押しながらのクリックは、行の選択。
               // 指の端末は、長押しで選び、選んでいるあいだは追加・解除
               if (!TOUCH) {
                 if (e.metaKey || e.ctrlKey || e.shiftKey) onRowClick(e, row.key);
                 else onOpen(row.key);
-              } else if (longPress.consumed()) return;
+              } else if (longPress.consumed() || rowSwipe.consumed()) return;
               else if (selected.size > 0) onToggle(row.key);
               else onOpen(row.key);
             }}
@@ -149,7 +158,7 @@ export function GroupTable({
               <span
                 className={thumbShape === "round" ? "group-thumb round" : "group-thumb"}
                 onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // 修飾キー付きは、行の選択として扱う
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || rowSwipe.consumed()) return; // 修飾キー付きは、行の選択として扱う
                   e.stopPropagation();
                   onPlay(row);
                 }}
@@ -175,7 +184,8 @@ export function GroupTable({
             ))}
           </tr>
           </Fragment>
-        ))}
+          );
+        })}
       </tbody>
     </table>
   );
