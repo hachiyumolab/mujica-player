@@ -1,4 +1,4 @@
-// 曲を入れて、新しいプレイリストを作る窓。再生画面（今の曲 1 曲）と、曲の一覧（選んだ曲）から使う。
+// 新しいプレイリストを作る窓。再生画面（今の曲 1 曲）と曲の一覧（選んだ曲）では曲を入れて作り、プレイリストの一覧では空のまま作る。
 // 名前を入力している間に一覧や曲が変わっても、はじめに渡された曲を入れる
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,9 +14,9 @@ import "./NewPlaylistDialog.css";
 export type NewPlaylistTracks = { ids: string[]; label: string }; // label：1 曲なら曲名、複数なら「N 曲」
 
 export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
-  tracks: NewPlaylistTracks;
+  tracks?: NewPlaylistTracks; // 無ければ、空のプレイリストを作る
   onClose: () => void;
-  onCreated?: () => void; // 作れたとき（閉じる前）
+  onCreated?: (id: string) => void; // 作れたとき（閉じる前）
   notify: Notify;
 }) {
   const { api } = useLibrary();
@@ -49,10 +49,11 @@ export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
     setSaving(true);
     setError(null);
     try {
-      const created = await api.createPlaylist(name.trim(), tracks.ids);
-      notify(tracks.ids.length === 1 ? t("now.createdWithOne", { name: created.name })
+      const created = await api.createPlaylist(name.trim(), tracks?.ids);
+      notify(!tracks ? t("sidebar.created", { name: created.name })
+        : tracks.ids.length === 1 ? t("now.createdWithOne", { name: created.name })
         : t("sidebar.createdWith", { name: created.name, count: tracks.ids.length }), created.id);
-      onCreated?.();
+      onCreated?.(created.id);
       onClose();
     } catch (error) {
       setError(t("now.createFailed", { error: describeError(String(error)) }));
@@ -65,7 +66,7 @@ export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
 >
       <h2 className="modal-title" id={titleId}>{t("now.newPlaylist")}</h2>
-      <p className="now-new-playlist-track">{t("now.trackToAdd", { title: tracks.label })}</p>
+      {tracks && <p className="now-new-playlist-track">{t("now.trackToAdd", { title: tracks.label })}</p>}
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className="now-new-playlist-name">
           {t("now.playlistName")}
@@ -76,7 +77,7 @@ export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
         <div className="modal-actions">
           <button type="button" className="btn" disabled={saving} onClick={onClose}>{t("common.cancel")}</button>
           <button type="submit" className="btn primary" disabled={saving || !name.trim()}>
-            {t(saving ? "now.creating" : "now.createAndAdd")}
+            {t(saving ? "now.creating" : tracks ? "now.createAndAdd" : "common.create")}
           </button>
         </div>
       </form>

@@ -240,6 +240,7 @@ export const vi: Messages = {
   "sidebar.openJobs": "Mở trạng thái nhập",
   "common.colon": ": ",
   "common.cancel": "Hủy",
+  "common.create": "Tạo",
   "player.label": "Trình phát",
   "player.shuffle": "Phát ngẫu nhiên",
   "player.shuffleOn": "Phát ngẫu nhiên: bật",

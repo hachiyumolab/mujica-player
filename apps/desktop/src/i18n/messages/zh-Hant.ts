@@ -240,6 +240,7 @@ export const zhHant: Messages = {
   "sidebar.openJobs": "開啟匯入狀態",
   "common.colon": "：",
   "common.cancel": "取消",
+  "common.create": "建立",
   "player.label": "播放器",
   "player.shuffle": "隨機播放",
   "player.shuffleOn": "隨機播放：開",

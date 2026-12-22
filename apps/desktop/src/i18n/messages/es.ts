@@ -240,6 +240,7 @@ export const es: Messages = {
   "sidebar.openJobs": "Abrir importaciones",
   "common.colon": ": ",
   "common.cancel": "Cancelar",
+  "common.create": "Crear",
   "player.label": "Reproductor",
   "player.shuffle": "Aleatorio",
   "player.shuffleOn": "Aleatorio: activado",

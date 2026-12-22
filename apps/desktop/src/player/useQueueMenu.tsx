@@ -16,7 +16,7 @@ export function useQueueMenu(notify: Notify) {
   const { byId } = useLibrary();
   const playlistEntries = usePlaylistEntries(notify);
   const longPress = useLongPress();
-  const [menu, setMenu] = useState<{ x: number; y: number; items: QueueItem[] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; pressed?: HTMLElement; items: QueueItem[] } | null>(null);
   const [creating, setCreating] = useState<NewPlaylistTracks | null>(null);
   const close = useCallback(() => setMenu(null), []);
 
@@ -40,15 +40,15 @@ export function useQueueMenu(notify: Notify) {
       },
       onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
         const { clientX: x, clientY: y } = event;
-        longPress.start(event, () => {
+        longPress.start(event, (pressed) => {
           onHold?.();
-          setMenu({ x, y, items: items() });
+          setMenu({ x, y, pressed, items: items() });
         }, ".queue-grip");
       },
     }),
     element: (
       <>
-        {menu && <TrackMenu x={menu.x} y={menu.y} entries={entriesFor(menu.items)} onClose={close} />}
+        {menu && <TrackMenu x={menu.x} y={menu.y} pressed={menu.pressed} entries={entriesFor(menu.items)} onClose={close} />}
         {creating && <NewPlaylistDialog tracks={creating} notify={notify} onClose={() => setCreating(null)} />}
       </>
     ),

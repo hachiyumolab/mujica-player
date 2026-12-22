@@ -154,6 +154,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlaylistIcon,
+  PlusIcon,
   ShuffleIcon,
   ThumbsUpIcon,
   QueueIcon,
@@ -277,7 +278,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [confirmDeleteMany, setConfirmDeleteMany] = useState<LibraryPlaylist[] | null>(null); // 選んだプレイリストをまとめて削除する前の、確認の窓に出すもの
   const [busy, setBusy] = useState(false); // サーバーとのやりとり中（同時に操作させない）
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null); // 開いている曲のメニュー
-  const [cardMenu, setCardMenu] = useState<{ x: number; y: number; trackIds: string[]; label: string } | null>(null); // タイルの右クリックのメニュー
+  const [cardMenu, setCardMenu] = useState<{ x: number; y: number; pressed?: HTMLElement; trackIds: string[]; label: string } | null>(null); // タイルの右クリック・長押しのメニュー
   const [confirmRemove, setConfirmRemove] = useState<Track | null>(null); // ライブラリから外す前の、確認の窓に出す曲
   const [relink, setRelink] = useState<{ track: Track; result: RelinkCandidates } | null>(null); // 移動先の候補
   const [offlineMeta, setOfflineMeta] = useState<Map<string, OfflineEntry>>(new Map()); // 保存の記録（サーバーの曲 ID → 品質・自分で保存したか自動か）
@@ -312,7 +313,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const multiSelected = selected.size > 1; // 選択の印は、2 曲以上を選んでいるときだけ出す
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; ids: string[]; anchor: boolean } | null>(null); // 曲を足すプレイリストの選択肢（anchor：選択中の帯のボタンから開いたか）
-  const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | null>(null); // 曲を入れて新しく作るプレイリストの窓
+  const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | "empty" | null>(null); // 新しく作るプレイリストの窓（入れる曲か、空のまま作るか）
   const [selMenu, setSelMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「評価」「…」のメニュー
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
@@ -2246,9 +2247,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setCardMenu({ x: event.clientX, y: event.clientY, trackIds, label });
   }
   // 指の端末：タイルを長押しすると、右クリックと同じメニューを開く
-  function holdCard(event: ReactPointerEvent, trackIds: string[], label: string) {
+  function holdCard(event: ReactPointerEvent<HTMLElement>, trackIds: string[], label: string) {
     const { clientX: x, clientY: y } = event;
-    longPress.start(event, () => setCardMenu({ x, y, trackIds, label }), ".lib-card-actions");
+    longPress.start(event, (pressed) => setCardMenu({ x, y, pressed, trackIds, label }), ".lib-card-actions");
   }
   function cardMenuEntries(trackIds: string[], label: string): MenuEntry[] {
     const list = tracksOf(trackIds);
@@ -2695,11 +2696,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
       {/* ===== 一覧：プレイリストの上の段（いいね・お気に入り）と、作ったプレイリストの見出し。タイルでも表でも同じ ===== */}
       {playlistIndex && pinnedPlaylists.length > 0 && <div className="lib-mark-cards">{pinnedPlaylists.map(playlistTile)}</div>}
-      {playlistIndex && madePlaylists.length > 0 && (
+      {playlistIndex && (madePlaylists.length > 0 || !playlistSearch) && (
         // 並び順が効くのは、この下だけなので、ページ名の横ではなく、ここに置く
         <div className="lib-pl-made-head">
           <h2 className="lib-pl-made-title">{madePlaylistsLabel()}</h2>
-          {sortControl}
+          {madePlaylists.length > 0 && sortControl}
+          <button type="button" className="btn lib-pl-create" aria-label={t("now.newPlaylist")} title={t("now.newPlaylist")}
+            disabled={busy || loading} onClick={() => setNewPlaylistFor("empty")}>
+            <PlusIcon />{t("common.create")}
+          </button>
         </div>
       )}
 
@@ -3330,7 +3335,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {newPlaylistFor && (
-        <NewPlaylistDialog tracks={newPlaylistFor} notify={setNotice} onClose={() => setNewPlaylistFor(null)} onCreated={clearSelection} />
+        <NewPlaylistDialog tracks={newPlaylistFor === "empty" ? undefined : newPlaylistFor} notify={setNotice} onClose={() => setNewPlaylistFor(null)}
+          // 空のまま作ったら、サイドバーから作ったときと同じく、そのプレイリストを開く
+          onCreated={newPlaylistFor === "empty" ? openPlaylist : clearSelection} />
       )}
 
       {/* 一覧の下端のステータスバー：件数と、表／タイル・タイルの大きさ。スクロールする本文の外（下）に描く */}
@@ -3524,7 +3531,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         />
       )}
       {cardMenu && (
-        <TrackMenu x={cardMenu.x} y={cardMenu.y} entries={cardMenuEntries(cardMenu.trackIds, cardMenu.label)} onClose={() => setCardMenu(null)} />
+        <TrackMenu x={cardMenu.x} y={cardMenu.y} pressed={cardMenu.pressed} entries={cardMenuEntries(cardMenu.trackIds, cardMenu.label)} onClose={() => setCardMenu(null)} />
       )}
       {info && (
         <TrackInfo

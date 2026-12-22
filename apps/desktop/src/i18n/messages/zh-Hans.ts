@@ -240,6 +240,7 @@ export const zhHans: Messages = {
   "sidebar.openJobs": "打开导入状态",
   "common.colon": "：",
   "common.cancel": "取消",
+  "common.create": "创建",
   "player.label": "播放器",
   "player.shuffle": "随机播放",
   "player.shuffleOn": "随机播放：开",

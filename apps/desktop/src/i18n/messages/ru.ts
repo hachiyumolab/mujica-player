@@ -255,6 +255,7 @@ export const ru: Messages = {
   "sidebar.openJobs": "Открыть импорт",
   "common.colon": ": ",
   "common.cancel": "Отмена",
+  "common.create": "Создать",
   "player.label": "Плеер",
   "player.shuffle": "Перемешать",
   "player.shuffleOn": "Перемешивание: вкл.",

@@ -240,6 +240,7 @@ export const ptBR: Messages = {
   "sidebar.openJobs": "Abrir importações",
   "common.colon": ": ",
   "common.cancel": "Cancelar",
+  "common.create": "Criar",
   "player.label": "Player",
   "player.shuffle": "Aleatório",
   "player.shuffleOn": "Aleatório: ativado",

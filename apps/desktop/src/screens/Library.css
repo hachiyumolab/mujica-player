@@ -1642,7 +1642,20 @@
   gap: var(--space-1);
   margin: var(--space-1) 0 calc(-1 * var(--space-2)); /* 上のカードより、下の一覧に近づける */
 }
+.lib-pl-create {
+  flex: none;
+  margin-left: auto;
+}
+/* 狭い画面では、見出しと「作成」を残して、並び順の文字を縮める */
+.lib-pl-made-head .lib-sort {
+  min-width: 0;
+}
+.lib-pl-made-head .lib-sort-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .lib-pl-made-title {
+  flex: none;
   margin: 0;
   font-size: var(--text-md);
   font-weight: 600;
