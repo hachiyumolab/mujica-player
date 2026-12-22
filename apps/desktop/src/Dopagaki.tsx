@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { cachedProfile, loadAudioProfile, profileRetryAt, profileSettled, type AudioProfile } from "./player/audioProfile";
 import { usePlayer } from "./player/PlayerContext";
 import { addSpectrumAt } from "./player/spectrum";
@@ -128,7 +128,8 @@ export function useDopagakiActive() {
 const MIX_RIMS = ["dopa-mixing", "dopa-unmixing", "dopa-remixing"];
 const MIX_RIM_ANIMATIONS = new Set(["dopa-fader", "dopa-mix-settle", "dopa-remix-edge"]);
 
-export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: boolean }) {
+// arrived：今のページへ、画面を指で送り出して来たか（中身はもう見えていたので、入ってくる動きを付けない）
+export function DopagakiEffects({ page, nowOpen, arrived }: { page: object; nowOpen: boolean; arrived: RefObject<boolean> }) {
   const { intensity } = useDopagaki();
   const { current, isPlaying } = usePlayer();
   const layerRef = useRef<HTMLDivElement>(null);
@@ -280,6 +281,7 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
       // 画面の移動：光が進む向きへ走り、新しいページの内容が、その向きからすっと入ってくる
       const direction = lastDopaNav();
       addEffect(layer, direction < 0 ? "dopa-sweep dopa-sweep-back" : "dopa-sweep");
+      if (arrived.current) return;
       const power = strength.current;
       const distance = (16 + 28 * Math.min(1, power)) * (power > 1 ? 1.6 : 1);
       document.querySelectorAll<HTMLElement>(".main > :is(.content-head, .content, .content-foot)").forEach((part, i) => {
@@ -289,7 +291,7 @@ export function DopagakiEffects({ page, nowOpen }: { page: object; nowOpen: bool
         );
       });
     } else if (before.nowOpen !== nowOpen) addEffect(layer, "dopa-sweep");
-  }, [active, page, nowOpen, trackId]);
+  }, [active, page, nowOpen, trackId, arrived]);
 
   useEffect(() => {
     const layer = layerRef.current;

@@ -65,7 +65,7 @@
 .app.mobile .topbar :is(.hamburger, .tgl, .topbar-slot) {
   display: none;
 }
-.app.mobile.at-tab-root .topbar {
+.app.mobile .at-tab-root .topbar {
   display: none;
 }
 /* 一覧へ戻るボタンは、上のバーの戻るボタンと同じ役目なので出さない */
@@ -218,7 +218,7 @@
   font-weight: 650;
 }
 /* 見出しにタブの名前と切り替えがあるので、ページ自身の名前は画面に出さない（読み上げには残す） */
-.app.mobile.tab-head-on :is(.content-head, .content) .page-title {
+.app.mobile .tab-head-on :is(.content-head, .content) .page-title {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -226,7 +226,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.app.mobile.tab-head-on .main {
+.app.mobile .main.tab-head-on {
   --content-pad-top: var(--space-2);
 }
 /* 一覧を下へ送ると、タブの名前の行と、一覧の見出し（検索・並べ替え・再生）を、スクロールした分だけ少しずつたたむ。
@@ -248,27 +248,27 @@
 .app.mobile .content-head > * {
   pointer-events: auto;
 }
-.app.mobile.browse-folded .tab-head-row,
-.app.mobile.browse-folded .content-head .lib-browse-head {
+.app.mobile.browse-folded .main:not(.behind) .tab-head-row,
+.app.mobile.browse-folded .main:not(.behind) .content-head .lib-browse-head {
   visibility: hidden;
   pointer-events: none;
 }
 /* 一覧の見出しは、検索欄と並べ替えを 1 段にまとめ、その下に再生の操作を置く（中身が始まるまでを短くする）。
    並べ替えは、検索欄の右にアイコンだけのボタンで置く（今の並び順は、押して開くメニューで分かる。読み上げには名前で伝える）。
    アーティストは、並べ替えと「アルバムアーティストだけ」の切り替えを並べるので、今のまま検索欄の上に置く */
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-head-search {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-head-search {
   flex: 1 1 160px;
   order: 1;
 }
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-browse-title {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-browse-title {
   order: 2;
   margin-inline-end: 0;
 }
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) > :not(.lib-browse-title, .lib-head-search) {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) > :not(.lib-browse-title, .lib-head-search) {
   order: 3;
   flex-basis: 100%;
 }
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort {
   justify-content: center;
   width: 40px;
   height: 40px;
@@ -279,15 +279,15 @@
   background: var(--control-bg);
   color: var(--text);
 }
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort svg {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort svg {
   width: 20px;
   height: 20px;
 }
-.app.mobile.tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) :is(.lib-sort-label, .lib-sort-chevron) {
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) :is(.lib-sort-label, .lib-sort-chevron) {
   display: none;
 }
 /* アーティストの一覧は、ページ名を隠したぶん、並べ替えの文字の左端を本文の左端にそろえる */
-.app.mobile.tab-head-on .lib-artist-tools .lib-sort {
+.app.mobile .tab-head-on .lib-artist-tools .lib-sort {
   margin-left: calc(var(--space-2) * -1);
 }
 
@@ -398,7 +398,7 @@
   padding: var(--space-1) var(--space-1) 0;
   border-bottom: 0;
 }
-.app.mobile:not(.at-tab-root) .main {
+.app.mobile .main:not(.at-tab-root) {
   --content-pad-top: var(--space-1);
 }
 /* 戻るボタンだけ残す（戻れるときだけ表示）。進むは、スマホでは使わない。

@@ -47,11 +47,12 @@ type Props = {
   scope: string; // 記録を分けるための、ライブラリの名前
   headSlot?: HTMLElement | null; // ページ名を置く場所（スクロールする本文の外）
   loading?: boolean; // ライブラリの曲をまだ読み込んでいる最中か（読み込み中は「曲がありません」と出さない）
+  preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
   page: GamePage; // 今のページ（アプリの戻る・進むの履歴が持つ）
   onPage: (page: GamePage, up?: boolean) => void; // ページを移る（up：1 つ上へ戻る）
 };
 
-export function Game({ tracks, scope, headSlot, loading = false, page, onPage }: Props) {
+export function Game({ tracks, scope, headSlot, loading = false, preview = false, page, onPage }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -86,7 +87,7 @@ export function Game({ tracks, scope, headSlot, loading = false, page, onPage }:
   const [records, setRecords] = useState(loadRecords);
   // ゲーム画面を開いたときと、遊び終えたときに、ほかの端末の記録と合わせる
   const share = useCallback(() => void syncGame(scope).then((changed) => { if (changed) setRecords(loadRecords()); }), [scope]);
-  useEffect(() => share(), [share]);
+  useEffect(() => { if (!preview) share(); }, [preview, share]);
   const byId = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const live = usePlayerLive();
 

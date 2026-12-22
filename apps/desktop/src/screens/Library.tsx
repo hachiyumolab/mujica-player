@@ -57,7 +57,6 @@ import {
   toTrack,
   withoutTrackId,
   withoutTrackIds,
-  type Sort,
   type SortKey,
   type Track,
   formatArtists,
@@ -133,6 +132,7 @@ import {
 } from "./gridView";
 import { DownloadPanel } from "./DownloadPanel";
 import { cancelRest, finishItem, newBatch, progressItem, startItem, type DownloadBatch } from "./downloadBatch";
+import type { BrowseState } from "./useBrowseState";
 import { GAME_HOME, type GamePage } from "../game/gamePage";
 import { Game, type GameTrack } from "./Game";
 import { Reflection, type ReflectionTab } from "./Reflection";
@@ -173,7 +173,6 @@ function TrackSelectionMark() {
   return <span className="lib-track-selected-mark" role="img" aria-label={label} title={label}><CheckIcon /></span>;
 }
 
-const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
 const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
 const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
@@ -203,7 +202,10 @@ function formatTotal(sec: number): string {
 
 type Props = {
   nowOpen: boolean; // 再生画面が手前にあるときは、裏の一覧を編集しない。
-  active: boolean; // いま表示されているか（隠れているあいだは、キー操作を受け取らない）
+  active: boolean; // 操作できるか（隠れているあいだと、preview では、キー操作を受け取らない）
+  preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か。描くだけで、キューや保存には触らない
+  browse: BrowseState; // 一覧の見せ方。手前の画面と後ろの画面で共有する
+  coverSeed: number; // 重ねて見せるジャケットを選ぶ乱数の種。ページを開くたびに変わる（見ている間は変えない。ちらつくため）
   baseUrl: string; // Mujica API の接続先（設定画面で保存したもの。変わったら読み直す）
   view: View; // 見ている一覧（サイドバーで選ぶ）
   detail: { album: string | null; artist: string | null; artistAlbumOnly?: true; genre: string | null; reflectionTab?: ReflectionTab; game?: GamePage };
@@ -219,8 +221,13 @@ type Props = {
   onOpenDeviceSync: () => void;
 };
 
-export function Library({ active, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
+  const visiblePage = active || preview; // 見出しとステータスバーを描くか
+  const {
+    sort, setSort, query, setQuery, settledQuery, setSettledQuery, playlistQuery, setPlaylistQuery,
+    libraryScope, setLibraryScope, dislikeFilter, setDislikeFilter, starFilter, setStarFilter, rowLimits,
+  } = browse;
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
     addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark, toggleMark, setMark, stars, setStars, seasonPins, setSeasonPin, reload: reloadCatalog, offline, setOffline, missing } = useLibrary();
@@ -238,11 +245,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     readPref("artists.albumOnly", false, (value): value is boolean => typeof value === "boolean"),
   );
   const genreKey = detail.genre; // ジャンルの一覧で開いているジャンル
-  // ジャケットが何種類もあるアルバムで、重ねて見せる絵を選ぶ乱数の種。ページを開くたびに選び直し、
-  // 見ている間（スクロール・再生が進む・一覧の読み込み）は変えない（描き直すたびに変えると、ちらつく）
-  const coverVisit = `${source}\u0000${albumKey ?? ""}\u0000${artistKey ?? ""}\u0000${genreKey ?? ""}`;
-  const [coverSeed, setCoverSeed] = useState(() => ({ visit: coverVisit, seed: Math.floor(Math.random() * 2 ** 31) }));
-  if (coverSeed.visit !== coverVisit) setCoverSeed({ visit: coverVisit, seed: Math.floor(Math.random() * 2 ** 31) });
   // 詳細を開く・閉じる（履歴に残るので、戻るで元の一覧に戻れる）
   const setAlbumKey = (key: string | null) => onView(source, { detail: { album: key } });
   const setArtistKey = (key: string | null) => onView(source, {
@@ -250,10 +252,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   });
   const setGenreKey = (key: string | null) => onView(source, { detail: { genre: key } });
   const [recent, setRecent] = useState<string[]>(() => loadRecent("unified").length ? loadRecent("unified") : [...loadRecent("server"), ...loadRecent("device")]); // 最近聴いた曲（新しい順）。ホームに使う
-  const [sort, setSort] = useState<Sort>(null); // 曲の表の並べ替え（「曲」の一覧だけ。null は元の並び）
-  const [query, setQuery] = useState(""); // 入力中の検索語
-  const [settledQuery, setSettledQuery] = useState(""); // 一覧で表示に使う検索語（入力が止まってから）
-  const [playlistQuery, setPlaylistQuery] = useState(""); // プレイリスト名の検索語は、開いた先の曲の絞り込みには使わない
   const playlistIndex = source === "playlists";
   // スマホの一覧では、検索欄の右に並べ替えのボタンが並び、欄が狭くなる。案内は短く「検索」にする（途中で切れないように）
   const shortSearchHint = searchInHead && !searchPage && source !== "artists";
@@ -265,12 +263,9 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     setSettledQuery("");
     setSource(`pl:${id}`);
   }
-  const [libraryScope, setLibraryScope] = useState<"all" | "device">("all");
-  const [dislikeFilter, setDislikeFilter] = useState(false);
   // イマイチの曲を見直すための絞り込みは、曲の一覧だけに適用する。
   const dislikeOnly = source === "songs" && !searchPage && dislikeFilter;
   // スターで見直すための絞り込み（starFilter 個以上のスターが付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
-  const [starFilter, setStarFilter] = useState(0);
   const starMin = source === "songs" && !searchPage ? starFilter : 0;
   const [starMenu, setStarMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false); // 表示中のプレイリストの名前を変更中か
@@ -306,7 +301,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   const searchRef = useRef<HTMLInputElement>(null);
   const [recents, setRecents] = useState(() => readPref("recentSearches", [], isStringList)); // 最近の検索（新しい順）
   const rememberRecents = (next: string[]) => { setRecents(next); writePref("recentSearches", next); };
-  const [rowLimit, setRowLimit] = useState(ROW_STEP); // 曲の表で描く行数
   // プレイリストの行をドラッグで並べ替えているとき：動かしている曲と、落とす先（その曲の前か後ろ）
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
   // ⌘ / Shift を押しながらのクリックで選んだ曲（まとめて操作する）。anchor は Shift での範囲選択の起点
@@ -383,12 +377,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 表の下端の目印（見えてきたら続きを描く）。ref ではなく state に持つ：
   // ホームなど、表が無い画面から曲の一覧へ移ったときに、目印が現れたことを知って、見張りを作れるようにするため
   const [moreEl, setMoreEl] = useState<HTMLElement | null>(null);
-
-  // 検索語は入力が止まってから送る
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettledQuery(query.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [query]);
 
   // 別の一覧に移ったら、途中の確認や入力を取り消す
   useEffect(() => {
@@ -624,7 +612,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   const resumeChecked = useRef(false);
   useEffect(() => {
-    if (resumeChecked.current || loading || serverError || deviceError || player.current) return;
+    if (preview || resumeChecked.current || loading || serverError || deviceError || player.current) return;
     let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown; allSongs?: unknown };
     try {
       saved = JSON.parse(localStorage.getItem("mujica.resume") ?? "null");
@@ -730,7 +718,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 曲の行までスクロールし、少しのあいだ光らせる。行が無ければ何もしない（false を返す）
   function scrollToRow(id: string): boolean {
     // 表の行、または「曲」のタイル表示のタイル
-    const row = document.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"], .lib-song-tile[data-id="${CSS.escape(id)}"]`);
+    const row = rootRef.current?.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"], .lib-song-tile[data-id="${CSS.escape(id)}"]`);
     if (!row) return false;
     // 近ければなめらかに、遠ければ（画面 2 つ分より先なら）一気に動かす（長い距離のなめらかなスクロールは待たされるため）
     const far = Math.abs(row.getBoundingClientRect().top - window.innerHeight / 2) > window.innerHeight * 2;
@@ -763,7 +751,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // ページを移ったときは、そのページで前に描いていた行数にする。足りないと、App が覚えた深い位置まで戻れない。
   // 位置を戻すのは描いた直後なので、useEffect では間に合わず、描いている途中で決める
   const rowFilter = JSON.stringify([search, sort, deviceOnly, dislikeOnly, starMin, baseUrl, !!detail.artistAlbumOnly]);
-  const rowLimits = useRef(new Map<string, number>());
+  const [rowLimit, setRowLimit] = useState(() => rowLimits.current.get(pageKey) ?? ROW_STEP); // 曲の表で描く行数
   const [rowsFor, setRowsFor] = useState({ page: pageKey, filter: rowFilter });
   if (rowsFor.page !== pageKey || rowsFor.filter !== rowFilter) {
     rowLimits.current.set(rowsFor.page, rowLimit);
@@ -887,8 +875,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   // まだキューが無ければ、下のプレーヤーからも今の一覧を再生できる。
   useEffect(() => {
-    player.setIdleQueue(isShell || source === "playlists" ? [] : toQueue(collectionTracks), allSongs);
-  }, [player.setIdleQueue, source, toQueue, collectionTracks, allSongs]);
+    if (!preview) player.setIdleQueue(isShell || source === "playlists" ? [] : toQueue(collectionTracks), allSongs);
+  }, [preview, player.setIdleQueue, source, toQueue, collectionTracks, allSongs]);
 
   function playCollection(action: CollectionAction, list: Track[] = collectionTracks) {
     const fromAllSongs = allSongs && list === collectionTracks;
@@ -1472,7 +1460,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       const track = trackById.get(trackId);
       if (track?.hasCover && !kinds.has(track.coverHash ?? track.id)) kinds.set(track.coverHash ?? track.id, track.id);
     }
-    const covers = pickCovers([...kinds.values()], coverSeed.seed, mark ?? id).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
+    const covers = pickCovers([...kinds.values()], coverSeed, mark ?? id).map((trackId) => artOf(trackId, true)).filter((url): url is string => url !== null);
     if (!covers.length) {
       if (mark) {
         const Icon = MARK_ICONS[mark];
@@ -1484,7 +1472,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     if (small || covers.length === 1) {
       return { stacked: false, node: <img src={coverAt(covers[0], small ? 160 : 480)} alt="" loading="lazy" draggable={false} /> };
     }
-    return { stacked: true, node: <CoverStack stack={covers.map((src) => coverAt(src, 480))} seed={coverSeed.seed} salt={mark ?? id} /> };
+    return { stacked: true, node: <CoverStack stack={covers.map((src) => coverAt(src, 480))} seed={coverSeed} salt={mark ?? id} /> };
   }
 
   // プレイリストの見出しの「…」のメニュー（管理の操作。押すと窓が出るものには「…」を付ける）
@@ -1617,7 +1605,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     void saveOffline(ids, { force: true });
   };
   useEffect(() => {
-    if (!supportsDownloads) return;
+    if (preview || !supportsDownloads) return;
     const redownload = () => redownloadRef.current();
     const changed = () => void refreshOffline();
     window.addEventListener("mujica:redownload", redownload);
@@ -1970,7 +1958,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   }
 
   if (source === "game") {
-    return <Game tracks={gameTracks} scope={listeningScope} headSlot={active ? headSlot : null} loading={loading}
+    return <Game preview={preview} tracks={gameTracks} scope={listeningScope} headSlot={visiblePage ? headSlot : null} loading={loading}
       page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} />;
   }
 
@@ -1978,7 +1966,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     return (
       <>
         <Reflection
-          headSlot={active ? headSlot : null}
+          headSlot={visiblePage ? headSlot : null}
           tab={detail.reflectionTab ?? "history"}
           onTab={(reflectionTab) => setSource("reflection", { detail: { reflectionTab } })}
           listens={listening.listens}
@@ -2376,10 +2364,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
         />
       )}
       {/* 検索欄は、上部のバーの右に置く（ライブラリを見ているときだけ）。スマホは、一覧の見出しの中に置く */}
-      {active && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
+      {visiblePage && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
 
       {/* 一覧の見出しと、表の列見出しの置き場所。スクロールする本文の外（上部のバーのすぐ下）に描く */}
-      {active && browseTitle && headSlot && createPortal(
+      {visiblePage && browseTitle && headSlot && createPortal(
         <>
           <header className={gridKind && gridKind !== "home" ? "lib-browse-head over-grid" : "lib-browse-head"}>
             <div className={gridKind === "artists" ? "lib-browse-title lib-artist-browse-title" : "lib-browse-title"}>
@@ -2518,7 +2506,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
               ids = [playingHere.id, ...ids.filter((id) => id !== same)];
             }
             const picked = kinds > 1
-              ? (playingHere ? [ids[0], ...pickCovers(ids.slice(1), coverSeed.seed, album.key, MAX_STACKED_COVERS - 1)] : pickCovers(ids, coverSeed.seed, album.key))
+              ? (playingHere ? [ids[0], ...pickCovers(ids.slice(1), coverSeed, album.key, MAX_STACKED_COVERS - 1)] : pickCovers(ids, coverSeed, album.key))
               : [];
             const stack = picked.map((id) => artOf(id, true)).filter((url): url is string => url !== null);
             return (
@@ -2530,7 +2518,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                 title={t("lib.dragToAdd")}
               >
                 {stack.length > 1 ? (
-                  <CoverStack stack={stack} seed={coverSeed.seed} salt={album.key} />
+                  <CoverStack stack={stack} seed={coverSeed} salt={album.key} />
                 ) : album.coverTrackId && artOf(album.coverTrackId, true) ? (
                   <img src={artOf(album.coverTrackId, true) ?? ""} alt="" />
                 ) : (
@@ -2626,7 +2614,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       {/* ===== ホーム ===== */}
       {gridKind === "home" && (
         <MyBoomCard
-          seed={coverSeed.seed}
+          seed={coverSeed}
           tracks={currentTracks}
           artOf={artOf}
           totalText={formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}
@@ -2647,7 +2635,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
           artOf={artOf}
-          coverSeed={coverSeed.seed}
+          coverSeed={coverSeed}
           onOpenAlbum={openAlbumFromHome}
           onPlayAlbum={(key) => {
             const list = visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === key);
@@ -2826,7 +2814,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const art = a.coverTrackId ? artOf(a.coverTrackId, true) : null;
             // ジャケットが何種類もあるアルバムは、数枚を選んで重ねる（表の 1 枚が先頭）
             const kinds = a.coverTrackIds.length;
-            const stack = albumStackOf(a, coverSeed.seed, artOf);
+            const stack = albumStackOf(a, coverSeed, artOf);
             return (
               <div key={a.key} data-tile-key={a.key} className={selectedTiles.has(a.key) ? "lib-album selected" : "lib-album"}
                 onClickCapture={(e) => selectTile(e, a.key)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.title))}
@@ -2843,7 +2831,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     aria-label={stack.length > 1 ? t("lib.openStack", { name: a.title, kinds }) : t("lib.open", { name: a.title })}
                     onClick={() => setAlbumKey(a.key)}
                   >
-                    {stack.length > 1 ? <CoverStack stack={stack} seed={coverSeed.seed} salt={a.key} /> : art ? <img src={art} alt="" loading="lazy" /> : <NoteIcon />}
+                    {stack.length > 1 ? <CoverStack stack={stack} seed={coverSeed} salt={a.key} /> : art ? <img src={art} alt="" loading="lazy" /> : <NoteIcon />}
                   </button>
                   {cardActions(a.trackIds, a.title)}
                 </div>
@@ -3324,7 +3312,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
       )}
 
       {/* 一覧の下端のステータスバー：件数と、表／タイル・タイルの大きさ。スクロールする本文の外（下）に描く */}
-      {active && browseTitle && footSlot && !(searchPage && !search) && createPortal(
+      {visiblePage && browseTitle && footSlot && !(searchPage && !search) && createPortal(
         <LibraryStatusBar
           count={(groupKind === "albums" ? t("lib.albumsN", { count: sortedAlbums.length })
             : groupKind === "artists" ? t("lib.artistsN", { count: sortedArtists.length })

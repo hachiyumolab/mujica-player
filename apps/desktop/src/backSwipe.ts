@@ -26,6 +26,15 @@ export function commitsBack(dx: number, dy: number, speed: number, width: number
   return isBackSwipe(dx, dy) && (dx >= width * BACK_COMMIT_RATIO || speed >= BACK_FLICK_SPEED);
 }
 
+// 手前の画面を x まで引いたときの、後ろの画面の見せ方。
+// 手前より少しだけ遅れて動かし（幅の 3 割ずらした位置から始める）、手前の画面に覆われる部分は切り取る
+// （どちらの画面も背景が透けるので、重ねると文字が混ざって見える）
+const BEHIND_SHIFT = 0.3;
+export function behindStyle(x: number, width: number): { transform: string; clipPath: string } {
+  const covered = Math.max(0, width - x);
+  return { transform: `translateX(${-covered * BEHIND_SHIFT}px)`, clipPath: `inset(0 ${covered * (1 - BEHIND_SHIFT)}px 0 0)` };
+}
+
 // 横スクロールの列・つまみ・入力欄・窓など、その場所の操作を優先したい場所か。
 // 下のプレーヤーの上では、横に払うと曲送りなので、ページを戻さない
 const IGNORED = "[data-swipe-ignore], input, textarea, select, dialog, [aria-modal='true'], [role='menu'], .player, .now-next ol, .queue";

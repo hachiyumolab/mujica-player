@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backSwipeAxis, commitsBack, isBackSwipe, startsAtBackEdge } from "./backSwipe";
+import { behindStyle, backSwipeAxis, commitsBack, isBackSwipe, startsAtBackEdge } from "./backSwipe";
 
 test("戻る操作は、画面の左端からだけ始まる", () => {
   assert.equal(startsAtBackEdge(0), true);
@@ -20,6 +20,18 @@ test("小さな指のぶれでは軸を決めず、縦や左への動きでは�
   assert.equal(backSwipeAxis(12, 3), "back");
   assert.equal(backSwipeAxis(7, 20), "other");
   assert.equal(backSwipeAxis(-20, 0), "other");
+});
+
+test("後ろの画面：手前に覆われる部分だけを切り取り、送り出し終えたら、ずれも切り取りも残らない", () => {
+  const width = 400;
+  for (const x of [0, 100, 250]) {
+    const { transform, clipPath } = behindStyle(x, width);
+    const shift = parseFloat(transform.slice("translateX(".length));
+    const cut = parseFloat(clipPath.split(" ")[1]);
+    assert.ok(Math.abs(shift + width - cut - x) < 0.001); // 見えている右端が、手前の画面の左端と一致する
+  }
+  assert.equal(parseFloat(behindStyle(width, width).transform.slice("translateX(".length)), 0);
+  assert.equal(behindStyle(width, width).clipPath, "inset(0 0px 0 0)");
 });
 
 test("指を離したとき：幅の 3 割まで引いたか、速く払ったときだけ戻る", () => {

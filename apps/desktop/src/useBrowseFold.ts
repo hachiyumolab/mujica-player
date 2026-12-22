@@ -22,8 +22,9 @@ type Parts = {
   tools: HTMLElement | null; // 検索・並べ替え・再生の行
 };
 
-function findParts(): Parts {
-  const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+// main：本文（.content）を包む画面。戻る操作の間は、後ろにもう 1 つ画面があるので、その中だけを探す
+function partsOf(main: HTMLElement | null | undefined): Parts {
+  const find = (selector: string) => main?.querySelector<HTMLElement>(selector) ?? null;
   const title = find(".tab-head-row");
   return {
     title,
@@ -84,6 +85,7 @@ export function useBrowseFold(enabled: boolean, content: RefObject<HTMLElement |
     let tween = 0;
     let folded = false;
     const el = () => content.current;
+    const findParts = () => partsOf(el()?.parentElement);
 
     const apply = (offset: number) => {
       const body = el();
