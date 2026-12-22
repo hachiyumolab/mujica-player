@@ -240,6 +240,7 @@ export const id: Messages = {
   "sidebar.openJobs": "Buka Status Impor",
   "common.colon": ": ",
   "common.cancel": "Batal",
+  "common.create": "Buat",
   "player.label": "Pemutar",
   "player.shuffle": "Acak",
   "player.shuffleOn": "Acak: nyala",

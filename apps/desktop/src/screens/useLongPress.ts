@@ -45,11 +45,12 @@ export function useLongPress() {
   }, []);
 
   // ignore：ここから押し始めたときは、長押しにしない
-  function start(event: PointerEvent, action: () => void, ignore = OWN_ACTION) {
+  // action には、押したものの要素（start を付けた要素）を渡す
+  function start(event: PointerEvent<HTMLElement>, action: (pressed: HTMLElement) => void, ignore = OWN_ACTION) {
     cancel.current?.();
     fired.current = false;
     if (event.pointerType !== "touch" || (event.target as Element).closest(ignore)) return;
-    const { clientX: x, clientY: y } = event;
+    const { clientX: x, clientY: y, currentTarget: pressed } = event;
     const move = (e: globalThis.PointerEvent) => {
       if (Math.hypot(e.clientX - x, e.clientY - y) > MOVE_PX) stop();
     };
@@ -63,7 +64,7 @@ export function useLongPress() {
       stop();
       fired.current = true;
       holding.current = true;
-      action();
+      action(pressed);
     }, HOLD_MS);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);

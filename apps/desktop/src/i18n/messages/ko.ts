@@ -240,6 +240,7 @@ export const ko: Messages = {
   "sidebar.openJobs": "가져오기 상태 열기",
   "common.colon": ": ",
   "common.cancel": "취소",
+  "common.create": "만들기",
   "player.label": "플레이어",
   "player.shuffle": "셔플",
   "player.shuffleOn": "셔플: 켜짐",

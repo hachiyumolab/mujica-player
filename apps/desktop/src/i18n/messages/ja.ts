@@ -250,6 +250,7 @@ export const ja = {
   "sidebar.openJobs": "取り込み状況を開く",
   "common.colon": "：",
   "common.cancel": "キャンセル",
+  "common.create": "作成",
   "player.label": "プレーヤー",
   "player.shuffle": "シャッフル",
   "player.shuffleOn": "シャッフル：オン",

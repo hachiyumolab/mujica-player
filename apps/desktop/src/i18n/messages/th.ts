@@ -240,6 +240,7 @@ export const th: Messages = {
   "sidebar.openJobs": "เปิดสถานะการนำเข้า",
   "common.colon": ": ",
   "common.cancel": "ยกเลิก",
+  "common.create": "สร้าง",
   "player.label": "เครื่องเล่น",
   "player.shuffle": "สุ่มเพลง",
   "player.shuffleOn": "สุ่มเพลง: เปิด",

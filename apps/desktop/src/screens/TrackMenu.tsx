@@ -3,12 +3,13 @@
 // 画面に常にボタンを並べると、どの曲に効くのか分かりにくく、押せないボタンばかりになるため。
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEscape } from "../useEscape";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { SheetGrip } from "../SheetGrip";
 import { TOUCH } from "../device";
+import { placePanel } from "./ChoiceSelect";
 
 export type MenuEntry =
   // dopa は、D.P.G.K. モードの光り方を直接決めるとき
@@ -22,31 +23,71 @@ type Props = {
   y: number;
   above?: boolean; // 真なら、y を下端にして上向きに開く（画面の下のほうにあるボタンから開くとき）
   // 画面に見えているボタンから開くメニューか。スマホでも下のシートにせず、ボタンのすぐそばに開く
-  // （押した場所から目を動かさずに選べるように）。長押しのメニューは、指で隠れないよう下のシートのまま
+  // （押した場所から目を動かさずに選べるように）
   anchor?: boolean;
+  // 長押しで開いたとき、押したもの（カードや行）。そのすぐ隣に開き、押したものだけを明るく残す。
+  // 下のシートにすると、画面の下のほうを押したときに、押したものがシートに隠れる
+  pressed?: HTMLElement;
   cascade?: boolean; // D.P.G.K.モードで、開いたときに、項目へ上から順に光を走らせるか（行を払って開いたとき）
   entries: MenuEntry[];
   onClose: () => void;
 };
 
 const EDGE = 8; // 画面の端から離す距離
+const GAP = 6; // 押したものとメニューの間
+const LIT_PAD = 4; // 押したものの周りを、少し広めに明るく残す
 
-export function TrackMenu({ x, y, above = false, anchor = false, cascade = false, entries, onClose }: Props) {
+// 押したものの、画面に見えている範囲（一覧の端で切れているカードは、見えている分だけ）
+function litArea(el: HTMLElement): CSSProperties {
+  const r = el.getBoundingClientRect();
+  let [left, top, right, bottom] = [r.left - LIT_PAD, r.top - LIT_PAD, r.right + LIT_PAD, r.bottom + LIT_PAD];
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === "visible") continue;
+    const clip = box.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, clip.left), Math.max(top, clip.top), Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
+  }
+  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+// 押したものを隠さない場所。上下の広いほうに開き、上下に入りきらず横が空いていれば（横向きのスマホなど）横に開く
+function placeByPressed(el: HTMLElement, width: number, height: number): CSSProperties {
+  const { left, top, bottom, maxHeight } = placePanel(el, width, height);
+  const r = el.getBoundingClientRect();
+  if (maxHeight < height) {
+    const right = r.right + GAP;
+    const beside = right + width <= window.innerWidth - EDGE ? right : r.left - GAP - width;
+    if (beside >= EDGE) return { left: beside, top: Math.max(EDGE, Math.min(r.top, window.innerHeight - EDGE - height)), transformOrigin: beside === right ? "left" : "right" };
+  }
+  // 上に開くときはノッチ、下に開くときはホームバーに重ねない
+  return { left, top, bottom, maxHeight: `calc(${maxHeight}px - env(safe-area-inset-${bottom === undefined ? "bottom" : "top"}))`,
+    transformOrigin: bottom === undefined ? "top" : "bottom" };
+}
+
+export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascade = false, entries, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
+  const [pos, setPos] = useState<CSSProperties>({ left: x, top: y });
+  const [lit, setLit] = useState<CSSProperties>();
   // スマホでは、指の位置ではなく、画面の下から出すシートにする（指でメニューが隠れないように）
-  const sheet = !anchor && TOUCH && window.matchMedia("(max-width: 640px)").matches;
+  const sheet = !anchor && !pressed && TOUCH && window.matchMedia("(max-width: 640px)").matches;
   const scrimRef = useRef<HTMLDivElement>(null);
 
   // 画面からはみ出す場合は、内側に寄せる（下にはみ出すなら、上に向けて開く）
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (pressed) {
+      // 再生キューの行は、曲が進むと無くなることがある。そのときは、今の場所のままにする
+      if (!pressed.isConnected) return;
+      setPos(placeByPressed(pressed, el.offsetWidth, el.scrollHeight + el.offsetHeight - el.clientHeight));
+      setLit(litArea(pressed));
+      return;
+    }
     const r = el.getBoundingClientRect();
     const left = Math.min(x, window.innerWidth - r.width - EDGE);
     const top = above || y + r.height > window.innerHeight - EDGE ? Math.max(EDGE, y - r.height) : y;
     setPos({ left: Math.max(EDGE, left), top });
-  }, [x, y, above]);
+    // entries：開いている間に一覧や項目が変わったら、置き直す
+  }, [x, y, above, pressed, entries]);
 
   useEscape(onClose);
   // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）
@@ -87,9 +128,9 @@ export function TrackMenu({ x, y, above = false, anchor = false, cascade = false
   const menu = (
     <div
       ref={ref}
-      className={`${sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}${cascade ? " cascade" : ""}`}
+      className={`${sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}${pressed ? " by-pressed" : ""}${cascade ? " cascade" : ""}`}
       role="menu"
-      style={sheet ? undefined : { left: pos.left, top: pos.top }}
+      style={sheet ? undefined : pos}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -129,11 +170,12 @@ export function TrackMenu({ x, y, above = false, anchor = false, cascade = false
   // 開いた場所（一覧の見出しなど）の重なりの中に置くと、後ろの一覧の行がメニューより手前に描かれることがある。
   // いつもページのいちばん外（body）に描いて、ほかのすべての上に出す
   // 指の端末では、メニューの外を押したときは、メニューを閉じるだけにする（下の曲の行などは押したことにしない）。
-  // シートは背景を暗くし、そのほかのメニューは、見えない膜で受ける
+  // シートは背景を暗くし、そのほかのメニューは、見えない膜で受ける（長押しのときは、押したものの周りを暗くする）
   if (!TOUCH) return createPortal(menu, document.body);
   return createPortal(
     <>
       <div ref={scrimRef} className={sheet ? "menu-scrim" : "menu-scrim clear"} aria-hidden="true" onClick={(e) => { e.stopPropagation(); onClose(); }} />
+      {lit && <div className="menu-lit" aria-hidden="true" style={lit} />}
       {menu}
     </>,
     document.body,
