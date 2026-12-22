@@ -602,10 +602,6 @@
   overflow-x: hidden;
   overscroll-behavior-x: none;
 }
-/* ホームの大きなカードは、幅が足りなければ 1 列にする（400px の下限があると、画面からはみ出す） */
-.app.mobile .home-hero {
-  grid-template-columns: minmax(0, 1fr);
-}
 
 /* ミニプレーヤーのアーティスト名とアルバム名は、1 行の文章として末尾を省略する（名前ごとにばらばらに切らない） */
 .app:is(.mobile, .medium) .player .pl-credits {

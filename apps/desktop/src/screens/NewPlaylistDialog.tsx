@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import { useLibrary } from "../library/LibraryContext";
 import { playlistNameError } from "./libraryData";
 import { describeError } from "../qiDrive/errors";
@@ -16,7 +17,7 @@ export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
   tracks: NewPlaylistTracks;
   onClose: () => void;
   onCreated?: () => void; // 作れたとき（閉じる前）
-  notify: (message: string) => void;
+  notify: Notify;
 }) {
   const { api } = useLibrary();
   const panel = useRef<HTMLDialogElement>(null);
@@ -50,7 +51,7 @@ export function NewPlaylistDialog({ tracks, onClose, onCreated, notify }: {
     try {
       const created = await api.createPlaylist(name.trim(), tracks.ids);
       notify(tracks.ids.length === 1 ? t("now.createdWithOne", { name: created.name })
-        : t("sidebar.createdWith", { name: created.name, count: tracks.ids.length }));
+        : t("sidebar.createdWith", { name: created.name, count: tracks.ids.length }), created.id);
       onCreated?.();
       onClose();
     } catch (error) {

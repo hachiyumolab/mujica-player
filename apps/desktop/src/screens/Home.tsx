@@ -1,7 +1,7 @@
 // ホーム画面。開いてすぐ聴き始められる入口。
 //   ・続きから（プレーヤーの曲の、再生と一時停止。プレーヤーに無ければ、最後に聴いた曲をアルバムの続きと一緒に流す）
-//   ・季節の曲（その時期に合う曲のまとまり。選び方は seasonalData.ts）
-//   ・いいね（MyBoomCard）
+//   ・季節の曲（その時期に合う曲のまとまり。選び方は seasonalData.ts。カードは MyBoomCard）
+//   ・いいね（カードは同じ MyBoomCard）
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
@@ -16,7 +16,8 @@ import { albumKeyOf, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type
 import { TOUCH } from "../device";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
-import { coverAt, distinctCovers, formatArtists, pickCovers } from "./libraryData";
+import { formatArtists } from "./libraryData";
+import { MyBoomCard } from "./MyBoomCard";
 import { SeasonSongs } from "./SeasonSongs";
 import type { SeasonId } from "./seasonalData";
 import { SEASON_TITLE } from "./seasonTitles";
@@ -29,6 +30,7 @@ type Props = {
   recentIds: string[]; // 最近聴いた曲（新しい順）
   lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着と以前聴いたアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
+  playable: (t: Track) => boolean;
   season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
   seasonCurrent: boolean; // プレーヤーの曲が、季節の曲から流したものか（止めているときも）
   onToggle: () => void; // プレーヤーの再生と一時停止
@@ -43,7 +45,7 @@ type Props = {
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onRemoveFromSeason, likes, artOf, playable, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
   const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
   // 続きから：プレーヤーの曲。無ければ、最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
@@ -79,13 +81,10 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
     const url = album.coverTrackId ? artOf(album.coverTrackId, true) : null;
     return { stacked: false, node: url ? <img src={url} alt="" loading="lazy" /> : <NoteIcon /> };
   };
-  const seasonStack = season
-    ? pickCovers(distinctCovers(season.tracks), coverSeed, season.id).map((id) => artOf(id, true)).filter((url): url is string => url !== null).map((url) => coverAt(url, 480))
-    : [];
 
   return (
     <div className="home">
-      {/* 大きなカード：続きから／季節の曲 */}
+      {/* 大きなカード。広いときは［続きから］［いいね］の下に季節の曲。狭いときは続きから → 季節の曲 → いいね（並びは Home.css） */}
       <section className="home-hero">
         {resume && (
           <article className="home-card">
@@ -108,34 +107,35 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
             </div>
           </article>
         )}
+        {likes}
         {season && (
-          <article className="home-card">
-            <div className={seasonStack.length > 1 ? "home-card-art stack" : "home-card-art"} aria-hidden="true">
-              {seasonStack.length > 1 ? <CoverStack stack={seasonStack} seed={coverSeed} salt={season.id} />
-                : seasonStack.length === 1 ? <img src={seasonStack[0]} alt="" /> : <NoteIcon />}
-            </div>
-            <div className="home-card-body">
-              <div className="home-card-kind">{t("season.settings.title")}</div>
-              <div className="home-card-title">{t(SEASON_TITLE[season.id])}</div>
-              <div className="home-card-sub">{t("common.songCount", { count: season.tracks.length })}</div>
-              <div className="home-card-actions">
-                <button type="button" className="btn primary" data-dopa="play" onClick={() => (seasonCurrent ? onToggle() : onPlaySeason(0))}>
-                  {seasonCurrent && playing ? <PauseIcon /> : <PlayIcon />}
-                  {t(seasonCurrent && playing ? "player.pause" : "player.play")}
-                </button>
-                <button type="button" className="btn" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>
-                  {t(seasonOpen ? "lib.close" : "lib.showAllBtn")}
-                </button>
-              </div>
-            </div>
-          </article>
+          <MyBoomCard
+            className="home-season"
+            title={t(SEASON_TITLE[season.id])}
+            meta={t("common.songCount", { count: season.tracks.length })}
+            tracks={season.tracks}
+            songs={season.tracks.slice(0, 4)}
+            artOf={artOf}
+            playable={playable}
+            mark={<NoteIcon />}
+            seed={coverSeed}
+            salt={season.id}
+            onOpen={() => setSeasonOpen(true)}
+            onPlayFrom={onPlaySeason}
+          >
+            <button type="button" className="btn primary" data-dopa="play" onClick={() => (seasonCurrent ? onToggle() : onPlaySeason(0))}>
+              {seasonCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+              {t(seasonCurrent && playing ? "player.pause" : "player.play")}
+            </button>
+            <button type="button" className="btn" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>
+              {t(seasonOpen ? "lib.close" : "lib.showAllBtn")}
+            </button>
+          </MyBoomCard>
+        )}
+        {season && seasonOpen && (
+          <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
         )}
       </section>
-      {season && seasonOpen && (
-        <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
-      )}
-
-      {likes}
 
       {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
       {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}

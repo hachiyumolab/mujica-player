@@ -1,14 +1,19 @@
-/* ホームの「マイブーム」のカード。色・余白・文字は index.css のトークンを使う（生の hex は書かない）。
-   広いとき：［ジャケットの絵］［名前と操作］［最近入れた曲］の 3 つを横に並べる。狭いときは、最近入れた曲を下に回す */
+/* ホームの「いいね」と季節の曲のカード。色・余白・文字は index.css のトークンを使う（生の hex は書かない）。
+   ［ジャケットの絵］［名前と操作］を横に並べ、曲の一覧があれば、その右に置く。狭いときは、曲の一覧を下に回す */
 .myboom {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 320px);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-5);
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+}
+
+/* 曲の一覧があるとき（季節の曲） */
+.myboom:has(> .myboom-recent) {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 320px);
 }
 
 /* ジャケットの絵（4 枚なら 2×2、それより少なければ 1 枚を大きく、無ければリストの印） */
@@ -76,7 +81,7 @@
   margin-top: var(--space-4);
 }
 
-/* 最近入れた曲（押すと、その曲からリストを流す） */
+/* 曲の一覧（押すと、その曲から流す） */
 .myboom-recent {
   display: flex;
   flex-direction: column;
@@ -163,9 +168,9 @@
   font-size: var(--text-xs);
 }
 
-/* 狭いとき：最近入れた曲を下の段に回し、縦に積まずに横へ並べる（カードが縦に間延びしないように） */
+/* 狭いとき：曲の一覧を下の段に回し、縦に積まずに横へ並べる（カードが縦に間延びしないように） */
 @media (max-width: 1100px) {
-  .myboom {
+  .myboom:has(> .myboom-recent) {
     grid-template-columns: auto minmax(0, 1fr);
   }
   .myboom-recent {

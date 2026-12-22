@@ -17,7 +17,7 @@ import { t } from "../i18n";
 
 // ライブラリで見ている一覧。`pl:` の後ろはプレイリストの ID。
 // プレイリストや評価に曲を足した結果。added は、実際に増えた曲の数（すでに入っていた曲は数えない）
-export type AddResult = { message: string; added: number };
+export type AddResult = { message: string; added: number; playlistId?: string }; // playlistId：曲を足したプレイリスト（足した曲が無ければ付けない）
 
 export type View = "home" | "reflection" | "game" | "search" | "songs" | "albums" | "artists" | "genres" | "playlists" | `pl:${string}`;
 
@@ -154,7 +154,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     if (!next) return { message: t("lib.alreadyInSelected", { name: target.name }), added: 0 };
     await library.api.setPlaylistTracks(target, next);
     const added = next.length - target.track_ids.length;
-    return { message: t("lib.addedCount", { name: target.name, count: added }), added };
+    return { message: t("lib.addedCount", { name: target.name, count: added }), added, playlistId: target.id };
   }
 
   // 曲の評価。イマイチは一覧にせず、評価とシャッフルの除外に利用する。
@@ -177,7 +177,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
       return mark === "like" && added && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
     }, () => [{ memories, selected: mark }]);
     const name = PERSONAL_LISTS[id];
-    return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added };
+    return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added, playlistId: added ? id : undefined };
   }
 
   async function toggleMark(mark: TrackMark, trackId: string) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import { formatTime } from "../screens/playback";
 import { MIX_MODES, mixModeDescription, mixModeLabel } from "./playbackPreferences";
 import { AutoMixIcon, EqIcon, NoteIcon } from "../icons";
@@ -21,7 +22,7 @@ const MAX_ROWS = 100; // 一度に並べる数（キューが長くても重く�
 
 type Props = {
   onClose: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
 };
 
 export function QueuePanel({ onClose, notify }: Props) {

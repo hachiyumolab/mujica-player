@@ -63,6 +63,7 @@ import {
 } from "./libraryData";
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
+import { survivingQueue } from "../player/queue";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import { SEASONS, seasonalPick, type SeasonId } from "./seasonalData";
 import { SeasonPicker } from "./SeasonPicker";
@@ -153,6 +154,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlaylistIcon,
+  ShuffleIcon,
   ThumbsUpIcon,
   QueueIcon,
   SearchIcon,
@@ -165,7 +167,8 @@ import {
 } from "../icons";
 import { describeError } from "../qiDrive/errors";
 import { enqueueWork, isWorking } from "../library/workQueue";
-import { useNoticeTimeout } from "../useNoticeTimeout";
+import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "../useNoticeTimeout";
+import { NoticeToast, type Notice } from "../NoticeToast";
 
 // 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
@@ -176,7 +179,6 @@ function TrackSelectionMark() {
 
 const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
-const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 
 // スターの絞り込みの選択肢（スターが何個以上の曲か）。1 は「スターが付いている曲」
@@ -295,7 +297,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [offlineQueue, setOfflineQueue] = useState<{ ids: string[]; options: { force?: boolean }; owner: string }[]>([]);
   // その一覧（ids）の保存が、動いている・順番待ちのどちらかか。ボタンを止め、ぐるぐるを出すのに使う
   const savingNow = (ids: readonly string[]) => isOwnerBusy(offlineWork, offlineQueue, ownerKey(ids));
-  const [notice, setNotice] = useState<string | null>(null); // 操作の結果（少しすると消える）
+  const [notice, showNotice] = useState<Notice | null>(null); // 操作の結果（少しすると消える）
+  const setNotice = useCallback((text: string | null, playlistId?: string) => showNotice(text === null ? null : { text, playlistId }), []);
   const [flashId, setFlashId] = useState<string | null>(null); // 場所を見せた曲（少しのあいだ光らせる）
   const pendingReveal = useRef<string | null>(null); // 一覧を切り替えてから見せる曲
   const detailTitle = useRef<HTMLHeadingElement>(null);
@@ -451,12 +454,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     () => [...new Set(recent.map((id) => byId.get(id)?.track.id ?? id))],
     [recent, byId],
   );
-  useNoticeTimeout(notice, setNotice);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
-    return () => window.clearTimeout(timer);
-  }, [undo]);
+  useNoticeTimeout(notice, setNotice, false, notice?.playlistId ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(undo, setUndo, false, LINK_NOTICE_MS);
 
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
@@ -571,24 +570,25 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const noServerAndNothing = !!serverError && !loading && !(playlistIndex ? playlistSearch : search)
     && !deviceOnly && (showGrid ? gridCount === 0 : shown.length === 0);
   // ジャケットの URL（サーバーの曲で、ジャケットがあるときだけ）
-  const artOf = useCallback(
+  const coverOf = useCallback(
     (id: string, hasCover: boolean) => {
       const server = byId.get(id)?.server;
-      return baseUrl && online && hasCover && server ? coverUrl(baseUrl, server.id, server.cover_hash ?? undefined) : null;
+      return baseUrl && hasCover && server ? coverUrl(baseUrl, server.id, server.cover_hash ?? undefined) : null;
     },
-    [baseUrl, byId, online],
+    [baseUrl, byId],
   );
+  const artOf = useCallback((id: string, hasCover: boolean) => (online ? coverOf(id, hasCover) : null), [online, coverOf]);
 
   // 曲をプレーヤーのキューの形にする。音声の場所は、参照先と端末の保存状況で決める
-  const toQueue = useCallback(
-    (list: Track[]): QueueItem[] =>
-      list.filter(playable).map((t) => ({
+  const toItems = useCallback(
+    (list: Track[], art = artOf): QueueItem[] =>
+      list.map((t) => ({
         id: t.id,
         title: t.title,
         artist: t.artist,
         album: t.album,
         durationSec: t.durationSec,
-        art: artOf(t.id, t.hasCover),
+        art: art(t.id, t.hasCover),
         listening: { scope: listeningScope, track: {
           id: t.id, contentHash: t.contentHash, title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist, genre: t.genre,
         } },
@@ -601,8 +601,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           return URL.createObjectURL(new Blob([silentWavBytes(t.durationSec || 1)], { type: "audio/wav" }));
         },
       })),
-    [artOf, baseUrl, byId, listeningScope, localPaths, playable],
+    [artOf, baseUrl, byId, listeningScope, localPaths],
   );
+  const toQueue = useCallback((list: Track[]) => toItems(list.filter(playable)), [toItems, playable]);
 
   // ゲームで出題に使う曲（ゲームを開いているときだけ作る。再生できる曲だけ）
   const gameTracks = useMemo<GameTrack[]>(() => source !== "game" ? [] : toQueue(tracks).map((q) => ({
@@ -613,7 +614,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   const resumeChecked = useRef(false);
   useEffect(() => {
-    if (preview || resumeChecked.current || loading || serverError || deviceError || player.current) return;
+    if (preview || resumeChecked.current || player.current) return;
     let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown; season?: unknown; allSongs?: unknown };
     try {
       saved = JSON.parse(localStorage.getItem("mujica.resume") ?? "null");
@@ -625,18 +626,26 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         saved.ids.some((id) => typeof id !== "string") || typeof saved.position !== "number" ||
         !Number.isFinite(saved.position) || saved.position < 0 || typeof saved.index !== "number" ||
         !Number.isInteger(saved.index) || saved.index < 0 || saved.index >= saved.ids.length) return;
+    const ids: string[] = saved.ids;
     const byTrackId = new Map(tracks.map((track) => [track.id, track]));
-    const current = byTrackId.get(saved.ids[saved.index]);
-    // 接続先が一時的に利用できない場合は、保存内容を残して次の読み込みを待つ。
-    if (!current || !playable(current)) return;
-    const restored = saved.ids.map((id) => byTrackId.get(id));
-    if (restored.some((track) => !track || !playable(track))) return;
+    const queue = survivingQueue(ids, saved.index, saved.position, (id) => byTrackId.has(id));
+    if (!queue) return;
+    const settled = !loading && !serverError && !deviceError;
+    // 端末に残した一覧だけで戻せるなら、サーバーの返事を待たずにプレーヤーを出す（通信が遅いときや、つながらないとき）。
+    // 見つからない曲があれば、一覧が古いだけかもしれないので、読み終えてから除く
+    if (!settled && queue.rows.length < ids.length) return;
+    // 曲を端末に保存できるアプリでは、どちらの音源を使うかが決まるまで待つ
+    if (supportsDownloads && (!settled || !playable(byTrackId.get(ids[queue.rows[queue.index]])!))) return;
     resumeChecked.current = true;
-    const indices = (value: unknown) => (Array.isArray(value) ? value.filter((i): i is number => Number.isInteger(i)) : []);
+    const indices = (value: unknown) => {
+      const kept = new Set(Array.isArray(value) ? value : []);
+      return queue.rows.flatMap((row, i) => (kept.has(row) ? [i] : []));
+    };
     const seasons: unknown[] = Array.isArray(saved.season) ? saved.season : [];
-    const items = toQueue(restored as Track[]).map((item, i) => ({ ...item, season: SEASONS.find(({ id }) => id === seasons[i])?.id }));
-    player.restoreQueue(items, saved.index, saved.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
-  }, [loading, serverError, deviceError, listeningScope, tracks, playable, player.current, player.restoreQueue, toQueue]);
+    const items = toItems(queue.rows.map((row) => byTrackId.get(ids[row])!), coverOf)
+      .map((item, i) => ({ ...item, season: SEASONS.find(({ id }) => id === seasons[queue.rows[i]])?.id }));
+    player.restoreQueue(items, queue.index, queue.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
+  }, [loading, serverError, deviceError, listeningScope, tracks, playable, supportsDownloads, player.current, player.restoreQueue, toItems, coverOf]);
 
   // 一覧の i 番目から再生する（同じ曲を選び直したときも、頭から流し直す）
   function playFrom(list: Track[], i: number) {
@@ -1119,12 +1128,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // ===== プレイリスト =====
 
   // プレイリストの曲を保存し、一覧の表示も更新する
-  async function saveTracks(plist: LibraryPlaylist, trackIds: string[], done: string): Promise<boolean> {
+  async function saveTracks(plist: LibraryPlaylist, trackIds: string[], done: string, added = false): Promise<boolean> {
     if (busy || loading || !plist.writable) return false;
     setBusy(true);
     try {
       await api.setPlaylistTracks(plist, trackIds);
-      setNotice(done);
+      setNotice(done, added ? plist.id : undefined);
       return true;
     } catch (e) {
       setNotice(t("lib.changeFailed", { error: describeError(String(e)) }));
@@ -1142,13 +1151,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       setNotice(t("lib.alreadyIn", { name: plist.name }));
       return 0;
     }
-    return (await saveTracks(plist, next, t("lib.addedTo", { name: plist.name }))) ? 1 : 0;
+    return (await saveTracks(plist, next, t("lib.addedTo", { name: plist.name }), true)) ? 1 : 0;
   }
 
   async function addToPersonalList(id: string, ids: string[]): Promise<number> {
     try {
-      const { message, added } = await addToPlaylist(id, ids);
-      setNotice(message);
+      const { message, added, playlistId } = await addToPlaylist(id, ids);
+      setNotice(message, playlistId);
       return added;
     } catch (error) {
       setNotice(t("sidebar.addFailed", { error: describeError(String(error)) }));
@@ -1257,7 +1266,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       return 0;
     }
     const added = next.length - plist.track_ids.length;
-    return (await saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: added }))) ? added : 0;
+    return (await saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: added }), true)) ? added : 0;
   }
 
   // 選んだ曲を、表示中のプレイリストから外す
@@ -1982,7 +1991,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             if (track) void addToPersonalList("personal-current", [track.id]);
           }}
         />
-        {notice && <div className="toast" role="status">{notice}</div>}
+        {notice && <div className="toast" role="status">{notice.text}</div>}
       </>
     );
   }
@@ -2067,19 +2076,27 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // ホームの「いいね」のカード
   const likesCard = () => (
     <MyBoomCard
-      seed={coverSeed}
+      kind={t("nav.playlists")}
+      title={t("personal.current")}
+      meta={currentTracks.length === 0 ? t("lib.noSongsYet") : `${t("common.songCount", { count: currentTracks.length })}・${formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}`}
       tracks={currentTracks}
       artOf={artOf}
-      totalText={formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}
-      mixable={mixable}
       playable={playable}
-      onPlay={() => playFirst(currentTracks)}
-      onShuffle={() => playCollection("shuffle", currentTracks)}
-      onMix={playMixed}
-      onPlayFrom={(index) => playFrom(currentTracks, index)}
+      mark={<span className="mark-art mark-like"><ThumbsUpIcon filled /></span>}
+      seed={coverSeed}
+      salt="like"
       onOpen={() => setSource(`pl:${MARK_LISTS.like}`)}
-      onBrowse={() => setSource("songs")}
-    />
+    >
+      {currentTracks.length === 0 ? (
+        <button type="button" className="btn" onClick={() => setSource("songs")}>{t("mb.browse")}</button>
+      ) : (
+        <>
+          <button type="button" className="btn primary" data-dopa="play" disabled={!currentTracks.some(playable)} onClick={() => playFirst(currentTracks)}><PlayIcon />{t("player.play")}</button>
+          <button type="button" className="btn" data-dopa="shuffle" disabled={!currentTracks.some(playable) || currentTracks.length < 2} onClick={() => playCollection("shuffle", currentTracks)}><ShuffleIcon />{t("player.shuffle")}</button>
+          {mixable && <button type="button" className="btn" onClick={playMixed}>{t("lib.playMixed")}</button>}
+        </>
+      )}
+    </MyBoomCard>
   );
   // プレイリストのタイル 1 枚。いいね・お気に入りは、評価の印と色を付けた大きなカードにする（中身と操作は同じ）
   function playlistTile(p: LibraryPlaylist) {
@@ -2646,6 +2663,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onRemoveFromSeason={removeFromSeason}
           likes={likesCard()}
           artOf={artOf}
+          playable={playable}
           coverSeed={coverSeed}
           onOpenAlbum={openAlbumFromHome}
           onPlayAlbum={(key) => {
@@ -3264,7 +3282,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   { kind: "item", label: t("lib.queueAppend"), onSelect: () => queueSelected(false) },
                 ] : selMenu.kind === "rate" ? MARK_CHOICES.map((mark) => ({
                   kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
-                  onSelect: () => void setMark(mark, selectedIds).then((result) => setNotice(result.message), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
+                  onSelect: () => void setMark(mark, selectedIds).then((result) => setNotice(result.message, result.playlistId), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
                 })) : moreEntries}
               />
             )}
@@ -3360,9 +3378,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
       {/* 操作の結果（少しすると消える） */}
       {notice && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
+        <NoticeToast notice={notice} openId={playlist?.id ?? null} onOpen={(id) => {
+          setNotice(null);
+          openPlaylist(id);
+        }} />
       )}
       {/* 棚から外したあとの通知。押すと元に戻す */}
       {undo && !notice && (

@@ -737,7 +737,7 @@
   position: fixed;
   right: var(--space-6);
   bottom: calc(var(--player-h) + var(--space-4));
-  z-index: 80;
+  z-index: 87; /* 再生キュー（85）より手前、メニューと確認の窓より奥 */
   max-width: min(440px, calc(100vw - 2 * var(--space-6)));
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
@@ -902,6 +902,14 @@
 /* 通知の中のボタン（「取り込み状況を見る」など） */
 .toast .link {
   margin-left: var(--space-2);
+}
+/* 指では、文字の周りまで押せるようにする（高さ 44px。通知の大きさは変えない） */
+@media (hover: none) {
+  .toast .link {
+    min-height: 44px;
+    padding: 0 10px;
+    margin: -10px -10px -10px 0;
+  }
 }
 
 /* ===== 小さな窓（モーダル）：曲の情報など ===== */

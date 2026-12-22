@@ -30,7 +30,8 @@ import { OS_BACK_SWIPE } from "./device";
 import { GAME_HOME, hasBackGuard, parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
-import { useNoticeTimeout } from "./useNoticeTimeout";
+import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
+import { NoticeToast, type Notice, type Notify } from "./NoticeToast";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
@@ -177,7 +178,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   // 次のページの分も先に決めておき、後ろに見せたページを開いたときに、同じ絵のままにする
   const [visit, setVisit] = useState(() => ({ page: pageKey, seed: newSeed(), nextSeed: newSeed() }));
   if (visit.page !== pageKey) setVisit({ page: pageKey, seed: visit.nextSeed, nextSeed: newSeed() });
-  const [notice, setNotice] = useState<string | null>(null); // 全体の通知（取り込みの完了など）
+  const [notice, setNotice] = useState<Notice | null>(null); // 全体の通知（取り込みの完了など）
   // プレーヤーの曲名を押したときの合図（同じ曲を続けて押しても伝わるよう、毎回 n を変える）
   const [reveal, setReveal] = useState<{ id: string; n: number; detail?: true } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false); // モバイルのドロワー開閉
@@ -541,7 +542,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   );
 
   // 全体の通知（少しすると消える）
-  const notify = useCallback((text: string) => setNotice(text), []);
+  const notify = useCallback<Notify>((text, playlistId) => setNotice({ text, playlistId }), []);
   useZoom(notify); // ⌘＋ / ⌘− / ⌘0 で、アプリ全体の大きさを変える
 
   // F11 ではウィンドウの枠やタイトルバーも隠れる、OS の全画面表示を切り替える。
@@ -572,7 +573,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   useEffect(() => {
     if (synced) notify(synced.text);
   }, [synced, notify]);
-  useNoticeTimeout(notice, setNotice);
+  useNoticeTimeout(notice, setNotice, false, notice?.playlistId ? LINK_NOTICE_MS : NOTICE_MS);
 
   // 取り込みを見張る。終わったら知らせて、ライブラリを読み直す（取り込んだ曲がすぐ一覧に出るように）
   const importing = useImportMonitor(baseUrl, health === "ok", (job) => {
@@ -772,9 +773,12 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />
         {notice && (
-          <div className="toast app-toast" role="status">
-            {notice}
-          </div>
+          <NoticeToast className="app-toast" notice={notice} openId={!nowOpen && screen.startsWith("pl:") ? screen.slice(3) : null}
+            onOpen={(id) => {
+              setNotice(null);
+              setNowOpen(false);
+              go(`pl:${id}`);
+            }} />
         )}
       </div>
     </PlayerProvider>

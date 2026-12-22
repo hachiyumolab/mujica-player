@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import { DopagakiQuick } from "../DopagakiQuick";
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RepeatIcon, ShuffleIcon } from "../icons";
 import { formatTime } from "../screens/playback";
@@ -14,7 +15,7 @@ import { useSeekDrag } from "./useSeekDrag";
 import { REPEAT_LABEL, SeekRange } from "./SeekRange";
 
 // extra：下の列に足すボタン（スマホでは「プレイリストに追加」をここに並べ、画面の高さに収める）
-export function NowControls({ extra, notify }: { extra?: ReactNode; notify: (message: string) => void }) {
+export function NowControls({ extra, notify }: { extra?: ReactNode; notify: Notify }) {
   const p = usePlayer();
   const { elapsed, duration } = usePlayerLive();
   // 再生位置のバーを動かしている間の位置

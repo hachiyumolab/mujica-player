@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import { TOUCH } from "../device";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import { useLibrary } from "../library/LibraryContext";
 import { NewPlaylistDialog, type NewPlaylistTracks } from "../screens/NewPlaylistDialog";
 import { TrackMenu, type MenuEntry } from "../screens/TrackMenu";
@@ -10,7 +11,7 @@ import { useLongPress } from "../screens/useLongPress";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { usePlaylistEntries } from "./usePlaylistEntries";
 
-export function useQueueMenu(notify: (message: string) => void) {
+export function useQueueMenu(notify: Notify) {
   const p = usePlayer();
   const { byId } = useLibrary();
   const playlistEntries = usePlaylistEntries(notify);
