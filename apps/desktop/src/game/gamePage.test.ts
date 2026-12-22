@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parentOf, runBackGuard, sameGamePage, setBackGuard } from "./gamePage";
+import { hasBackGuard, parentOf, runBackGuard, sameGamePage, setBackGuard } from "./gamePage";
 
 test("同じページか：無いときはゲームのホーム。形式と難易度は、アーティストと形式まで比べる", () => {
   assert.equal(sameGamePage(undefined, { name: "home" }), true);
@@ -21,8 +21,11 @@ test("戻るの横取り：登録した間だけ効く", () => {
   assert.equal(runBackGuard(), false);
   let asked = 0;
   setBackGuard(() => { asked += 1; return true; });
+  assert.equal(hasBackGuard(), true);
+  assert.equal(asked, 0); // 出ているかを聞くだけでは、横取りしない
   assert.equal(runBackGuard(), true);
   setBackGuard(null);
+  assert.equal(hasBackGuard(), false);
   assert.equal(runBackGuard(), false);
   assert.equal(asked, 1);
 });

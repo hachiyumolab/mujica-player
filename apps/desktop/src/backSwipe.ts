@@ -1,11 +1,11 @@
-// 画面の左端から右へ払うと、戻る。スマホの詳細画面では従来の画面内からの払いも使える。
+// 画面の左端から右へ払うと、戻る。端のほかから始めた払いは、曲の行（useRowSwipe）などの操作に任せる。
 export const BACK_SWIPE_EDGE_PX = 24;
 export const BACK_SWIPE_MIN_PX = 56;
 const DIAGONAL_RATIO = 0.6;
 const AXIS_PX = 12;
 
-export function canStartBackSwipe(x: number, anywhere: boolean): boolean {
-  return anywhere || x <= BACK_SWIPE_EDGE_PX;
+export function startsAtBackEdge(x: number): boolean {
+  return x <= BACK_SWIPE_EDGE_PX;
 }
 
 // 縦スクロールを始めた指は、途中で横へ動いても戻る操作にはしない。
@@ -24,6 +24,15 @@ export const BACK_COMMIT_RATIO = 0.3;
 export const BACK_FLICK_SPEED = 0.4;
 export function commitsBack(dx: number, dy: number, speed: number, width: number): boolean {
   return isBackSwipe(dx, dy) && (dx >= width * BACK_COMMIT_RATIO || speed >= BACK_FLICK_SPEED);
+}
+
+// 手前の画面を x まで引いたときの、後ろの画面の見せ方。
+// 手前より少しだけ遅れて動かし（幅の 3 割ずらした位置から始める）、手前の画面に覆われる部分は切り取る
+// （どちらの画面も背景が透けるので、重ねると文字が混ざって見える）
+const BEHIND_SHIFT = 0.3;
+export function behindStyle(x: number, width: number): { transform: string; clipPath: string } {
+  const covered = Math.max(0, width - x);
+  return { transform: `translateX(${-covered * BEHIND_SHIFT}px)`, clipPath: `inset(0 ${covered * (1 - BEHIND_SHIFT)}px 0 0)` };
 }
 
 // 横スクロールの列・つまみ・入力欄・窓など、その場所の操作を優先したい場所か。

@@ -558,7 +558,6 @@ export const zhHans: Messages = {
   "lib.pendingSend": " · 有尚未发送到服务器的更改（连接后会发送）",
   "lib.playMixed": "混入新发现一起播放",
   "lib.playlistActions": "播放列表操作",
-  "lib.kindsBadge": "{kinds} 种",
   "lib.openStack": "打开“{name}”（{kinds} 种封面）",
   "lib.albumArtistKind": "专辑艺人",
   "lib.albumsN": "{count} 张专辑",

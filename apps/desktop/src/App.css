@@ -1577,8 +1577,13 @@
    指を動かすほど、画面の端から内側へ出てくる（--swipe は 0〜1）。実行される量に届くと、アクセントの色になる */
 /* 左端からの払いで戻るとき、メインの画面が指についてくる（動きは useBackSwipe.ts） */
 .main.back-dragging {
+  z-index: 1;
   will-change: transform;
   box-shadow: var(--shadow-md);
+}
+/* 払っている間だけ、後ろに見える 1 つ前の画面。位置と切り取りは useBackSwipe.ts が書く */
+.main.behind {
+  will-change: transform, clip-path;
 }
 
 .swipe-hint {

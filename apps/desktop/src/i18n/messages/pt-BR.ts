@@ -558,7 +558,6 @@ export const ptBR: Messages = {
   "lib.pendingSend": " · Há alterações não enviadas ao servidor (serão enviadas ao conectar)",
   "lib.playMixed": "Tocar com descobertas",
   "lib.playlistActions": "Ações da playlist",
-  "lib.kindsBadge": "{kinds} capas",
   "lib.openStack": "Abrir “{name}” ({kinds} capas diferentes)",
   "lib.albumArtistKind": "Artista do álbum",
   "lib.albumsN": { one: "{count} álbum", other: "{count} álbuns" },

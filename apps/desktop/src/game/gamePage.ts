@@ -43,6 +43,9 @@ export function setBackGuard(next: (() => boolean) | null): void {
   guard = next;
 }
 
+// 「戻る」を横取りする画面が出ているか
+export const hasBackGuard = () => guard !== null;
+
 export function runBackGuard(): boolean {
   return guard ? guard() : false;
 }

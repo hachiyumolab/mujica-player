@@ -1,27 +1,30 @@
-// 指の端末で、曲の行を左へ払うと、その曲を「次に再生」に入れる。
-// 払っている間は、行が指についてきて、右側から行き先の名前が出る。縦スクロールと、長押しの選択はそのまま使える。
+// 指の端末で、曲の行を右へ払うと「次に再生」、左へ払うと「最後に追加」する。
+// 払っている間は、行が指についてきて、空いた側に行き先の名前が出る。縦スクロールと、長押しの選択はそのまま使える。
+// 画面の左端からの払いは「戻る」（useBackSwipe）なので、行は動かさない。
 import { useRef } from "react";
 import type { PointerEvent } from "react";
+import { startsAtBackEdge } from "../backSwipe";
 
 const AXIS_PX = 12; // 縦か横かを決めるまでの動き
 const COMMIT_PX = 80; // これだけ払って離したら、実行する
 const COMMIT_RATIO = 0.35; // 行の幅が狭いときは、幅のこの割合
 const DIAGONAL_RATIO = 0.6; // 斜めの払い（縦の動きが横の動きのこの割合を超える）は、スクロールとみなす
-const OWN_ACTION = "button, a, input"; // ここから払い始めたときは、それぞれの操作を優先する
+
+type RowAction = { run: () => void; label: string }; // label：払っている間に出す行き先の名前
 
 export function useRowSwipe() {
   const swiped = useRef(false);
   const cancel = useRef<() => void>(undefined);
 
-  // action：実行する操作。label：払っている間に出す行き先の名前
-  function start(event: PointerEvent<HTMLElement>, action: () => void, label: string) {
+  function start(event: PointerEvent<HTMLElement>, actions: { right: RowAction; left: RowAction }) {
     cancel.current?.();
     swiped.current = false;
-    if (event.pointerType !== "touch" || (event.target as Element).closest(OWN_ACTION)) return;
+    if (event.pointerType !== "touch" || startsAtBackEdge(event.clientX)) return;
     const row = event.currentTarget;
     const { pointerId, clientX: x, clientY: y } = event;
     const commitAt = Math.min(COMMIT_PX, row.clientWidth * COMMIT_RATIO);
-    let horizontal = false;
+    let side: "right" | "left" | null = null; // 払う向き。決まったら、離すまで変えない
+    const pulled = (e: globalThis.PointerEvent) => (side === "left" ? x - e.clientX : e.clientX - x);
 
     const stop = () => {
       row.removeAttribute("data-row-swiping");
@@ -35,25 +38,25 @@ export function useRowSwipe() {
     };
     const move = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      const dx = x - e.clientX; // 左へ払った量
-      const dy = Math.abs(e.clientY - y);
-      if (!horizontal) {
-        if (Math.max(Math.abs(dx), dy) < AXIS_PX) return;
-        if (dx <= 0 || dy > dx * DIAGONAL_RATIO) return stop(); // 右への払いと、縦の動きは、ほかの操作に任せる
-        horizontal = true;
+      if (!side) {
+        const dx = Math.abs(e.clientX - x);
+        const dy = Math.abs(e.clientY - y);
+        if (Math.max(dx, dy) < AXIS_PX) return;
+        if (dy > dx * DIAGONAL_RATIO) return stop(); // 縦の動きは、スクロールに任せる
+        side = e.clientX > x ? "right" : "left";
         swiped.current = true;
-        row.setAttribute("data-row-swiping", "");
-        row.style.setProperty("--row-swipe-label", JSON.stringify(label)); // CSS の文字列として渡す
+        row.setAttribute("data-row-swiping", side);
+        row.style.setProperty("--row-swipe-label", JSON.stringify(actions[side].label)); // CSS の文字列として渡す
       }
-      row.style.setProperty("--row-swipe", `${Math.min(Math.max(0, dx), row.clientWidth)}px`);
-      row.toggleAttribute("data-row-swipe-ready", dx >= commitAt);
+      const distance = pulled(e);
+      row.style.setProperty("--row-swipe", `${Math.min(Math.max(0, distance), row.clientWidth)}px`);
+      row.toggleAttribute("data-row-swipe-ready", distance >= commitAt);
     };
     const end = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      const dx = x - e.clientX;
-      const dy = Math.abs(e.clientY - y);
+      const distance = pulled(e);
       stop();
-      if (horizontal && dx >= commitAt && dy <= dx * DIAGONAL_RATIO) action();
+      if (side && distance >= commitAt && Math.abs(e.clientY - y) <= distance * DIAGONAL_RATIO) actions[side].run();
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);

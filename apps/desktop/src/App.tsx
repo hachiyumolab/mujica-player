@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useI18n } from "./i18n";
 import "./App.css";
 import { Library } from "./screens/Library";
+import { useBrowseState } from "./screens/useBrowseState";
 import { Settings, type SettingsTab } from "./screens/Settings";
 import { PlayerProvider } from "./player/PlayerContext";
 import { IS_MAC } from "./keyboard";
@@ -25,7 +26,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
-import { parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
+import { GAME_HOME, hasBackGuard, parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { useNoticeTimeout } from "./useNoticeTimeout";
@@ -93,6 +94,31 @@ type Place = {
   reflectionTab?: ReflectionTab;
   game?: GamePage; // ゲームの中のページ（無ければゲームのホーム）
 };
+// 画面を移った先のページ（開く詳細は detail で渡し、渡さないものは閉じる）
+const placeOf = (screen: Screen, tab: SettingsTab, detail?: ViewOptions["detail"]): Place => ({ screen, tab, album: null, artist: null, genre: null, ...detail });
+// タブのいちばん上のページか（スマホでは、戻るボタンの帯を出さず、ロゴと切り替えの見出しを出す）
+const atTabRootOf = (place: Place) => isTabRoot(place.screen) && !place.album && !place.artist && !place.genre;
+const tabHeadOf = (place: Place): TabHeadKind | null =>
+  atTabRootOf(place) && tabOf(place.screen) !== "search" ? (tabOf(place.screen) as TabHeadKind) : null;
+// スクロール位置を覚える単位：ページごと（アルバムを開いたときは、そのアルバムごと）
+const scrollKeyOf = (place: Place): string => place.screen === "settings" ? `settings:${place.tab}`
+  : place.screen === "reflection" ? `reflection:${place.reflectionTab ?? "history"}`
+  : place.screen === "game" ? `game:${JSON.stringify(place.game ?? GAME_HOME)}`
+  : [place.screen, place.album, place.artist, place.genre].join("|");
+const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+// 画面の中の置き場所。検索欄は上部のバー、一覧の見出し（ページ名・並び順・再生操作・表の列見出し）と
+// 下端のステータスバーは、スクロールする本文（.content）の外に置く。本文の中に貼り付けて（sticky）止めると、
+// Mac の WebView（WebKit）では、スクロール領域の端と見出しの位置を別々に丸めることがあり、
+// 境目に 1 点ぶんのすき間ができて、下を通る中身が線のように透けて見えた。外に置けば、見出しの下を中身が通らない
+type PageSlots = ReturnType<typeof usePageSlots>;
+function usePageSlots() {
+  const [search, setSearch] = useState<HTMLElement | null>(null);
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  return { search, setSearch, head, setHead, foot, setFoot };
+}
+
 const START: Place = { screen: "home", tab: "general", album: null, artist: null, genre: null }; // 最初はホーム
 
 // 同じページか（設定のタブは、設定を見ているときだけ区別する）
@@ -140,17 +166,16 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [nav, setNav] = useState(() => newHistory(START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
   const screen = place.screen; // 表示中の画面
-  // タブのいちばん上のページにいるか（スマホでは、戻るボタンの帯を出さず、ロゴと切り替えの見出しを出す）
-  const atTabRoot = isTabRoot(screen) && !place.album && !place.artist && !place.genre;
-  const tabHead: TabHeadKind | null = atTabRoot && tabOf(screen) !== "search" ? (tabOf(screen) as TabHeadKind) : null;
-  const settingsTab = place.tab; // 設定の中のタブ
-  const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null); // 上部のバーの検索欄の置き場所
-  // 一覧の見出し（ページ名・並び順・再生操作・表の列見出し）と、下端のステータスバーの置き場所。
-  // どちらもスクロールする本文（.content）の外に置く。本文の中に貼り付けて（sticky）止めると、
-  // Mac の WebView（WebKit）では、スクロール領域の端と見出しの位置を別々に丸めることがあり、
-  // 境目に 1 点ぶんのすき間ができて、下を通る中身が線のように透けて見えた。外に置けば、見出しの下を中身が通らない
-  const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
-  const [footSlot, setFootSlot] = useState<HTMLElement | null>(null);
+  const atTabRoot = atTabRootOf(place);
+  const slots = usePageSlots();
+  const behindSlots = usePageSlots();
+  const browse = useBrowseState();
+  const [behindPlace, setBehindPlace] = useState<Place | null>(null); // 戻る操作の間だけ、後ろに見せる 1 つ前のページ
+  const pageKey = JSON.stringify(place);
+  // ページを開くたびに変わる乱数の種（重ねて見せるジャケットの選び方）。
+  // 次のページの分も先に決めておき、後ろに見せたページを開いたときに、同じ絵のままにする
+  const [visit, setVisit] = useState(() => ({ page: pageKey, seed: newSeed(), nextSeed: newSeed() }));
+  if (visit.page !== pageKey) setVisit({ page: pageKey, seed: visit.nextSeed, nextSeed: newSeed() });
   const [notice, setNotice] = useState<string | null>(null); // 全体の通知（取り込みの完了など）
   // プレーヤーの曲名を押したときの合図（同じ曲を続けて押しても伝わるよう、毎回 n を変える）
   const [reveal, setReveal] = useState<{ id: string; n: number; detail?: true } | null>(null);
@@ -239,8 +264,6 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     isMedium && "medium",
     isMobile && "mobile",
     isMobile && nowOpen && "now-open",
-    isMobile && atTabRoot && "at-tab-root",
-    isMobile && tabHead && "tab-head-on",
     isMobile && folded && "browse-folded",
     overlayOpen && "drawer-open",
   ]
@@ -316,10 +339,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
 
   const contentRef = useRef<HTMLDivElement>(null); // スクロールする本文
   const scrollPos = useRef<Partial<Record<string, number>>>({}); // 画面ごとのスクロール位置
-  // スクロール位置を覚える単位：ページごと（アルバムを開いたときは、そのアルバムごと）
-  const scrollKey = screen === "settings" ? `settings:${settingsTab}`
-    : screen === "reflection" ? `reflection:${place.reflectionTab ?? "history"}`
-    : [screen, place.album, place.artist, place.genre].join("|");
+  const scrollKey = scrollKeyOf(place);
   const scrollKeyRef = useRef(scrollKey);
   scrollKeyRef.current = scrollKey;
 
@@ -327,6 +347,13 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   useLayoutEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = scrollPos.current[scrollKey] ?? 0;
   }, [scrollKey]);
+
+  // 後ろの画面も、その画面で前に見ていた位置で見せる。
+  // 見出しは置き場所ができてから描かれるので、それを待って合わせる
+  const behindContentRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (behindPlace && behindSlots.head && behindContentRef.current) behindContentRef.current.scrollTop = scrollPos.current[scrollKeyOf(behindPlace)] ?? 0;
+  }, [behindPlace, behindSlots.head]);
 
   // スマホ：一覧を下へ送ると、上下の操作の行を、スクロールした分だけ少しずつたたむ（上へ戻すと出る）
   useBrowseFold(isMobile, contentRef, scrollKey, setFolded);
@@ -340,7 +367,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   function go(next: Screen, tab?: SettingsTab) {
     rememberScroll();
     noteDopaNav(1);
-    setNav((h) => pushPage(h, { screen: next, tab: tab ?? currentOf(h).tab, album: null, artist: null, genre: null }, samePlace));
+    setNav((h) => pushPage(h, placeOf(next, tab ?? currentOf(h).tab), samePlace));
     setDrawerOpen(false);
     setNowOpen(false); // 画面を選んだら、再生画面は閉じて、その画面を見せる
     // ふつうに画面を移るときは、前の「曲の場所を見せる」合図を消す（ライブラリに戻るたびに飛ばないように）
@@ -352,7 +379,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       rememberScroll();
       noteDopaNav(options?.up ? -1 : 1); // D.P.G.K.モード：移る向き（上の階層へは、戻る向き）
       setNav((h) => {
-        const next: Place = { screen: v, tab: currentOf(h).tab, album: null, artist: null, genre: null, ...options?.detail };
+        const next = placeOf(v, currentOf(h).tab, options?.detail);
         if (options?.up && h.index > 0 && samePlace(h.stack[h.index - 1], next)) return goBack(h);
         return options?.replace ? replacePage(h, next) : pushPage(h, next, samePlace);
       });
@@ -463,17 +490,17 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     onSwipe: (dir) => navigate(dir === "right" ? "back" : "forward"),
   });
 
-  // 指の端末では、詳細・設定などの画面から戻れる。再生画面では曲送りと区別するため左端からだけ閉じる。
+  // 指の端末では、画面の左端から払うと、詳細・設定・再生画面などから戻れる。
   const detailBack = isMobile ? !!up : backEnabled && !atTabRoot;
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
-  useBackSwipe({
+  const { behindRef, arrived } = useBackSwipe({
     enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
-    anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
     onBack: backFromGesture,
-    // 窓・メニュー・選択などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
-    pane: () => (nowOpen || overlayOpen || hasEscape() ? null : mainRef.current),
-    pageKey: JSON.stringify(place),
+    // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
+    pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
+    onBehind: (shown) => setBehindPlace(!shown ? null : up ? placeOf(up.view, place.tab, up.detail) : currentOf(goBack(nav))),
+    pageKey,
   });
 
   // キー（Mac は ⌘[ ⌘]、Windows は Alt＋← →）とマウスの「戻る」「進む」ボタン
@@ -557,13 +584,118 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     reload();
   });
 
+  const mainClass = (shown: Place) => ["main", isMobile && atTabRootOf(shown) && "at-tab-root", isMobile && tabHeadOf(shown) && "tab-head-on"].filter(Boolean).join(" ");
+  // 1 つの画面（上のバー・見出し・本文・ステータスバー）。
+  // behind は、戻る操作の間だけ手前の画面の後ろに見せる、1 つ前の画面。見せるだけで、操作は受け取らない
+  const renderPage = (shownPlace: Place, slots: PageSlots, behind = false) => {
+    const screen = shownPlace.screen;
+    const tabHead = tabHeadOf(shownPlace);
+    return (
+      <>
+        <div className="topbar">
+          <button className="hamburger" onClick={() => setDrawerOpen((v) => !v)}
+            aria-expanded={drawerOpen} aria-label={t(drawerOpen ? "app.sidebarClose" : "app.menuOpen")} title={t("sidebar.menu")}>
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          {/* 戻る・進む（定番の場所、上のバーの左端） */}
+          <div className="nav-hist">
+            <button type="button" disabled={!backEnabled} onClick={() => navigate("back")} aria-label={t("app.back")} title={t("app.withKey", { label: t("app.back"), key: IS_MAC ? "⌘[" : "Alt＋←" })}>
+              <BackIcon />
+            </button>
+            <button type="button" disabled={!forwardEnabled} onClick={() => navigate("forward")} aria-label={t("app.forward")} title={t("app.withKey", { label: t("app.forward"), key: IS_MAC ? "⌘]" : "Alt＋→" })}>
+              <BackIcon className="flip" />
+            </button>
+          </div>
+          <span className="grow" />
+          {/* 検索欄の置き場所（ライブラリが自分の検索欄をここに描く） */}
+          <div className="topbar-slot" ref={slots.setSearch} />
+          <button
+            className="tgl"
+            onClick={handleThemeButton}
+            aria-label={themeButtonLabel}
+            title={themeButtonLabel}
+          >
+            {themeTone === "dark" ? (
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+              </svg>
+            )}
+          </button>
+        </div>
+
+        {/* スマホのホーム・ライブラリのタブのいちばん上：ロゴ（またはタブの名前）と設定、その下にタブの中の切り替え */}
+        {isMobile && tabHead && (
+          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={settingsButton} />
+        )}
+        <div className="content-head" ref={slots.setHead} />
+        <div className="content" ref={behind ? behindContentRef : contentRef}>
+          {/* ライブラリの見出しは、表示範囲と再生操作を同じ行に置くため Library 内に置く。 */}
+          {/* 振り返り・設定のページ名は、タブと一緒に、スクロールする本文の外（.content-head）に描く */}
+          {screen === "home" && (
+            <div className="page-title-row">
+              <h1 className="page-title">{t(SHELL_TITLES[screen])}</h1>
+            </div>
+          )}
+          {/* ライブラリは一度開いたら隠すだけにして残す（画面を移るたびに全曲を読み直さず、
+              選んでいた一覧・検索語もそのまま残るように）。設定は開いたときに作る */}
+          {!(behind && screen === "settings") && <div className="screen-keep" hidden={screen === "settings"}>
+            <Library
+              active={!behind && screen !== "settings"}
+              preview={behind}
+              browse={browse}
+              coverSeed={behind ? visit.nextSeed : visit.seed}
+              nowOpen={nowOpen}
+              baseUrl={baseUrl}
+              view={screen === "settings" ? "songs" : screen}
+              detail={shownPlace}
+              onView={onView}
+              searchSlot={slots.search}
+              searchInHead={isMobile}
+              searchReset={searchReset}
+              headSlot={slots.head}
+              footSlot={slots.foot}
+              reveal={behind ? null : reveal}
+              onOpenSettings={() => go("settings", "general")}
+              onOpenQiDrive={() => go("settings", "add")}
+              onOpenDeviceSync={() => go("settings", "sync")}
+            />
+          </div>}
+          {screen === "settings" && (
+            <Settings
+              tab={shownPlace.tab}
+              onTab={(t) => go("settings", t)}
+              themePref={themePref}
+              themeTone={themeTone}
+              onChooseTheme={chooseTheme}
+              artworkBackground={artworkBackground}
+              onChooseArtworkBackground={chooseArtworkBackground}
+              playbackPreferences={playbackPreferences}
+              onChoosePlaybackPreferences={choosePlaybackPreferences}
+              health={baseUrl ? health : null}
+              onJobStarted={importing.refresh}
+              onBaseUrl={onBaseUrl}
+              headSlot={slots.head}
+            />
+          )}
+          <OverlayScrollbar />
+        </div>
+        <div className="content-foot" ref={slots.setFoot} />
+      </>
+    );
+  };
+
   return (
     <PlayerProvider preferences={playbackPreferences} onPreferences={choosePlaybackPreferences} dislikes={marks.dislike}>
       <div className={appClass} data-dpgk={dpgkEnabled || dpgkExiting ? "on" : undefined}
         data-titlebar={TITLEBAR_OVERLAY ? "overlay" : undefined}>
         <DopagakiGalaxy nowOpen={nowOpen} />
         <DopagakiTrail />
-        <DopagakiEffects page={place} nowOpen={nowOpen} />
+        <DopagakiEffects page={place} nowOpen={nowOpen} arrived={arrived} />
         {/* 透明にしたタイトルバーの帯。ここをつかんで、ウィンドウを動かせる（ダブルクリックで最大化） */}
         {TITLEBAR_OVERLAY && <div className="titlebar-drag" data-tauri-drag-region />}
         {/* ===== サイドバー（音楽だけ。管理は設定の中） ===== */}
@@ -602,104 +734,18 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         />
 
         {/* ===== メイン ===== */}
-        <div className="main" ref={mainRef}>
+        <div className={mainClass(place)} ref={mainRef}>
           <SwipeHint progress={mainSwipe} label={{ right: t("app.back"), left: t("app.forward") }} />
-          <div className="topbar">
-            <button className="hamburger" onClick={() => setDrawerOpen((v) => !v)}
-              aria-expanded={drawerOpen} aria-label={t(drawerOpen ? "app.sidebarClose" : "app.menuOpen")} title={t("sidebar.menu")}>
-              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            </button>
-            {/* 戻る・進む（定番の場所、上のバーの左端） */}
-            <div className="nav-hist">
-              <button type="button" disabled={!backEnabled} onClick={() => navigate("back")} aria-label={t("app.back")} title={t("app.withKey", { label: t("app.back"), key: IS_MAC ? "⌘[" : "Alt＋←" })}>
-                <BackIcon />
-              </button>
-              <button type="button" disabled={!forwardEnabled} onClick={() => navigate("forward")} aria-label={t("app.forward")} title={t("app.withKey", { label: t("app.forward"), key: IS_MAC ? "⌘]" : "Alt＋→" })}>
-                <BackIcon className="flip" />
-              </button>
-            </div>
-            <span className="grow" />
-            {/* 検索欄の置き場所（ライブラリが自分の検索欄をここに描く） */}
-            <div className="topbar-slot" ref={setSearchSlot} />
-            <button
-              className="tgl"
-              onClick={handleThemeButton}
-              aria-label={themeButtonLabel}
-              title={themeButtonLabel}
-            >
-              {themeTone === "dark" ? (
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
-                </svg>
-              )}
-            </button>
-          </div>
-
-          {/* スマホのホーム・ライブラリのタブのいちばん上：ロゴ（またはタブの名前）と設定、その下にタブの中の切り替え */}
-          {isMobile && tabHead && (
-            <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={settingsButton} />
-          )}
-          <div className="content-head" ref={setHeadSlot} />
-          <div className="content" ref={contentRef}>
-            {/* ライブラリの見出しは、表示範囲と再生操作を同じ行に置くため Library 内に置く。 */}
-            {/* 振り返り・設定のページ名は、タブと一緒に、スクロールする本文の外（.content-head）に描く */}
-            {screen === "home" && (
-              <div className="page-title-row">
-                <h1 className="page-title">{t(SHELL_TITLES[screen])}</h1>
-              </div>
-            )}
-            {/* ライブラリは一度開いたら隠すだけにして残す（画面を移るたびに全曲を読み直さず、
-                選んでいた一覧・検索語もそのまま残るように）。設定は開いたときに作る */}
-            <div className="screen-keep" hidden={screen === "settings"}>
-              <Library
-                active={screen !== "settings"}
-                nowOpen={nowOpen}
-                baseUrl={baseUrl}
-                view={screen === "settings" ? "songs" : screen}
-                detail={place}
-                onView={onView}
-                searchSlot={searchSlot}
-                searchInHead={isMobile}
-                searchReset={searchReset}
-                headSlot={headSlot}
-                footSlot={footSlot}
-                reveal={reveal}
-                onOpenSettings={() => go("settings", "general")}
-                onOpenQiDrive={() => go("settings", "add")}
-                onOpenDeviceSync={() => go("settings", "sync")}
-              />
-            </div>
-            {screen === "settings" && (
-              <Settings
-                tab={settingsTab}
-                onTab={(t) => go("settings", t)}
-                themePref={themePref}
-                themeTone={themeTone}
-                onChooseTheme={chooseTheme}
-                artworkBackground={artworkBackground}
-                onChooseArtworkBackground={chooseArtworkBackground}
-                playbackPreferences={playbackPreferences}
-                onChoosePlaybackPreferences={choosePlaybackPreferences}
-                health={baseUrl ? health : null}
-                onJobStarted={importing.refresh}
-                onBaseUrl={onBaseUrl}
-                headSlot={headSlot}
-              />
-            )}
-            <OverlayScrollbar />
-          </div>
-          <div className="content-foot" ref={setFootSlot} />
+          {renderPage(place, slots)}
 
           {/* 再生画面は、内容のパネルにかぶせる（プレーヤーは、パネルの外にある） */}
           {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} edgeBack={touchBack}
             playlistRequest={playlistRequest} onPlaylistRequestHandled={consumePlaylistRequest}
             onOpenTrackDetail={openTrackDetail} />}
         </div>
+
+        {/* 戻る操作の間だけ、手前の画面の後ろに見せる 1 つ前の画面 */}
+        {behindPlace && <div className={`${mainClass(behindPlace)} behind`} ref={behindRef} inert>{renderPage(behindPlace, behindSlots, true)}</div>}
 
         {/* 画面を切り替えても操作できるよう、プレーヤーは内容パネルの下に固定する */}
         <PlayerBar

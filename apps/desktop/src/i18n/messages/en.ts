@@ -558,7 +558,6 @@ export const en: Messages = {
   "lib.pendingSend": " · Has changes not yet sent to the server (will be sent when connected)",
   "lib.playMixed": "Play with Discoveries",
   "lib.playlistActions": "Playlist actions",
-  "lib.kindsBadge": "{kinds} covers",
   "lib.openStack": "Open “{name}” ({kinds} different covers)",
   "lib.albumArtistKind": "Album Artist",
   "lib.albumsN": { one: "{count} album", other: "{count} albums" },

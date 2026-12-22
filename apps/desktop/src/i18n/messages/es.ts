@@ -558,7 +558,6 @@ export const es: Messages = {
   "lib.pendingSend": " · Tiene cambios sin enviar al servidor (se enviarán al conectar)",
   "lib.playMixed": "Reproducir con descubrimientos",
   "lib.playlistActions": "Acciones de la playlist",
-  "lib.kindsBadge": "{kinds} portadas",
   "lib.openStack": "Abrir «{name}» ({kinds} portadas distintas)",
   "lib.albumArtistKind": "Artista del álbum",
   "lib.albumsN": { one: "{count} álbum", other: "{count} álbumes" },
