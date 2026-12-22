@@ -880,7 +880,6 @@ export const en: Messages = {
   "app.fullscreenFailed": "Could not switch full-screen mode",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Find Songs",
-  "mb.recent": "Recently added songs",
   "mb.playFrom": "{title} — {artist} (play from here)",
   "dp.waiting": "Waiting",
   "dp.done": "Done",

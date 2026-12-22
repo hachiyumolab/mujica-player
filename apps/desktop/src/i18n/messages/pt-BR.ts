@@ -880,7 +880,6 @@ export const ptBR: Messages = {
   "app.fullscreenFailed": "Não foi possível alternar o modo de tela cheia",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Escolher músicas",
-  "mb.recent": "Músicas adicionadas recentemente",
   "mb.playFrom": "{title} — {artist} (tocar a partir daqui)",
   "dp.waiting": "Aguardando",
   "dp.done": "Pronto",

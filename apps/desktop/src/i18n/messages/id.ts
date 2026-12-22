@@ -880,7 +880,6 @@ export const id: Messages = {
   "app.fullscreenFailed": "Tidak dapat mengubah mode layar penuh",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Cari Lagu",
-  "mb.recent": "Lagu yang baru ditambahkan",
   "mb.playFrom": "{title} — {artist} (putar dari sini)",
   "dp.waiting": "Menunggu",
   "dp.done": "Selesai",

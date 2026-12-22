@@ -880,7 +880,6 @@ export const fr: Messages = {
   "app.fullscreenFailed": "Impossible de changer de mode plein écran",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Choisir des morceaux",
-  "mb.recent": "Morceaux ajoutés récemment",
   "mb.playFrom": "{title} — {artist} (lire à partir d’ici)",
   "dp.waiting": "En attente",
   "dp.done": "Fait",

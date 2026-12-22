@@ -880,7 +880,6 @@ export const ko: Messages = {
   "app.fullscreenFailed": "전체 화면 모드를 전환할 수 없습니다",
   "app.withKey": "{label} ({key})",
   "mb.browse": "곡 고르러 가기",
-  "mb.recent": "최근 넣은 곡",
   "mb.playFrom": "{title} — {artist} (여기서부터 재생)",
   "dp.waiting": "대기 중",
   "dp.done": "완료",

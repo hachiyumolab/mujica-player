@@ -880,7 +880,6 @@ export const it: Messages = {
   "app.fullscreenFailed": "Impossibile cambiare la modalità a schermo intero",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Scegli brani",
-  "mb.recent": "Brani aggiunti di recente",
   "mb.playFrom": "{title} — {artist} (riproduci da qui)",
   "dp.waiting": "In attesa",
   "dp.done": "Fatto",

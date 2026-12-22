@@ -880,7 +880,6 @@ export const de: Messages = {
   "app.fullscreenFailed": "Vollbildmodus konnte nicht umgeschaltet werden",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Songs aussuchen",
-  "mb.recent": "Zuletzt hinzugefügte Songs",
   "mb.playFrom": "{title} — {artist} (ab hier abspielen)",
   "dp.waiting": "Wartet",
   "dp.done": "Fertig",

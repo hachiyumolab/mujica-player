@@ -895,7 +895,6 @@ export const ru: Messages = {
   "app.fullscreenFailed": "Не удалось переключить полноэкранный режим",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Выбрать треки",
-  "mb.recent": "Недавно добавленные треки",
   "mb.playFrom": "{title} — {artist} (воспроизвести отсюда)",
   "dp.waiting": "Ожидание",
   "dp.done": "Готово",

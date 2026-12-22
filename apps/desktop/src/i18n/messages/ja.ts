@@ -890,7 +890,6 @@ export const ja = {
   "app.fullscreenFailed": "全画面表示を切り替えられませんでした",
   "app.withKey": "{label}（{key}）",
   "mb.browse": "曲を探す",
-  "mb.recent": "最近追加した曲",
   "mb.playFrom": "{title} — {artist}（ここから再生）",
   "dp.waiting": "待機中",
   "dp.done": "完了",

@@ -14,7 +14,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
-.home-hero > .myboom {
+.home-hero > .myboom:not(.home-season) {
   order: 1;
 }
 /* 広いとき：続きからといいねを横に並べ、季節の曲は下の段に置く */
@@ -22,27 +22,17 @@
   .home-hero {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home-hero > .myboom {
+  .home-hero > .myboom:not(.home-season) {
     order: 0;
   }
   .home-hero > :is(.home-season, .season-songs, .myboom:first-child) {
     grid-column: 1 / -1;
   }
-  /* いいねと高さがそろうので、続きからのジャケットを大きく見せる */
-  .home-card:not(.home-season) .home-card-art {
-    width: 200px;
-    height: 200px;
-  }
-  /* 半分の幅では、最近入れた曲を下の段に 2 曲ずつ並べる */
-  .home-hero > .myboom:not(:first-child) {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .home-hero > .myboom:not(:first-child) .myboom-recent {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
+  /* 横に並ぶ 2 枚は、ジャケットの大きさをそろえる */
+  .home-hero > .home-card .home-card-art,
+  .home-hero > .myboom:not(.home-season) .myboom-art {
+    width: 160px;
+    height: 160px;
   }
 }
 .home-card {
@@ -78,18 +68,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-/* 季節の曲のジャケットを重ねるとき：面と影はカードごとに付ける（Library.css の lib-stack-card） */
-.home-card-art.stack {
-  position: relative;
-  display: block;
-  background: transparent;
-  overflow: visible;
-  box-shadow: none;
-}
-.home-card-art.stack .lib-stack-card img {
-  width: 100%;
-  height: 100%;
 }
 .home-card-body {
   flex: 1;

@@ -154,6 +154,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlaylistIcon,
+  ShuffleIcon,
   ThumbsUpIcon,
   QueueIcon,
   SearchIcon,
@@ -2075,19 +2076,27 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // ホームの「いいね」のカード
   const likesCard = () => (
     <MyBoomCard
-      seed={coverSeed}
+      kind={t("nav.playlists")}
+      title={t("personal.current")}
+      meta={currentTracks.length === 0 ? t("lib.noSongsYet") : `${t("common.songCount", { count: currentTracks.length })}・${formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}`}
       tracks={currentTracks}
       artOf={artOf}
-      totalText={formatTotal(currentTracks.reduce((sum, t) => sum + t.durationSec, 0))}
-      mixable={mixable}
       playable={playable}
-      onPlay={() => playFirst(currentTracks)}
-      onShuffle={() => playCollection("shuffle", currentTracks)}
-      onMix={playMixed}
-      onPlayFrom={(index) => playFrom(currentTracks, index)}
+      mark={<span className="mark-art mark-like"><ThumbsUpIcon filled /></span>}
+      seed={coverSeed}
+      salt="like"
       onOpen={() => setSource(`pl:${MARK_LISTS.like}`)}
-      onBrowse={() => setSource("songs")}
-    />
+    >
+      {currentTracks.length === 0 ? (
+        <button type="button" className="btn" onClick={() => setSource("songs")}>{t("mb.browse")}</button>
+      ) : (
+        <>
+          <button type="button" className="btn primary" data-dopa="play" disabled={!currentTracks.some(playable)} onClick={() => playFirst(currentTracks)}><PlayIcon />{t("player.play")}</button>
+          <button type="button" className="btn" data-dopa="shuffle" disabled={!currentTracks.some(playable) || currentTracks.length < 2} onClick={() => playCollection("shuffle", currentTracks)}><ShuffleIcon />{t("player.shuffle")}</button>
+          {mixable && <button type="button" className="btn" onClick={playMixed}>{t("lib.playMixed")}</button>}
+        </>
+      )}
+    </MyBoomCard>
   );
   // プレイリストのタイル 1 枚。いいね・お気に入りは、評価の印と色を付けた大きなカードにする（中身と操作は同じ）
   function playlistTile(p: LibraryPlaylist) {
@@ -2654,6 +2663,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onRemoveFromSeason={removeFromSeason}
           likes={likesCard()}
           artOf={artOf}
+          playable={playable}
           coverSeed={coverSeed}
           onOpenAlbum={openAlbumFromHome}
           onPlayAlbum={(key) => {

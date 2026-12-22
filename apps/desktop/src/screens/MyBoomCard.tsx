@@ -1,76 +1,58 @@
-// ホームの「いいね」のカード（前の「マイブーム」）。文字だけの案内ではなく、プレイリストの顔として見せる。
-//   左：入っている曲のジャケットを重ねた絵（何種類もあるアルバムと同じ見せ方。押すとリストを開く）
-//   右上：名前・曲数と時間・再生の操作
-//   右下：最近入れた曲を 4 曲まで（押すと、その曲からリストを流す）
-// 曲が無いときは、絵の代わりにリストの印を出し、曲の一覧へ行くボタンだけを置く（説明の文は書かない）。
+// ホームの「いいね」と季節の曲のカード。文字だけの案内ではなく、曲のまとまりの顔として見せる。
+//   左：入っている曲のジャケットを重ねた絵（何種類もあるアルバムと同じ見せ方。押すと中身を開く）
+//   中：名前・曲数・操作のボタン（ボタンは呼び出し側が渡す）
+//   右（狭ければ下）：曲を 4 曲まで（季節の曲だけ。押すと、その曲から流す）
+// ジャケットが 1 枚も無いときは、絵の代わりに印を出す。
 import "./MyBoomCard.css";
+import type { ReactNode } from "react";
 import { CoverStack } from "./AlbumStack";
-import { ThumbsUpIcon, NoteIcon, PlayIcon, ShuffleIcon } from "../icons";
+import { NoteIcon, PlayIcon } from "../icons";
 import type { Track } from "./libraryData";
 import { t, t as tr } from "../i18n";
 import { coverAt, distinctCovers, formatArtists, pickCovers } from "./libraryData";
 
 type Props = {
-  tracks: Track[]; // いいねを付けた曲（リストの並び順）
+  className?: string;
+  kind?: string; // 名前の上の小さな文字
+  title: string;
+  meta: string; // 曲数など
+  tracks: Track[]; // 重ねるジャケットのもとになる曲
+  songs?: Track[]; // カードに並べる曲（tracks の先頭から）
   artOf: (id: string, hasCover: boolean) => string | null;
-  totalText: string; // 合計時間（「48分」など）
-  mixable: boolean; // 発見をまぜて再生できるか
   playable: (t: Track) => boolean;
-  onPlay: () => void;
-  onShuffle: () => void;
-  onMix: () => void;
-  onPlayFrom: (index: number) => void; // リストの index 番目の曲から流す
-  onOpen: () => void; // リストを開く
-  onBrowse: () => void; // 曲の一覧へ（空のとき）
+  mark: ReactNode; // ジャケットが無いときの印
   seed: number; // 重ねる絵の選び方の種（ホームを開き直すと変わる）
+  salt: string; // 種に混ぜる、カードごとの文字
+  onOpen: () => void;
+  onPlayFrom?: (index: number) => void; // index 番目の曲から流す
+  children: ReactNode; // 操作のボタン
 };
 
-export function MyBoomCard({ tracks, artOf, totalText, mixable, playable, onPlay, onShuffle, onMix, onPlayFrom, onOpen, onBrowse, seed }: Props) {
-  const empty = tracks.length === 0;
-  const canPlay = tracks.some(playable);
-  // 最近入れた曲（リストの後ろのほうが新しい）
-  const recent = tracks.map((t, index) => ({ t, index })).slice(-4).reverse();
-
+export function MyBoomCard({ className = "", kind, title, meta, tracks, songs = [], artOf, playable, mark, seed, salt, onOpen, onPlayFrom, children }: Props) {
   // 画像の場所を取れない曲（つながる前・オフライン）は使わない
-  const stack = pickCovers(distinctCovers(tracks), seed, "like").map((id) => artOf(id, true)).filter((url): url is string => url !== null);
+  const stack = pickCovers(distinctCovers(tracks), seed, salt).map((id) => artOf(id, true)).filter((url): url is string => url !== null).map((url) => coverAt(url, 480));
 
   return (
-    <section className="myboom" aria-label={t("personal.current")}>
-      {/* リストの顔は、中の曲のジャケット。何種類もあれば重ね、絵が 1 枚も無いときだけ親指の印にする */}
-      <button type="button" className={stack.length > 1 ? "myboom-art stack" : "myboom-art"} onClick={onOpen} aria-label={t("lib.open", { name: t("personal.current") })} title={t("lib.open", { name: t("personal.current") })}>
-        {stack.length > 1 ? (
-          <CoverStack stack={stack.map((src) => coverAt(src, 480))} seed={seed} salt="like" />
-        ) : stack.length === 1 ? (
-          <img src={coverAt(stack[0], 480)} alt="" draggable={false} />
-        ) : (
-          <span className="mark-art mark-like"><ThumbsUpIcon filled /></span>
-        )}
+    <section className={`myboom ${className}`} aria-label={title}>
+      <button type="button" className={stack.length > 1 ? "myboom-art stack" : "myboom-art"} onClick={onOpen} aria-label={t("lib.open", { name: title })} title={t("lib.open", { name: title })}>
+        {stack.length > 1 ? <CoverStack stack={stack} seed={seed} salt={salt} />
+          : stack.length === 1 ? <img src={stack[0]} alt="" draggable={false} /> : mark}
       </button>
 
       <div className="myboom-main">
-        <div className="myboom-kind">{t("nav.playlists")}</div>
-        <h2 className="myboom-title">{t("personal.current")}</h2>
-        <div className="myboom-meta">{empty ? t("lib.noSongsYet") : `${t("common.songCount", { count: tracks.length })}・${totalText}`}</div>
-        <div className="myboom-actions">
-          {empty ? (
-            <button type="button" className="btn" onClick={onBrowse}>{t("mb.browse")}</button>
-          ) : (
-            <>
-              <button type="button" className="btn primary" data-dopa="play" disabled={!canPlay} onClick={onPlay}><PlayIcon />{t("player.play")}</button>
-              <button type="button" className="btn" data-dopa="shuffle" disabled={!canPlay || tracks.length < 2} onClick={onShuffle}><ShuffleIcon />{t("player.shuffle")}</button>
-              {mixable && <button type="button" className="btn" onClick={onMix}>{t("lib.playMixed")}</button>}
-            </>
-          )}
-        </div>
+        {kind && <div className="myboom-kind">{kind}</div>}
+        <h2 className="myboom-title">{title}</h2>
+        <div className="myboom-meta">{meta}</div>
+        <div className="myboom-actions">{children}</div>
       </div>
 
-      {recent.length > 0 && (
-        <ol className="myboom-recent" aria-label={t("mb.recent")}>
-          {recent.map(({ t, index }) => {
+      {songs.length > 0 && (
+        <ol className="myboom-recent" aria-label={title}>
+          {songs.map((t, index) => {
             const art = artOf(t.id, t.hasCover);
             return (
               <li key={t.id}>
-                <button type="button" className="myboom-song" disabled={!playable(t)} onClick={() => onPlayFrom(index)} title={tr("mb.playFrom", { title: t.title, artist: t.artist })}>
+                <button type="button" className="myboom-song" disabled={!playable(t)} onClick={() => onPlayFrom?.(index)} title={tr("mb.playFrom", { title: t.title, artist: t.artist })}>
                   <span className="myboom-song-art">
                     {art ? <img src={coverAt(art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
                     <PlayIcon className="art-play" />

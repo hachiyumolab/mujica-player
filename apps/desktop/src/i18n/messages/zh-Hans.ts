@@ -880,7 +880,6 @@ export const zhHans: Messages = {
   "app.fullscreenFailed": "无法切换全屏模式",
   "app.withKey": "{label}（{key}）",
   "mb.browse": "去选歌",
-  "mb.recent": "最近加入的歌曲",
   "mb.playFrom": "{title} — {artist}（从这里播放）",
   "dp.waiting": "等待中",
   "dp.done": "完成",

@@ -880,7 +880,6 @@ export const th: Messages = {
   "app.fullscreenFailed": "ไม่สามารถสลับโหมดเต็มหน้าจอได้",
   "app.withKey": "{label} ({key})",
   "mb.browse": "ไปเลือกเพลง",
-  "mb.recent": "เพลงที่เพิ่มล่าสุด",
   "mb.playFrom": "{title} — {artist} (เล่นจากตรงนี้)",
   "dp.waiting": "รอคิว",
   "dp.done": "เสร็จ",

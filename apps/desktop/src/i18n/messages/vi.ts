@@ -880,7 +880,6 @@ export const vi: Messages = {
   "app.fullscreenFailed": "Không thể chuyển chế độ toàn màn hình",
   "app.withKey": "{label} ({key})",
   "mb.browse": "Đi chọn bài",
-  "mb.recent": "Bài thêm gần đây",
   "mb.playFrom": "{title} — {artist} (phát từ đây)",
   "dp.waiting": "Đang chờ",
   "dp.done": "Xong",

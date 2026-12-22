@@ -880,7 +880,6 @@ export const zhHant: Messages = {
   "app.fullscreenFailed": "無法切換全螢幕模式",
   "app.withKey": "{label}（{key}）",
   "mb.browse": "去選歌",
-  "mb.recent": "最近加入的歌曲",
   "mb.playFrom": "{title} — {artist}（從這裡播放）",
   "dp.waiting": "等待中",
   "dp.done": "完成",
