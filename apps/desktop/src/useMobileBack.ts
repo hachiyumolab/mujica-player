@@ -1,8 +1,9 @@
 // スマホ・タブレットのブラウザの「戻る」を、アプリ内の画面を戻す操作につなぐ。
 // 戻れるものがある間は履歴を 1 段用意し、OS と指の払いの両方から同じ処理を使う。
+// ホーム画面から開いた iPhone・iPad では、履歴を使わない（理由は device.ts）。
 // 窓・メニュー・選択などが開いていれば、戻る操作は、そのいちばん上を閉じる（順番は escapeStack.ts）。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { TOUCH } from "./device";
+import { USE_BROWSER_HISTORY } from "./device";
 import { closeTopEscape } from "./escapeStack";
 
 // back：戻る処理。画面が移ったら true、止められた（ゲームの確認の窓を出したなど）・戻る先が無いなら false。
@@ -16,7 +17,7 @@ export function useMobileBack(canBack: boolean, back: () => boolean): () => Prom
   const [generation, setGeneration] = useState(0);
 
   useLayoutEffect(() => {
-    if (!TOUCH || pending.current) return;
+    if (!USE_BROWSER_HISTORY || pending.current) return;
     if (canBack && !armed.current) {
       window.history.pushState({ mujica: true }, "");
       armed.current = true;
@@ -28,7 +29,7 @@ export function useMobileBack(canBack: boolean, back: () => boolean): () => Prom
   }, [canBack, generation]);
 
   useEffect(() => {
-    if (!TOUCH) return;
+    if (!USE_BROWSER_HISTORY) return;
     const onPop = () => {
       if (!armed.current) return;
       armed.current = false;
@@ -47,7 +48,7 @@ export function useMobileBack(canBack: boolean, back: () => boolean): () => Prom
   return useCallback(() => new Promise<boolean>((resolve) => {
     if (pending.current) {
       resolve(false); // 履歴が移る途中に、もう一度戻らない。
-    } else if (TOUCH && armed.current) {
+    } else if (armed.current) {
       pending.current = "gesture";
       waiting.current = resolve; // 結果は、履歴が戻った（popstate）ときに返す
       window.history.back();
