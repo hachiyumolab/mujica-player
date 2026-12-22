@@ -26,6 +26,7 @@ export function MobileTabs({ current, onTab }: Props) {
         <button
           key={tab}
           type="button"
+          data-tab={tab}
           className={tab === current ? "tab on" : "tab"}
           aria-current={tab === current ? "page" : undefined}
           onClick={() => onTab(tab)}

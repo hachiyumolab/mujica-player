@@ -16,7 +16,9 @@ const LEAVE_MS = 200; // 払った向きへ流れていく動きの長さ
 const RETURN_MS = 280; // 反対側から戻ってくる動きの長さ
 const READ_MS = 160; // 行き先の名前を読めるように、流れ切ったところで止めておく長さ
 
-type RowAction = { label: string; run: () => void }; // label：払っている間に出す行き先の名前
+export type Point = { x: number; y: number }; // 画面の座標
+// label：払っている間に出す行き先の名前。run に渡すのは、払った行の真ん中の位置（演出の出どころに使う）
+type RowAction = { label: string; run: (at: Point) => void };
 // 払う量の少ない順に並べる
 export type RowSwipeActions = { right: RowAction[]; left: RowAction[] };
 
@@ -92,13 +94,15 @@ export function useRowSwipe() {
     const finish = (stage: number) => {
       release();
       if (!side) return clear();
+      const box = row.getBoundingClientRect();
+      const at = { x: box.left - sign() * distance + width / 2, y: box.top + box.height / 2 };
       const action = stage < 0 ? null : actions[side][stage];
       if (reducedMotion()) {
         clear();
-        action?.run();
+        action?.run(at);
         return;
       }
-      (action ? flowThrough(action.run) : goBack()).then(clear, () => {}); // 次の払いが始まって取り消されたときは、そちらが片付ける
+      (action ? flowThrough(() => action.run(at)) : goBack()).then(clear, () => {}); // 次の払いが始まって取り消されたときは、そちらが片付ける
     };
     const end = (e: globalThis.PointerEvent) => {
       if (e.pointerId === pointerId) finish(side ? swipeStage(distance, actions[side].length) : -1);

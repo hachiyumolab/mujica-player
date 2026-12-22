@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Album, Track } from "./libraryData";
-import { albumKeyOf, albumOfTheDay, bulkDays, freshAlbums, pushRecent, recentAlbums, rediscoverAlbums, todayKey } from "./homeData";
+import { albumKeyOf, bulkDays, freshAlbums, pushRecent, recentAlbums, rediscoverAlbums, todayKey } from "./homeData";
 
 // テスト用の曲（必要な項目だけ変えて使う）
 function track(id: string, over: Partial<Track> = {}): Track {
@@ -124,25 +124,6 @@ test("しばらく聴いていない：同じ日は同じ並び、日が変わ�
   assert.notEqual(pick("2026-12-14"), pick("2026-12-15"));
   assert.equal(pick("2026-12-14").split(",").length, 8);
   assert.deepEqual(rediscoverAlbums(albums, tracks, new Map(), NOW, "2026-12-14", 8), []);
-});
-
-test("きょうの 1 枚：同じ日は同じアルバム、アルバムが無ければ null", () => {
-  const albums = Array.from({ length: 20 }, (_, i) => album(`k${i}`, [`t${i}`]));
-  assert.equal(albumOfTheDay(albums, "2026-11-27")?.key, albumOfTheDay(albums, "2026-11-27")?.key);
-  assert.equal(albumOfTheDay([], "2026-11-27"), null);
-});
-
-test("きょうの 1 枚：日が変わると、たいてい別のアルバムになる", () => {
-  const albums = Array.from({ length: 50 }, (_, i) => album(`k${i}`, [`t${i}`]));
-  const picks = new Set(["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01"].map((d) => albumOfTheDay(albums, d)?.key));
-  assert.ok(picks.size >= 3);
-});
-
-test("きょうの 1 枚：ジャケットのあるアルバムから選ぶ", () => {
-  const albums = [album("none1", ["a"], null), album("cover", ["b"], "b"), album("none2", ["c"], null)];
-  for (const d of ["2026-01-01", "2026-02-02", "2026-03-03", "2026-04-04"]) {
-    assert.equal(albumOfTheDay(albums, d)?.key, "cover");
-  }
 });
 
 test("今日の日付：年-月-日の形で、月と日は 2 桁にそろえる", () => {

@@ -1,21 +1,25 @@
 // ホーム画面。開いてすぐ聴き始められる入口。
 //   ・続きから（最後に聴いていた曲を、そのアルバムの続きと一緒に流す）
-//   ・きょうの 1 枚（日替わりのアルバム。忘れていた曲との出会い）
+//   ・季節の曲（その時期に合う曲のまとまり。選び方は seasonalData.ts）
+//   ・いいね（MyBoomCard）
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import "./Home.css";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { NoteIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
-import { albumKeyOf, albumOfTheDay, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
+import { albumKeyOf, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
 import { TOUCH } from "../device";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
-import { formatArtists } from "./libraryData";
+import { coverAt, distinctCovers, formatArtists, pickCovers } from "./libraryData";
+import { SeasonSongs } from "./SeasonSongs";
+import type { SeasonId } from "./seasonalData";
+import { SEASON_TITLE } from "./seasonTitles";
 
 const ROW_MAX = 14; // 1 つの帯に並べるアルバムの数
 
@@ -25,13 +29,17 @@ type Props = {
   recentIds: string[]; // 最近聴いた曲（新しい順）
   lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着と以前聴いたアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
+  season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
+  onRemoveFromSeason: (track: Track) => void;
+  likes: ReactNode; // 「いいね」のカード
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
   onOpenAlbum: (key: string) => void;
   onPlayAlbum: (key: string) => void;
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
+  const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
   // 続きから：最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
     const byId = new Map(tracks.map((t) => [t.id, t]));
@@ -44,7 +52,6 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
     return null;
   }, [tracks, recentIds]);
 
-  const today = useMemo(() => albumOfTheDay(albums, todayKey()), [albums]);
   // 新着の棚。追加から日が浅く、まだ聴き終えていないアルバムだけ。無ければ空で、棚ごと出さない
   const fresh = useMemo(() => (lastHeard ? freshAlbums(albums, tracks, lastHeard, Date.now(), ROW_MAX) : []), [albums, tracks, lastHeard]);
   // 新着が無いときの、空いた場所の棚。長く聴いていないアルバムを、日替わりで入れ替える
@@ -52,11 +59,8 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
     () => (lastHeard && fresh.length === 0 ? rediscoverAlbums(albums, tracks, lastHeard, Date.now(), todayKey(), ROW_MAX) : []),
     [albums, tracks, lastHeard, fresh.length],
   );
-  // 「続きから」のカードに出ているアルバム。同じアルバムを、きょうの 1 枚と、最近聴いた帯に、重ねて出さないために使う
+  // 「続きから」のカードに出ているアルバム。同じアルバムを、最近聴いた帯に重ねて出さないために使う
   const resumeKey = resume ? albumKeyOf(resume.track) : null;
-  // きょうの 1 枚を再生すると、「続きから」も同じアルバムになる。そのときは、カードを 1 枚にまとめる
-  // （きょうの 1 枚が、途中で別のアルバムに変わると、かえって混乱するので、変えない）
-  const sameAsToday = !!today && resumeKey === today.key;
   const recent = useMemo(
     () => recentAlbums(albums, tracks, recentIds, ROW_MAX + 1).filter((a) => a.key !== resumeKey).slice(0, ROW_MAX),
     [albums, tracks, recentIds, resumeKey],
@@ -69,11 +73,13 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
     const url = album.coverTrackId ? artOf(album.coverTrackId, true) : null;
     return { stacked: false, node: url ? <img src={url} alt="" loading="lazy" /> : <NoteIcon /> };
   };
-  const todayCover = today ? cover(today) : null;
+  const seasonStack = season
+    ? pickCovers(distinctCovers(season.tracks), coverSeed, season.id).map((id) => artOf(id, true)).filter((url): url is string => url !== null).map((url) => coverAt(url, 480))
+    : [];
 
   return (
     <div className="home">
-      {/* 大きなカード：続きから／きょうの 1 枚 */}
+      {/* 大きなカード：続きから／季節の曲 */}
       <section className="home-hero">
         {resume && (
           <article className="home-card">
@@ -82,7 +88,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
               {resume.track.hasCover && artOf(resume.track.id, true) ? <img src={artOf(resume.track.id, true) ?? ""} alt="" /> : <NoteIcon />}
             </div>
             <div className="home-card-body">
-              <div className="home-card-kind">{t(sameAsToday ? "home.todayResume" : "home.resume")}</div>
+              <div className="home-card-kind">{t("home.resume")}</div>
               <div className="home-card-title">{resume.track.title}</div>
               <div className="home-card-sub">
                 {formatArtists(resume.track.artist)} ・ {resume.track.album}
@@ -92,46 +98,38 @@ export function Home({ albums, tracks, recentIds, lastHeard, artOf, coverSeed, o
                   <PlayIcon />
                   {t("player.play")}
                 </button>
-                {sameAsToday && (
-                  <button type="button" className="btn" onClick={() => onOpenAlbum(resumeKey as string)}>
-                    {t("home.openAlbum")}
-                  </button>
-                )}
               </div>
             </div>
           </article>
         )}
-        {today && !sameAsToday && (
+        {season && (
           <article className="home-card">
-            <button
-              type="button"
-              className={todayCover?.stacked ? "home-card-art stack" : "home-card-art"}
-              draggable={!TOUCH}
-              onDragStart={(e) => startTrackDrag(e, tracks.filter((t) => albumKeyOf(t) === today.key).map((t) => t.id), today.title)}
-              onClick={() => onOpenAlbum(today.key)}
-              aria-label={t("lib.open", { name: today.title })}
-            >
-              {todayCover?.node}
-            </button>
+            <div className={seasonStack.length > 1 ? "home-card-art stack" : "home-card-art"} aria-hidden="true">
+              {seasonStack.length > 1 ? <CoverStack stack={seasonStack} seed={coverSeed} salt={season.id} />
+                : seasonStack.length === 1 ? <img src={seasonStack[0]} alt="" /> : <NoteIcon />}
+            </div>
             <div className="home-card-body">
-              <div className="home-card-kind">{t("home.today")}</div>
-              <div className="home-card-title">{today.title}</div>
-              <div className="home-card-sub">
-                {formatArtists(today.artist)} ・ {t("common.songCount", { count: today.trackIds.length })}
-              </div>
+              <div className="home-card-kind">{t("season.settings.title")}</div>
+              <div className="home-card-title">{t(SEASON_TITLE[season.id])}</div>
+              <div className="home-card-sub">{t("common.songCount", { count: season.tracks.length })}</div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlayAlbum(today.key)}>
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlayTrack(season.tracks, 0)}>
                   <PlayIcon />
                   {t("player.play")}
                 </button>
-                <button type="button" className="btn" onClick={() => onOpenAlbum(today.key)}>
-                  {t("home.openAlbum")}
+                <button type="button" className="btn" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>
+                  {t(seasonOpen ? "lib.close" : "lib.showAllBtn")}
                 </button>
               </div>
             </div>
           </article>
         )}
       </section>
+      {season && seasonOpen && (
+        <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={(index) => onPlayTrack(season.tracks, index)} onRemove={onRemoveFromSeason} />
+      )}
+
+      {likes}
 
       {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
       {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}

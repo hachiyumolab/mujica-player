@@ -22,13 +22,14 @@ type Props = {
   // 画面に見えているボタンから開くメニューか。スマホでも下のシートにせず、ボタンのすぐそばに開く
   // （押した場所から目を動かさずに選べるように）。長押しのメニューは、指で隠れないよう下のシートのまま
   anchor?: boolean;
+  cascade?: boolean; // D.P.G.K.モードで、開いたときに、項目へ上から順に光を走らせるか（行を払って開いたとき）
   entries: MenuEntry[];
   onClose: () => void;
 };
 
 const EDGE = 8; // 画面の端から離す距離
 
-export function TrackMenu({ x, y, above = false, anchor = false, entries, onClose }: Props) {
+export function TrackMenu({ x, y, above = false, anchor = false, cascade = false, entries, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   // スマホでは、指の位置ではなく、画面の下から出すシートにする（指でメニューが隠れないように）
@@ -84,7 +85,7 @@ export function TrackMenu({ x, y, above = false, anchor = false, entries, onClos
   const menu = (
     <div
       ref={ref}
-      className={sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}
+      className={`${sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}${cascade ? " cascade" : ""}`}
       role="menu"
       style={sheet ? undefined : { left: pos.left, top: pos.top }}
       onKeyDown={onKeyDown}

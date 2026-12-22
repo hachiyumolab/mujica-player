@@ -5,7 +5,6 @@
 // 見出しを押すと、その列で並べ替える（並び順のメニューと同じ値）。
 // 指の端末では、1 回押すと開き、長押しで選ぶ。横へ払ったときの操作も、曲の行と同じ（useRowSwipe.ts）。
 import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
-import { Fragment } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRightIcon, PlayIcon } from "../icons";
 import { MarqueeLabel } from "../MarqueeLabel";
@@ -53,15 +52,12 @@ type Props = {
   // 本文の表と同じ幅の枠に入れるので、列の幅がそろう
   headInto?: HTMLElement | null;
   headWidth?: number;
-  // この行の上に、区切りの見出しの行を入れる（プレイリストの、最初からあるものと作ったもののあいだ）
-  dividerBefore?: { key: string; label: string; extra?: ReactNode }; // extra：見出しの横に置くもの（並び順など）
-  sortable?: boolean; // 列見出しを押して並べ替えられるか（はじめは できる）
   showHead?: boolean; // 列見出しを出すか（はじめは 出す）
 };
 
 export function GroupTable({
   rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onOpen, onPlay, onMenu, onDragRow, swipeActions,
-  headInto, headWidth, dividerBefore, sortable = true, showHead = true,
+  headInto, headWidth, showHead = true,
 }: Props) {
   const longPress = useLongPress();
   const rowSwipe = useRowSwipe();
@@ -70,7 +66,7 @@ export function GroupTable({
   const showSubtitle = !columns.some((column) => column.id === "artist");
   // 見出しのセル。今の並びの列には、向きの矢印を付ける
   const head = (label: string, className: string, sortKey?: GroupSortKey) => {
-    if (!sortKey || !sortable) return <th key={label} className={className}>{label}</th>;
+    if (!sortKey) return <th key={label} className={className}>{label}</th>;
     const on = sort.key === sortKey;
     return (
       <th key={label} className={className} aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
@@ -85,8 +81,7 @@ export function GroupTable({
   };
 
   const style = { "--thumb": `${thumbSize}px` } as CSSProperties;
-  // 列の幅は <col> で決める。固定レイアウトの表は、ふつう 1 行目のセルで列の幅を決めるが、
-  // 列見出しが無く、1 行目が見出しの行（全部の列をまたぐ 1 つのセル）だと、列が等分になってしまうため
+  // 列の幅は <col> で決める（列見出しの無い表でも、幅がそろう）
   const colgroup = (
     <colgroup>
       <col className="c-thumb" />
@@ -120,15 +115,8 @@ export function GroupTable({
         {rows.map((row) => {
           const swipeable = TOUCH && selected.size === 0 && row.trackIds.length > 0; // 選んでいるあいだと、曲の無い行は、払っても何もしない
           return (
-          <Fragment key={row.key}>
-          {dividerBefore?.key === row.key && (
-            <tr className="group-divider">
-              <th colSpan={columns.length + 2} scope="colgroup">
-                <div className="group-divider-head">{dividerBefore.label}{dividerBefore.extra}</div>
-              </th>
-            </tr>
-          )}
           <tr
+            key={row.key}
             tabIndex={0}
             draggable={!TOUCH}
             className={selected.has(row.key) ? "selected" : undefined}
@@ -183,7 +171,6 @@ export function GroupTable({
               </td>
             ))}
           </tr>
-          </Fragment>
           );
         })}
       </tbody>

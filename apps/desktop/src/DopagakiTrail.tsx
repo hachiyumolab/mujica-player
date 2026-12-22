@@ -411,15 +411,37 @@ export function DopagakiTrail() {
       const to = anchorOf(request.row) ?? { x: request.x ?? window.innerWidth / 2, y: request.y ?? window.innerHeight / 2 };
       const from = { x: request.x ?? to.x, y: request.y ?? to.y };
       const distance = Math.hypot(to.x - from.x, to.y - from.y);
+      const land = request.kind === "queue-next" || request.kind === "queue-last" ? enqueue : arrive;
       if (request.label && distance > 12) {
-        const ms = Math.min(560, 280 + distance * 0.5);
+        // 「次に再生」は割り込むように速く、「最後に追加」はゆっくり飛ばす
+        const ms = Math.min(560, 280 + distance * 0.5) * (request.kind === "queue-next" ? 0.75 : request.kind === "queue-last" ? 1.25 : 1);
         // 着いたら（取り消されたときは何もしない）、受け止める
         fly(request.label, from, to, ms).then(() => {
-          if (alive) arrive(request, to);
+          if (alive) land(request, to);
         }, () => {});
       } else {
-        arrive(request, to);
+        land(request, to);
       }
+    }
+
+    // 再生キューに入れたとき。曲のカードがプレーヤーへ飛び込んだあとの光り方で、入った場所を見せる
+    function enqueue(request: DopaBurst, to: { x: number; y: number }) {
+      const time = performance.now();
+      const level = dopaLevels(strength.current);
+      if (request.kind === "queue-next") {
+        // 次に再生：輪が開き、すぐ次へ割り込むように、曲送りと同じ右向きの筋が走る
+        rings.push({ x: to.x, y: to.y, born: time, reach: 90 + 60 * level.sphere, color: 2, strength: level.sphere });
+        press({ kind: "press", press: "next", ...to });
+      } else {
+        // 最後に追加：小さな輪が左から順に並び、最後の 1 つが大きく開く（列の後ろに付く）
+        for (let i = 0; i < 4; i += 1) {
+          const tail = i === 3;
+          rings.push({ x: to.x + (i - 1.5) * 34, y: to.y, born: time + i * 90, reach: tail ? 70 + 40 * level.sphere : 14, color: tail ? 0 : 1, strength: level.sphere * (tail ? 1 : 0.8) });
+        }
+        sprinkle(to.x + 51, to.y, 10, Math.round(level.burstCount * 0.2), level, time + 270);
+      }
+      if (glitter.length > MAX_GLITTER) glitter.splice(0, glitter.length - MAX_GLITTER);
+      if (!frame) frame = window.requestAnimationFrame(draw);
     }
 
     function fly(label: string, from: { x: number; y: number }, to: { x: number; y: number }, ms: number): Promise<Animation> {
