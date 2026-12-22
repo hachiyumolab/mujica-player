@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backSwipeAxis, canStartBackSwipe, commitsBack, isBackSwipe } from "./backSwipe";
+import { backSwipeAxis, commitsBack, isBackSwipe, startsAtBackEdge } from "./backSwipe";
 
-test("戻る操作は画面の左端から始められる", () => {
-  assert.equal(canStartBackSwipe(0, false), true);
-  assert.equal(canStartBackSwipe(24, false), true);
-  assert.equal(canStartBackSwipe(25, false), false);
-  assert.equal(canStartBackSwipe(120, true), true);
+test("戻る操作は、画面の左端からだけ始まる", () => {
+  assert.equal(startsAtBackEdge(0), true);
+  assert.equal(startsAtBackEdge(24), true);
+  assert.equal(startsAtBackEdge(25), false);
 });
 
 test("右への十分な払いだけで戻る", () => {

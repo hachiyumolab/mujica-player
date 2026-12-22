@@ -1783,24 +1783,28 @@
   height: 16px;
 }
 
-/* 指の端末：曲の行を左へ払うと、行が指についてきて、右側から行き先の名前（「次に再生」）が出る。
+/* 指の端末：曲の行を払うと、行が指についてきて、空いた側に行き先の名前が出る（右へ＝次に再生、左へ＝最後に追加）。
    縦スクロールとピンチはブラウザに任せ、横の払いだけをこちらで受ける */
 /* touch-action は表の行（tr）には効かないので、中のセルに指定する */
 .lib-table tbody tr[data-row-swipe] > td {
   touch-action: pan-y pinch-zoom;
 }
-.lib-table tbody tr[data-row-swiping] {
+.lib-table tbody tr[data-row-swiping="right"] {
+  transform: translateX(var(--row-swipe, 0px));
+}
+.lib-table tbody tr[data-row-swiping="left"] {
   transform: translateX(calc(-1 * var(--row-swipe, 0px)));
 }
-.lib-table tbody tr[data-row-swiping] > td:last-child {
+.lib-table tbody tr[data-row-swiping="right"] > td:first-child,
+.lib-table tbody tr[data-row-swiping="left"] > td:last-child {
   position: relative;
-  overflow: visible; /* セルは、はみ出した分を切る指定になっている。右側に出す名前を切らないようにする */
+  overflow: visible; /* セルは、はみ出した分を切る指定になっている。外側に出す名前を切らないようにする */
 }
-.lib-table tbody tr[data-row-swiping] > td:last-child::after {
+.lib-table tbody tr[data-row-swiping="right"] > td:first-child::before,
+.lib-table tbody tr[data-row-swiping="left"] > td:last-child::after {
   content: var(--row-swipe-label, "");
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 100%;
   width: var(--row-swipe, 0px);
   display: grid;
   place-items: center;
@@ -1812,7 +1816,14 @@
   font-weight: 600;
   pointer-events: none;
 }
+.lib-table tbody tr[data-row-swiping="right"] > td:first-child::before {
+  right: 100%;
+}
+.lib-table tbody tr[data-row-swiping="left"] > td:last-child::after {
+  left: 100%;
+}
 /* 離すと実行される距離まで払ったら、色を濃くして知らせる */
+.lib-table tbody tr[data-row-swipe-ready] > td:first-child::before,
 .lib-table tbody tr[data-row-swipe-ready] > td:last-child::after {
   background: color-mix(in oklab, var(--accent) 30%, var(--surface-raised));
 }

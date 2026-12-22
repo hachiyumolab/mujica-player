@@ -1,11 +1,11 @@
-// 画面の左端から右へ払うと、戻る。スマホの詳細画面では従来の画面内からの払いも使える。
+// 画面の左端から右へ払うと、戻る。端のほかから始めた払いは、曲の行（useRowSwipe）などの操作に任せる。
 export const BACK_SWIPE_EDGE_PX = 24;
 export const BACK_SWIPE_MIN_PX = 56;
 const DIAGONAL_RATIO = 0.6;
 const AXIS_PX = 12;
 
-export function canStartBackSwipe(x: number, anywhere: boolean): boolean {
-  return anywhere || x <= BACK_SWIPE_EDGE_PX;
+export function startsAtBackEdge(x: number): boolean {
+  return x <= BACK_SWIPE_EDGE_PX;
 }
 
 // 縦スクロールを始めた指は、途中で横へ動いても戻る操作にはしない。

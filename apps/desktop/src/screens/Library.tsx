@@ -1220,7 +1220,6 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 指の端末：1 回押すと再生、長押しで選ぶ。選んでいるあいだは、押すと追加・解除
   const longPress = useLongPress();
   const rowSwipe = useRowSwipe();
-  const swipeLabel = t("queueChoice.next"); // 行を払っている間に出す行き先
   const toggleIn = (id: string) => (cur: Set<string>) => {
     const next = new Set(cur);
     if (next.has(id)) next.delete(id);
@@ -1291,28 +1290,21 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     return () => window.removeEventListener("keydown", onKey);
   }, [active, nowOpen, playlist, busy, loading, selectedIds, dragIds.length]);
 
-  // 選んだ曲を再生キューへ（next が真なら次に再生、偽ならキューの最後）
-  // 行を左へ払ったとき：その曲を「次に再生」へ入れる
-  function queueOne(track: Track) {
-    const items = toQueue([track]);
+  // 曲を再生キューへ（next が真なら次に再生、偽ならキューの最後）。入れたら true
+  function queueTracks(list: Track[], next: boolean): boolean {
+    const items = toQueue(list);
     if (!items.length) {
       setNotice(t("lib.selectionUnplayable"));
-      return;
-    }
-    player.playNext(items);
-    setNotice(t("lib.queuedNext", { count: 1 }));
-  }
-
-  function queueSelected(next: boolean) {
-    const items = toQueue(shown.filter((t) => selected.has(t.id)));
-    if (!items.length) {
-      setNotice(t("lib.selectionUnplayable"));
-      return;
+      return false;
     }
     if (next) player.playNext(items);
     else player.addToQueue(items);
     setNotice(t(next ? "lib.queuedNext" : "lib.queuedEnd", { count: items.length }));
-    clearSelection();
+    return true;
+  }
+
+  function queueSelected(next: boolean) {
+    if (queueTracks(shown.filter((t) => selected.has(t.id)), next)) clearSelection();
   }
 
   // 表示中のプレイリストから、曲を外す（曲そのものはライブラリに残る）
@@ -3000,7 +2992,10 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
                     data-row-swipe={TOUCH && selected.size === 0 ? "" : undefined}
                     onPointerDown={(e) => {
                       longPress.start(e, () => setSelected(toggleIn(t.id)));
-                      if (TOUCH && selected.size === 0) rowSwipe.start(e, () => queueOne(t), swipeLabel);
+                      if (TOUCH && selected.size === 0) rowSwipe.start(e, {
+                        right: { run: () => queueTracks([t], true), label: tr("queueChoice.next") },
+                        left: { run: () => queueTracks([t], false), label: tr("queueChoice.append") },
+                      });
                     }}
                     onClick={(e) => tapRow(e, t.id, i)}
                     onDoubleClick={(e) => {

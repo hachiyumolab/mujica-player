@@ -3,13 +3,12 @@
 // 前の画面が左から滑り込む。足りなければ、画面は元の位置へ戻る。
 // 動きの終わりは、時間ではなく Web Animations の完了（finished）で受け取る。
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { backSwipeAxis, canStartBackSwipe, commitsBack, keepsTouch } from "./backSwipe";
+import { backSwipeAxis, commitsBack, keepsTouch, startsAtBackEdge } from "./backSwipe";
 import { reducedMotion } from "./device";
 import { hasModal } from "./escapeStack";
 
 type Options = {
   enabled: boolean;
-  anywhere: boolean; // スマホの詳細画面では画面内からの右払いも使える
   onBack: () => Promise<boolean>; // 戻る操作。閉じた・移ったら true、止められたら false
   pane: () => HTMLElement | null; // 指についてくる画面。null なら、ついてこずに指を離した時点で戻る
   pageKey: string; // 今のページを表す文字。変わったら、戻る操作で画面が切り替わったとみなす
@@ -37,7 +36,7 @@ const ignoreCancel = () => {};
 export function useBackSwipe(options: Options) {
   const latest = useRef(options);
   latest.current = options;
-  const { enabled, anywhere, pageKey } = options;
+  const { enabled, pageKey } = options;
   // 戻ると決めて、画面を右へ送り出した画面。ページが切り替わったら、前の画面を滑り込ませる
   const leaving = useRef<HTMLElement | null>(null);
 
@@ -81,7 +80,7 @@ export function useBackSwipe(options: Options) {
     const onStart = (e: TouchEvent) => {
       cancel();
       const t = e.touches[0];
-      if (e.touches.length !== 1 || !canStartBackSwipe(t.clientX, anywhere) || keepsTouch(e.target) || hasModal()) return;
+      if (e.touches.length !== 1 || !startsAtBackEdge(t.clientX) || keepsTouch(e.target) || hasModal()) return;
       start = { x: t.clientX, y: t.clientY, id: t.identifier };
       osBack = false;
       last = before = { x: t.clientX, t: e.timeStamp };
@@ -150,5 +149,5 @@ export function useBackSwipe(options: Options) {
       window.removeEventListener("blur", cancelNow);
       dropPane(false);
     };
-  }, [enabled, anywhere, settle]);
+  }, [enabled, settle]);
 }

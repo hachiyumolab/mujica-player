@@ -463,13 +463,12 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     onSwipe: (dir) => navigate(dir === "right" ? "back" : "forward"),
   });
 
-  // 指の端末では、詳細・設定などの画面から戻れる。再生画面では曲送りと区別するため左端からだけ閉じる。
+  // 指の端末では、画面の左端から払うと、詳細・設定・再生画面などから戻れる。
   const detailBack = isMobile ? !!up : backEnabled && !atTabRoot;
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   useBackSwipe({
     enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
-    anywhere: isMobile && !nowOpen && !overlayOpen && detailBack,
     onBack: backFromGesture,
     // 窓・メニュー・選択などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() ? null : mainRef.current),
