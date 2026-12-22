@@ -965,6 +965,7 @@ export const id: Messages = {
   "season.removeShort": "Hapus dari rak",
   "season.removed": "“{title}” dihapus dari rak",
   "season.undo": "Urungkan",
+  "notice.show": "Lihat",
   "season.addedTo": "“{title}” ditambahkan ke “{season}”",
   "season.removedFrom": "“{title}” dihapus dari “{season}”",
   "season.settings.title": "Rak musiman",

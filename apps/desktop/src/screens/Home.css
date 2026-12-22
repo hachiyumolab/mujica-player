@@ -5,17 +5,45 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
+  container: home / inline-size;
 }
 
-/* 大きなカード（続きから／季節の曲）：幅があれば横に並べ、狭ければ縦に積む。
-   カードが 1 枚だけでも、横いっぱいには伸ばさない（auto-fill で、並ぶ数のぶんの幅を保つ） */
+/* 大きなカード（続きから・いいね・季節の曲）。狭いときは、季節の曲をいいねの前に出して縦に積む */
 .home-hero {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); /* 「再生」と「すべて表示」が、横に並べる幅 */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
-.home-hero:empty {
-  display: none;
+.home-hero > .myboom {
+  order: 1;
+}
+/* 広いとき：続きからといいねを横に並べ、季節の曲は下の段に置く */
+@container home (min-width: 800px) {
+  .home-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-hero > .myboom {
+    order: 0;
+  }
+  .home-hero > :is(.home-season, .season-songs, .myboom:first-child) {
+    grid-column: 1 / -1;
+  }
+  /* いいねと高さがそろうので、続きからのジャケットを大きく見せる */
+  .home-card:not(.home-season) .home-card-art {
+    width: 200px;
+    height: 200px;
+  }
+  /* 半分の幅では、最近入れた曲を下の段に 2 曲ずつ並べる */
+  .home-hero > .myboom:not(:first-child) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .home-hero > .myboom:not(:first-child) .myboom-recent {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
 }
 .home-card {
   display: flex;

@@ -23,6 +23,7 @@ import "./player/QueueGrip.css";
 import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
+import type { Notify } from "./NoticeToast";
 import type { MessageKey } from "./i18n/messages";
 import { describeError } from "./qiDrive/errors";
 import { startDragReorder } from "./dragReorder";
@@ -44,7 +45,7 @@ type Props = {
   onImportJobs: () => void; // 取り込みの進み具合から「取り込み状況を開く」
   serverDown: boolean; // 接続先につながらないか
   importing: ImportJob[]; // 作業中の取り込み
-  notify: (text: string) => void; // 操作の結果を知らせる
+  notify: Notify; // 操作の結果を知らせる
   railCollapsed: boolean; // ドラッグで開く前はアイコンレールか
   onDragReveal: (open: boolean) => void;
   brand: ReactNode; // 上端のロゴと開閉ボタン（App が持つ）
@@ -155,10 +156,10 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
       setBurst({ kind: "create", id: created.id, label: point ? created.name : undefined, count: ids.length, ...(point ?? {}) });
       if (ids.length) {
         // 曲を運んで作ったときは、今のページのまま（作業を中断させないため）
-        notify(t("sidebar.createdWith", { name: created.name, count: ids.length }));
+        notify(t("sidebar.createdWith", { name: created.name, count: ids.length }), created.id);
       } else {
         onView(`pl:${created.id}`);
-        notify(t("sidebar.created", { name: created.name }));
+        notify(t("sidebar.created", { name: created.name }), created.id);
       }
     } catch (e) {
       notify(t("sidebar.createFailed", { error: describeError(String(e)) }));
@@ -279,7 +280,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     const point = { x: e.clientX, y: e.clientY }; // 待っている間に出来事の中身は変わるので、先に控える
     try {
       const result = await addToPlaylist(id, dragged.ids);
-      notify(result.message);
+      notify(result.message, result.playlistId);
       setBurst({ kind: "add", id, label: dragged.label, count: result.added, ...point });
     } catch (err) {
       notify(t("sidebar.addFailed", { error: describeError(String(err)) }));
@@ -338,7 +339,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     try {
       const name = uniquePlaylistName(t("sidebar.copyName", { name: p.name }), playlists.map((x) => x.name));
       const created = await api.createPlaylist(name, p.track_ids);
-      notify(t("sidebar.duplicated", { name: created.name, count: p.track_ids.length }));
+      notify(t("sidebar.duplicated", { name: created.name, count: p.track_ids.length }), created.id);
     } catch (err) {
       notify(t("sidebar.duplicateFailed", { error: describeError(String(err)) }));
     }

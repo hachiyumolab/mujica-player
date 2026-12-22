@@ -965,6 +965,7 @@ export const es: Messages = {
   "season.removeShort": "Quitar de la estantería",
   "season.removed": "«{title}» se quitó de la estantería",
   "season.undo": "Deshacer",
+  "notice.show": "Ver",
   "season.addedTo": "«{title}» se añadió a «{season}»",
   "season.removedFrom": "«{title}» se quitó de «{season}»",
   "season.settings.title": "Estantería de temporada",

@@ -965,6 +965,7 @@ export const fr: Messages = {
   "season.removeShort": "Retirer de l’étagère",
   "season.removed": "« {title} » retiré de l’étagère",
   "season.undo": "Annuler",
+  "notice.show": "Afficher",
   "season.addedTo": "« {title} » ajouté à « {season} »",
   "season.removedFrom": "« {title} » retiré de « {season} »",
   "season.settings.title": "Étagère de saison",

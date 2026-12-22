@@ -965,6 +965,7 @@ export const de: Messages = {
   "season.removeShort": "Aus dem Regal entfernen",
   "season.removed": "„{title}“ aus dem Regal entfernt",
   "season.undo": "Rückgängig",
+  "notice.show": "Anzeigen",
   "season.addedTo": "„{title}“ zu „{season}“ hinzugefügt",
   "season.removedFrom": "„{title}“ aus „{season}“ entfernt",
   "season.settings.title": "Jahreszeiten-Regal",

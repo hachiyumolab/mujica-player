@@ -85,7 +85,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
 
   return (
     <div className="home">
-      {/* 大きなカード：続きから／季節の曲 */}
+      {/* 大きなカード。広いときは［続きから］［いいね］の下に季節の曲。狭いときは続きから → 季節の曲 → いいね（並びは Home.css） */}
       <section className="home-hero">
         {resume && (
           <article className="home-card">
@@ -108,14 +108,14 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
             </div>
           </article>
         )}
+        {likes}
         {season && (
-          <article className="home-card">
+          <article className="home-card home-season">
             <div className={seasonStack.length > 1 ? "home-card-art stack" : "home-card-art"} aria-hidden="true">
               {seasonStack.length > 1 ? <CoverStack stack={seasonStack} seed={coverSeed} salt={season.id} />
                 : seasonStack.length === 1 ? <img src={seasonStack[0]} alt="" /> : <NoteIcon />}
             </div>
             <div className="home-card-body">
-              <div className="home-card-kind">{t("season.settings.title")}</div>
               <div className="home-card-title">{t(SEASON_TITLE[season.id])}</div>
               <div className="home-card-sub">{t("common.songCount", { count: season.tracks.length })}</div>
               <div className="home-card-actions">
@@ -130,12 +130,10 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
             </div>
           </article>
         )}
+        {season && seasonOpen && (
+          <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
+        )}
       </section>
-      {season && seasonOpen && (
-        <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
-      )}
-
-      {likes}
 
       {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
       {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}

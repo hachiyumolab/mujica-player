@@ -980,6 +980,7 @@ export const ru: Messages = {
   "season.removeShort": "Убрать с полки",
   "season.removed": "«{title}» убрана с полки",
   "season.undo": "Отменить",
+  "notice.show": "Открыть",
   "season.addedTo": "«{title}» добавлена в «{season}»",
   "season.removedFrom": "«{title}» убрана из «{season}»",
   "season.settings.title": "Сезонная полка",

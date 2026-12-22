@@ -965,6 +965,7 @@ export const th: Messages = {
   "season.removeShort": "นำออกจากชั้น",
   "season.removed": "นำ “{title}” ออกจากชั้นแล้ว",
   "season.undo": "เลิกทำ",
+  "notice.show": "ดู",
   "season.addedTo": "เพิ่ม “{title}” ใน “{season}” แล้ว",
   "season.removedFrom": "นำ “{title}” ออกจาก “{season}” แล้ว",
   "season.settings.title": "ชั้นเพลงตามฤดูกาล",

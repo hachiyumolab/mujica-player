@@ -965,6 +965,7 @@ export const ko: Messages = {
   "season.removeShort": "선반에서 빼기",
   "season.removed": "“{title}”을(를) 선반에서 뺐습니다",
   "season.undo": "실행 취소",
+  "notice.show": "보기",
   "season.addedTo": "“{title}”을(를) “{season}”에 추가했습니다",
   "season.removedFrom": "“{title}”을(를) “{season}”에서 뺐습니다",
   "season.settings.title": "계절 선반",

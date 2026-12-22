@@ -965,6 +965,7 @@ export const it: Messages = {
   "season.removeShort": "Rimuovi dallo scaffale",
   "season.removed": "“{title}” rimosso dallo scaffale",
   "season.undo": "Annulla",
+  "notice.show": "Visualizza",
   "season.addedTo": "“{title}” aggiunto a “{season}”",
   "season.removedFrom": "“{title}” rimosso da “{season}”",
   "season.settings.title": "Scaffale di stagione",

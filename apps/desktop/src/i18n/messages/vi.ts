@@ -965,6 +965,7 @@ export const vi: Messages = {
   "season.removeShort": "Gỡ khỏi kệ",
   "season.removed": "Đã gỡ “{title}” khỏi kệ",
   "season.undo": "Hoàn tác",
+  "notice.show": "Xem",
   "season.addedTo": "Đã thêm “{title}” vào “{season}”",
   "season.removedFrom": "Đã gỡ “{title}” khỏi “{season}”",
   "season.settings.title": "Kệ theo mùa",

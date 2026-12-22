@@ -2,6 +2,7 @@
 // 並び：左＝今の曲／中央＝操作ボタンと再生位置／右＝音量（一般的な音楽アプリと同じ配置）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import type { CSSProperties } from "react";
 import { hasModal } from "../escapeStack";
 import "./PlayerBar.css";
@@ -39,7 +40,7 @@ const VOLUME_FIXED = (() => {
 
 type Props = {
   onReveal: (id: string) => void; // 曲名を押したとき、ライブラリのその曲の場所を見せる
-  notify: (message: string) => void;
+  notify: Notify;
   onOpenPlaylist: () => void;
   nowOpen: boolean; // 再生画面を開いているか
   artworkBackground: boolean;
@@ -87,7 +88,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
     if (!currentId) return;
     // 付けたか外したかは、画面のボタンが見えないページでも分かるように知らせる
     void toggleMark(kind, currentId).then(
-      (on) => notify(t(on ? "lib.addedTo" : "lib.removedFrom", { name: PERSONAL_LISTS[MARK_LISTS[kind]] })),
+      (on) => notify(t(on ? "lib.addedTo" : "lib.removedFrom", { name: PERSONAL_LISTS[MARK_LISTS[kind]] }), on ? MARK_LISTS[kind] : undefined),
       (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) })));
   }
   letterActions.current = {

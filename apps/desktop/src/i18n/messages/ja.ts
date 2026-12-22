@@ -975,6 +975,7 @@ export const ja = {
   "season.removeShort": "季節の曲から外す",
   "season.removed": "「{title}」を季節の曲から外しました",
   "season.undo": "元に戻す",
+  "notice.show": "表示",
   "season.addedTo": "「{title}」を「{season}」に追加しました",
   "season.removedFrom": "「{title}」を「{season}」から外しました",
   "season.settings.title": "季節の曲",

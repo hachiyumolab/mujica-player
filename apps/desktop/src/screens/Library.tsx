@@ -166,7 +166,8 @@ import {
 } from "../icons";
 import { describeError } from "../qiDrive/errors";
 import { enqueueWork, isWorking } from "../library/workQueue";
-import { useNoticeTimeout } from "../useNoticeTimeout";
+import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "../useNoticeTimeout";
+import { NoticeToast, type Notice } from "../NoticeToast";
 
 // 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
@@ -177,7 +178,6 @@ function TrackSelectionMark() {
 
 const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
-const UNDO_MS = 8000; // 「元に戻す」を出しておく時間（読んで押せるよう、ふつうの通知より長く）
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 
 // スターの絞り込みの選択肢（スターが何個以上の曲か）。1 は「スターが付いている曲」
@@ -296,7 +296,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [offlineQueue, setOfflineQueue] = useState<{ ids: string[]; options: { force?: boolean }; owner: string }[]>([]);
   // その一覧（ids）の保存が、動いている・順番待ちのどちらかか。ボタンを止め、ぐるぐるを出すのに使う
   const savingNow = (ids: readonly string[]) => isOwnerBusy(offlineWork, offlineQueue, ownerKey(ids));
-  const [notice, setNotice] = useState<string | null>(null); // 操作の結果（少しすると消える）
+  const [notice, showNotice] = useState<Notice | null>(null); // 操作の結果（少しすると消える）
+  const setNotice = useCallback((text: string | null, playlistId?: string) => showNotice(text === null ? null : { text, playlistId }), []);
   const [flashId, setFlashId] = useState<string | null>(null); // 場所を見せた曲（少しのあいだ光らせる）
   const pendingReveal = useRef<string | null>(null); // 一覧を切り替えてから見せる曲
   const detailTitle = useRef<HTMLHeadingElement>(null);
@@ -452,12 +453,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     () => [...new Set(recent.map((id) => byId.get(id)?.track.id ?? id))],
     [recent, byId],
   );
-  useNoticeTimeout(notice, setNotice);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
-    return () => window.clearTimeout(timer);
-  }, [undo]);
+  useNoticeTimeout(notice, setNotice, false, notice?.playlistId ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(undo, setUndo, false, LINK_NOTICE_MS);
 
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
@@ -1130,12 +1127,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // ===== プレイリスト =====
 
   // プレイリストの曲を保存し、一覧の表示も更新する
-  async function saveTracks(plist: LibraryPlaylist, trackIds: string[], done: string): Promise<boolean> {
+  async function saveTracks(plist: LibraryPlaylist, trackIds: string[], done: string, added = false): Promise<boolean> {
     if (busy || loading || !plist.writable) return false;
     setBusy(true);
     try {
       await api.setPlaylistTracks(plist, trackIds);
-      setNotice(done);
+      setNotice(done, added ? plist.id : undefined);
       return true;
     } catch (e) {
       setNotice(t("lib.changeFailed", { error: describeError(String(e)) }));
@@ -1153,13 +1150,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       setNotice(t("lib.alreadyIn", { name: plist.name }));
       return 0;
     }
-    return (await saveTracks(plist, next, t("lib.addedTo", { name: plist.name }))) ? 1 : 0;
+    return (await saveTracks(plist, next, t("lib.addedTo", { name: plist.name }), true)) ? 1 : 0;
   }
 
   async function addToPersonalList(id: string, ids: string[]): Promise<number> {
     try {
-      const { message, added } = await addToPlaylist(id, ids);
-      setNotice(message);
+      const { message, added, playlistId } = await addToPlaylist(id, ids);
+      setNotice(message, playlistId);
       return added;
     } catch (error) {
       setNotice(t("sidebar.addFailed", { error: describeError(String(error)) }));
@@ -1268,7 +1265,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       return 0;
     }
     const added = next.length - plist.track_ids.length;
-    return (await saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: added }))) ? added : 0;
+    return (await saveTracks(plist, next, t("lib.addedCount", { name: plist.name, count: added }), true)) ? added : 0;
   }
 
   // 選んだ曲を、表示中のプレイリストから外す
@@ -1993,7 +1990,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             if (track) void addToPersonalList("personal-current", [track.id]);
           }}
         />
-        {notice && <div className="toast" role="status">{notice}</div>}
+        {notice && <div className="toast" role="status">{notice.text}</div>}
       </>
     );
   }
@@ -3275,7 +3272,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   { kind: "item", label: t("lib.queueAppend"), onSelect: () => queueSelected(false) },
                 ] : selMenu.kind === "rate" ? MARK_CHOICES.map((mark) => ({
                   kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
-                  onSelect: () => void setMark(mark, selectedIds).then((result) => setNotice(result.message), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
+                  onSelect: () => void setMark(mark, selectedIds).then((result) => setNotice(result.message, result.playlistId), (error) => setNotice(t("lib.changeFailed", { error: describeError(String(error)) }))),
                 })) : moreEntries}
               />
             )}
@@ -3371,9 +3368,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
       {/* 操作の結果（少しすると消える） */}
       {notice && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
+        <NoticeToast notice={notice} openId={playlist?.id ?? null} onOpen={(id) => {
+          setNotice(null);
+          openPlaylist(id);
+        }} />
       )}
       {/* 棚から外したあとの通知。押すと元に戻す */}
       {undo && !notice && (

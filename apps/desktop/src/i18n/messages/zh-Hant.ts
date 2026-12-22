@@ -965,6 +965,7 @@ export const zhHant: Messages = {
   "season.removeShort": "從架上移除",
   "season.removed": "已將「{title}」從架上移除",
   "season.undo": "復原",
+  "notice.show": "查看",
   "season.addedTo": "已將「{title}」加入「{season}」",
   "season.removedFrom": "已將「{title}」從「{season}」中移除",
   "season.settings.title": "應季歌單",

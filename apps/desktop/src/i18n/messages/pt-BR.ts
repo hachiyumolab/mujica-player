@@ -965,6 +965,7 @@ export const ptBR: Messages = {
   "season.removeShort": "Remover da prateleira",
   "season.removed": "“{title}” removida da prateleira",
   "season.undo": "Desfazer",
+  "notice.show": "Ver",
   "season.addedTo": "“{title}” adicionada a “{season}”",
   "season.removedFrom": "“{title}” removida de “{season}”",
   "season.settings.title": "Prateleira da estação",

@@ -965,6 +965,7 @@ export const en: Messages = {
   "season.removeShort": "Remove from shelf",
   "season.removed": "Removed “{title}” from the shelf",
   "season.undo": "Undo",
+  "notice.show": "View",
   "season.addedTo": "Added “{title}” to “{season}”",
   "season.removedFrom": "Removed “{title}” from “{season}”",
   "season.settings.title": "Seasonal Shelf",

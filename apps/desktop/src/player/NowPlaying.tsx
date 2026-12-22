@@ -3,6 +3,7 @@
 import { NowControls } from "./NowControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import type { Notify } from "../NoticeToast";
 import type { CSSProperties, RefObject } from "react";
 import { createPortal } from "react-dom";
 import "./NowPlaying.css";
@@ -40,7 +41,7 @@ type Props = {
   onClose: () => void;
   playlistRequest: boolean;
   onPlaylistRequestHandled: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
   canDragToPlaylist: boolean; // 再生画面とサイドバーの一覧を同時に操作できる幅か
   onOpenTrackDetail: OpenTrackDetail;
   edgeBack?: boolean; // 左端の払いで再生画面を閉じられるか
