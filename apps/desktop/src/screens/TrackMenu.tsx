@@ -13,7 +13,8 @@ import { placePanel } from "./ChoiceSelect";
 
 export type MenuEntry =
   // dopa は、D.P.G.K. モードの光り方を直接決めるとき
-  | { kind: "item"; label: string; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string }
+  // icon は、指の端末のメニューで、名前の前に出す
+  | { kind: "item"; label: string; icon?: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean; keepOpen?: boolean; checked?: boolean; dopa?: string }
   | { kind: "heading"; label: string }
   | { kind: "content"; content: ReactNode } // 評価のボタンなど、押しても閉じないもの
   | { kind: "divider" };
@@ -35,12 +36,11 @@ type Props = {
 
 const EDGE = 8; // 画面の端から離す距離
 const GAP = 6; // 押したものとメニューの間
-const LIT_PAD = 4; // 押したものの周りを、少し広めに明るく残す
 
 // 押したものの、画面に見えている範囲（一覧の端で切れているカードは、見えている分だけ）
 function litArea(el: HTMLElement): CSSProperties {
   const r = el.getBoundingClientRect();
-  let [left, top, right, bottom] = [r.left - LIT_PAD, r.top - LIT_PAD, r.right + LIT_PAD, r.bottom + LIT_PAD];
+  let { left, top, right, bottom } = r;
   for (let box = el.parentElement; box; box = box.parentElement) {
     if (getComputedStyle(box).overflowY === "visible") continue;
     const clip = box.getBoundingClientRect();
@@ -125,17 +125,21 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
     items[next]?.focus();
   }
 
+  // 押したものが明るく残っているので、同じ名前の題は出さない（読み上げにだけ使う）
+  const first = entries[0];
+  const title = pressed && first?.kind === "heading" ? first.label : undefined;
   const menu = (
     <div
       ref={ref}
       className={`${sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}${pressed ? " by-pressed" : ""}${cascade ? " cascade" : ""}`}
       role="menu"
+      aria-label={title}
       style={sheet ? undefined : pos}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
       {sheet && <SheetGrip onClose={onClose} scrim={scrimRef} />}
-      {entries.map((entry, i) => {
+      {(title === undefined ? entries : entries.slice(1)).map((entry, i) => {
         if (entry.kind === "divider") return <div key={i} className="menu-div" role="separator" />;
         if (entry.kind === "content") return <div key={i}>{entry.content}</div>;
         if (entry.kind === "heading")
@@ -160,6 +164,7 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
           >
             {/* 選べる並び順などは、今の選択に ✓ を付ける（✓ の分の幅は、付かない行にもとっておいて文字の頭をそろえる） */}
             {entry.checked !== undefined && <CheckIcon className={entry.checked ? "menu-check" : "menu-check off"} />}
+            {TOUCH && entry.icon && <span className="menu-icon">{entry.icon}</span>}
             {entry.label}
           </button>
         );

@@ -1114,9 +1114,6 @@
   width: 16px;
   height: 16px;
 }
-.app.mobile .selbar {
-  border-radius: var(--radius-lg);
-}
 
 /* ===== アーティスト・ジャンルのタイル ===== */
 /* アーティストは丸いジャケット（アルバムの四角と見分けられるように） */
@@ -1376,13 +1373,9 @@
   opacity: 0.8;
   pointer-events: none;
 }
-/* 選んだタイル：ジャケットの外側に、アクセントの色の輪を出す */
+/* 選んだタイル：ジャケットの縁をアクセントの色で囲み、右上にチェックを付ける */
 .lib-album.selected .lib-album-cover {
   outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-.lib-album.selected .lib-album-title {
-  color: var(--link-hover);
 }
 
 /* ===== 「曲」のタイル表示 ===== */
@@ -1403,11 +1396,16 @@
   font-weight: 600;
 }
 /* タイルでは、選択の印は右上、再生中の印は左下（左上はお気に入り・星の印、右下は再生ボタン）。ホバーしていなくても見える。 */
-.lib-song-tile .lib-track-selected-mark,
+.lib-album-art .lib-track-selected-mark,
+.group-thumb .lib-track-selected-mark,
 .lib-song-current-mark {
   position: absolute;
 }
-.lib-song-tile .lib-track-selected-mark {
+.lib-album-art .lib-track-selected-mark {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--bg); /* ジャケットの色に埋もれないように縁を付ける */
+  width: 24px;
+  height: 24px;
   top: var(--space-2);
   inset-inline-end: var(--space-2);
 }
@@ -1606,7 +1604,11 @@
 }
 .lib-mark-card.selected {
   outline: 3px solid var(--accent);
-  outline-offset: 3px;
+}
+/* 選んだ印は、小さなジャケットではなく、カードの右上の角に付ける */
+.lib-mark-card .lib-track-selected-mark {
+  top: calc(var(--space-2) * -1);
+  inset-inline-end: calc(var(--space-2) * -1);
 }
 .lib-mark-icon {
   position: absolute;
@@ -1705,20 +1707,29 @@
   }
 }
 
-/* スマホの選択中のバー：上の段に「×と件数」、下の段に操作（横並び用の区切り線は出さない） */
+/* スマホの選択中のバー：画面の下のタブと件数の行に代わって、下端いっぱいに出す。上の段に「×と件数」、下の段に操作 */
+.app.mobile:has(.selbar) .tabbar,
+.app.mobile .main:has(.selbar) .content-foot {
+  display: none;
+}
 .app.mobile .selbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  width: 100%;
+  gap: 0;
+  align-self: stretch;
+  bottom: calc(var(--content-pad-bottom) * -1); /* 一覧の下の余白の上にも重ねて、画面の端に付ける */
+  max-width: none;
+  margin: auto calc(var(--content-pad-x) * -1) calc(var(--content-pad-bottom) * -1);
+  padding: 0 var(--space-2) var(--space-1);
+  border-width: 1px 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 .app.mobile .selbar .sheet-grip {
   grid-column: 1 / -1;
   height: 12px;
 }
 .app.mobile .selbar-count {
-  font-size: var(--text-lg);
-  font-weight: 700;
+  font-size: var(--text-md);
 }
 .app.mobile .selbar-status {
   padding-right: 0;

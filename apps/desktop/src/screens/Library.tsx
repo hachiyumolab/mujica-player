@@ -141,12 +141,14 @@ import { Reflection, type ReflectionTab } from "./Reflection";
 import { discoveryTracks, homeDiscovery, mixDiscovery, outsidePlaylist, playCounts, trackKey, type TrackMemory } from "../listening/listeningData";
 import {
   BackIcon,
+  CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
   CloseIcon,
   DownloadedIcon,
   EqIcon,
   HistoryIcon,
+  InfoIcon,
   StarIcon,
   ThumbsDownIcon,
   MoreIcon,
@@ -157,8 +159,10 @@ import {
   PlusIcon,
   ShuffleIcon,
   ThumbsUpIcon,
+  QueueAddIcon,
   QueueIcon,
   SearchIcon,
+  SelectIcon,
   SortIcon,
   SavedOnDeviceIcon,
   StorageIcon,
@@ -171,10 +175,9 @@ import { enqueueWork, isWorking } from "../library/workQueue";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "../useNoticeTimeout";
 import { NoticeToast, type Notice } from "../NoticeToast";
 
-// 選択の印。2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
+// 選択の印。曲は、パソコンでは 2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
-function TrackSelectionMark() {
-  const label = tr("select.songs", { count: 1 });
+function SelectionMark({ label = tr("select.songs", { count: 1 }) }: { label?: string }) {
   return <span className="lib-track-selected-mark" role="img" aria-label={label} title={label}><CheckIcon /></span>;
 }
 
@@ -310,7 +313,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
   // ⌘ / Shift を押しながらのクリックで選んだ曲（まとめて操作する）。anchor は Shift での範囲選択の起点
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const multiSelected = selected.size > 1; // 選択の印は、2 曲以上を選んでいるときだけ出す
+  const multiSelected = selected.size > (TOUCH ? 0 : 1); // 選択の印は、2 曲以上を選んでいるときだけ出す（指の端末では、1 曲から出す）
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; ids: string[]; anchor: boolean } | null>(null); // 曲を足すプレイリストの選択肢（anchor：選択中の帯のボタンから開いたか）
   const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | "empty" | null>(null); // 新しく作るプレイリストの窓（入れる曲か、空のまま作るか）
@@ -1864,12 +1867,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       add({ kind: "divider" });
     }
 
-    if (TOUCH) add({ kind: "item", label: t("lib.select"), onSelect: () => setSelected(new Set([track.id])) });
+    if (TOUCH) add({ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => setSelected(new Set([track.id])) });
 
     // 再生キューへの追加（どの一覧・参照先でも使える）
     add({
       kind: "item",
       label: t("queueChoice.next"),
+      icon: <QueueIcon />,
       disabled: !playable(track),
       onSelect: () => {
         player.playNext(toQueue([track]));
@@ -1879,40 +1883,42 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     add({
       kind: "item",
       label: t("lib.queueAppend"),
+      icon: <QueueAddIcon />,
       disabled: !playable(track),
       onSelect: () => {
         player.addToQueue(toQueue([track]));
         setNotice(t("lib.appendNotice", { title: track.title }));
       },
     });
-    add({ kind: "item", label: t("lib.addToPlaylistMenu"), disabled: busy || loading, onSelect: () => { if (menu) setPicker({ x: menu.x, y: menu.y, ids: [track.id], anchor: false }); } });
+    add({ kind: "item", label: t("lib.addToPlaylistMenu"), icon: <PlaylistIcon />, disabled: busy || loading, onSelect: () => { if (menu) setPicker({ x: menu.x, y: menu.y, ids: [track.id], anchor: false }); } });
     add({ kind: "divider" });
     if (playlist !== null) {
       // ≡ で動かせるときは、メニューには出さない
       if (!gripShown) {
         const i = playlist.track_ids.indexOf(track.id);
-        add({ kind: "item", label: t("lib.moveUp"), disabled: busy || !playlist.writable || i <= 0, onSelect: () => moveInPlaylist(track.id, -1) });
+        add({ kind: "item", label: t("lib.moveUp"), icon: <SortIcon />, disabled: busy || !playlist.writable || i <= 0, onSelect: () => moveInPlaylist(track.id, -1) });
         add({
           kind: "item",
           label: t("lib.moveDown"),
+          icon: <SortIcon />,
           disabled: busy || !playlist.writable || i < 0 || i >= playlist.track_ids.length - 1,
           onSelect: () => moveInPlaylist(track.id, 1),
         });
       }
-      add({ kind: "item", label: t("lib.removeFromPlaylist"), dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
+      add({ kind: "item", label: t("lib.removeFromPlaylist"), icon: <CloseIcon />, dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
     add({ kind: "divider" });
-    add({ kind: "item", label: t("lib.trackInfo"), onSelect: () => setInfo(track) });
-    add({ kind: "item", label: t("season.menuAdd"), disabled: !canMark, onSelect: () => setSeasonTrack(track) });
+    add({ kind: "item", label: t("lib.trackInfo"), icon: <InfoIcon />, onSelect: () => setInfo(track) });
+    add({ kind: "item", label: t("season.menuAdd"), icon: <CalendarIcon />, disabled: !canMark, onSelect: () => setSeasonTrack(track) });
 
     // この端末のライブラリに追加した曲の操作
     const entry = byId.get(track.id);
     if (supportsDownloads && entry?.device) {
       add({ kind: "divider" });
       if (!entry.server && baseUrl) {
-        add({ kind: "item", label: t("lib.upload"), disabled: !online || uploading.has(track.id), onSelect: () => void uploadTracks([track.id]) });
+        add({ kind: "item", label: t("lib.upload"), icon: <UploadIcon />, disabled: !online || uploading.has(track.id), onSelect: () => void uploadTracks([track.id]) });
       }
-      add({ kind: "item", label: t("lib.removeLocal"), danger: true, dopa: "remove", disabled: uploading.has(track.id), onSelect: () => askRemoveFromDevice([track.id]) });
+      add({ kind: "item", label: t("lib.removeLocal"), icon: <TrashIcon />, danger: true, dopa: "remove", disabled: uploading.has(track.id), onSelect: () => askRemoveFromDevice([track.id]) });
     }
 
     // ここから下はサーバーの曲だけの操作（端末のライブラリでは使えない）
@@ -1920,14 +1926,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (!demo && !server) return done();
     add({ kind: "divider" });
     if (downloadedIds.has(track.id)) {
-      add({ kind: "item", label: t("lib.deleteDownload"), dopa: "remove", disabled: !!offlineWork, onSelect: () => void dropOffline([track.id]) });
+      add({ kind: "item", label: t("lib.deleteDownload"), icon: <TrashIcon />, dopa: "remove", disabled: !!offlineWork, onSelect: () => void dropOffline([track.id]) });
     } else if (downloadSources.has(track.id)) {
-      add({ kind: "item", label: t("lib.saveToDevice"), disabled: savingNow([track.id]), onSelect: () => void saveOffline([track.id]) });
+      add({ kind: "item", label: t("lib.saveToDevice"), icon: <DownloadedIcon />, disabled: savingNow([track.id]), onSelect: () => void saveOffline([track.id]) });
     }
     if (!demo && !online) return done();
     add({
       kind: "item",
       label: t(track.missing ? "lib.findNewLocationMissing" : "lib.findNewLocation"),
+      icon: <SearchIcon />,
       disabled: busy,
       onSelect: () => void findCandidates(track),
     });
@@ -1936,6 +1943,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       kind: "item",
       // 「…」は、押すと確認の窓が出る合図（macOS の決まり）
       label: t("lib.unregisterMenu"),
+      icon: <TrashIcon />,
       danger: true,
       dopa: "remove",
       disabled: busy,
@@ -2113,6 +2121,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
     </MyBoomCard>
   );
+  // 選んだタイルの印（ジャケットの右上）
+  const tileMark = (key: string) => groupKind !== null && selectedTiles.has(key) && <SelectionMark label={selectedTilesLabel(groupKind, 1)} />;
   // プレイリストのタイル 1 枚。いいね・お気に入りは、評価の印と色を付けた大きなカードにする（中身と操作は同じ）
   function playlistTile(p: LibraryPlaylist) {
     const mark = MARK_CHOICES.find((kind) => MARK_LISTS[kind] === p.id);
@@ -2128,6 +2138,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           <button type="button" className={cover?.stacked ? "lib-album-cover stack" : "lib-album-cover"} aria-label={t("lib.open", { name: p.name })} onClick={() => openPlaylist(p.id)}>
             {cover?.node ?? <PlaylistIcon />}
           </button>
+          {tileMark(p.id)}
           {p.track_ids.length > 0 && cardActions(p.track_ids, p.name)}
         </div>
         <button type="button" className="lib-album-text" tabIndex={-1} title={p.name} onClick={() => openPlaylist(p.id)}>
@@ -2274,17 +2285,17 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     const saved = !!baseUrl && trackIds.length > 0 && trackIds.every((id) => localPaths.has(id));
     const entries: MenuEntry[] = [
       { kind: "heading", label },
-      ...(key === undefined ? [] : [{ kind: "item", label: t("lib.select"), onSelect: () => selectTiles([key]) } as MenuEntry]),
-      { kind: "item", label: t("player.play"), dopa: "play", onSelect: () => playCollection("play", list) },
-      { kind: "item", label: t("lib.shufflePlay"), dopa: "shuffle", disabled: list.length < 2, onSelect: () => playCollection("shuffle", list) },
-      { kind: "item", label: t("queueChoice.next"), onSelect: () => playCollection("next", list) },
-      { kind: "item", label: t("lib.queueAppend"), onSelect: () => playCollection("append", list) },
+      ...(key === undefined ? [] : [{ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => selectTiles([key]) } as MenuEntry]),
+      { kind: "item", label: t("player.play"), icon: <PlayIcon />, dopa: "play", onSelect: () => playCollection("play", list) },
+      { kind: "item", label: t("lib.shufflePlay"), icon: <ShuffleIcon />, dopa: "shuffle", disabled: list.length < 2, onSelect: () => playCollection("shuffle", list) },
+      { kind: "item", label: t("queueChoice.next"), icon: <QueueIcon />, onSelect: () => playCollection("next", list) },
+      { kind: "item", label: t("lib.queueAppend"), icon: <QueueAddIcon />, onSelect: () => playCollection("append", list) },
     ];
     if (showDownloadColumn && (count > 0 || saved)) {
       entries.push({ kind: "divider" });
       entries.push(count > 0
-        ? { kind: "item", label: t("lib.saveToDeviceN", { count }), disabled: savingNow(trackIds), onSelect: () => void saveOffline(trackIds) }
-        : { kind: "item", label: t("lib.allSaved"), disabled: true, onSelect: () => {} });
+        ? { kind: "item", label: t("lib.saveToDeviceN", { count }), icon: <DownloadedIcon />, disabled: savingNow(trackIds), onSelect: () => void saveOffline(trackIds) }
+        : { kind: "item", label: t("lib.allSaved"), icon: <SavedOnDeviceIcon />, disabled: true, onSelect: () => {} });
     }
     return entries;
   }
@@ -2737,6 +2748,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             {...model}
             columns={model.columns.filter((c) => groupColumnVisible(c.id, tableWidth))}
             thumbSize={thumbSize[kind]}
+            selectedMark={<SelectionMark label={selectedTilesLabel(kind, 1)} />}
             headInto={colHead}
             headWidth={tableWidth}
             // プレイリストの表には、列見出しを出さない。
@@ -2793,6 +2805,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   >
                     {art ? <img src={art} alt="" loading="lazy" /> : <span className="lib-initial">{[...a.name][0]}</span>}
                   </button>
+                  {tileMark(a.name)}
                   {cardActions(a.trackIds, a.name)}
                 </div>
                 <button type="button" className="lib-album-text center" tabIndex={-1} title={t("lib.artistTileTitle", { name: a.name, albums: a.albumCount, count: a.trackIds.length })} onClick={() => setArtistKey(a.name)}>
@@ -2834,6 +2847,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     <span className="genre-count">{t("common.songCount", { count: g.trackIds.length })}</span>
                     {arts[0] && <img className="genre-art" src={arts[0]} alt="" loading="lazy" />}
                   </button>
+                  {tileMark(g.genre)}
                   {cardActions(g.trackIds, g.genre || noGenre())}
                 </div>
               </div>
@@ -2868,6 +2882,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                   >
                     {stack.length > 1 ? <CoverStack stack={stack} seed={coverSeed} salt={a.key} /> : art ? <img src={art} alt="" loading="lazy" /> : <NoteIcon />}
                   </button>
+                  {tileMark(a.key)}
                   {cardActions(a.trackIds, a.title)}
                 </div>
                 {/* 名前の部分も押せるようにする（キーボードではジャケットのボタンで足りるので、移動先からは外す） */}
@@ -2928,7 +2943,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                         <EqIcon playing={player.isPlaying} />
                       </span>
                     )}
-                    {isSelected && multiSelected && <TrackSelectionMark />}
+                    {isSelected && multiSelected && <SelectionMark />}
                     {MARK_CHOICES.some((mark) => marks[mark].has(t.id)) && (
                       <span className="tile-marks" aria-hidden="true">
                         {MARK_CHOICES.map((mark) => {
@@ -3028,7 +3043,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     onContextMenu={(e) => (TOUCH ? e.preventDefault() : openMenu(e, t.id))}
                   >
                     {cols.num && <td className="c-num">
-                      {isSelected && multiSelected ? <TrackSelectionMark />
+                      {isSelected && multiSelected ? <SelectionMark />
                         : playing ? <EqIcon playing={player.isPlaying} className="lib-eq" /> : <span className="num">{i + 1}</span>}
                     </td>}
                     <td className="c-title">
@@ -3047,7 +3062,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                           <div className="title-line">
                             {/* 切れている文字は、乗せたセルだけ横に流して読めるようにする（表では、いつも流すと探すのをじゃまするため） */}
                             {/* 番号の列が無い幅では、選択の印は曲名の左に出す */}
-                            {isSelected && multiSelected && !cols.num && <TrackSelectionMark />}
+                            {isSelected && multiSelected && !cols.num && <SelectionMark />}
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
                             {playing && (!cols.num || (isSelected && multiSelected)) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
                             {canMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}

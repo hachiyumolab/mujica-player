@@ -41,6 +41,7 @@ type Props = {
   sort: GroupSort;
   onSort: (key: GroupSortKey) => void;
   selected: Set<string>;
+  selectedMark: ReactNode; // 選んだ行のジャケットに重ねる印
   onRowClick: (e: MouseEvent, key: string) => void;
   onToggle: (key: string) => void; // 指の端末：選ぶ・外す
   onHold: (at: HoldPoint, row: GroupRow) => void; // 指の端末：長押し
@@ -57,7 +58,7 @@ type Props = {
 };
 
 export function GroupTable({
-  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, onRowClick, onToggle, onHold, onOpen, onPlay, onMenu, onDragRow, swipeActions,
+  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, selectedMark, onRowClick, onToggle, onHold, onOpen, onPlay, onMenu, onDragRow, swipeActions,
   headInto, headWidth, showHead = true,
 }: Props) {
   const longPress = useLongPress();
@@ -155,7 +156,7 @@ export function GroupTable({
                 data-dopa="play"
               >
                 {row.thumb}
-                <PlayIcon className="art-play" />
+                {selected.has(row.key) ? selectedMark : <PlayIcon className="art-play" />}
               </span>
             </td>
             <td className="c-name">
