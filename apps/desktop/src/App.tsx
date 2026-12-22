@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "./i18n";
 import "./App.css";
 import { Library } from "./screens/Library";
@@ -35,7 +35,7 @@ import { NoticeToast, type Notice, type Notify } from "./NoticeToast";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
-import { hasEscape, hasModal } from "./escapeStack";
+import { hasEscape, hasModal, watchEscape } from "./escapeStack";
 import { useDismissKeyboard } from "./useDismissKeyboard";
 import { useSwipe } from "./useSwipe";
 import { useBackSwipe } from "./useBackSwipe";
@@ -476,7 +476,9 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     return true;
   };
   const canBack = isMobile ? !!up : backEnabled;
-  const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack, () => {
+  // 1 つ上の画面が無くても、窓・メニュー・選択などが開いている間は、戻る操作で閉じられるようにする
+  const closable = useSyncExternalStore(watchEscape, hasEscape);
+  const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack || closable, () => {
     if (nowOpen) setNowOpen(false);
     else if (overlayOpen) setDrawerOpen(false);
     else if (isMobile) return goUp();
@@ -499,7 +501,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   const { behindRef, arrived } = useBackSwipe({
-    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
+    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || detailBack || (!isMobile && backEnabled)),
     onBack: backFromGesture,
     // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
