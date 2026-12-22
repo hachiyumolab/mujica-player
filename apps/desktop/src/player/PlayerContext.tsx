@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import type { AudioHTMLAttributes, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMediaSession } from "./useMediaSession";
+import type { SeasonId } from "../screens/seasonalData";
 import { allSongsShuffleOrder, reconcileAllSongsOrder, hasHandPicked, moveBlock, dropUpcoming, dropUpcomingItem, insertAfter, nextRepeat, playedBefore, previousPosition, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
 import { clampSeek, previousAction } from "./transport";
 import { mixModeOf, withMixMode, type MixMode, type PlaybackPreferences } from "./playbackPreferences";
@@ -33,6 +34,7 @@ export type QueueItem = {
   src: () => string;
   listening?: { scope: string; track: TrackMemory };
   discoveryReason?: string;
+  season?: SeasonId; // ホームの「季節の曲」から再生した曲に付ける
 };
 
 // すぐ変わる値（再生位置は 1 秒に何度も、音量はスライダーを動かすたびに変わる）。

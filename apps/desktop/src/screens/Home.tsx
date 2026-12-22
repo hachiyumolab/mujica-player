@@ -30,6 +30,8 @@ type Props = {
   lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着と以前聴いたアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
   season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
+  seasonPlaying: boolean; // 季節の曲を再生しているか
+  onPlaySeason: (index: number) => void; // 季節の曲を、何番目から流すか
   onRemoveFromSeason: (track: Track) => void;
   likes: ReactNode; // 「いいね」のカード
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
@@ -38,7 +40,7 @@ type Props = {
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, season, seasonPlaying, onPlaySeason, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, onPlayTrack }: Props) {
   const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
   // 続きから：最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
@@ -102,7 +104,8 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFro
             </div>
           </article>
         )}
-        {season && (
+        {/* 再生中は出さない。一覧を開いているあいだは、操作の途中で消えないように残す */}
+        {season && (!seasonPlaying || seasonOpen) && (
           <article className="home-card">
             <div className={seasonStack.length > 1 ? "home-card-art stack" : "home-card-art"} aria-hidden="true">
               {seasonStack.length > 1 ? <CoverStack stack={seasonStack} seed={coverSeed} salt={season.id} />
@@ -113,7 +116,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFro
               <div className="home-card-title">{t(SEASON_TITLE[season.id])}</div>
               <div className="home-card-sub">{t("common.songCount", { count: season.tracks.length })}</div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlayTrack(season.tracks, 0)}>
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlaySeason(0)}>
                   <PlayIcon />
                   {t("player.play")}
                 </button>
@@ -126,7 +129,7 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, onRemoveFro
         )}
       </section>
       {season && seasonOpen && (
-        <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={(index) => onPlayTrack(season.tracks, index)} onRemove={onRemoveFromSeason} />
+        <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
       )}
 
       {likes}

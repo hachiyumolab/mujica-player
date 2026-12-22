@@ -2636,6 +2636,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
           season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
+          seasonPlaying={!!seasonal && player.current?.season === seasonal.season.id}
+          onPlaySeason={(index) => {
+            if (seasonal) player.requestQueue(toQueue(seasonal.tracks).map((item) => ({ ...item, season: seasonal.season.id })), index);
+          }}
           onRemoveFromSeason={removeFromSeason}
           likes={likesCard()}
           artOf={artOf}
