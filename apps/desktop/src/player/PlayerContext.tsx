@@ -401,7 +401,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       const picked = ordered.flatMap((row, i) => (pickedRef.current.has(row) ? [i] : []));
       const played = ordered.flatMap((row, i) => (playedRef.current.has(row) ? [i] : []));
       try {
-        localStorage.setItem("mujica.resume", JSON.stringify({ scope, ids, index, picked, played,
+        localStorage.setItem("mujica.resume", JSON.stringify({ scope, ids, index, picked, played, season: ordered.map((row) => row.season ?? null),
           position: restorePosition.current ?? audioRef.current?.currentTime ?? 0,
           shuffled: queueShuffleRef.current ?? modeRef.current.shuffle, allSongs: allSongsRef.current }));
       } catch { /* 保存できなくても再生は続ける。 */ }

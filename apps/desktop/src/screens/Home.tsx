@@ -1,5 +1,5 @@
 // ホーム画面。開いてすぐ聴き始められる入口。
-//   ・続きから（止めている曲を、止めた位置から流す。プレーヤーに無ければ、最後に聴いた曲をアルバムの続きと一緒に流す）。再生中は出さない
+//   ・続きから（プレーヤーの曲の、再生と一時停止。プレーヤーに無ければ、最後に聴いた曲をアルバムの続きと一緒に流す）
 //   ・季節の曲（その時期に合う曲のまとまり。選び方は seasonalData.ts）
 //   ・いいね（MyBoomCard）
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import "./Home.css";
 import { CoverStack, albumStackOf } from "./AlbumStack";
-import { NoteIcon, PlayIcon } from "../icons";
+import { NoteIcon, PauseIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
@@ -30,31 +30,33 @@ type Props = {
   lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着と以前聴いたアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
   season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
-  seasonPlaying: boolean; // 季節の曲を再生しているか
+  seasonCurrent: boolean; // プレーヤーの曲が、季節の曲から流したものか（止めているときも）
+  onToggle: () => void; // プレーヤーの再生と一時停止
   onPlaySeason: (index: number) => void; // 季節の曲を、何番目から流すか
   onRemoveFromSeason: (track: Track) => void;
   likes: ReactNode; // 「いいね」のカード
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
   onOpenAlbum: (key: string) => void;
   onPlayAlbum: (key: string) => void;
+  currentId: string | null; // プレーヤーの曲（止めているときも）
   playing: boolean; // 再生中か
-  onResume: (list: Track[], index: number) => void; // 続きから再生する（曲の並びと、最後に聴いた曲の番号）
+  onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, seasonPlaying, onPlaySeason, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, playing, onResume }: Props) {
+export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onRemoveFromSeason, likes, artOf, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
   const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
-  // 続きから：最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
+  // 続きから：プレーヤーの曲。無ければ、最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
-    if (playing) return null; // 同じ曲が、プレーヤーに出ている
     const byId = new Map(tracks.map((t) => [t.id, t]));
-    for (const id of recentIds) {
+    for (const id of currentId ? [currentId, ...recentIds] : recentIds) {
       const track = byId.get(id);
       if (!track) continue;
       const list = tracks.filter((t) => albumKeyOf(t) === albumKeyOf(track));
       return { track, list, index: list.findIndex((t) => t.id === id) };
     }
     return null;
-  }, [tracks, recentIds, playing]);
+  }, [tracks, recentIds, currentId]);
+  const resumeCurrent = resume !== null && resume.track.id === currentId;
 
   // 新着の棚。追加から日が浅く、まだ聴き終えていないアルバムだけ。無ければ空で、棚ごと出さない
   const fresh = useMemo(() => (lastHeard ? freshAlbums(albums, tracks, lastHeard, Date.now(), ROW_MAX) : []), [albums, tracks, lastHeard]);
@@ -98,16 +100,15 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonPlayi
                 {formatArtists(resume.track.artist)} ・ {resume.track.album}
               </div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" data-dopa="play" onClick={() => onResume(resume.list, resume.index)}>
-                  <PlayIcon />
-                  {t("player.play")}
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => (resumeCurrent ? onToggle() : onPlayTrack(resume.list, resume.index))}>
+                  {resumeCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+                  {t(resumeCurrent && playing ? "player.pause" : "player.play")}
                 </button>
               </div>
             </div>
           </article>
         )}
-        {/* 再生中は出さない。一覧を開いているあいだは、操作の途中で消えないように残す */}
-        {season && (!seasonPlaying || seasonOpen) && (
+        {season && (
           <article className="home-card">
             <div className={seasonStack.length > 1 ? "home-card-art stack" : "home-card-art"} aria-hidden="true">
               {seasonStack.length > 1 ? <CoverStack stack={seasonStack} seed={coverSeed} salt={season.id} />
@@ -118,9 +119,9 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonPlayi
               <div className="home-card-title">{t(SEASON_TITLE[season.id])}</div>
               <div className="home-card-sub">{t("common.songCount", { count: season.tracks.length })}</div>
               <div className="home-card-actions">
-                <button type="button" className="btn primary" data-dopa="play" onClick={() => onPlaySeason(0)}>
-                  <PlayIcon />
-                  {t("player.play")}
+                <button type="button" className="btn primary" data-dopa="play" onClick={() => (seasonCurrent ? onToggle() : onPlaySeason(0))}>
+                  {seasonCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+                  {t(seasonCurrent && playing ? "player.pause" : "player.play")}
                 </button>
                 <button type="button" className="btn" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>
                   {t(seasonOpen ? "lib.close" : "lib.showAllBtn")}

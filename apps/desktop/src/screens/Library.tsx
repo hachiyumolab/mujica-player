@@ -64,7 +64,7 @@ import {
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
-import { seasonalPick, type SeasonId } from "./seasonalData";
+import { SEASONS, seasonalPick, type SeasonId } from "./seasonalData";
 import { SeasonPicker } from "./SeasonPicker";
 import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback, type CollectionAction } from "./CollectionPlayback";
@@ -614,7 +614,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const resumeChecked = useRef(false);
   useEffect(() => {
     if (preview || resumeChecked.current || loading || serverError || deviceError || player.current) return;
-    let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown; allSongs?: unknown };
+    let saved: { scope?: unknown; ids?: unknown; index?: unknown; position?: unknown; shuffled?: unknown; picked?: unknown; played?: unknown; season?: unknown; allSongs?: unknown };
     try {
       saved = JSON.parse(localStorage.getItem("mujica.resume") ?? "null");
     } catch {
@@ -633,7 +633,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (restored.some((track) => !track || !playable(track))) return;
     resumeChecked.current = true;
     const indices = (value: unknown) => (Array.isArray(value) ? value.filter((i): i is number => Number.isInteger(i)) : []);
-    player.restoreQueue(toQueue(restored as Track[]), saved.index, saved.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
+    const seasons: unknown[] = Array.isArray(saved.season) ? saved.season : [];
+    const items = toQueue(restored as Track[]).map((item, i) => ({ ...item, season: SEASONS.find(({ id }) => id === seasons[i])?.id }));
+    player.restoreQueue(items, saved.index, saved.position, saved.shuffled === true, indices(saved.picked), indices(saved.played), saved.allSongs === true);
   }, [loading, serverError, deviceError, listeningScope, tracks, playable, player.current, player.restoreQueue, toQueue]);
 
   // 一覧の i 番目から再生する（同じ曲を選び直したときも、頭から流し直す）
@@ -2636,7 +2638,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
           season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
-          seasonPlaying={!!seasonal && player.current?.season === seasonal.season.id}
+          seasonCurrent={!!seasonal && player.current?.season === seasonal.season.id}
+          onToggle={player.toggle}
           onPlaySeason={(index) => {
             if (seasonal) player.requestQueue(toQueue(seasonal.tracks).map((item) => ({ ...item, season: seasonal.season.id })), index);
           }}
@@ -2649,8 +2652,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             const list = visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === key);
             playFirst(list);
           }}
+          currentId={playingId}
           playing={isPlaying}
-          onResume={(list, index) => (list[index].id === playingId ? player.toggle() : playFrom(list, index))}
+          onPlayTrack={playFrom}
         />
       ) : likesCard())}
       {gridKind === "home" && discovery && (
