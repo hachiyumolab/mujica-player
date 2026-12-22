@@ -341,6 +341,7 @@ export const vi: Messages = {
   "dir.desc": "Giảm dần",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
+  "select.count": "Đã chọn {count}",
   "select.albums": "Đã chọn {count} album",
   "select.artists": "Đã chọn {count} nghệ sĩ",
   "select.genres": "Đã chọn {count} thể loại",

@@ -341,6 +341,7 @@ export const ptBR: Messages = {
   "dir.desc": "Decrescente",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
+  "select.count": { one: "{count} selecionado", other: "{count} selecionados" },
   "select.albums": { one: "{count} álbum selecionado", other: "{count} álbuns selecionados" },
   "select.artists": { one: "{count} artista selecionado", other: "{count} artistas selecionados" },
   "select.genres": { one: "{count} gênero selecionado", other: "{count} gêneros selecionados" },

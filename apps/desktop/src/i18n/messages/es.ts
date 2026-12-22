@@ -341,6 +341,7 @@ export const es: Messages = {
   "dir.desc": "Descendente",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
+  "select.count": { one: "{count} seleccionado", other: "{count} seleccionados" },
   "select.albums": { one: "{count} álbum seleccionado", other: "{count} álbumes seleccionados" },
   "select.artists": { one: "{count} artista seleccionado", other: "{count} artistas seleccionados" },
   "select.genres": { one: "{count} género seleccionado", other: "{count} géneros seleccionados" },

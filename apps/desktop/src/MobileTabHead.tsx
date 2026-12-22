@@ -29,7 +29,7 @@ type Props = {
   kind: TabHeadKind;
   current: View; // 今開いている切り替え
   onChoose: (view: View) => void;
-  action: ReactNode; // 1 段目の右に置くボタン（設定）
+  action: ReactNode; // 1 段目の右に置くボタン（選択・設定）
 };
 
 export function MobileTabHead({ kind, current, onChoose, action }: Props) {

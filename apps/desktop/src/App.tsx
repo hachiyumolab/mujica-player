@@ -118,7 +118,8 @@ function usePageSlots() {
   const [search, setSearch] = useState<HTMLElement | null>(null);
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  return { search, setSearch, head, setHead, foot, setFoot };
+  const [select, setSelect] = useState<HTMLElement | null>(null); // 「選択」ボタン（指の端末）。画面の右上
+  return { search, setSearch, head, setHead, foot, setFoot, select, setSelect };
 }
 
 const START: Place = { screen: "home", tab: "general", album: null, artist: null, genre: null }; // 最初はホーム
@@ -612,6 +613,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           <span className="grow" />
           {/* 検索欄の置き場所（ライブラリが自分の検索欄をここに描く） */}
           <div className="topbar-slot" ref={slots.setSearch} />
+          {!(isMobile && tabHead) && <div ref={slots.setSelect} />}
           <button
             className="tgl"
             onClick={handleThemeButton}
@@ -633,7 +635,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
 
         {/* スマホのホーム・ライブラリのタブのいちばん上：ロゴ（またはタブの名前）と設定、その下にタブの中の切り替え */}
         {isMobile && tabHead && (
-          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={settingsButton} />
+          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={<div className="tab-head-tools"><div ref={slots.setSelect} />{settingsButton}</div>} />
         )}
         <div className="content-head" ref={slots.setHead} />
         <div className="content" data-queue-scope="" ref={behind ? behindContentRef : contentRef}>
@@ -662,6 +664,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               searchReset={searchReset}
               headSlot={slots.head}
               footSlot={slots.foot}
+              selectSlot={slots.select}
               tabSlot={behind ? null : tabSlot}
               reveal={behind ? null : reveal}
               onOpenSettings={() => go("settings", "general")}

@@ -1030,6 +1030,12 @@
   background: var(--accent);
   color: var(--text-on-accent-button);
 }
+/* まだ選んでいないもの（指の端末で選んでいる間） */
+:is(.lib-album-art, .lib-table) .lib-track-selected-mark.off {
+  border: 1.5px solid var(--text-muted);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  box-shadow: none;
+}
 .lib-track-selected-mark svg {
   width: 13px;
   height: 13px;
@@ -1050,20 +1056,13 @@
   box-shadow: var(--shadow-md);
   animation: toast-in 0.16s ease;
 }
-/* 件数：選んだ印のチェックと同じ色 */
 .selbar-count {
   flex: none;
-  min-width: 24px;
-  margin-inline-end: var(--space-3);
-  padding: 0 7px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--text-on-accent-button);
+  margin-inline: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
-  font-weight: 700;
-  line-height: 24px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  white-space: nowrap;
 }
 .selbar-actions {
   display: flex;
@@ -1728,8 +1727,17 @@
   background: var(--bg);
   box-shadow: none;
 }
+/* 件数：選んだ印のチェックと同じ色の丸に、数字だけ */
 .tabbar .selbar-count {
-  margin-inline-end: var(--space-1);
+  min-width: 24px;
+  margin-inline: 0 var(--space-1);
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent-button);
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
 }
 .tabbar .selbar-actions {
   flex: 1;
@@ -1741,7 +1749,7 @@
   gap: 3px;
   min-width: 0;
   height: 100%;
-  padding: 0 2px;
+  padding: 0;
   font-size: 10px;
   font-weight: 600;
 }

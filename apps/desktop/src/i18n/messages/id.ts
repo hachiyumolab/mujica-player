@@ -341,6 +341,7 @@ export const id: Messages = {
   "dir.desc": "Turun",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
+  "select.count": "{count} dipilih",
   "select.albums": "{count} album dipilih",
   "select.artists": "{count} artis dipilih",
   "select.genres": "{count} genre dipilih",

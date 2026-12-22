@@ -176,7 +176,9 @@ import { NoticeToast, type Notice } from "../NoticeToast";
 
 // 選択の印。曲は、パソコンでは 2 曲以上を選んでいるときだけ出す（1 曲だけなら、行の色で分かる）。
 // 表では左端の番号の代わりに出し、再生中の印は曲名の横へ移して、両方が見えるようにする
-function SelectionMark({ label = tr("select.songs", { count: 1 }) }: { label?: string }) {
+// 指の端末で選んでいる間は、まだ選んでいないものに空の丸を出す（on={false}）
+function SelectionMark({ on = true, label = tr("select.songs", { count: 1 }) }: { on?: boolean; label?: string }) {
+  if (!on) return <span className="lib-track-selected-mark off" aria-hidden="true" />;
   return <span className="lib-track-selected-mark" role="img" aria-label={label} title={label}><CheckIcon /></span>;
 }
 
@@ -219,6 +221,7 @@ type Props = {
   searchSlot: HTMLElement | null; // 検索欄を置く場所（上部のバーの右）
   searchInHead?: boolean; // 検索欄を、上部のバーではなく一覧の見出し（ページ名の下）に置く（スマホ）
   headSlot: HTMLElement | null; // 一覧の見出しを置く場所（上部のバーのすぐ下。スクロールする本文の外）
+  selectSlot: HTMLElement | null; // 「選択」ボタンを置く場所（指の端末。画面の右上）
   tabSlot: HTMLElement | null; // スマホの下のタブ。選んでいる間、操作の帯をここに重ねる
   footSlot: HTMLElement | null; // ステータスバーを置く場所（本文の下。スクロールする本文の外）
   reveal: { id: string; n: number; detail?: true } | null; // プレーヤーから曲やその詳細を開く
@@ -228,7 +231,7 @@ type Props = {
   onOpenDeviceSync: () => void;
 };
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, tabSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -313,11 +316,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
   // ⌘ / Shift を押しながらのクリックで選んだ曲（まとめて操作する）。anchor は Shift での範囲選択の起点
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const multiSelected = selected.size > (TOUCH ? 0 : 1); // 選択の印は、2 曲以上を選んでいるときだけ出す（指の端末では、1 曲から出す）
   const anchorRef = useRef<string | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; ids: string[]; anchor: boolean } | null>(null); // 曲を足すプレイリストの選択肢（anchor：選択中の帯のボタンから開いたか）
   const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | "empty" | null>(null); // 新しく作るプレイリストの窓（入れる曲か、空のまま作るか）
   const [selMenu, setSelMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number } | null>(null); // 選択中の帯の「キュー」「評価」「…」のメニュー
+  const [selecting, setSelecting] = useState(false); // 指の端末で、押すと選ぶ・外す状態か（「選択」を押してから、× や「戻る」で終えるまで）
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
   const [editing, setEditing] = useState<LibraryPlaylist | null>(null); // 編集の窓で開いているプレイリスト（開いた時点の内容）
@@ -747,6 +750,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 一覧の種類・検索・参照先が変わったら、選択を外す
   useEffect(() => {
     setSelected(new Set());
+    setSelecting(false);
     setPicker(null);
     setSelMenu(null); // 帯のメニューも閉じる（残すと、次に選んだときに勝手に開く）
     anchorRef.current = null;
@@ -936,7 +940,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const toggleTile = (key: string) => selectTiles([...toggleIn(key)(selectedTiles)]);
   // ⌘・Ctrl・Shift を押しながらタイルを押すと、開かずに選ぶ（選び方は表と同じ）。指の端末で選んでいるあいだは、押すと追加・解除
   function selectTile(e: MouseEvent, key: string) {
-    if (TOUCH && selectedTiles.size > 0) {
+    if (selecting) {
       e.preventDefault();
       e.stopPropagation();
       if (!longPress.consumed()) toggleTile(key);
@@ -965,6 +969,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   useEffect(() => {
     anchorTileRef.current = null;
     setSelectedTiles(new Set());
+    setSelecting(false);
     setSelected((cur) => (cur.size === 0 ? cur : new Set()));
     setSelMenu(null);
   }, [gridKind, viewMode, playlistSearch, search, deviceOnly]); // 検索・絞り込みで、選んだタイルが見えなくなることもある
@@ -1079,7 +1084,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }, [active, zoom?.id]);
 
   // Esc（とスマホの戻る操作）で選択を外す。メニューや窓が開いていれば、そちらが先に閉じる（順番は escapeStack.ts）
-  useEscape(clearSelection, { active: active && (selected.size > 0 || selectedTiles.size > 0), modal: false });
+  useEscape(clearSelection, { active: active && (selecting || selected.size > 0 || selectedTiles.size > 0), modal: false });
 
   // ⌘A（Windows は Ctrl+A）で、表の曲をすべて選ぶ（Web ページの「画面の文字を全部選ぶ」ではなく、音楽アプリの全選択）
   useEffect(() => {
@@ -1226,6 +1231,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   function clearSelection() {
     setSelected(new Set());
     setSelectedTiles(new Set());
+    setSelecting(false);
     setPicker(null);
     setSelMenu(null);
   }
@@ -1249,7 +1255,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   };
 
   function holdRow(e: ReactPointerEvent<HTMLElement>, id: string) {
-    longPress.start(e, (at) => (selected.size > 0 ? setSelected(toggleIn(id)) : setMenu({ id, ...at })));
+    longPress.start(e, (at) => (selecting ? setSelected(toggleIn(id)) : setMenu({ id, ...at })));
   }
 
   function tapRow(e: MouseEvent, id: string, i: number) {
@@ -1258,7 +1264,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       return;
     }
     if (longPress.consumed() || rowSwipe.consumed()) return;
-    if (selected.size > 0) setSelected(toggleIn(id));
+    if (selecting) setSelected(toggleIn(id));
     else if ((e.target as HTMLElement).closest("button, a, input")) return;
     else if (playingId !== id) playFrom(shown, i);
     else if (!player.isPlaying) player.toggle();
@@ -1266,7 +1272,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   // 行頭の再生ボタン：再生中の曲なら一時停止／再開、そうでなければその曲から流す
   function playButton(e: MouseEvent, id: string, i: number) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || (TOUCH && selected.size > 0)) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う（行のクリックへ渡す）
+    if (e.metaKey || e.ctrlKey || e.shiftKey || selecting) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う（行のクリックへ渡す）
     e.stopPropagation();
     if (playingId === id) player.toggle();
     else playFrom(shown, i);
@@ -1867,7 +1873,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       add({ kind: "divider" });
     }
 
-    if (TOUCH) add({ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => setSelected(new Set([track.id])) });
+    if (TOUCH) add({ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => { setSelecting(true); setSelected(new Set([track.id])); } });
 
     // 再生キューへの追加（どの一覧・参照先でも使える）
     add({
@@ -2122,7 +2128,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     </MyBoomCard>
   );
   // 選んだタイルの印（ジャケットの右上）
-  const tileMark = (key: string) => groupKind !== null && selectedTiles.has(key) && <SelectionMark label={selectedTilesLabel(groupKind, 1)} />;
+  const tileMark = (key: string) => groupKind !== null && (selecting || selectedTiles.has(key)) && <SelectionMark on={selectedTiles.has(key)} label={selectedTilesLabel(groupKind, 1)} />;
   // プレイリストのタイル 1 枚。いいね・お気に入りは、評価の印と色を付けた大きなカードにする（中身と操作は同じ）
   function playlistTile(p: LibraryPlaylist) {
     const mark = MARK_CHOICES.find((kind) => MARK_LISTS[kind] === p.id);
@@ -2273,7 +2279,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }
   // 指の端末：タイルや行を長押しすると、右クリックと同じメニューを開く。選んでいるあいだは、押したときと同じく追加・解除
   function holdGroup(at: HoldPoint, key: string, trackIds: string[], label: string) {
-    if (selectedTiles.size > 0) toggleTile(key);
+    if (selecting) toggleTile(key);
     else setCardMenu({ ...at, key, trackIds, label });
   }
   function holdCard(event: ReactPointerEvent<HTMLElement>, key: string, trackIds: string[], label: string) {
@@ -2285,7 +2291,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     const saved = !!baseUrl && trackIds.length > 0 && trackIds.every((id) => localPaths.has(id));
     const entries: MenuEntry[] = [
       { kind: "heading", label },
-      ...(key === undefined ? [] : [{ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => selectTiles([key]) } as MenuEntry]),
+      ...(key === undefined ? [] : [{ kind: "item", label: t("lib.select"), icon: <SelectIcon />, onSelect: () => { setSelecting(true); selectTiles([key]); } } as MenuEntry]),
       { kind: "item", label: t("player.play"), icon: <PlayIcon />, dopa: "play", onSelect: () => playCollection("play", list) },
       { kind: "item", label: t("lib.shufflePlay"), icon: <ShuffleIcon />, dopa: "shuffle", disabled: list.length < 2, onSelect: () => playCollection("shuffle", list) },
       { kind: "item", label: t("queueChoice.next"), icon: <QueueIcon />, onSelect: () => playCollection("next", list) },
@@ -2431,6 +2437,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
       {/* 検索欄は、上部のバーの右に置く（ライブラリを見ているときだけ）。スマホは、一覧の見出しの中に置く */}
       {visiblePage && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
+
+      {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる */}
+      {TOUCH && visiblePage && selectSlot && !selecting && !isShell && !(searchPage && !search)
+        && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && createPortal(
+        <button type="button" className="select-start" onClick={() => setSelecting(true)}>{t("lib.select")}</button>,
+        selectSlot,
+      )}
 
       {/* 一覧の見出しと、表の列見出しの置き場所。スクロールする本文の外（上部のバーのすぐ下）に描く */}
       {visiblePage && browseTitle && headSlot && createPortal(
@@ -2748,7 +2761,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             {...model}
             columns={model.columns.filter((c) => groupColumnVisible(c.id, tableWidth))}
             thumbSize={thumbSize[kind]}
-            selectedMark={<SelectionMark label={selectedTilesLabel(kind, 1)} />}
+            mark={tileMark}
+            picking={selecting}
             headInto={colHead}
             headWidth={tableWidth}
             // プレイリストの表には、列見出しを出さない。
@@ -2906,6 +2920,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             {shown.slice(0, rowLimit).map((t, i) => {
               const playing = player.current?.id === t.id;
               const isSelected = selected.has(t.id);
+              const marked = selecting || (isSelected && selected.size > 1); // 選択の印は、パソコンでは 2 曲以上を選んでいるときだけ出す
               const art = artOf(t.id, t.hasCover);
               return (
                 <div
@@ -2943,7 +2958,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                         <EqIcon playing={player.isPlaying} />
                       </span>
                     )}
-                    {isSelected && multiSelected && <SelectionMark />}
+                    {marked && <SelectionMark on={isSelected} />}
                     {MARK_CHOICES.some((mark) => marks[mark].has(t.id)) && (
                       <span className="tile-marks" aria-hidden="true">
                         {MARK_CHOICES.map((mark) => {
@@ -2991,6 +3006,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
               {shown.slice(0, rowLimit).map((t, i) => {
                 const playing = player.current?.id === t.id;
                 const isSelected = selected.has(t.id);
+                const marked = selecting || (isSelected && selected.size > 1); // 選択の印は、パソコンでは 2 曲以上を選んでいるときだけ出す
                 return (
                   <Fragment key={t.id}>
                   {/* アーティストのページ：ここから先は、その人が作曲した曲 */}
@@ -3028,10 +3044,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                       reorderTracks(e.currentTarget, ids, e);
                     }}
                     onDragEnd={endDrag}
-                    data-row-swipe={TOUCH && selected.size === 0 ? "" : undefined}
+                    data-row-swipe={TOUCH && !selecting ? "" : undefined}
                     onPointerDown={(e) => {
                       holdRow(e, t.id);
-                      if (TOUCH && selected.size === 0) rowSwipe.start(e, swipeActions([t]));
+                      if (TOUCH && !selecting) rowSwipe.start(e, swipeActions([t]));
                     }}
                     onClick={(e) => tapRow(e, t.id, i)}
                     onDoubleClick={(e) => {
@@ -3043,7 +3059,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     onContextMenu={(e) => (TOUCH ? e.preventDefault() : openMenu(e, t.id))}
                   >
                     {cols.num && <td className="c-num">
-                      {isSelected && multiSelected ? <SelectionMark />
+                      {marked ? <SelectionMark on={isSelected} />
                         : playing ? <EqIcon playing={player.isPlaying} className="lib-eq" /> : <span className="num">{i + 1}</span>}
                     </td>}
                     <td className="c-title">
@@ -3062,9 +3078,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                           <div className="title-line">
                             {/* 切れている文字は、乗せたセルだけ横に流して読めるようにする（表では、いつも流すと探すのをじゃまするため） */}
                             {/* 番号の列が無い幅では、選択の印は曲名の左に出す */}
-                            {isSelected && multiSelected && !cols.num && <SelectionMark />}
+                            {marked && !cols.num && <SelectionMark on={isSelected} />}
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
-                            {playing && (!cols.num || (isSelected && multiSelected)) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
+                            {playing && (!cols.num || marked) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
                             {canMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
                             {unsentIds.has(t.id) && (
                               <span className="lib-unsent" title={tr("lib.unsentTitle")}>
@@ -3216,7 +3232,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 並びは「左：×と件数」「右：操作」。
           操作は、キュー・プレイリスト・ダウンロード・評価 だけを見せる（スマホでは同じ幅で 1 列に並べる）。
           消す系の操作（プレイリストから外す・ダウンロードを削除）は「…」にしまう（足す操作と並べると押し間違えるため） */}
-      {((groupKind !== null && selectedTiles.size > (groupTiles || TOUCH ? 0 : 1)) || (selectedIds.length > (TOUCH ? 0 : 1) && !showGrid)) && (() => {
+      {(selecting || (groupKind !== null && selectedTiles.size > (groupTiles ? 0 : 1)) || (selectedIds.length > 1 && !showGrid)) && (() => {
         const toDownload = selectedIds.filter((id) => downloadSources.has(id)).length;
         const downloaded = selectedIds.filter((id) => downloadedIds.get(id)?.length).length;
         const moreEntries: MenuEntry[] = [];
@@ -3252,24 +3268,25 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           const r = e.currentTarget.getBoundingClientRect();
           setSelMenu((cur) => (cur?.kind === kind ? null : { kind, x: r.left, y: r.top - 6 }));
         };
+        const selectedCount = groupKind !== null ? selectedTiles.size : selectedIds.length;
         const bar = (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
             <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
               <CloseIcon />
             </button>
-            {/* 件数は、選んだ印と同じ色の数字だけにする（何を選んだかは、一覧に付いたチェックで分かる） */}
+            {/* スマホは幅が狭いので、選んだ印と同じ色の数字だけにする */}
             <span className="selbar-count" role="img" title={t("common.songCount", { count: selectedIds.length })}
-              aria-label={groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}>
-              {groupKind !== null ? selectedTiles.size : selectedIds.length}
+              aria-label={groupKind !== null ? selectedTilesLabel(groupKind, selectedCount) : t("select.songs", { count: selectedCount })}>
+              {tabSlot ? selectedCount : t("select.count", { count: selectedCount })}
             </span>
             <div className="selbar-actions">
-              <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} onClick={openAbove("queue")}>
+              <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} disabled={!selectedIds.length} onClick={openAbove("queue")}>
                 <QueueIcon /><span>{t("lib.queueShort")}</span>
               </button>
               <button
                 type="button"
                 className="selbar-btn"
-                disabled={busy}
+                disabled={busy || !selectedIds.length}
                 title={t("now.addToPlaylist")}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();

@@ -41,8 +41,9 @@ type Props = {
   sort: GroupSort;
   onSort: (key: GroupSortKey) => void;
   selected: Set<string>;
-  selectedMark: ReactNode; // 選んだ行のジャケットに重ねる印
+  mark: (key: string) => ReactNode; // ジャケットに重ねる、選んだ印
   onRowClick: (e: MouseEvent, key: string) => void;
+  picking: boolean; // 指の端末：選んでいる間か（押すと追加・解除）
   onToggle: (key: string) => void; // 指の端末：選ぶ・外す
   onHold: (at: HoldPoint, row: GroupRow) => void; // 指の端末：長押し
   onOpen: (key: string) => void;
@@ -58,7 +59,7 @@ type Props = {
 };
 
 export function GroupTable({
-  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, selectedMark, onRowClick, onToggle, onHold, onOpen, onPlay, onMenu, onDragRow, swipeActions,
+  rows, titleLabel, titleSortKey, columns, thumbShape, thumbSize, sort, onSort, selected, mark, onRowClick, picking, onToggle, onHold, onOpen, onPlay, onMenu, onDragRow, swipeActions,
   headInto, headWidth, showHead = true,
 }: Props) {
   const longPress = useLongPress();
@@ -115,7 +116,7 @@ export function GroupTable({
         : thead}
       <tbody>
         {rows.map((row) => {
-          const swipeable = TOUCH && selected.size === 0 && row.trackIds.length > 0; // 選んでいるあいだと、曲の無い行は、払っても何もしない
+          const swipeable = TOUCH && !picking && row.trackIds.length > 0; // 選んでいるあいだと、曲の無い行は、払っても何もしない
           return (
           <tr
             key={row.key}
@@ -134,7 +135,7 @@ export function GroupTable({
                 if (e.metaKey || e.ctrlKey || e.shiftKey) onRowClick(e, row.key);
                 else onOpen(row.key);
               } else if (longPress.consumed() || rowSwipe.consumed()) return;
-              else if (selected.size > 0) onToggle(row.key);
+              else if (picking) onToggle(row.key);
               else onOpen(row.key);
             }}
             onKeyDown={(e) => {
@@ -148,7 +149,7 @@ export function GroupTable({
               <span
                 className={thumbShape === "round" ? "group-thumb round" : "group-thumb"}
                 onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || (TOUCH && selected.size > 0) || rowSwipe.consumed()) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || picking || rowSwipe.consumed()) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う
                   e.stopPropagation();
                   onPlay(row);
                 }}
@@ -156,7 +157,7 @@ export function GroupTable({
                 data-dopa="play"
               >
                 {row.thumb}
-                {selected.has(row.key) ? selectedMark : <PlayIcon className="art-play" />}
+                {mark(row.key) || <PlayIcon className="art-play" />}
               </span>
             </td>
             <td className="c-name">
