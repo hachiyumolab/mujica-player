@@ -609,7 +609,7 @@ export const ja = {
   "lib.queueShort": "キュー",
   "lib.allOnDevice": "選んだ曲は、すべて端末にあります",
   "lib.moreActions": "その他の操作",
-  "lib.addSelectedTo": "{count} 曲を追加するプレイリスト",
+  "lib.addSelectedTo": "{count} 曲をプレイリストに追加",
   "lib.confirmDeleteMany": "{count} 件のプレイリストを削除しますか？",
   "lib.confirmRemoveTitle": "「{title}」をライブラリから外しますか？",
   "lib.confirmRemoveMsg": "ファイルは削除されません。この曲を含むプレイリストからも外れます。",

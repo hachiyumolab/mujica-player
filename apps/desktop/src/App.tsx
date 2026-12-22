@@ -26,6 +26,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
+import { OS_BACK_SWIPE } from "./device";
 import { GAME_HOME, hasBackGuard, parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
@@ -495,7 +496,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   const { behindRef, arrived } = useBackSwipe({
-    enabled: touchBack && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
+    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
     onBack: backFromGesture,
     // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
