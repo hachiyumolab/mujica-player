@@ -904,6 +904,7 @@ export const ptBR: Messages = {
   "pledit.done": "Concluído",
   "pledit.saved": "“{name}” salva",
   "queue.clear": "Limpar tudo",
+  "queue.remove": "Remover da fila",
   "lib.noSongsYetTouch": "Adicione músicas em “Editar”.",
   "add.dropDevice": "Solte para adicionar a este dispositivo",
   "add.dropUpload": "Solte para enviar ao servidor",

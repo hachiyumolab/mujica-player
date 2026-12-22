@@ -70,14 +70,18 @@ export function insertAfter(order: number[], pos: number, added: number[]): numb
   return [...order.slice(0, at), ...added, ...order.slice(at)];
 }
 
-// 順番の中の id の曲を、target の曲の前（after なら後ろ）へ動かす。
-// 動かせるのは、今の位置 pos より後ろの「次に再生」どうしだけ。動かせないときは、元の配列をそのまま返す。
-export function moveInOrder(order: number[], pos: number, id: number, target: number, after: boolean): number[] {
-  if (id === target || order.indexOf(id) <= pos || order.indexOf(target) <= pos) return order;
-  const rest = order.filter((i) => i !== id);
+// 選んだ曲（ids）を、まとめて target の前（after が偽）か後ろ（真）へ動かす。動かす曲どうしの前後は変えない。
+// 今の曲は動かさない。今の曲を target にすれば、「前」は再生済みの末尾、「後ろ」は次に再生の先頭になる。
+// 再生済みと次に再生のあいだも、行き来できる。pos は、動かしたあとの今の曲の位置（動かすと前後に動くことがある）
+export function moveBlock(order: number[], pos: number, ids: number[], target: number, after: boolean): { order: number[]; pos: number } {
+  const current = order[pos];
+  const moving = new Set(ids.filter((id) => id !== current && order.includes(id)));
+  if (moving.size === 0 || moving.has(target) || !order.includes(target)) return { order, pos };
+  const rest = order.filter((i) => !moving.has(i));
   const at = rest.indexOf(target) + (after ? 1 : 0);
-  const moved = [...rest.slice(0, at), id, ...rest.slice(at)];
-  return moved.every((value, i) => value === order[i]) ? order : moved;
+  const moved = [...rest.slice(0, at), ...order.filter((i) => moving.has(i)), ...rest.slice(at)];
+  if (moved.every((value, i) => value === order[i])) return { order, pos };
+  return { order: moved, pos: pos < 0 ? pos : moved.indexOf(current) };
 }
 
 // 今の曲より後ろに、利用者が自分で足したり動かしたりした曲が残っているか。
@@ -90,6 +94,13 @@ export function hasHandPicked<T>(queue: T[], order: number[], pos: number, picke
 // アルバムの途中から再生したときの、飛ばした曲は含めない
 export function playedBefore<T>(queue: T[], order: number[], pos: number, played: ReadonlySet<T>): { item: T; pos: number; id: number }[] {
   return order.slice(0, Math.max(0, pos)).map((id, at) => ({ item: queue[id], pos: at, id })).filter(({ item }) => played.has(item));
+}
+
+// 「前の曲」の位置。「再生済み」に見えている曲を、下から順にさかのぼる（見えている並びと、戻る順番を食い違わせない）。
+// 再生済みの曲が無ければ、並びの 1 つ前（アルバムの途中から再生して、その前の曲へ戻るとき）
+export function previousPosition<T>(queue: T[], order: number[], pos: number, played: ReadonlySet<T>, wrap: boolean): number | null {
+  const shown = playedBefore(queue, order, pos, played);
+  return shown.length ? shown[shown.length - 1].pos : stepOrder(pos, order.length, -1, wrap);
 }
 
 // 今の曲より後ろを、キューから取り除く（「次に再生」をすべて削除）。流し終えた曲と今の曲は残す。

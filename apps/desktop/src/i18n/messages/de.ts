@@ -904,6 +904,7 @@ export const de: Messages = {
   "pledit.done": "Fertig",
   "pledit.saved": "„{name}“ gespeichert",
   "queue.clear": "Alle entfernen",
+  "queue.remove": "Aus der Warteschlange entfernen",
   "lib.noSongsYetTouch": "Über „Bearbeiten“ kannst du Titel hinzufügen.",
   "add.dropDevice": "Ablegen, um auf diesem Gerät hinzuzufügen",
   "add.dropUpload": "Ablegen, um auf den Server hochzuladen",

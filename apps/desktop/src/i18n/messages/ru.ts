@@ -919,6 +919,7 @@ export const ru: Messages = {
   "pledit.done": "Готово",
   "pledit.saved": "«{name}» сохранён",
   "queue.clear": "Очистить всё",
+  "queue.remove": "Удалить из очереди",
   "lib.noSongsYetTouch": "Добавьте треки через «Изменить».",
   "add.dropDevice": "Отпустите, чтобы добавить на это устройство",
   "add.dropUpload": "Отпустите, чтобы загрузить на сервер",

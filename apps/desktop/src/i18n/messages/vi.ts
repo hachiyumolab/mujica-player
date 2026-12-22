@@ -904,6 +904,7 @@ export const vi: Messages = {
   "pledit.done": "Xong",
   "pledit.saved": "Đã lưu “{name}”",
   "queue.clear": "Xóa tất cả",
+  "queue.remove": "Xóa khỏi hàng chờ",
   "lib.noSongsYetTouch": "Thêm bài hát từ “Chỉnh sửa”.",
   "add.dropDevice": "Thả để thêm vào thiết bị này",
   "add.dropUpload": "Thả để tải lên máy chủ",

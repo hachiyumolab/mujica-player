@@ -14,7 +14,7 @@ import { useSeekDrag } from "./useSeekDrag";
 import { REPEAT_LABEL, SeekRange } from "./SeekRange";
 
 // extra：下の列に足すボタン（スマホでは「プレイリストに追加」をここに並べ、画面の高さに収める）
-export function NowControls({ extra }: { extra?: ReactNode } = {}) {
+export function NowControls({ extra, notify }: { extra?: ReactNode; notify: (message: string) => void }) {
   const p = usePlayer();
   const { elapsed, duration } = usePlayerLive();
   // 再生位置のバーを動かしている間の位置
@@ -70,7 +70,7 @@ export function NowControls({ extra }: { extra?: ReactNode } = {}) {
         <DopagakiQuick className="pl-btn pl-mode" />
         {extra}
       </div>
-      {queueOpen && <QueuePanel onClose={closeQueue} />}
+      {queueOpen && <QueuePanel onClose={closeQueue} notify={notify} />}
     </div>
   );
 }

@@ -52,7 +52,7 @@ import {
   playlistTracks,
   artistNames,
   matchTracks,
-  rangeIds,
+  clickSelection,
   sortTracks,
   toTrack,
   withoutTrackId,
@@ -929,15 +929,15 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     setSelectedTiles(new Set(keys));
     setSelected(new Set(keys.flatMap((key) => tileTracks.get(key) ?? [])));
   }
-  // ⌘ / Ctrl を押しながらタイルを押すと、開かずに、選ぶ／外す
-  function toggleTile(e: MouseEvent, key: string) {
-    if (!e.metaKey && !e.ctrlKey) return;
+  // ⌘・Ctrl・Shift を押しながらタイルを押すと、開かずに選ぶ（選び方は表と同じ）
+  function selectTile(e: MouseEvent, key: string) {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) return;
     e.preventDefault();
     e.stopPropagation();
-    const next = new Set(selectedTiles);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    selectTiles([...next]);
+    clickGroupRow(e, key, groupKind === "artists" ? sortedArtists.map((a) => a.name)
+      : groupKind === "genres" ? sortedGenres.map((g) => g.genre)
+        : groupKind === "albums" ? sortedAlbums.map((a) => a.key)
+          : [...pinnedPlaylists, ...madePlaylists].map((p) => p.id));
   }
 
   // 何も無いところからのドラッグで、タイルを四角で囲んで選ぶ
@@ -1212,23 +1212,9 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
   // 行のクリック：⌘ なら選ぶ／外す、Shift なら起点からここまでを選ぶ、何も押していなければその 1 曲だけを選ぶ。
   // 再生はダブルクリック（か Enter、行頭の再生ボタン）。曲の一覧の定番の操作に合わせている
   function clickRow(e: MouseEvent, id: string) {
-    if (e.metaKey || e.ctrlKey) {
-      setSelected((cur) => {
-        const next = new Set(cur);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
-      anchorRef.current = id;
-      return;
-    }
-    if (e.shiftKey) {
-      setSelected(new Set(rangeIds(shownIds, anchorRef.current ?? id, id)));
-      return;
-    }
-    setSelected(new Set([id]));
-    setPicker(null);
-    anchorRef.current = id;
+    setSelected((cur) => clickSelection(shownIds, cur, anchorRef.current, id, e));
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey) setPicker(null);
+    if (!e.shiftKey || !anchorRef.current) anchorRef.current = id;
   }
 
   // 指の端末：1 回押すと再生、長押しで選ぶ。選んでいるあいだは、押すと追加・解除
@@ -1538,20 +1524,8 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
 
   // 表の行を、⌘・Ctrl・Shift を押しながらクリックしたとき：⌘ なら選ぶ／外す、Shift なら起点からここまで（普通のクリックは、その行を開く）
   function clickGroupRow(e: MouseEvent, key: string, order: string[]) {
-    if (e.metaKey || e.ctrlKey) {
-      const next = new Set(selectedTiles);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      selectTiles([...next]);
-      anchorTileRef.current = key;
-      return;
-    }
-    if (e.shiftKey && anchorTileRef.current) {
-      selectTiles(rangeIds(order, anchorTileRef.current, key));
-      return;
-    }
-    selectTiles([key]);
-    anchorTileRef.current = key;
+    selectTiles([...clickSelection(order, selectedTiles, anchorTileRef.current, key, e)]);
+    if (!e.shiftKey || !anchorTileRef.current) anchorTileRef.current = key;
   }
 
   // 一覧で使うプレイリストのジャケットは、中にある曲のうち画像を読める最初のもの。
@@ -2117,7 +2091,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     const cover = playlistCover(p.id, p.track_ids);
     return (
       <div key={p.id} data-tile-key={p.id} className={selectedTiles.has(p.id) ? "lib-album selected" : "lib-album"}
-        onClickCapture={(e) => toggleTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
+        onClickCapture={(e) => selectTile(e, p.id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, p.track_ids, p.name))}
         onPointerDown={(e) => holdCard(e, p.track_ids, p.name)}>
         <div className="lib-album-art" draggable={!TOUCH && p.track_ids.length > 0}
           onDragStart={(e) => startTrackDrag(e, p.track_ids, p.name)}>
@@ -2792,7 +2766,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const art = a.coverTrackId ? artOf(a.coverTrackId, true) : null;
             return (
               <div key={a.name} data-tile-key={a.name} className={selectedTiles.has(a.name) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, a.name)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.name))}
+                onClickCapture={(e) => selectTile(e, a.name)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.name))}
         onPointerDown={(e) => holdCard(e, a.trackIds, a.name)}>
                 <div
                   className="lib-album-art"
@@ -2829,7 +2803,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const hue = genreHue(g.genre);
             return (
               <div key={g.genre} data-tile-key={g.genre} className={selectedTiles.has(g.genre) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, g.genre)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, g.trackIds, g.genre || noGenre()))}
+                onClickCapture={(e) => selectTile(e, g.genre)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, g.trackIds, g.genre || noGenre()))}
         onPointerDown={(e) => holdCard(e, g.trackIds, g.genre || noGenre())}>
                 <div
                   className="lib-album-art"
@@ -2866,7 +2840,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
             const stack = albumStackOf(a, coverSeed.seed, artOf);
             return (
               <div key={a.key} data-tile-key={a.key} className={selectedTiles.has(a.key) ? "lib-album selected" : "lib-album"}
-                onClickCapture={(e) => toggleTile(e, a.key)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.title))}
+                onClickCapture={(e) => selectTile(e, a.key)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : openCardMenu(e, a.trackIds, a.title))}
         onPointerDown={(e) => holdCard(e, a.trackIds, a.title)}>
                 {/* ジャケット（押すとアルバムを開く）と、その上に重ねる再生ボタン */}
                 <div

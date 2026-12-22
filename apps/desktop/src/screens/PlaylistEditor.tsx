@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { CloseIcon, NoteIcon, PlusIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { QueueGrip } from "../player/QueueGrip";
-import { useQueueReorder } from "../player/useQueueReorder";
+import { useQueueSort } from "../player/useQueueSort";
 import { appendTrackId, formatArtists, matchTracks, moveTrackIdTo, withoutTrackId, type Track } from "./libraryData";
 import "./PlaylistEditor.css";
 import { useEscape } from "../useEscape";
@@ -38,15 +38,8 @@ export function PlaylistEditor({ name, trackIds, tracks, art, onSave, onClose }:
   const list = useRef<HTMLUListElement>(null);
   useScrollTopOnFilter(list, adding ? "add" : "edit", query.trim(), true);
 
-  // 並び替えの部品は数の ID を使うので、曲ごとに番号を割り当てる
-  const numbers = useRef(new Map<string, number>()).current;
-  const numberOf = (id: string) => {
-    if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
-    return numbers.get(id)!;
-  };
-  const idOf = (number: number) => [...numbers].find(([, n]) => n === number)?.[0] ?? "";
-  const reorder = useQueueReorder((from, to, after) => {
-    setDraft((cur) => moveTrackIdTo(cur, idOf(from), idOf(to), after) ?? cur);
+  const sort = useQueueSort(rows.map((track, i) => ({ id: i, item: track.id })), ([from], to, after) => {
+    setDraft((cur) => moveTrackIdTo(cur, rows[from].id, rows[to].id, after) ?? cur);
   });
 
   // Esc：追加の画面なら戻る。変更が無ければ閉じる（変更があるときは、うっかり捨てないようにする）
@@ -108,16 +101,16 @@ export function PlaylistEditor({ name, trackIds, tracks, art, onSave, onClose }:
         ) : (
           <>
             <button type="button" className="btn pledit-add" onClick={() => setAdding(true)}><PlusIcon />{t("pledit.add")}</button>
-            <ol className="pledit-list">
-              {rows.map((track) => (
-                <li key={track.id} {...reorder.rowProps(numberOf(track.id))}>
+            <ol className="pledit-list" {...sort.scopeProps}>
+              {rows.map((track, i) => (
+                <li key={track.id} {...sort.rowProps(i)}>
                   {thumb(track)}
                   {text(track)}
                   <button type="button" className="pledit-remove" data-dopa="remove" aria-label={t("pledit.remove", { title: track.title })}
                     title={t("lib.removeFromPlaylist")} onClick={() => setDraft((cur) => withoutTrackId(cur, track.id) ?? cur)}>
                     <CloseIcon />
                   </button>
-                  <QueueGrip id={numberOf(track.id)} title={track.title} reorder={reorder} />
+                  <QueueGrip id={i} title={track.title} sort={sort} />
                 </li>
               ))}
               {rows.length === 0 && <li className="pledit-empty">{t("lib.noSongsYet")}</li>}

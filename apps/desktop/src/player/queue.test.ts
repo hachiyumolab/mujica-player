@@ -1,7 +1,7 @@
 // 再生の順番（シャッフル・リピート）のテスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allSongsShuffleOrder, reconcileAllSongsOrder, dropUpcoming, dropUpcomingItem, hasHandPicked, moveInOrder, insertAfter, nextRepeat, playedBefore, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
+import { allSongsShuffleOrder, reconcileAllSongsOrder, dropUpcoming, dropUpcomingItem, hasHandPicked, moveBlock, insertAfter, nextRepeat, playedBefore, previousPosition, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder } from "./queue.ts";
 
 // 決まった数を順に返す「乱数」（テストの結果を毎回同じにするため）
 function fixedRandom(values: number[]) {
@@ -74,17 +74,59 @@ test("次に再生：何も流れていなければ先頭に置く", () => {
   assert.deepEqual(insertAfter([], -1, [0]), [0]);
 });
 
-test("次に再生の曲を、別の曲の前や後ろへ動かせる", () => {
+test("曲を、別の曲の前や後ろへ動かせる", () => {
   const order = [0, 1, 2, 3, 4];
-  assert.deepEqual(moveInOrder(order, 0, 4, 1, false), [0, 4, 1, 2, 3]);
-  assert.deepEqual(moveInOrder(order, 0, 1, 3, true), [0, 2, 3, 1, 4]);
+  assert.deepEqual(moveBlock(order, 0, [4], 1, false), { order: [0, 4, 1, 2, 3], pos: 0 });
+  assert.deepEqual(moveBlock(order, 0, [1], 3, true), { order: [0, 2, 3, 1, 4], pos: 0 });
 });
 
-test("再生中より前の曲や、動かない位置への移動では、順番を変えない", () => {
+test("複数の曲は、前後の順を保ったまま、まとめて動く", () => {
+  const order = [0, 1, 2, 3, 4, 5];
+  // 選んだ順ではなく、今の並びの順で入る
+  assert.deepEqual(moveBlock(order, 0, [4, 2], 1, false), { order: [0, 2, 4, 1, 3, 5], pos: 0 });
+  assert.deepEqual(moveBlock(order, 0, [1, 3], 5, true), { order: [0, 2, 4, 5, 1, 3], pos: 0 });
+});
+
+test("再生済みの曲を次に再生へ、次に再生の曲を再生済みへ動かせる（今の曲の位置も追う）", () => {
+  const order = [0, 1, 2, 3, 4]; // 今の曲は 2（位置 2）
+  // 再生済みの 0 を、今の曲の後ろへ：今の曲が 1 つ前へ寄る
+  assert.deepEqual(moveBlock(order, 2, [0], 2, true), { order: [1, 2, 0, 3, 4], pos: 1 });
+  // 次に再生の 4 を、今の曲の前へ：今の曲が 1 つ後ろへ寄る
+  assert.deepEqual(moveBlock(order, 2, [4], 2, false), { order: [0, 1, 4, 2, 3], pos: 3 });
+  // 再生済みどうしの並べ替えでは、今の曲の位置は変わらない
+  assert.deepEqual(moveBlock(order, 2, [0], 1, true), { order: [1, 0, 2, 3, 4], pos: 2 });
+});
+
+test("今の曲は動かさず、動かす先が動かす曲自身のときや、順番が変わらないときは何もしない", () => {
   const order = [2, 0, 1, 3];
-  assert.equal(moveInOrder(order, 1, 0, 3, false), order); // 再生中の曲は動かさない
-  assert.equal(moveInOrder(order, 1, 3, 2, false), order); // 流し終えた曲の前へは入れない
-  assert.equal(moveInOrder(order, 1, 3, 1, true), order); // もともと後ろにある
+  assert.equal(moveBlock(order, 1, [0], 3, false).order, order); // 今の曲（0）は動かさない
+  assert.equal(moveBlock(order, 1, [3], 3, true).order, order); // 自分自身の隣
+  assert.equal(moveBlock(order, 1, [1], 3, false).order, order); // もともとその位置
+  assert.equal(moveBlock(order, 1, [9], 3, false).order, order); // 知らない曲
+  // 選んだ中に今の曲（0）が混ざっていても、今の曲は残して、ほかの曲（3）だけが動く
+  assert.deepEqual(moveBlock(order, 1, [0, 3], 2, false), { order: [3, 2, 0, 1], pos: 2 });
+});
+
+test("前の曲：再生済みに見えている曲を、並べ替えたあとの順にさかのぼる", () => {
+  const queue = ["a", "b", "c", "d", "e"];
+  const played = new Set(["a", "b", "c"]);
+  // 再生済みは a, b, c、今の曲は d。c を a の前へ動かすと、b → a → c の順に戻る
+  const moved = moveBlock([0, 1, 2, 3, 4], 3, [2], 0, false);
+  const back: string[] = [];
+  for (let pos: number | null = moved.pos; ;) {
+    pos = previousPosition(queue, moved.order, pos, played, false);
+    if (pos === null) break;
+    back.push(queue[moved.order[pos]]);
+  }
+  assert.deepEqual(back, ["b", "a", "c"]);
+});
+
+test("前の曲：途中の曲へ飛んだときは、飛ばした曲ではなく、直前に聴いた曲へ戻る", () => {
+  const queue = ["a", "b", "c", "d"];
+  assert.equal(previousPosition(queue, [0, 1, 2, 3], 3, new Set(["a", "d"]), false), 0);
+  assert.equal(previousPosition(queue, [0, 1, 2, 3], 2, new Set(["c"]), false), 1); // アルバムの途中から始めた：並びの 1 つ前
+  assert.equal(previousPosition(queue, [0, 1, 2, 3], 0, new Set(["a"]), false), null);
+  assert.equal(previousPosition(queue, [0, 1, 2, 3], 0, new Set(["a"]), true), 3); // すべてリピート
 });
 
 test("置き換えの確認は、自分で足した・動かした曲が次に残っているときだけ", () => {
