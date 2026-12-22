@@ -1536,7 +1536,7 @@ export function Library({ active, nowOpen, baseUrl, view, detail, onView, search
     writePref(`sort.${kind}`, next);
   }
 
-  // 表の行のクリック：⌘ なら選ぶ／外す、Shift なら起点からここまで、何も押していなければその 1 つだけ（曲の表と同じ）
+  // 表の行を、⌘・Ctrl・Shift を押しながらクリックしたとき：⌘ なら選ぶ／外す、Shift なら起点からここまで（普通のクリックは、その行を開く）
   function clickGroupRow(e: MouseEvent, key: string, order: string[]) {
     if (e.metaKey || e.ctrlKey) {
       const next = new Set(selectedTiles);

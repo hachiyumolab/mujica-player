@@ -129,14 +129,14 @@ export function GroupTable({
             className={selected.has(row.key) ? "selected" : undefined}
             onPointerDown={(e) => longPress.start(e, () => onToggle(row.key))}
             onClick={(e) => {
-              // 指の端末：1 回押すと開く。長押しで選び、選んでいるあいだは追加・解除
-              if (!TOUCH) onRowClick(e, row.key);
-              else if (longPress.consumed()) return;
+              // 1 回押すと開く（タイルの表示と同じ）。⌘・Ctrl・Shift を押しながらのクリックは、行の選択。
+              // 指の端末は、長押しで選び、選んでいるあいだは追加・解除
+              if (!TOUCH) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) onRowClick(e, row.key);
+                else onOpen(row.key);
+              } else if (longPress.consumed()) return;
               else if (selected.size > 0) onToggle(row.key);
               else onOpen(row.key);
-            }}
-            onDoubleClick={(e) => {
-              if (!TOUCH && !e.metaKey && !e.ctrlKey && !e.shiftKey) onOpen(row.key);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") onOpen(row.key);
