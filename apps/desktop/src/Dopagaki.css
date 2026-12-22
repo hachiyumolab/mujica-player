@@ -356,8 +356,13 @@
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
 }
-:root:has(.app[data-dpgk="on"]) :is(.choice-options [data-active="true"], .menu .menu-item:hover:not(:disabled), .menu .menu-item:focus-visible, .queue-choice-option:is(:hover, :focus-visible)) {
+:root:has(.app[data-dpgk="on"]) :is(.choice-options [data-active="true"], .menu .menu-item:active:not(:disabled), .menu .menu-item:focus-visible, .queue-choice-option:is(:active, :focus-visible)) {
   background: color-mix(in srgb, var(--dopa-2) 16%, transparent);
+}
+@media (hover: hover) {
+  :root:has(.app[data-dpgk="on"]) :is(.menu .menu-item:hover:not(:disabled), .queue-choice-option:hover) {
+    background: color-mix(in srgb, var(--dopa-2) 16%, transparent);
+  }
 }
 
 /* ホームと振り返りでは面の色だけを透かす。ラテの泡の模様や、中のジャケット・文字には触れない。 */

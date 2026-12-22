@@ -255,8 +255,13 @@
   text-align: left;
   cursor: pointer;
 }
-.now-next li > button:first-child:hover {
+.now-next li > button:first-child:active {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .now-next li > button:first-child:hover {
+    background: var(--hover);
+  }
 }
 .now-next-title,
 .now-next-artist {
