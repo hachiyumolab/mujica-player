@@ -1,14 +1,5 @@
-// 対象の行は元の位置に置いたまま、表示だけずらす。行が動いても落とす位置の判定がぶれない。
-export function dragDestination(from: number, count: number, y: number, centerAt: (index: number) => number): number {
-  let lo = 0;
-  let hi = count;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (y > centerAt(mid)) lo = mid + 1;
-    else hi = mid;
-  }
-  return Math.min(count - 1, lo > from ? lo - 1 : lo);
-}
+import { showDragCount } from "./player/queueSortDrag";
+import { planSort, type FlowItem, type SortPlan } from "./player/queueSortLayout";
 
 export function dragScrollSpeed(y: number, top: number, bottom: number): number {
   const edge = Math.min(72, (bottom - top) / 3);
@@ -65,6 +56,7 @@ export function startDragReorder(
   source: HTMLElement,
   scroller: HTMLElement,
   start: { clientX: number; clientY: number; dataTransfer: DataTransfer },
+  moving: ReadonlySet<string>, // 動かす行の data-reorder-id（つかんだ行を含む）
   onMove: (id: string, after: boolean) => void,
 ): () => void {
   const list = source.parentElement;
@@ -72,8 +64,8 @@ export function startDragReorder(
   const sourceBox = source.getBoundingClientRect();
   const grabX = Math.min(sourceBox.width, Math.max(0, start.clientX - sourceBox.left));
   const grabY = Math.min(sourceBox.height, Math.max(0, start.clientY - sourceBox.top));
-  const centerOffset = sourceBox.height / 2 - grabY;
   const floating = floatingRow(source, sourceBox.width);
+  if (moving.size > 1) showDragCount(floating, moving.size);
   // 標準の半透明画像と二重に出ないよう、透明な画像をネイティブ側に渡す。
   const blank = document.createElement("canvas");
   blank.className = "reorder-native-image";
@@ -87,9 +79,11 @@ export function startDragReorder(
   let shown: HTMLElement[] = [];
 
   function clearPreview() {
-    for (const row of shown) row.style.removeProperty("--reorder-offset");
+    for (const row of shown) {
+      row.style.removeProperty("--reorder-offset");
+      row.classList.remove("reorder-lifted");
+    }
     shown = [];
-    source.classList.remove("reorder-lifted");
   }
 
   function stop() {
@@ -102,7 +96,8 @@ export function startDragReorder(
     list?.classList.remove("reorder-preview");
   }
 
-  function positionAt(x: number, y: number) {
+  // 行は元の位置に置いたまま、表示だけずらすので、offsetTop で測れば、動いている途中でも判定がぶれない
+  function positionAt(x: number, y: number): { rows: HTMLElement[]; plan: SortPlan } | undefined {
     if (!list || !source.isConnected) return;
     const area = list.getBoundingClientRect();
     if (x < area.left || x > area.right) return;
@@ -113,10 +108,15 @@ export function startDragReorder(
     const transform = getComputedStyle(first).transform;
     const dy = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
     const origin = first.getBoundingClientRect().top - dy - first.offsetTop;
-    const last = rows[rows.length - 1];
-    if (y < origin + first.offsetTop || y > origin + last.offsetTop + last.offsetHeight) return;
-    const to = dragDestination(from, rows.length, y + centerOffset, (i) => origin + rows[i].offsetTop + rows[i].offsetHeight / 2);
-    return { rows, from, to };
+    if (y < origin + first.offsetTop) return; // 最後の行より下は、いちばん後ろに入れる
+    // 行と行のすき間は、上の行の高さに含める
+    const flow = rows.map((row, id): FlowItem => ({
+      id, kind: "row", top: row.offsetTop, height: (rows[id + 1] ? rows[id + 1].offsetTop - row.offsetTop : row.offsetHeight),
+    }));
+    const flags = rows.map((row) => moving.has(row.dataset.reorderId ?? ""));
+    const lead = flow.reduce((sum, item, i) => sum + (flags[i] && i < from ? item.height : 0), 0);
+    const plan = planSort(flow, flags, y - grabY - origin - lead);
+    return plan ? { rows, plan } : undefined;
   }
 
   function updatePreview(position: ReturnType<typeof positionAt>) {
@@ -124,21 +124,12 @@ export function startDragReorder(
       clearPreview();
       return;
     }
-    const { rows, from, to } = position;
-    source.classList.add("reorder-lifted");
-    const offsets = new Map<HTMLElement, number>();
-    for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-      if (i === from) continue;
-      const row = rows[i];
-      const towardSource = rows[i + (from < to ? -1 : 1)];
-      offsets.set(row, towardSource.offsetTop - row.offsetTop);
-    }
-    for (const row of shown) if (!offsets.has(row)) row.style.removeProperty("--reorder-offset");
-    for (const [row, offset] of offsets) {
-      const value = `${offset}px`;
+    shown = position.rows;
+    shown.forEach((row, i) => {
+      row.classList.toggle("reorder-lifted", moving.has(row.dataset.reorderId ?? ""));
+      const value = `${position.plan.shifts[i]}px`;
       if (row.style.getPropertyValue("--reorder-offset") !== value) row.style.setProperty("--reorder-offset", value);
-    }
-    shown = [...offsets.keys()];
+    });
   }
 
   function scrollFrame() {
@@ -182,12 +173,14 @@ export function startDragReorder(
     if (!position) return;
     event.preventDefault();
     event.stopPropagation();
-    const { rows, from, to } = position;
-    const id = rows[to].dataset.reorderId;
-    if (to !== from && id) onMove(id, to > from);
+    const { rows, plan } = position;
+    const id = rows[plan.targetId].dataset.reorderId;
+    if (id) onMove(id, plan.after);
   }
 
   list.classList.add("reorder-preview");
+  // 下の要素が入れ替わった直後（自動スクロール中など）に離しても落とせるように、入った時点でも受け付ける
+  window.addEventListener("dragenter", onDragOver, options);
   window.addEventListener("dragover", onDragOver, options);
   window.addEventListener("drop", onDrop, options);
   window.addEventListener("dragend", stop, options);

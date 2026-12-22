@@ -197,7 +197,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     const scroller = row.closest<HTMLElement>(".navscroll");
     if (!scroller) return;
     stopReorder.current?.();
-    stopReorder.current = startDragReorder(row, scroller, event, (target, after) => {
+    stopReorder.current = startDragReorder(row, scroller, event, new Set([id]), (target, after) => {
       const next = moveBefore(orderIds, id, target, after);
       if (!next) return;
       setPendingOrder(next);

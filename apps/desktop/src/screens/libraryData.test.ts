@@ -14,7 +14,7 @@ import {
   clickSelection,
   withoutTrackId,
   moveTrackId,
-  moveTrackIdTo,
+  moveTrackIdsTo,
   playlistNameError,
   uniquePlaylistName,
   moveBefore,
@@ -322,18 +322,26 @@ test("並べ替えの切り替え：昇順 → 降順 → 元の並び、別の�
 
 test("ドラッグで並べ替え：曲の前や後ろへ動かす", () => {
   const ids = ["a", "b", "c", "d"];
-  assert.deepEqual(moveTrackIdTo(ids, "d", "b", false), ["a", "d", "b", "c"]);
-  assert.deepEqual(moveTrackIdTo(ids, "a", "c", true), ["b", "c", "a", "d"]);
-  assert.deepEqual(moveTrackIdTo(ids, "b", "d", true), ["a", "c", "d", "b"]);
+  assert.deepEqual(moveTrackIdsTo(ids, ["d"], "b", false), ["a", "d", "b", "c"]);
+  assert.deepEqual(moveTrackIdsTo(ids, ["a"], "c", true), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveTrackIdsTo(ids, ["b"], "d", true), ["a", "c", "d", "b"]);
+});
+
+test("ドラッグで並べ替え：選んだ曲は、離れていても、元の順のまままとめて動く", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+  assert.deepEqual(moveTrackIdsTo(ids, ["d", "a"], "c", true), ["b", "c", "a", "d", "e"]);
+  assert.deepEqual(moveTrackIdsTo(ids, ["b", "e"], "a", false), ["b", "e", "a", "c", "d"]);
+  assert.equal(moveTrackIdsTo(ids, ["b", "c"], "a", true), null); // すでにその場所にある
+  assert.equal(moveTrackIdsTo(ids, ["b", "c"], "c", true), null); // 動かす曲そのものの上
 });
 
 test("ドラッグで並べ替え：並びが変わらない・曲が無い・自分自身なら null", () => {
   const ids = ["a", "b", "c"];
-  assert.equal(moveTrackIdTo(ids, "a", "b", false), null);
-  assert.equal(moveTrackIdTo(ids, "b", "a", true), null);
-  assert.equal(moveTrackIdTo(ids, "x", "a", false), null);
-  assert.equal(moveTrackIdTo(ids, "a", "x", false), null);
-  assert.equal(moveTrackIdTo(ids, "b", "b", true), null);
+  assert.equal(moveTrackIdsTo(ids, ["a"], "b", false), null);
+  assert.equal(moveTrackIdsTo(ids, ["b"], "a", true), null);
+  assert.equal(moveTrackIdsTo(ids, ["x"], "a", false), null);
+  assert.equal(moveTrackIdsTo(ids, ["a"], "x", false), null);
+  assert.equal(moveTrackIdsTo(ids, ["b"], "b", true), null);
 });
 
 test("まとめて追加：並べた順に末尾へ足し、入っている曲と重複は飛ばす", () => {

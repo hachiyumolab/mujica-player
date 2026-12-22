@@ -14,16 +14,25 @@ li[data-queue-id][data-selected] {
   background: var(--accent-soft);
 }
 /* つかんでいる行：一覧から浮き上がらせ、ポインターに付いて動かす（動きは queueSortDrag.ts） */
-li[data-queue-id][data-dragging] {
+[data-queue-id][data-dragging] {
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
   outline: 1px solid var(--border);
   box-shadow: var(--shadow-md);
   will-change: transform;
 }
-/* まとめて動かすときの曲数 */
-li[data-queue-id][data-drag-count]::after {
-  content: attr(data-drag-count);
+/* 表の行は、マスごとに背景を塗る（行の背景は、マスの下になるため） */
+tr[data-queue-id][data-dragging] > td {
+  background: var(--surface-raised);
+}
+/* まとめて動かすときの曲数。表では最後のマスに付ける（行に付けると、列が 1 つ増えて幅が変わる） */
+tr[data-drag-count] > td:last-child {
+  position: relative;
+}
+li[data-drag-count]::after,
+.reorder-floating[data-drag-count]::after,
+tr[data-drag-count] > td:last-child::after {
+  content: var(--drag-count);
   position: absolute;
   top: calc(50% - 10px);
   right: 6px;
