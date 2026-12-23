@@ -9,6 +9,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import kotlinx.coroutines.CancellationException
@@ -19,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 // 再生の本体。画面を消しても、別のアプリを使っていても、ここで再生を続ける（バックグラウンド再生）。
 // ロック画面や通知の再生操作も、MediaSession を通じてこのサービスに届く。
@@ -71,6 +76,7 @@ class PlaybackService : MediaSessionService() {
         // 音声の種類を「音楽」にして、通話などほかの音との取り合いを正しく扱う
         PlaybackAudioSettings.load(this)
         val player = ExoPlayer.Builder(this, PlaybackRenderers(this))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(PlaybackRetry))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -80,7 +86,24 @@ class PlaybackService : MediaSessionService() {
             )
             // イヤホンを抜いたときは自動で止める
             .setHandleAudioBecomingNoisy(true)
+            // 音が途切れている間に端末が眠ると、つなぎ直せなくなる
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: IOException,
+                wasCanceled: Boolean,
+            ) {
+                PlaybackRetry.reconnecting.value = player.playbackState == Player.STATE_BUFFERING
+            }
+
+            override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+                PlaybackRetry.reconnecting.value = false
+            }
+        })
         history = PlaybackHistoryRecorder(this, player)
         player.addListener(historyUploadListener)
         resume = PlaybackResume(this, player)

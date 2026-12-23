@@ -38,6 +38,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -78,6 +79,7 @@ internal data class PlaybackState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val error: PlaybackException? = null,
     val loading: Boolean = false,
+    val reconnecting: Boolean = false,
 )
 
 internal data class QueuedTrack(val index: Int, val item: MediaItem)
@@ -115,6 +117,7 @@ private fun Player.playbackSnapshot(queue: List<QueuedTrack>) = PlaybackState(
 
 @Composable
 internal fun rememberPlaybackState(controller: MediaController?): PlaybackState {
+    val reconnecting by PlaybackRetry.reconnecting.collectAsState()
     var state by remember(controller) {
         mutableStateOf(controller?.let { it.playbackSnapshot(it.playbackQueue()) } ?: PlaybackState())
     }
@@ -130,7 +133,7 @@ internal fun rememberPlaybackState(controller: MediaController?): PlaybackState 
         controller?.addListener(listener)
         onDispose { controller?.removeListener(listener) }
     }
-    return state
+    return state.copy(reconnecting = reconnecting && state.loading)
 }
 
 // 画面の下の小さなプレーヤー。曲が無いときは出さない
@@ -151,7 +154,11 @@ internal fun MiniPlayer(model: AppModel, controller: MediaController?, state: Pl
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(item.title(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (state.error != null) "再生できませんでした" else item.mediaMetadata.artist?.toString().orEmpty(),
+                    when {
+                        state.error != null -> "再生できませんでした"
+                        state.reconnecting -> "再接続しています…"
+                        else -> item.mediaMetadata.artist?.toString().orEmpty()
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -297,6 +304,9 @@ private fun TrackDetails(
                 )
             }
         }
+    }
+    if (state.reconnecting) {
+        Text("再接続しています…", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
     }
     state.error?.let { error ->
         Text(
