@@ -1,9 +1,11 @@
 // ゲームの中のページ（アプリの「戻る・進む」の履歴に積むもの）。
 // 遊んでいる最中と結果は、ページではなく、その上に重なる一時的な画面として Game.tsx が持つ。
 import type { Rule } from "./quizCore";
+import { IS_PWA } from "../pwa";
 
 export type GamePage =
   | { name: "home" }
+  | { name: "rhythm" } // リズムゲームの曲選び
   | { name: "artists" } // アーティスト検定：アーティストを選ぶ
   | { name: "form"; artist: string | null } // 形式（イントロクイズ／曲当てクイズ）を選ぶ
   | { name: "setup"; rule: Rule; artist: string | null }; // 難易度を選ぶ
@@ -26,12 +28,22 @@ export function parentOf(page: GamePage): GamePage | null {
     case "home":
       return null;
     case "artists":
+    case "rhythm":
       return GAME_HOME;
     case "form":
       return page.artist === null ? GAME_HOME : { name: "artists" };
     case "setup":
       return { name: "form", artist: page.artist };
   }
+}
+
+// Android の専用画面から開かれたときは、ゲームからアプリへ戻るための入口にする。
+export function isRhythmEntry(): boolean {
+  return IS_PWA && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("game") === "rhythm";
+}
+
+export function closeRhythmEntry(): void {
+  window.location.href = "mujica://close";
 }
 
 // 「戻る」を、ページを移る前に横取りする仕組み。

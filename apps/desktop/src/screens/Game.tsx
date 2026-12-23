@@ -20,12 +20,13 @@ import { usePlayer, usePlayerLive } from "../player/PlayerContext";
 import { formatArtists } from "./libraryData";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
-import { parentOf, sameGamePage, setBackGuard, type GamePage } from "../game/gamePage";
+import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, type GamePage } from "../game/gamePage";
+import { RhythmGame } from "../game/rhythm/RhythmGame";
 import "./Game.css";
 import { reducedMotion } from "../device";
 
 /** 出題に使う曲：出題の計算に要る情報に、流すための URL と、答えを見せるときのジャケット・アルバム名を足したもの */
-export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; heardAt?: number };
+export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; serverId: string | null; heardAt?: number };
 // artists は、タグの名義を、アーティストの一覧と同じ分け方で 1 人ずつに分けたもの（「A; B」は A と B の両方に数える）
 
 // 遊んでいる最中と結果（ページの上に重なる一時的な画面。戻る・進むの履歴には積まない）
@@ -45,6 +46,7 @@ export function formatSeconds(sec: number): string {
 type Props = {
   tracks: GameTrack[]; // 出題できる曲（再生できるものだけ）
   scope: string; // 記録を分けるための、ライブラリの名前
+  baseUrl: string; // 譜面の取得先
   headSlot?: HTMLElement | null; // ページ名を置く場所（スクロールする本文の外）
   loading?: boolean; // ライブラリの曲をまだ読み込んでいる最中か（読み込み中は「曲がありません」と出さない）
   preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
@@ -52,7 +54,7 @@ type Props = {
   onPage: (page: GamePage, up?: boolean) => void; // ページを移る（up：1 つ上へ戻る）
 };
 
-export function Game({ tracks, scope, headSlot, loading = false, preview = false, page, onPage }: Props) {
+export function Game({ tracks, scope, baseUrl, headSlot, loading = false, preview = false, page, onPage }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -140,6 +142,9 @@ export function Game({ tracks, scope, headSlot, loading = false, preview = false
         onLevels={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })}
         onHome={() => setStage({ name: "home" })} />
     );
+  } else if (stage.name === "rhythm") {
+    body = <RhythmGame tracks={tracks} scope={scope} baseUrl={baseUrl} loading={loading} records={records}
+      onBack={isRhythmEntry() ? closeRhythmEntry : goUp} />;
   } else if (stage.name === "artists") {
     body = <ArtistPicker tracks={tracks} onBack={goUp} onPick={(artist) => setStage({ name: "form", artist })} />;
   } else if (stage.name === "form") {
@@ -167,12 +172,13 @@ export function Game({ tracks, scope, headSlot, loading = false, preview = false
         <div className="game-cards">
           <Card name={t("game.quiz.name")} desc={t("game.quiz.desc")} onClick={() => setStage({ name: "form", artist: null })} />
           <Card name={t("game.artist.name")} desc={t("game.artist.desc")} onClick={() => setStage({ name: "artists" })} />
+          <Card name={t("rhythm.name")} desc={t("rhythm.desc")} onClick={() => setStage({ name: "rhythm" })} />
         </div>
         <div className="game-soon-block">
           <h3 className="game-setup-label">{t("game.soon")}</h3>
           <div className="game-cards soon-list">
             {/* 公開までは、中身を伏せる（名前も説明も出さない） */}
-            {[0, 1, 2].map((index) => (
+            {[0, 1].map((index) => (
               <Card key={index} name="？？？" desc={t("game.secret.desc")} soon={t("game.soon")} label={t("game.secret.label")} />
             ))}
           </div>

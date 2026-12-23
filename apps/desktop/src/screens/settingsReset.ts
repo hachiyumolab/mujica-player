@@ -17,6 +17,8 @@ export const SETTING_KEYS = [
   "mujica.downloadPreferences", // ダウンロード品質・スマートダウンロード
   "mujica.updateCheck", // アップデートの自動確認
   "mujica.game.artistSort", // ゲームのアーティストの並び順
+  "mujica.rhythm.speed", // リズムゲームのノーツの速さ
+  "mujica.rhythm.offset", // 音と入力のタイミング調整
 ] as const;
 
 /** 一覧の並び順・表示（`mujica.view.<画面>`）の、保存項目の先頭 */

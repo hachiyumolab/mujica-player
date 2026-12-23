@@ -1874,3 +1874,14 @@ a.track-metadata-link:hover {
   min-height: 44px;
   font-size: var(--text-md);
 }
+
+/* Android のリズムゲーム専用画面では、選曲時もアプリ本体のナビゲーションを隠す。 */
+.app.rhythm-entry:not(.now-open) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "main";
+}
+.app.rhythm-entry > :is(.side, .player, .tabbar),
+.app.rhythm-entry .main > :is(.topbar, .tab-head) {
+  display: none;
+}

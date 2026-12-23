@@ -1,5 +1,6 @@
 package com.hachiyumolab.mujica
 
+import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,8 +109,12 @@ internal fun LibraryPlaceholder(model: AppModel, modifier: Modifier = Modifier) 
 
 @Composable
 private fun Picks(model: AppModel, modifier: Modifier) {
+    val rhythmAvailable = model.baseUrl.isNotBlank() && !model.loading && model.loadError == null
     if (model.library.isEmpty()) {
-        LibraryPlaceholder(model, modifier)
+        Column(modifier) {
+            if (rhythmAvailable) RhythmGameCard()
+            LibraryPlaceholder(model, Modifier.weight(1f))
+        }
         return
     }
     val albums = model.albums
@@ -120,6 +126,7 @@ private fun Picks(model: AppModel, modifier: Modifier) {
 
     LazyColumn(modifier, state = model.listState(Screen.Home), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { FavoritesCard(model) }
+        if (rhythmAvailable) item { RhythmGameCard() }
         today?.let { album -> item { TodayCard(model, album) } }
         item { AlbumShelf(model, "最近追加したアルバム", newest) }
         if (recentAlbums.isNotEmpty()) item { AlbumShelf(model, "最近聴いたアルバム", recentAlbums) }
@@ -130,6 +137,40 @@ private fun Picks(model: AppModel, modifier: Modifier) {
 private fun HomeCard(content: @Composable () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large) {
         Box(Modifier.padding(16.dp)) { content() }
+    }
+}
+
+@Composable
+private fun RhythmGameCard() {
+    val context = LocalContext.current
+    val actions = LocalActions.current
+    val player = actions.player()
+    HomeCard {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = player != null) {
+                // 曲の再生位置とキューを残し、ゲームの音だけを鳴らす。
+                val currentPlayer = actions.player() ?: return@clickable
+                currentPlayer.pause()
+                context.startActivity(Intent(context, RhythmGameActivity::class.java))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                MujicaIcons.Note,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("リズムゲーム", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "曲に合わせてノーツを叩きます",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
