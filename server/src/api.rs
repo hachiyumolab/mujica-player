@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,46 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::backup::router())
         .merge(crate::analysis::router())
         .layer(axum::middleware::from_fn(allow_app_origin))
+        .layer(axum::middleware::from_fn(guard_csrf))
         .with_state(state)
+}
+
+/// 別の Web サイトから勝手に書き換えられないようにする（CSRF 対策）。
+/// 読み取り（GET・HEAD・OPTIONS）は通す。書き換え（POST・PUT・DELETE など）は、
+/// アプリの画面（APP_ORIGINS）か、同じ配信元（PWA）か、ブラウザー以外のアプリ（Android など）だけ通す。
+/// 別サイトのフォームは必ず Origin か Sec-Fetch-Site を送るので、それを見て弾く。
+async fn guard_csrf(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
+        let headers = request.headers();
+        let host = headers.get(header::HOST).and_then(|value| value.to_str().ok());
+        // 任意：許可する宛先（Host）を決めていれば、それ以外は断る（DNS リバインディング対策）。既定は無効
+        if let Ok(allowed) = std::env::var("MUJICA_ALLOWED_HOSTS") {
+            if !host.is_some_and(|h| allowed.split(',').any(|a| a.trim() == h)) {
+                return (StatusCode::FORBIDDEN, "宛先が許可されていません").into_response();
+            }
+        }
+        let origin = headers.get(header::ORIGIN).and_then(|value| value.to_str().ok());
+        let sec_fetch = headers.get("sec-fetch-site").and_then(|value| value.to_str().ok());
+        if !write_allowed(origin, host, sec_fetch) {
+            return (StatusCode::FORBIDDEN, "別のサイトからの操作は受け付けません").into_response();
+        }
+    }
+    next.run(request).await
+}
+
+/// 書き換え要求を通してよいか。純粋な関数にしてテストする。
+fn write_allowed(origin: Option<&str>, host: Option<&str>, sec_fetch_site: Option<&str>) -> bool {
+    match origin {
+        Some(o) if APP_ORIGINS.contains(&o) => true,
+        // 同じ配信元か（PWA の画面からの操作）。Origin の host 部分を Host ヘッダーと比べる
+        Some(o) => o
+            .split_once("://")
+            .map(|(_, authority)| authority)
+            .zip(host)
+            .is_some_and(|(authority, host)| authority == host),
+        // Origin が無いのはブラウザー以外のアプリ。別サイトと分かる Sec-Fetch-Site だけ弾く
+        None => matches!(sec_fetch_site, None | Some("same-origin") | Some("none")),
+    }
 }
 
 /// 音・ジャケットを Web Audio で読んでよい画面（Mujic@ の窓）。
@@ -103,6 +142,41 @@ async fn allow_app_origin(
         );
     }
     response
+}
+
+/// すべての応答に安全のためのヘッダーを付ける。
+/// nosniff＝中身の種類を勝手に推測させない。枠で囲わせない（クリックジャッキング対策）。参照元を送らない。
+pub async fn security_headers(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("frame-ancestors 'none'; base-uri 'none'"),
+    );
+    response
+}
+
+#[cfg(test)]
+mod csrf_tests {
+    use super::write_allowed;
+
+    #[test]
+    fn allows_known_clients_and_blocks_cross_site() {
+        let host = Some("100.64.0.1:3920");
+        // デスクトップアプリ（別オリジンだが許可一覧にある）
+        assert!(write_allowed(Some("tauri://localhost"), host, Some("cross-site")));
+        // PWA（同じ配信元）
+        assert!(write_allowed(Some("http://100.64.0.1:3920"), host, Some("same-origin")));
+        // ブラウザー以外のアプリ（Android など。Origin も Sec-Fetch-Site も無い）
+        assert!(write_allowed(None, host, None));
+        // 別サイトのフォーム（Origin が違う）
+        assert!(!write_allowed(Some("https://evil.example"), host, Some("cross-site")));
+        // Origin は無くても、別サイトだと分かるもの
+        assert!(!write_allowed(None, host, Some("cross-site")));
+    }
 }
 
 async fn health() -> Json<Health> {
