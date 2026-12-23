@@ -353,15 +353,13 @@
 /* ===== シートの位置に合わせて、後ろを薄くする（スマホの PWA） =====
    再生画面が上がるほど、後ろの見出し・中身・ミニプレーヤー・タブは薄くなり、下げるほど戻る。
    --now-behind（0：開ききっている、1：下まで下げた）は、指の動きに合わせて NowPlaying が入れる。
-   ミニプレーヤーとタブは、消さずに置いたままにして、シートがかぶさる。
-   この 2 つを薄くするのは、シートが透ける D.P.G.K. モードのときだけ。透けないシートの下で透明にすると、
-   閉じたあとも iPhone の画面に描き直されず、ミニプレーヤーが見えないままになることがあるとみられる（実機の報告） */
+   ミニプレーヤーとタブは、消さずに置いたままにして、シートがかぶさる */
 /* 下に浮かぶ知らせや一覧は、隠れているミニプレーヤーの分を空けない */
 :root[data-pwa] .app.mobile.now-open :is(.toast, .app-toast, .dl-panel) {
   --player-h: 0px;
 }
 :root[data-pwa] .app.mobile .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
-:root[data-pwa] .app.mobile.now-open:has(> .dopa-space) > :is(.player, .tabbar) {
+:root[data-pwa] .app.mobile.now-open > :is(.player, .tabbar) {
   visibility: visible;
   opacity: var(--now-behind, 0);
   animation: now-behind 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -387,7 +385,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-pwa] .app.mobile .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
-  :root[data-pwa] .app.mobile.now-open:has(> .dopa-space) > :is(.player, .tabbar),
+  :root[data-pwa] .app.mobile.now-open > :is(.player, .tabbar),
   :root[data-pwa] .app.mobile:has(> .dopa-space) .now {
     animation: none;
   }
