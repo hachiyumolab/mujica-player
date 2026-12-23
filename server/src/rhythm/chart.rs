@@ -66,10 +66,17 @@ pub const SLIDE_SPEED: f64 = 8.0; // レーン毎秒
 const START: f64 = 2.0; // 最初のノーツは、これより後
 const REACH: [(i32, i32); 2] = [(0, 3), (2, 5)];
 
+/// 緩急を付ける単位（小節）
+const PHRASE: i64 = 2;
+// ノーツの数を、静かな所でどこまで減らし、盛り上がる所でどこまで増やすか（曲の平均を 1 とした倍率）
+const CALM: f64 = 0.5;
+const PEAK: f64 = 1.3;
+
 // 置く候補。slot は拍を 12 に分けた番号
 struct Cand {
     slot: i64,
     time: f64,
+    phrase: usize,
     weight: f32,
     band: usize,
     hold: f64, // 伸びる音なら、その秒数
@@ -86,6 +93,11 @@ struct Grid {
 impl Grid {
     fn time(&self, slot: i64) -> f64 {
         self.offset + slot as f64 * 60.0 / self.bpm / 12.0
+    }
+    /// 何番目の区切りか（最初の小節より前は 0）
+    fn phrase(&self, time: f64) -> usize {
+        let length = (PHRASE * self.meter) as f64 * 60.0 / self.bpm;
+        ((time - self.time(self.bar * 12)) / length + 1.0).max(0.0) as usize
     }
     fn weight(&self, slot: i64) -> f32 {
         let beat = slot.div_euclid(12);
@@ -152,6 +164,29 @@ fn silence(f: &Features) -> f32 {
     loud.get(loud.len() * 9 / 10).copied().unwrap_or(0.0) * 0.08
 }
 
+// 区切りごとの、ノーツを置く重み（鳴っている秒数 × 倍率）。倍率は、その曲の平均の盛り上がりとの比。
+// 盛り上がりは、音の大きさ・厚み（中音の強さ）・動き（中音と高音の変化）の積で測る。立ち上がりの強さは、静かな所でも変わらないので使わない。
+// 起伏の小さい曲ではほぼ一定で、起伏の大きい曲ほど差が開く
+fn swell(f: &Features, grid: &Grid) -> Vec<f64> {
+    let quiet = silence(f);
+    let second = (1.0 / FRAME) as usize;
+    let sounding: Vec<bool> = f.rms.chunks(second).map(|part| part.iter().any(|&v| v > quiet)).collect();
+    let mut parts = vec![(0.0f64, [0.0f64; 4]); grid.phrase(Features::time(f.rms.len())) + 1]; // 秒数と、材料ごとの合計
+    for i in (START / FRAME) as usize..f.rms.len() {
+        if sounding[i / second] {
+            let (seconds, sums) = &mut parts[grid.phrase(Features::time(i))];
+            *seconds += FRAME;
+            for (sum, value) in sums.iter_mut().zip([f.rms[i], f.body[i], f.flux[1][i], f.flux[2][i]]) {
+                *sum += value as f64 * FRAME;
+            }
+        }
+    }
+    let energy: Vec<f64> = parts.iter().map(|(seconds, sums)| sums.iter().map(|sum| sum / seconds.max(FRAME)).product()).collect();
+    let total: f64 = parts.iter().map(|part| part.0).sum();
+    let mean = (parts.iter().zip(&energy).map(|(part, e)| part.0 * e).sum::<f64>() / total).max(f64::MIN_POSITIVE);
+    parts.iter().zip(&energy).map(|(part, e)| part.0 * (e / mean).clamp(CALM, PEAK)).collect()
+}
+
 fn candidates(f: &Features, grid: &Grid, peaks: &[usize], loose: &[bool]) -> Vec<Cand> {
     let end = f.onset.len() as f64 * FRAME;
     let silence = silence(f);
@@ -192,7 +227,7 @@ fn candidates(f: &Features, grid: &Grid, peaks: &[usize], loose: &[bool]) -> Vec
             let of = |x: usize| level_at(&f.flux[x], time, 5) / (f.flux[x].iter().sum::<f32>() + 1e-6);
             of(a).total_cmp(&of(b))
         }).unwrap();
-        out.push(Cand { slot, time, weight: (strength + 0.05) * grid.weight(slot), band, hold: 0.0, rise: 0 });
+        out.push(Cand { slot, time, phrase: grid.phrase(time), weight: (strength + 0.05) * grid.weight(slot), band, hold: 0.0, rise: 0 });
     }
     sustain(f, grid, &mut out);
     out
@@ -336,18 +371,34 @@ fn place(picked: &[(&Cand, bool, i32)], level: &Level, grid: &Grid) -> Vec<Note>
     notes
 }
 
-fn units(notes: &[Note]) -> usize {
-    notes.iter().map(|n| n.p.len().max(1) - usize::from(n.k == Kind::Hold)).sum()
+// 区切りごとの、叩く数（ロングは始まりだけ、スライドは途中も数える）
+fn units(notes: &[Note], grid: &Grid, count: usize) -> Vec<f64> {
+    let mut out = vec![0.0; count];
+    for note in notes {
+        for &(time, _) in &note.p[..note.p.len() - usize::from(note.k == Kind::Hold)] {
+            out[grid.phrase(time as f64 / 1000.0).min(count - 1)] += 1.0;
+        }
+    }
+    out
 }
 
-// 重要な順に、間隔の決まりを守れるものだけを選ぶ
-fn pick(cands: &[Cand], ranked: &[usize], level: &Level, beat: f64, count: usize) -> Vec<usize> {
+// 区切りごとの目安を、整数にする。端数は次の区切りへ送る
+fn whole(goal: &[f64], share: f64) -> Vec<usize> {
+    let mut sum = 0.0f64;
+    goal.iter().map(|g| {
+        let from = sum.round();
+        sum += g * share;
+        (sum.round() - from) as usize
+    }).collect()
+}
+
+// 重要な順に、間隔の決まりを守れるものだけを、区切りごとの数（room）まで選ぶ
+fn pick(cands: &[Cand], ranked: &[usize], level: &Level, beat: f64, mut room: Vec<usize>) -> Vec<usize> {
     let mut chosen = vec![false; cands.len()];
     let mut triplet = std::collections::HashMap::new(); // その拍を、3 連で刻むか（1/4 拍と混ぜると、近すぎる 2 つができる）
-    let mut left = count;
     for &i in ranked {
-        if left == 0 {
-            break;
+        if room[cands[i].phrase] == 0 {
+            continue;
         }
         let kind = match cands[i].slot.rem_euclid(12) {
             0 | 6 => None,
@@ -382,7 +433,7 @@ fn pick(cands: &[Cand], ranked: &[usize], level: &Level, beat: f64, count: usize
             continue;
         }
         chosen[i] = true;
-        left -= 1;
+        room[cands[i].phrase] -= 1;
         if let Some(k) = kind {
             triplet.insert(of_beat, k);
         }
@@ -391,7 +442,7 @@ fn pick(cands: &[Cand], ranked: &[usize], level: &Level, beat: f64, count: usize
 }
 
 // 目安の数になるように選んで置く。置けずに減った分や、スライドの途中のノーツで増えた分は、選ぶ数を変えてやり直す
-fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, seconds: f64) -> Vec<Note> {
+fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, swell: &[f64]) -> Vec<Note> {
     let fits: Vec<usize> = (0..cands.len()).filter(|&i| {
         let fraction = cands[i].slot.rem_euclid(12);
         // EASY は 1 拍、NORMAL は半拍、HARD は 1/4 拍と 3 連、EXTREME は 1/6 拍まで
@@ -399,11 +450,11 @@ fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, seconds: f64
     }).collect();
     let mut ranked = fits.clone();
     ranked.sort_by(|&a, &b| cands[b].weight.total_cmp(&cands[a].weight).then(a.cmp(&b)));
-    let target = (level.density * seconds).round() as usize;
-    let mut count = target;
-    let mut best = (usize::MAX, Vec::new()); // 目安との差と、その譜面
+    let goal: Vec<f64> = swell.iter().map(|s| s * level.density).collect();
+    let mut want = goal.clone();
+    let mut best = (f64::INFINITY, Vec::new()); // 目安との差と、その譜面
     for _ in 0..5 {
-        let picked = pick(cands, &ranked, level, 60.0 / grid.bpm, (count as f64 / (1.0 + level.chords)).round() as usize);
+        let picked = pick(cands, &ranked, level, 60.0 / grid.bpm, whole(&want, 1.0 / (1.0 + level.chords)));
         // 音が鳴っているのに 8 秒以上ノーツが無い区間を作らない
         let mut filled = Vec::new();
         let mut last = START;
@@ -421,27 +472,32 @@ fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, seconds: f64
         // 足りない分は、強い音を同時押しにする。両手を使うので、前後に叩ける間がある、拍と半拍の所だけに置く。
         // 同時押しどうしは、さらに倍の間を空ける（速い曲で、同時押しの連打にしない）
         let mut chords = vec![false; filled.len()];
-        let mut left = count.saturating_sub(filled.len()).min((filled.len() as f64 * level.chords).round() as usize);
+        let mut left = whole(&want, 1.0);
+        for &i in &filled {
+            left[cands[i].phrase] = left[cands[i].phrase].saturating_sub(1);
+        }
+        let mut limit = (filled.len() as f64 * level.chords).round() as usize;
         let mut strong: Vec<usize> = (0..filled.len()).filter(|&k| cands[filled[k]].slot.rem_euclid(6) == 0).collect();
         strong.sort_by(|&a, &b| cands[filled[b]].weight.total_cmp(&cands[filled[a]].weight).then(a.cmp(&b)));
         for k in strong {
             let free = |other: usize| (cands[filled[k]].time - cands[filled[other]].time).abs() >= level.gap * if chords[other] { 2.0 } else { 1.0 } - 1e-9;
-            if left > 0 && (k == 0 || free(k - 1)) && (k + 1 == filled.len() || free(k + 1)) {
+            let room = &mut left[cands[filled[k]].phrase];
+            if limit > 0 && *room > 0 && (k == 0 || free(k - 1)) && (k + 1 == filled.len() || free(k + 1)) {
                 chords[k] = true;
-                left -= 1;
+                *room -= 1;
+                limit -= 1;
             }
         }
         let list: Vec<(&Cand, bool, i32)> = filled.iter().zip(&chords).map(|(&i, &chord)| (&cands[i], chord, lanes[i])).collect();
         let notes = place(&list, level, grid);
-        let got = units(&notes);
-        let off = got.abs_diff(target);
+        let got = units(&notes, grid, goal.len());
+        let off: f64 = goal.iter().zip(&got).map(|(g, n)| (g - n).abs()).sum();
         if off < best.0 {
             best = (off, notes);
         }
-        if off * 100 <= target * 3 {
-            break;
+        for ((want, goal), got) in want.iter_mut().zip(&goal).zip(got) {
+            *want = (*want + goal - got).max(0.0);
         }
-        count = (count + target).saturating_sub(got);
     }
     best.1
 }
@@ -468,14 +524,11 @@ pub fn chart(samples: &[f32], progress: &dyn Fn(u8)) -> Chart {
         lanes.extend(cands[from..to].iter().enumerate().map(|(i, c)| wanted_lane(c, shape, place_of(c.slot), i)));
         from = to;
     }
-    // 音が鳴っている長さ（1 秒ごとに、鳴っているかを見る）
-    let second = (1.0 / FRAME) as usize;
-    let quiet = silence(&f);
-    let seconds = f.rms.chunks(second).skip(START as usize).filter(|s| s.iter().any(|&v| v > quiet)).count() as f64;
+    let swell = swell(&f, &grid);
     progress(80);
     let done = std::cell::Cell::new(80);
     let make = |level: &Level| {
-        let notes = build(&cands, &lanes, level, &grid, seconds);
+        let notes = build(&cands, &lanes, level, &grid, &swell);
         done.set(done.get() + 5);
         progress(done.get());
         notes
@@ -523,6 +576,10 @@ mod tests {
             }
             v
         }).collect()
+    }
+
+    fn total(notes: &[Note]) -> usize {
+        notes.iter().map(|n| n.p.len() - usize::from(n.k == Kind::Hold)).sum()
     }
 
     // 生成とは別の調べ方：左右どちらの手で叩くかを、すべての場合から探す
@@ -581,7 +638,7 @@ mod tests {
         assert!(!made.irregular);
         let mut before = 0;
         for (notes, level) in [(&made.easy, &EASY), (&made.normal, &NORMAL), (&made.hard, &HARD), (&made.extreme, &EXTREME)] {
-            let count = units(notes);
+            let count = total(notes);
             assert!(count > before, "難易度が上がると増える: {count} <= {before}");
             before = count;
             assert!(playable(notes, level), "2 本の指で叩けない（{} 毎秒）", level.density);
@@ -610,9 +667,22 @@ mod tests {
             let off = (n.p[0].0 as f64 - made.offset * 1000.0).rem_euclid(beat);
             off.min(beat - off) < 2.0
         }), "拍の線と、拍の上のノーツが合わない");
-        let rate = units(&made.easy) as f64 / 58.0;
+        let rate = total(&made.easy) as f64 / 58.0;
         assert!((1.0..1.4).contains(&rate), "EASY {rate}");
         assert!(made.extreme.iter().any(|n| n.k != Kind::Tap), "伸びる音がある");
+    }
+
+    #[test]
+    fn 静かな所ではノーツが減り_盛り上がる所では増える() {
+        // 20〜40 秒だけ、音を小さくした曲
+        let audio: Vec<f32> = song(60.0).iter().enumerate().map(|(i, v)| if (20.0..40.0).contains(&(i as f64 / audio::RATE)) { v * 0.2 } else { *v }).collect();
+        let made = chart(&audio, &|_| {});
+        for (notes, level) in [(&made.easy, &EASY), (&made.normal, &NORMAL), (&made.hard, &HARD), (&made.extreme, &EXTREME)] {
+            let rate = |from: u32, to: u32| notes.iter().filter(|n| (from..to).contains(&n.p[0].0)).count() as f64 / (to - from) as f64 * 1000.0;
+            let (calm, loud) = (rate(22_000, 38_000), rate(42_000, 58_000));
+            assert!(calm > 0.0 && loud > calm * 1.5, "静かな所 {calm:.1}、盛り上がる所 {loud:.1}（毎秒）");
+            assert!(playable(notes, level));
+        }
     }
 
     #[test]
