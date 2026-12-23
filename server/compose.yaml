@@ -17,6 +17,9 @@ services:
       - catalog:/data
       # 音楽が入っているサーバー機のフォルダ（コンテナの中では /music）。アップロードを使うなら、書き込みもできる必要がある
       - ${MUJICA_MUSIC_DIR:?音楽が入っているフォルダを MUJICA_MUSIC_DIR に指定してください}:/music
+    # メモリの上限。アップロード（合計 1 GiB まで）と復元が重なっても収まる大きさ。超えたら、このコンテナだけが再起動する
+    mem_limit: ${MUJICA_MEMORY_LIMIT:-4g}
+    memswap_limit: ${MUJICA_MEMORY_LIMIT:-4g}
     restart: unless-stopped
 
 volumes:

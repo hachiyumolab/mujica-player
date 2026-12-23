@@ -30,13 +30,20 @@ test("デモのプレイリスト：存在しない曲は入れられない。�
   assert.deepEqual(saved.track_ids, ["demo-4", "demo-2"]);
 });
 
-test("デモの曲を外すと、プレイリストからも外れる。削除したプレイリストは戻らない", async () => {
+test("デモの曲を外すと、プレイリストからも外れる。どちらも元に戻せる", async () => {
   await demoApi.removeTrack("demo-2");
   const lists = await demoApi.listPlaylists();
   assert.deepEqual(lists.find((p) => p.id === "demo-morning")?.track_ids, ["demo-4"]);
   assert.equal((await demoApi.listTracks("", 100, 0)).total, 5);
+  await demoApi.restoreDeleted("demo-2");
+  assert.deepEqual((await demoApi.listPlaylists()).find((p) => p.id === "demo-morning")?.track_ids, ["demo-2", "demo-4"]);
+  await demoApi.removeTrack("demo-2");
+  const before = await demoApi.listPlaylists();
   await demoApi.deletePlaylist("demo-night");
   assert.equal((await demoApi.listPlaylists()).length, 1);
+  await demoApi.restoreDeleted("demo-night");
+  assert.deepEqual(await demoApi.listPlaylists(), before);
+  await demoApi.deletePlaylist("demo-night");
 });
 
 test("曲を入れて作成する：曲順を保ち、無効な曲があれば空のリストを残さない", async () => {

@@ -164,7 +164,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [confirmRemove, setConfirmRemove] = useState<Track | null>(null); // ライブラリから外す前の、確認の窓に出す曲
   const [relink, setRelink] = useState<{ track: Track; result: RelinkCandidates } | null>(null); // 移動先の候補
   const [notice, showNotice] = useState<Notice | null>(null); // 操作の結果（少しすると消える）
-  const setNotice = useCallback((text: string | null, playlistId?: string) => showNotice(text === null ? null : { text, playlistId }), []);
+  const setNotice = useCallback((text: string | null, playlistId?: string, undo?: () => void) => showNotice(text === null ? null : { text, playlistId, undo }), []);
   const edits = useLibraryEdits(setNotice);
   const { busy } = edits;
   const downloads = useLibraryDownloads({ active, preview, baseUrl, setNotice });
@@ -234,7 +234,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     () => [...new Set(recent.map((id) => byId.get(id)?.track.id ?? id))],
     [recent, byId],
   );
-  useNoticeTimeout(notice, setNotice, false, notice?.playlistId ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(notice, setNotice, false, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
 
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;

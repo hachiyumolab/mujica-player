@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 import type { RelinkCandidates } from "../qiDrive/client";
 import { useLibrary } from "../library/LibraryContext";
+import { undoWith } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
@@ -15,7 +16,7 @@ export function MissingTracks() {
   const [relink, setRelink] = useState<{ track: Track; result: RelinkCandidates } | null>(null);
   const [confirm, setConfirm] = useState<Track[] | null>(null); // ライブラリから外す前に確かめる曲
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; failed?: boolean; undo?: () => void } | null>(null);
   const tracks = missing.map(({ track }) => toTrack(track));
   if (tracks.length === 0 && !message) return null;
 
@@ -44,9 +45,10 @@ export function MissingTracks() {
   }, "lib.relinkFailed");
   const remove = (list: Track[]) => run(async () => {
     setRelink(null);
-    await api.removeTracks(list.map(({ id }) => id));
+    const restore = await api.removeTracks(list.map(({ id }) => id));
     for (const { id } of list) player.forget(id);
-    return t("data.missingRemoved", { count: list.length });
+    setMessage({ text: t("data.missingRemoved", { count: list.length }), undo: undoWith(restore, (text, _, undo) => setMessage({ text, undo })) });
+    return null;
   }, "lib.unregisterFailed");
 
   return (
@@ -83,7 +85,9 @@ export function MissingTracks() {
           </ul>
         </>
       )}
-      {message && <p className={message.failed ? "set-msg ng" : "set-msg"} role="status">{message.text}</p>}
+      {message && <p className={message.failed ? "set-msg ng" : "set-msg"} role="status">
+        {message.text}{message.undo && <> <button type="button" className="link" onClick={message.undo}>{t("season.undo")}</button></>}
+      </p>}
       {confirm && (
         <ConfirmDialog
           title={confirm.length === 1 ? t("lib.confirmRemoveTitle", { title: confirm[0].title }) : t("data.missingRemoveTitle", { count: confirm.length })}

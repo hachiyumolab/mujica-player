@@ -286,14 +286,10 @@ async fn remove(
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     let path = state.database_path.clone();
-    let changed = tokio::task::spawn_blocking(move || {
-        database::open(&path)?
-            .execute("DELETE FROM playlists WHERE id = ?1", [id])
-            .map_err(db_error)
-    })
+    let removed = tokio::task::spawn_blocking(move || crate::trash::delete_playlist(&mut database::open(&path)?, &id))
     .await
     .map_err(|e| ApiError::internal(format!("プレイリスト削除が中断されました: {e}")))??;
-    if changed == 0 {
+    if !removed {
         return Err(ApiError::not_found("プレイリストが見つかりません"));
     }
     Ok(StatusCode::NO_CONTENT)

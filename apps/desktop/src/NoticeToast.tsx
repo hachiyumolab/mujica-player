@@ -2,9 +2,24 @@
 // 通知のどこを押しても移るようにはしない（消そうとして触っただけで、ページが変わるため）
 import { t } from "./i18n";
 import { useLibrary } from "./library/LibraryContext";
+import { describeError } from "./qiDrive/errors";
 
-export type Notice = { text: string; playlistId?: string }; // playlistId：曲を入れた・作ったプレイリスト
-export type Notify = (text: string, playlistId?: string) => void;
+// playlistId：曲を入れた・作ったプレイリスト。undo：削除などを元に戻す処理（あれば「元に戻す」を付ける）
+export type Notice = { text: string; playlistId?: string; undo?: () => void };
+export type Notify = (text: string, playlistId?: string, undo?: () => void) => void;
+
+// 元に戻す処理を、続けて押されても 1 回だけ動かし、結果を通知する。失敗したら、もう一度押せるようにする
+export function undoWith(restore: () => Promise<void>, notify: Notify): () => void {
+  let used = false;
+  return () => {
+    if (used) return;
+    used = true;
+    restore().then(
+      () => notify(t("notice.restored")),
+      (error) => notify(t("notice.restoreFailed", { error: describeError(String(error)) }), undefined, undoWith(restore, notify)),
+    );
+  };
+}
 
 export function NoticeToast({ notice, openId, onOpen, className = "" }: {
   notice: Notice;
@@ -21,6 +36,7 @@ export function NoticeToast({ notice, openId, onOpen, className = "" }: {
           {t("notice.show")}
         </button>
       )}
+      {notice.undo && <button type="button" className="link" onClick={notice.undo}>{t("season.undo")}</button>}
     </div>
   );
 }

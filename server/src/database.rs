@@ -643,11 +643,7 @@ pub fn upsert(
 }
 
 pub fn delete(path: &Path, id: &str) -> Result<bool, ApiError> {
-    let connection = open(path)?;
-    connection
-        .execute("DELETE FROM tracks WHERE id = ?1", [id])
-        .map(|changed| changed > 0)
-        .map_err(|e| ApiError::internal(format!("ライブラリ登録を解除できません: {e}")))
+    crate::trash::delete_track(&mut open(path)?, id)
 }
 
 // 曲の内容のハッシュを保存する。取り込みのとき、ファイルを読みながら計算した値を入れる。

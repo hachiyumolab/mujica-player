@@ -58,6 +58,7 @@ pub fn router(state: AppState) -> Router {
             get(relink_candidates),
         )
         .merge(crate::playlists::router())
+        .merge(crate::trash::router())
         .merge(crate::history::router())
         .merge(crate::imports::router())
         .merge(crate::listening_sync::router())

@@ -739,6 +739,10 @@
 
 /* 操作の結果を知らせる小さな通知。プレーヤーの少し上、右下に出して数秒で消す */
 .toast {
+  display: flex; /* 長い文が折り返しても、ボタンは右端に置く */
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   position: fixed;
   right: var(--space-6);
   bottom: calc(var(--player-h) + var(--space-4));
@@ -924,7 +928,7 @@
 
 /* 通知の中のボタン（「取り込み状況を見る」など） */
 .toast .link {
-  margin-left: var(--space-2);
+  flex: none;
 }
 /* 指では、文字の周りまで押せるようにする（高さ 44px。通知の大きさは変えない） */
 @media (hover: none) {
@@ -1606,13 +1610,12 @@
 }
 /* 曲名やパスの入る文：空白の無い長い英字でも、枠で切れずに折り返す */
 .modal,
-.toast,
-.app-toast,
 .set-msg {
   overflow-wrap: break-word;
 }
+.toast,
 .empty {
-  overflow-wrap: anywhere; /* 中央に寄せた文は、break-word では幅が縮まない */
+  overflow-wrap: anywhere; /* 中央に寄せた文や、ボタンと横に並ぶ文は、break-word では幅が縮まない */
 }
 .confirm-dialog .modal-title {
   margin-bottom: var(--space-2);

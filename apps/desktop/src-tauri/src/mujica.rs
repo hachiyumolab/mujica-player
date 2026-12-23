@@ -877,6 +877,14 @@ pub async fn delete_playlist(base: &str, id: &str) -> Result<Value, String> {
     read_json(response).await
 }
 
+/// 削除したプレイリスト・ライブラリから外した曲を、元に戻す（`POST /api/v1/trash/{id}/restore`）。成功時の本文は無い（204）。
+pub async fn restore_deleted(base: &str, id: &str) -> Result<Value, String> {
+    let route = format!("/api/v1/trash/{}/restore", checked_id(id)?);
+    let url = build_url(base, &route, &[])?;
+    let response = client(SHORT_TIMEOUT)?.post(url).send().await.map_err(transport_error)?;
+    read_json(response).await
+}
+
 /// 曲をライブラリに登録する（`POST /api/v1/library/tracks` に `{"path"}`）。
 pub async fn register_track(base: &str, path: &str) -> Result<Value, String> {
     let url = build_url(base, "/api/v1/library/tracks", &[])?;

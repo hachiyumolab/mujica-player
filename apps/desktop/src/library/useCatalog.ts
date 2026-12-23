@@ -319,20 +319,42 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
         refreshPlaylists();
       });
     },
-    deletePlaylist(p: LibraryPlaylist) {
+    // 戻り値は、削除を元に戻す処理
+    deletePlaylist(p: LibraryPlaylist): Promise<() => Promise<void>> {
       return writePlaylist(async () => {
         checkConnected(p);
-        if (p.scope === "device") await deleteLocalPlaylist(p.original.id);
-        else await remoteApi!.deletePlaylist(p.original.id);
+        const { id, name, track_ids } = p.original;
+        if (p.scope === "device") await deleteLocalPlaylist(id);
+        else await remoteApi!.deletePlaylist(id);
         refreshPlaylists();
+        return () => writePlaylist(async () => {
+          if (p.scope === "device") await createLocalPlaylist(name, track_ids);
+          else await remoteApi!.restoreDeleted(id);
+          await refreshPlaylists();
+        });
       });
     },
-    async removeTracks(ids: string[]) {
+    // 戻り値は、外した曲を元に戻す処理
+    async removeTracks(ids: string[]): Promise<() => Promise<void>> {
+      const removed: ReturnType<typeof forTrack>[] = [];
       try {
         for (const id of ids) {
           const target = forTrack(id);
           await target.api.removeTrack(target.id);
+          removed.push(target);
         }
+        return async () => {
+          try {
+            // プレイリストの位置が合うように、あとに外したものから戻す。途中で失敗したら、次は残りから
+            while (removed.length > 0) {
+              const last = removed[removed.length - 1];
+              await last.api.restoreDeleted(last.id);
+              removed.pop();
+            }
+          } finally {
+            reload();
+          }
+        };
       } finally {
         reload(); // 途中で失敗しても、外せた曲は一覧に反映する
       }

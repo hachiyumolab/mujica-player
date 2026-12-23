@@ -23,7 +23,7 @@ import { useGripHold } from "./player/useGripHold";
 import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
-import type { Notify } from "./NoticeToast";
+import { undoWith, type Notify } from "./NoticeToast";
 import type { MessageKey } from "./i18n/messages";
 import { describeError } from "./qiDrive/errors";
 import { startDragReorder } from "./dragReorder";
@@ -349,10 +349,10 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     // D.P.G.K.モード：消える前の行を写し取っておき、消せたら崩して見せる
     const snapshot = snapshotForDopa(document.querySelector(`.side [data-playlist-id="${CSS.escape(p.id)}"]`));
     try {
-      await api.deletePlaylist(p);
+      const restore = await api.deletePlaylist(p);
       burstDopaGlitter({ kind: "remove", snapshot });
       if (screen === `pl:${p.id}`) onView("playlists"); // 見ていたプレイリストを消したら、プレイリスト一覧へ
-      notify(t("sidebar.deleted", { name: p.name }));
+      notify(t("sidebar.deleted", { name: p.name }), undefined, undoWith(restore, notify));
     } catch (err) {
       notify(t("sidebar.deleteFailed", { error: describeError(String(err)) }));
     }
