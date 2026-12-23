@@ -50,11 +50,16 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   );
 }
 
-// 3 つの印を並べる
-export function TrackMarks({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
+// 印を並べる（choices を渡さなければ 3 つとも）
+export function TrackMarks({ trackId, choices = MARK_CHOICES, className, onNotice }: {
+  trackId: string;
+  choices?: readonly TrackMark[];
+  className?: string;
+  onNotice?: (text: string) => void;
+}) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>
-      {MARK_CHOICES.map((mark) => <MarkButton key={mark} mark={mark} trackId={trackId} onNotice={onNotice} />)}
+      {choices.map((mark) => <MarkButton key={mark} mark={mark} trackId={trackId} onNotice={onNotice} />)}
     </span>
   );
 }

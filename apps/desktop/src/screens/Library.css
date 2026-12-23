@@ -1659,6 +1659,9 @@
   .lib-table .c-more.with-mark {
     width: 120px; /* 評価 2 つ（36px ずつ）と「…」（44px）と、左右の余白。足りないと、ボタンが省略記号に置き換わって押せなくなる */
   }
+  .lib-table .c-more.with-mark.one {
+    width: 84px; /* 評価 1 つのとき */
+  }
   .lib-table .row-mark {
     width: 36px;
   }

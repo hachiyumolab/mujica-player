@@ -46,6 +46,11 @@ export function exclusiveMarks(mark: TrackMark): readonly TrackMark[] {
   return mark === "star" ? ["star"] : ["dislike", "like"];
 }
 
+// listed の印が付いた曲だけの一覧で、この印を押すと、曲が一覧から消えるか（いいねの一覧では、イマイチを付けても消える）
+export function leavesList(mark: TrackMark, listed: readonly TrackMark[]): boolean {
+  return listed.some((kind) => exclusiveMarks(kind).includes(mark));
+}
+
 function memoryKeys(track: TrackMemory, resolve: (track: TrackMemory) => string | undefined): string[] {
   return [trackKey(track), `id:${resolve(track) ?? track.id}`];
 }
