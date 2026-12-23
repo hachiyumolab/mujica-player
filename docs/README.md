@@ -8,7 +8,7 @@
 | [サーバー構築ガイド](server-setup.md) | 起動、権限、スマートフォンからの利用、更新、バックアップ |
 | [機能詳細](features.md) | 各機能の仕様とデータの保存先 |
 | [エフェクト一覧](effects.md) | AutoMix、Dpgk-Remix、D.P.G.K.モード、テーマ |
-| [Muj¡c@ の特長](highlights.md) | 製品の特長 |
+| [Muj¡c@ の特長](highlights.md) | 力を入れて作ったところの紹介 |
 | [ゲームの解説](game-guide.md) | クイズと検定のルール、採点 |
 | [インストーラー](installer.md) | インストールとリリース手順 |
 
@@ -38,8 +38,8 @@
 
 | 文書 | 内容 |
 |---|---|
-| [教科書](textbook/README.md) | 実装の過程と判断理由の学習資料 |
-| [用語集](glossary.md) | 技術用語 |
+| [教科書](textbook/README.md) | 設計の考え方と、失敗から学んだこと（全 18 章） |
+| [用語集](glossary.md) | 開発と UI/UX の用語 |
 | [引き継ぎ書](handover.md) | 作業履歴と残作業 |
 | [動作確認の手順](manual-check.md) | 実機での確認項目 |
 | [固定見出しの不具合](issue/sticky-header-gap.md) | 調査と修正の記録 |

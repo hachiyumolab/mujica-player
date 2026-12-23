@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 270" font-family="'Hiragino Sans','Noto Sans CJK JP',sans-serif" font-size="14">
+<rect width="760" height="270" rx="12" fill="#ffffff"/>
+<text x="24" y="32" font-size="16" font-weight="700" fill="#1a1a1a">曲の行を左へスワイプした距離と、離したときの動作</text>
+<rect x="40" y="92" width="34" height="54" fill="#eceef1"/>
+<rect x="74" y="92" width="216" height="54" fill="#c9ced6"/>
+<rect x="290" y="92" width="250" height="54" fill="#2f7fd1"/>
+<rect x="540" y="92" width="180" height="54" fill="#12804f"/>
+<text x="182" y="124" text-anchor="middle" fill="#1a1a1a">元の位置に戻る</text>
+<text x="415" y="124" text-anchor="middle" fill="#ffffff" font-weight="700">次に再生</text>
+<text x="630" y="124" text-anchor="middle" fill="#ffffff" font-weight="700">最後に追加</text>
+<g stroke="#555"><path d="M40 84V160"/><path d="M74 84V160"/><path d="M290 84V160"/><path d="M540 84V160"/></g>
+<g fill="#444" text-anchor="middle"><text x="40" y="78">0</text><text x="78" y="78">12px</text><text x="290" y="78">88px</text><text x="540" y="78">176px</text></g>
+<text x="40" y="190" fill="#444">12px まで：縦のスクロールか、横のスワイプかを決める</text>
+<text x="40" y="214" fill="#444">88px：操作の名前が全部見える幅。ここから、離すと実行される</text>
+<text x="40" y="238" fill="#444">指を離すまでは、行ったり来たりして選び直せる</text>
+</svg>

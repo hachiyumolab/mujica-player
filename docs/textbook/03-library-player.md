@@ -34,6 +34,10 @@ Muj¡c@の曲表では、CSSの `display: none` でセルを隠すだけだと�
 
 ## スワイプ中の操作性
 
+<img src="../images/phone-now.jpg" width="240" alt="スマートフォンの再生画面">
+
+この節では、再生画面を左右にスワイプする曲送りを扱う。曲の行のスワイプは [17 章](17-touch-gestures.md)にある。
+
 2本指スワイプの横移動は、少しずつ届く。開始直後の小さな縦ぶれは保留し、横か縦かが分かったらその向きで扱う。Mac版は指を離した通知をAppKitから受け取り、その時点の横移動量が128pxに達していれば曲を送る。表示が止まる位置で距離の加算も止めると、指を戻し始めた時点から表示が戻り、キャンセルできる。離した後の慣性は計算に入れない。離した通知を取得できないブラウザーでは、入力が止まった時点を操作の区切りとして使う。[AppKitのジェスチャーフェーズ](https://developer.apple.com/documentation/appkit/nsevent/phase-swift.property?language=objc)
 
 ジャケットと曲名は同じ曲に属するので、一緒に指の動きについてくると何が変わるか分かりやすい。再生・シーク・音量は留めておくと、曲が変わっても同じ場所に手が届く。短いスワイプでは曲情報が元の位置へ戻る。OSで動きを減らしている場合も、曲送りは使える。[動きを減らす設定の仕様](https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion) · [曲情報の描画](../../apps/desktop/src/player/PlayerTrackInfo.tsx)
