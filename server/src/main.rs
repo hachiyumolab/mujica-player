@@ -69,6 +69,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => app,
     };
+    // API も PWA も、すべての応答に安全のためのヘッダーを付ける
+    let app = app.layer(axum::middleware::from_fn(api::security_headers));
     axum::serve(listener, compress::layer(app)).await?;
     Ok(())
 }
