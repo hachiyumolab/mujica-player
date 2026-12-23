@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" font-family="'Hiragino Sans','Noto Sans CJK JP',sans-serif" font-size="14">
+<rect width="760" height="250" rx="12" fill="#ffffff"/>
+<text x="24" y="32" font-size="16" font-weight="700" fill="#1a1a1a">長押しの間、指の動きを誰が受け取るか</text>
+<path d="M50 120H720" stroke="#888"/>
+<rect x="60" y="98" width="230" height="44" rx="6" fill="#eceef1"/>
+<rect x="290" y="98" width="290" height="44" rx="6" fill="#2f7fd1"/>
+<rect x="580" y="98" width="130" height="44" rx="6" fill="#eceef1"/>
+<text x="175" y="125" text-anchor="middle" fill="#1a1a1a">まだ決まっていない</text>
+<text x="435" y="125" text-anchor="middle" fill="#ffffff" font-weight="700">長押しが受け取る</text>
+<text x="645" y="125" text-anchor="middle" fill="#1a1a1a">次の操作へ</text>
+<g fill="#444" text-anchor="middle"><text x="60" y="82">触れる</text><text x="290" y="82">0.45 秒：メニューが開く</text><text x="580" y="82">指を離す</text></g>
+<text x="60" y="178" fill="#444">10px 動いたら、長押しを</text><text x="60" y="198" fill="#444">やめてスクロールにする</text>
+<text x="290" y="178" fill="#444">動かしてもスクロールしない。</text><text x="290" y="198" fill="#444">メニューも閉じない</text>
+<text x="580" y="178" fill="#444">離したことを、</text><text x="580" y="198" fill="#444">タップと数えない</text>
+</svg>
