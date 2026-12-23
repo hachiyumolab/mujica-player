@@ -75,12 +75,16 @@
   position: absolute;
   inset: -80px;
   background: var(--now-art) center / cover;
-  /* 明暗の差を縮めてから暗くする。真っ白なジャケットでも文字が読め（灰色の文字で 5 倍以上）、暗いジャケットの色も残る */
-  filter: blur(60px) contrast(0.6) brightness(0.3) saturate(2);
+  /* 明暗の差を縮めてから暗くする。真っ白なジャケットでも文字が読め、暗いジャケットの色も残る */
+  filter: blur(60px) contrast(0.6) brightness(0.27) saturate(2);
 }
-/* D.P.G.K. モード：薄暗くしても、後ろの演出を少しだけ残す */
+/* D.P.G.K. モード：後ろの演出を少しだけ残し、文字の手前に重なる光を弱める。
+   強さが最大でジャケットが真っ白でも、歌詞のコントラスト比を 7 以上、灰色の文字を 4.5 以上に保つ */
 .app:has(> .dopa-space) .lyrics-dim[data-on] {
-  opacity: 0.86;
+  opacity: 0.94;
+}
+.app:has(.lyrics-dim[data-on]) > .dopa-layer {
+  opacity: 0.35;
 }
 .now-main.with-lyrics {
   color: var(--text);
