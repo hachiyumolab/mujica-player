@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "./i18n";
 import "./App.css";
 import { Library } from "./screens/Library";
@@ -35,7 +35,7 @@ import { NoticeToast, type Notice, type Notify } from "./NoticeToast";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
-import { hasEscape, hasModal } from "./escapeStack";
+import { hasEscape, hasModal, watchEscape } from "./escapeStack";
 import { useDismissKeyboard } from "./useDismissKeyboard";
 import { useSwipe } from "./useSwipe";
 import { useBackSwipe } from "./useBackSwipe";
@@ -118,7 +118,8 @@ function usePageSlots() {
   const [search, setSearch] = useState<HTMLElement | null>(null);
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  return { search, setSearch, head, setHead, foot, setFoot };
+  const [select, setSelect] = useState<HTMLElement | null>(null); // 「選択」ボタン（指の端末）。画面の右上
+  return { search, setSearch, head, setHead, foot, setFoot, select, setSelect };
 }
 
 const START: Place = { screen: "home", tab: "general", album: null, artist: null, genre: null }; // 最初はホーム
@@ -171,6 +172,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const atTabRoot = atTabRootOf(place);
   const slots = usePageSlots();
   const behindSlots = usePageSlots();
+  const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null); // スマホの下のタブ（無い幅では null）
   const browse = useBrowseState();
   const [behindPlace, setBehindPlace] = useState<Place | null>(null); // 戻る操作の間だけ、後ろに見せる 1 つ前のページ
   const pageKey = JSON.stringify(place);
@@ -474,7 +476,9 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     return true;
   };
   const canBack = isMobile ? !!up : backEnabled;
-  const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack, () => {
+  // 1 つ上の画面が無くても、窓・メニュー・選択などが開いている間は、戻る操作で閉じられるようにする
+  const closable = useSyncExternalStore(watchEscape, hasEscape);
+  const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack || closable, () => {
     if (nowOpen) setNowOpen(false);
     else if (overlayOpen) setDrawerOpen(false);
     else if (isMobile) return goUp();
@@ -497,7 +501,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   const { behindRef, arrived } = useBackSwipe({
-    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || detailBack || (!isMobile && backEnabled)),
+    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || detailBack || (!isMobile && backEnabled)),
     onBack: backFromGesture,
     // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
@@ -611,6 +615,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           <span className="grow" />
           {/* 検索欄の置き場所（ライブラリが自分の検索欄をここに描く） */}
           <div className="topbar-slot" ref={slots.setSearch} />
+          {!(isMobile && tabHead) && <div ref={slots.setSelect} />}
           <button
             className="tgl"
             onClick={handleThemeButton}
@@ -632,7 +637,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
 
         {/* スマホのホーム・ライブラリのタブのいちばん上：ロゴ（またはタブの名前）と設定、その下にタブの中の切り替え */}
         {isMobile && tabHead && (
-          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={settingsButton} />
+          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={<div className="tab-head-tools"><div ref={slots.setSelect} />{settingsButton}</div>} />
         )}
         <div className="content-head" ref={slots.setHead} />
         <div className="content" data-queue-scope="" ref={behind ? behindContentRef : contentRef}>
@@ -661,6 +666,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               searchReset={searchReset}
               headSlot={slots.head}
               footSlot={slots.foot}
+              selectSlot={slots.select}
+              tabSlot={behind ? null : tabSlot}
               reveal={behind ? null : reveal}
               onOpenSettings={() => go("settings", "general")}
               onOpenQiDrive={() => go("settings", "add")}
@@ -768,7 +775,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           }}
         />
         {/* 再生画面を開いている間も置いたままにする（シートの動きに合わせて、薄くしたり戻したりする） */}
-        {isMobile && <MobileTabs current={tabOf(screen)} onTab={chooseTab} />}
+        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(screen)} onTab={chooseTab} />}
         {overlayOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} />}
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />

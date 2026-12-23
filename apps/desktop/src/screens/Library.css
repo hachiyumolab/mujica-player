@@ -291,14 +291,12 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.lib-collection-playback .lib-queue-chevron,
-.selbar .lib-queue-chevron {
+.lib-collection-playback .lib-queue-chevron {
   width: 12px;
   height: 12px;
   transform: rotate(90deg);
 }
-.lib-collection-playback [aria-expanded="true"] .lib-queue-chevron,
-.selbar [aria-expanded="true"] .lib-queue-chevron {
+.lib-collection-playback [aria-expanded="true"] .lib-queue-chevron {
   transform: rotate(-90deg);
 }
 .lib-head-with-playback {
@@ -734,6 +732,7 @@
    位置と角度は coverStack.ts で計算して、カードごとの変数で渡す。タイル全体の大きさは、ほかのアルバムとそろえる */
 .lib-album-cover.stack {
   position: relative;
+  isolation: isolate; /* 重ねたジャケットの前後を、この中だけで決める（「選択中」の帯などの手前に出さない） */
   display: block;
   background: transparent;
   overflow: visible;
@@ -1031,6 +1030,12 @@
   background: var(--accent);
   color: var(--text-on-accent-button);
 }
+/* まだ選んでいないもの（指の端末で選んでいる間） */
+:is(.lib-album-art, .lib-table) .lib-track-selected-mark.off {
+  border: 1.5px solid var(--text-muted);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  box-shadow: none;
+}
 .lib-track-selected-mark svg {
   width: 13px;
   height: 13px;
@@ -1043,26 +1048,17 @@
   align-self: center;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-4);
   max-width: 100%;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-2);
+  padding: var(--space-1);
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
   box-shadow: var(--shadow-md);
   animation: toast-in 0.16s ease;
 }
-/* 左：×と件数。右の操作とは、区切りの線で分ける */
-.selbar-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding-right: var(--space-4);
-  border-right: 1px solid var(--border);
-}
 .selbar-count {
+  flex: none;
+  margin-inline: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1070,51 +1066,59 @@
 }
 .selbar-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  min-width: 0;
 }
-.selbar .btn {
-  height: 30px;
-  border-radius: var(--radius-pill);
-}
-.selbar .btn svg {
-  width: 16px;
-  height: 16px;
-}
-.selbar-more.btn {
-  width: 30px;
-  padding: 0;
-}
-.selbar-clear {
+/* 枠も地も付けない。乗せたときと、メニューを開いている間だけ色を付ける */
+.selbar-clear,
+.selbar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  gap: var(--space-2);
+  height: 36px;
+  min-width: 36px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
   cursor: pointer;
 }
-.selbar-clear:active {
+.selbar-clear,
+.selbar-more {
+  flex: none;
+  padding: 0;
+  color: var(--text-muted);
+}
+.selbar :is(.selbar-clear, .selbar-btn) svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.selbar-btn:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.selbar-clear:active,
+.selbar-btn:active:not(:disabled),
+.selbar-btn[aria-expanded="true"] {
   background: var(--hover);
-  color: var(--text);
 }
 @media (hover: hover) {
-  .selbar-clear:hover {
+  :is(.selbar-clear, .selbar-btn):hover:not(:disabled) {
     background: var(--hover);
-    color: var(--text);
   }
 }
-.selbar-clear svg {
-  width: 16px;
-  height: 16px;
-}
-.app.mobile .selbar {
-  border-radius: var(--radius-lg);
+@media (hover: none) {
+  .selbar-clear,
+  .selbar-btn {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 
 /* ===== アーティスト・ジャンルのタイル ===== */
@@ -1375,13 +1379,9 @@
   opacity: 0.8;
   pointer-events: none;
 }
-/* 選んだタイル：ジャケットの外側に、アクセントの色の輪を出す */
+/* 選んだタイル：ジャケットの縁をアクセントの色で囲み、右上にチェックを付ける */
 .lib-album.selected .lib-album-cover {
   outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-.lib-album.selected .lib-album-title {
-  color: var(--link-hover);
 }
 
 /* ===== 「曲」のタイル表示 ===== */
@@ -1402,11 +1402,16 @@
   font-weight: 600;
 }
 /* タイルでは、選択の印は右上、再生中の印は左下（左上はお気に入り・星の印、右下は再生ボタン）。ホバーしていなくても見える。 */
-.lib-song-tile .lib-track-selected-mark,
+.lib-album-art .lib-track-selected-mark,
+.group-thumb .lib-track-selected-mark,
 .lib-song-current-mark {
   position: absolute;
 }
-.lib-song-tile .lib-track-selected-mark {
+.lib-album-art .lib-track-selected-mark {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--bg); /* ジャケットの色に埋もれないように縁を付ける */
+  width: 24px;
+  height: 24px;
   top: var(--space-2);
   inset-inline-end: var(--space-2);
 }
@@ -1605,7 +1610,11 @@
 }
 .lib-mark-card.selected {
   outline: 3px solid var(--accent);
-  outline-offset: 3px;
+}
+/* 選んだ印は、小さなジャケットではなく、カードの右上の角に付ける */
+.lib-mark-card .lib-track-selected-mark {
+  top: calc(var(--space-2) * -1);
+  inset-inline-end: calc(var(--space-2) * -1);
 }
 .lib-mark-icon {
   position: absolute;
@@ -1688,7 +1697,6 @@
 
 /* 指の端末：小さなボタンを、押せる大きさにする */
 @media (hover: none) {
-  .selbar-clear,
   .lib-back {
     width: 44px;
     height: 44px;
@@ -1704,62 +1712,55 @@
   }
 }
 
-/* スマホの選択中のバー：上の段に「×と件数」、下の段に操作（横並び用の区切り線は出さない） */
-.app.mobile .selbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  width: 100%;
+/* スマホの選択中の帯：下のタブと同じ場所・同じ高さで入れ替える。操作は、タブと同じく上に印・下に名前 */
+.tabbar:has(.selbar) > .tab {
+  visibility: hidden;
 }
-.app.mobile .selbar .sheet-grip {
-  grid-column: 1 / -1;
-  height: 12px;
+.tabbar .selbar {
+  position: absolute;
+  inset: 0;
+  align-self: stretch;
+  max-width: none;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
 }
-.app.mobile .selbar-count {
-  font-size: var(--text-lg);
+/* 件数：選んだ印のチェックと同じ色の丸に、数字だけ */
+.tabbar .selbar-count {
+  min-width: 24px;
+  margin-inline: 0 var(--space-1);
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent-button);
   font-weight: 700;
+  line-height: 24px;
+  text-align: center;
 }
-.app.mobile .selbar-status {
-  padding-right: 0;
-  border-right: 0;
+.tabbar .selbar-actions {
+  flex: 1;
+  align-self: stretch;
 }
-.app.mobile .selbar-more.btn {
-  grid-area: 2 / 2;
-  width: 44px;
-  height: 44px;
-  border-color: transparent;
-  background: transparent;
-}
-/* 操作は、上に印・下に名前を置き、同じ幅で 1 列に並べる */
-.app.mobile .selbar-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-}
-.app.mobile .selbar-actions .btn {
+.tabbar .selbar-actions .selbar-btn {
   flex: 1 1 0;
   flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--space-1);
+  gap: 3px;
   min-width: 0;
-  height: auto;
-  min-height: 56px;
-  padding: var(--space-2) 0;
-  border-color: transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  font-size: 11px;
-  line-height: 1.25;
-  text-align: center;
-  white-space: normal;
+  height: 100%;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 600;
 }
-.app.mobile .selbar-actions .btn svg {
+.tabbar .selbar-actions .selbar-btn span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabbar .selbar :is(.selbar-clear, .selbar-btn) svg {
   width: 22px;
   height: 22px;
-}
-.app.mobile .selbar .lib-queue-chevron {
-  display: none;
 }
 /* スマホの見出しのボタンは、まとまりの枠を外して 1 つの並びにする（段が散らばらないように） */
 .app.mobile .lib-head-actions .lib-collection-playback {

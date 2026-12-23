@@ -17,6 +17,7 @@
 
 /* ===== 下のタブ ===== */
 .tabbar {
+  position: relative; /* 選択中の帯を重ねる */
   grid-area: tabs;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -116,6 +117,31 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 44px;
+}
+.tab-head-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* 画面の右上の「選択」（指の端末） */
+.app.mobile .topbar .select-start {
+  margin-inline-end: var(--space-1); /* 文字の右端を、本文の右端にそろえる */
+}
+.select-start {
+  height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.select-start:active {
+  background: var(--hover);
 }
 .tab-head-brand {
   display: flex;
@@ -309,6 +335,7 @@
   width: 100%;
 }
 .lib-head-search .lib-search {
+  min-width: 0; /* 狭い画面で、右の並べ替えに重ならないように縮める */
   height: 40px;
 }
 .lib-head-search .lib-search input {
@@ -408,8 +435,7 @@
 /* 戻るボタンだけ残す（戻れるときだけ表示）。進むは、スマホでは使わない。
    指を右へ払っても戻れる */
 .app.mobile .nav-hist button:nth-child(2),
-.app.mobile .nav-hist button:disabled,
-.app.mobile .topbar > .grow {
+.app.mobile .nav-hist button:disabled {
   display: none;
 }
 .app.mobile .nav-hist button {

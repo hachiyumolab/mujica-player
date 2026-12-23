@@ -251,6 +251,22 @@ export const CheckIcon = (p: IconProps) => (
   </Line>
 );
 
+// 選択（丸の中のチェック）
+export const SelectIcon = (p: IconProps) => (
+  <Line {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M8.2 12.3l2.6 2.6 5-5.4" />
+  </Line>
+);
+
+// 曲の情報（丸の中の i）
+export const InfoIcon = (p: IconProps) => (
+  <Line {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11.2v5M12 7.9v.1" />
+  </Line>
+);
+
 export const ShuffleIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M16 4h4v4M20 4l-6.5 6.5M4 20l6-6M16 20h4v-4M20 20L4 4" />
@@ -291,6 +307,14 @@ export const QueueIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M4 6h11M4 11h11M4 16h7" />
     <path d="M16 14.5v6l4.5-3z" />
+  </Line>
+);
+
+// キューの最後に追加（並んだ線と＋）
+export const QueueAddIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4 6h15M4 11h15M4 16h7" />
+    <path d="M17.5 14.5v6M14.5 17.5h6" />
   </Line>
 );
 

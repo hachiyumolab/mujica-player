@@ -783,6 +783,7 @@
 }
 /* 指の端末でも、評価とスターを 1 行に収める（狭い画面では、スターの幅を縮める） */
 .menu:is(.sheet, .touch) .menu-rating .star-rating {
+  margin-inline-end: var(--space-2); /* 左の親指と、端からの空きをそろえる */
   flex: 0 1 180px;
 }
 .menu:is(.sheet, .touch) .menu-rating .star {
@@ -832,6 +833,23 @@
 }
 .menu-check.off {
   visibility: hidden;
+}
+/* 指の端末のメニューの印。名前の頭がそろうように、幅を決めておく */
+.menu-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-3);
+  vertical-align: -5px;
+  color: var(--text-muted);
+}
+.menu-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.menu-item:is(.danger, :disabled) .menu-icon {
+  color: inherit;
 }
 .menu-item:disabled {
   color: var(--text-faint);
@@ -1757,7 +1775,7 @@ a.track-metadata-link:hover {
   overscroll-behavior: contain;
   border-radius: var(--radius-xl);
 }
-/* 下から出るシート（メニュー・再生キュー・選択中の帯）のつまみ。シートにならない幅では出さない */
+/* 下から出るシート（メニュー・再生キュー）のつまみ。シートにならない幅では出さない */
 .sheet-grip {
   display: none;
   flex: none;
@@ -1765,8 +1783,7 @@ a.track-metadata-link:hover {
   background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat;
 }
 .menu.sheet .sheet-grip,
-.app.mobile .now .queue .sheet-grip,
-.app.mobile .selbar .sheet-grip {
+.app.mobile .now .queue .sheet-grip {
   display: block;
 }
 /* メニューは全体がスクロールするので、つまみを上に残す */
@@ -1777,9 +1794,8 @@ a.track-metadata-link:hover {
   margin-top: -6px;
   background-color: var(--surface-raised);
 }
-/* シートと長押しのメニューの題（曲名・アーティスト名・プレイリスト名など）。項目より大きくして、何のメニューかを先に見せる */
-.menu.sheet .sheet-grip + .menu-head,
-.menu.by-pressed > .menu-head:first-child {
+/* シートの題（曲名・アーティスト名・プレイリスト名など）。項目より大きくして、何のメニューかを先に見せる */
+.menu.sheet .sheet-grip + .menu-head {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1790,8 +1806,18 @@ a.track-metadata-link:hover {
   line-height: 1.35;
   color: var(--text);
 }
-.menu.by-pressed > .menu-head:first-child {
-  padding-top: var(--space-2); /* つまみが無い分 */
+/* 長押しのメニュー。下に続きがあるときは、下の端に影を出す（影を、中身と一緒に動く地の色で隠しておく） */
+.menu.by-pressed {
+  min-width: 250px;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(transparent, var(--surface-raised) 50%) bottom / 100% 48px no-repeat local,
+    linear-gradient(transparent, color-mix(in srgb, var(--scrim) 40%, transparent)) bottom / 100% 24px no-repeat scroll,
+    var(--surface-raised);
+}
+/* 評価とスターが 1 行に収まる幅にする */
+.menu.by-pressed:has(.menu-rating) {
+  width: 320px;
 }
 /* シートは、下からせり上がり、少しだけ行きすぎてから止まる。「視差効果を減らす」がオンなら、動かさない */
 @media (prefers-reduced-motion: no-preference) {
@@ -1829,4 +1855,5 @@ a.track-metadata-link:hover {
 }
 .menu:is(.sheet, .touch) .menu-item {
   min-height: 44px;
+  font-size: var(--text-md);
 }

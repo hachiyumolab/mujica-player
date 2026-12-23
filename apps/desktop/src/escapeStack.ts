@@ -5,14 +5,17 @@
 //   ・再生画面・キュー・曲の選択・ゲームの出題中などは modal でない。閉じる順番は、後から開いたものが先
 type Entry = { close: () => void; modal: boolean };
 const stack: Entry[] = [];
+const watchers = new Set<() => void>(); // 開いた・閉じたの知らせ先
 
 /** 閉じる処理を積む。返した関数で取り除く */
 export function pushEscape(close: () => void, modal: boolean): () => void {
   const entry = { close, modal };
   stack.push(entry);
+  watchers.forEach((notify) => notify());
   return () => {
     const index = stack.indexOf(entry);
     if (index >= 0) stack.splice(index, 1);
+    watchers.forEach((notify) => notify());
   };
 }
 
@@ -24,6 +27,14 @@ export function closeTopEscape(): boolean {
   if (!top) return false;
   top.close();
   return true;
+}
+
+/** 開いた・閉じたときに知らせる。返した関数でやめる */
+export function watchEscape(notify: () => void): () => void {
+  watchers.add(notify);
+  return () => {
+    watchers.delete(notify);
+  };
 }
 
 /** 閉じられるものが 1 つでも開いているか */

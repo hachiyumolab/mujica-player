@@ -1,4 +1,4 @@
-// 下から出るシートを、指で下げて閉じる操作の決まり（再生画面・メニュー・選択中の帯で共通）。
+// 下から出るシートを、指で下げて閉じる操作の決まり（再生画面・メニュー・再生キューで共通）。
 export const SHEET_AXIS_PX = 6; // 縦か横かを決めるまでの動き
 export const SHEET_SETTLE_MS = 280; // 離したあと、閉じる・戻る動きの長さ
 export const SHEET_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";

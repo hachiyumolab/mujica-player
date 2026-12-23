@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { USE_BROWSER_HISTORY } from "./device";
 import { closeTopEscape } from "./escapeStack";
 
+// canBack：戻る操作で、移るか閉じるものがあるか。
 // back：戻る処理。画面が移ったら true、止められた（ゲームの確認の窓を出したなど）・戻る先が無いなら false。
 // 返す関数は、戻る操作をして、その結果（閉じた・移ったら true）を返す
 export function useMobileBack(canBack: boolean, back: () => boolean): () => Promise<boolean> {
