@@ -14,7 +14,7 @@ import { allSongsShuffleOrder, reconcileAllSongsOrder, hasHandPicked, moveBlock,
 import { clampSeek, previousAction } from "./transport";
 import { mixModeOf, withMixMode, type MixMode, type PlaybackPreferences } from "./playbackPreferences";
 import { releaseAudio, useAudioEffects } from "./useAudioEffects";
-import { canUseFxSource, cancelFx, prepareSource } from "./djfxGraph";
+import { canUseFxSource, cancelFx, fxOutputReady, fxUnavailable, onFxUnavailable, prepareSource } from "./djfxGraph";
 import { heardDelta, listenThreshold, type Listen, type TrackMemory } from "../listening/listeningData";
 import { listeningId, saveListen } from "../listening/listeningStore";
 import { OverlayScrollbar } from "../OverlayScrollbar";
@@ -187,6 +187,10 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   dislikesRef.current = dislikes;
   const attemptRef = useRef<{ listen: Listen; heard: number; sample?: { pos: number; at: number } } | null>(null);
   const restorePosition = useRef<number | null>(null);
+  // 読み込み直すときは、メタデータ→復元位置へのシーク→再生の順で進める。
+  const restoring = useRef<{ audio: HTMLAudioElement; src: string; phase: "metadata" | "seek" | "playing" } | null>(null);
+  const waitingPosition = useRef<number | null>(null); // 音声データが途切れた位置。時計だけ進んでも表示や再開位置を進めない
+  const lastReadyPosition = useRef(0);
   const wantsPlayback = useRef(false); // 音源のエラーで再生器が止まっても、利用者の再生・停止の意思は残す
   // 明示した再生順は、そのキューの間だけ使う。
   const queueShuffleRef = useRef<boolean | null>(null);
@@ -208,6 +212,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   modeRef.current = mode;
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
+  const [buffering, setBuffering] = useState(false); // OS の再生位置も音声データの待機中は止める
   const [pendingQueue, setPendingQueue] = useState<{ items: QueueItem[]; start: number; order?: "straight" | "shuffle"; allSongs: boolean } | null>(null);
   const queueCancelRef = useRef<HTMLButtonElement>(null);
   useEscape(() => setPendingQueue(null), { active: !!pendingQueue });
@@ -222,7 +227,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
 
   const nextPosition = mode.repeat === "one" ? null : stepOrder(pos, queueLength, 1, mode.repeat === "all");
   const nextItem = nextPosition === null ? null : queueRef.current[orderRef.current[nextPosition]] ?? null;
-  const { startCrossfade, startSkip, resetMix, setTrackVolume, noteSeek, mixPending, finishMix } = useAudioEffects({
+  const { startCrossfade, startSkip, resetMix, setTrackVolume, noteSeek, mixPending, finishMix, updateVolume } = useAudioEffects({
     active: audioRef, firstFx: firstFxRef, secondFx: secondFxRef, chooseDeck, current, currentSrc, next: nextItem, preferences, volume,
   });
 
@@ -270,6 +275,10 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
 
   const selectTrack = useCallback((p: number, item: QueueItem, src: string, position: number, duration: number) => {
     attemptRef.current = null;
+    restoring.current = null;
+    waitingPosition.current = null;
+    lastReadyPosition.current = position;
+    setBuffering(false);
     cancelRecover();
     posRef.current = p;
     setPos(p);
@@ -286,7 +295,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     if (!item) return;
     resetMix();
     const src = item.src();
-    const audio = deck ?? chooseDeck(src);
+    const audio = deck && !fxUnavailable(deck) ? deck : chooseDeck(src);
     if (!audio) {
       if (src.startsWith("blob:")) URL.revokeObjectURL(src);
       return;
@@ -304,6 +313,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     wantsPlayback.current = !paused;
     if (paused) {
       restorePosition.current = position;
+      lastReadyPosition.current = position;
       setElapsed(position);
       audio.load();
       return;
@@ -408,7 +418,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       const played = ordered.flatMap((row, i) => (playedRef.current.has(row) ? [i] : []));
       try {
         localStorage.setItem("mujica.resume", JSON.stringify({ scope, ids, index, picked, played, season: ordered.map((row) => row.season ?? null),
-          position: restorePosition.current ?? audioRef.current?.currentTime ?? 0,
+          position: restorePosition.current ?? waitingPosition.current ?? (restoring.current ? lastReadyPosition.current : audioRef.current?.currentTime ?? 0),
           shuffled: queueShuffleRef.current ?? modeRef.current.shuffle, allSongs: allSongsRef.current }));
       } catch { /* 保存できなくても再生は続ける。 */ }
     };
@@ -421,29 +431,74 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   // 今の曲を、今の位置から読み込み直す（通信が止まった・切れたとき）。resume が真なら、読み込めたら鳴らす。
   // 同じ音源の URL のまま読み込み直すので、新しい通信で取り直す
   const reloadActive = useCallback((resume: boolean) => {
-    const audio = audioRef.current;
-    const src = audio?.getAttribute("src");
-    if (!audio || !src || posRef.current < 0) return;
-    const position = restorePosition.current ?? audio.currentTime;
-    resetMix(); // 曲送りで重ねている途中なら、終わらせる（前の曲は、画面ではもう流れていない）
+    const previous = audioRef.current;
+    const src = previous?.getAttribute("src");
+    if (!previous || !src || posRef.current < 0) return;
+    const position = restorePosition.current ?? waitingPosition.current ?? (restoring.current ? lastReadyPosition.current : previous.currentTime);
+    const audio = fxUnavailable(previous) ? chooseDeck(src) : previous;
+    if (!audio) return;
+    resetMix(false); // つなぎを終了し、異常があった出力経路を再使用しない
+    if (audio !== previous) {
+      // 古い再生器の停止の知らせで再生意思が消えないよう、先に再生器を切り替える。
+      audioRef.current = audio;
+      releaseAudio(audio, src);
+      releaseAudio(previous, src);
+      prepareSource(audio, src);
+      audio.src = src;
+    }
+    setTrackVolume(audio, src);
+    audio.muted = false;
+    waitingPosition.current = null;
+    lastReadyPosition.current = position;
+    if (attemptRef.current) attemptRef.current.sample = undefined;
     restorePosition.current = position; // 読み込めたら（onLoadedMetadata）、この位置へ動かす
     wantsPlayback.current = resume;
+    setElapsed(position);
     setError(null);
     setReconnecting(true);
+    setBuffering(resume);
+    restoring.current = { audio, src, phase: "metadata" };
     audio.load();
-    if (resume) {
-      audio.play().catch((e: unknown) => {
-        // 読み込み直しの失敗は、onError の予約で試し直す。ここでは、ほかの理由で断られたときだけ止める
-        if (e instanceof DOMException && e.name === "NotAllowedError" &&
-            audioRef.current === audio && audio.getAttribute("src") === src) {
-          cancelRecover();
-          wantsPlayback.current = false;
-          setIsPlaying(false);
-          setError(t("player.errorPlay"));
-        }
-      });
+  }, [chooseDeck, resetMix, setTrackVolume]);
+
+  function playAfterRestore(audio: HTMLAudioElement) {
+    const job = restoring.current;
+    if (!job || job.audio !== audio || audioRef.current !== audio || audio.getAttribute("src") !== job.src || audio.seeking) return;
+    restorePosition.current = null;
+    lastReadyPosition.current = audio.currentTime;
+    if (!wantsPlayback.current) {
+      restoring.current = null;
+      setBuffering(false);
+      cancelRecover();
+      return;
     }
-  }, [cancelRecover, resetMix]);
+    job.phase = "playing";
+    audio.play().catch((e: unknown) => {
+      // 読み込み直しの失敗は onError が扱う。操作の許可を断られた場合だけここで止める。
+      if (restoring.current !== job || audioRef.current !== audio || audio.getAttribute("src") !== job.src) return;
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        restoring.current = null;
+        setBuffering(false);
+        cancelRecover();
+        wantsPlayback.current = false;
+        setIsPlaying(false);
+        setError(t("player.errorPlay"));
+      }
+    });
+  }
+
+  // Web Audio の停止・作業場所の故障では、再生位置だけ進むことがある。
+  // 通常の再生器に引き継ぎ、同じ曲・位置・キューを保つ。
+  useEffect(() => onFxUnavailable(() => {
+    const audio = audioRef.current;
+    if (!audio || !fxUnavailable(audio)) {
+      resetMix(false);
+      return;
+    }
+    waitingPosition.current ??= lastReadyPosition.current;
+    cancelRecover();
+    reloadActive(wantsPlayback.current && !audio.paused);
+  }), [cancelRecover, reloadActive, resetMix]);
 
   // 読み込みに失敗したとき：間を空けて、決めた回数まで読み込み直す（同じ曲のあいだは回数を引き継ぐ）
   const scheduleRecover = useCallback((audio: HTMLAudioElement, resume: boolean, immediate = false) => {
@@ -456,6 +511,8 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     // 読み込み直しをやめて止め、理由に合ったエラーを出す
     const giveUp = (failure: LoadFailure) => {
       cancelRecover();
+      restoring.current = null;
+      setBuffering(false);
       wantsPlayback.current = false;
       audio.pause();
       setIsPlaying(false);
@@ -504,8 +561,9 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       const job = recoverRef.current;
       // エラー後の読み込み直しも、応答もエラーも来なければ次の試行に進める。
       const active = !!audio && !!key && posRef.current >= 0 && !audio.ended &&
-        (job ? job.timer === null : !audio.paused);
-      const step = stallStep(state, { key, time: audio?.currentTime ?? 0, now: performance.now(), active, online: navigator.onLine !== false });
+        (job ? job.timer === null : !audio.paused || (restoring.current !== null && wantsPlayback.current));
+      const waiting = !!audio && (restoring.current !== null || waitingPosition.current !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
+      const step = stallStep(state, { key, time: audio?.currentTime ?? 0, now: performance.now(), active, online: navigator.onLine !== false, waiting });
       state = step.state;
       if (step.reload && audio) {
         state = null;
@@ -521,7 +579,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
         if (job.timer !== null) window.clearTimeout(job.timer);
         job.timer = null;
         reloadActive(job.resume);
-      } else if (!audio.paused && !audio.ended && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+      } else if (!audio.paused && !audio.ended && (waitingPosition.current !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
         reloadActive(true);
       }
     };
@@ -538,6 +596,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   // （シャッフルがオンなら、どの曲から始まるかもばらばらにする）
   const pause = useCallback(() => {
     giveUpPlayback();
+    setBuffering(false);
     resetMix(); // 曲のつなぎの途中なら、取りやめてから止める
     cancelFx(); // つなぎ終えたあとに残っている効果音も止める（止めたのに「ドン」やこだまが鳴り続けない）
     audioRef.current?.pause();
@@ -554,8 +613,12 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       if (candidates.length) playQueue(items, shuffled ? candidates[Math.floor(Math.random() * candidates.length)] : 0, undefined, allSongs);
       return;
     }
+    if (restoring.current && wantsPlayback.current && isPlaying && !audio.error) {
+      pause();
+      return;
+    }
     // 読み込みに失敗した曲は、そのまま鳴らそうとしても鳴らないので、今の位置から読み込み直して鳴らす
-    if (audio.error || (audio.paused && (recoverRef.current || error))) {
+    if (audio.error || (audio.paused && (recoverRef.current || error || waitingPosition.current !== null || restoring.current))) {
       cancelRecover();
       reloadActive(true);
       return;
@@ -576,7 +639,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     } else {
       pause();
     }
-  }, [cancelRecover, error, pause, playQueue, reloadActive]);
+  }, [cancelRecover, error, isPlaying, pause, playQueue, reloadActive]);
 
   const seek = useCallback((sec: number) => {
     const audio = audioRef.current;
@@ -584,13 +647,22 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     resetMix(); // 次の曲を重ねている途中なら、やめて、今の曲の中で動かす
     if (attemptRef.current) attemptRef.current.sample = undefined;
     const position = clampSeek(sec, audio.duration);
+    waitingPosition.current = null;
+    lastReadyPosition.current = position;
     noteSeek(audio, position); // 曲の終わり近くへ動かしたとき、すぐには次の曲を重ね始めないように
-    audio.currentTime = position;
-    setElapsed(audio.currentTime);
+    if (restoring.current && restoring.current.phase !== "playing") {
+      restorePosition.current = position;
+      if (audio.readyState >= HTMLMediaElement.HAVE_METADATA && audio.currentSrc === audio.src) {
+        restoring.current.phase = "seek";
+        audio.currentTime = position;
+        if (!audio.seeking) playAfterRestore(audio);
+      }
+    } else audio.currentTime = position;
+    setElapsed(position);
   }, [noteSeek, resetMix]);
 
   // 今の位置から前後へ（画面の秒数は少し遅れて届くので、再生器の位置から数える）
-  const seekBy = useCallback((delta: number) => seek((audioRef.current?.currentTime ?? 0) + delta), [seek]);
+  const seekBy = useCallback((delta: number) => seek((restorePosition.current ?? waitingPosition.current ?? audioRef.current?.currentTime ?? 0) + delta), [seek]);
 
   // 次の曲（すべてリピートなら、最後の次は最初へ）
   const next = useCallback(() => {
@@ -778,6 +850,9 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     attemptRef.current = null;
     wantsPlayback.current = false;
     cancelRecover();
+    restoring.current = null;
+    waitingPosition.current = null;
+    setBuffering(false);
     setError(null);
     resetMix();
     releaseAudio(audio);
@@ -825,7 +900,22 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     if (attemptRef.current) attemptRef.current.sample = undefined;
   }
 
+  function noteWaiting(audio: HTMLAudioElement) {
+    if (!audio.paused && !audio.ended && wantsPlayback.current && !restoring.current) {
+      waitingPosition.current ??= lastReadyPosition.current;
+      setBuffering(true);
+      if (mixPending()) resetMix(false);
+    }
+    stopSampling();
+  }
+
   function onTimeUpdate(audio: HTMLAudioElement) {
+    if (restoring.current) return;
+    if (!audio.paused && !audio.ended && (audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || !fxOutputReady(audio))) {
+      noteWaiting(audio);
+    }
+    if (waitingPosition.current !== null) return;
+    lastReadyPosition.current = audio.currentTime;
     setElapsed(audio.currentTime);
     if (preferences.transition && modeRef.current.repeat !== "one" && !audio.ended && Number.isFinite(audio.duration)) {
       const target = stepOrder(posRef.current, orderRef.current.length, 1, modeRef.current.repeat === "all");
@@ -879,7 +969,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
           if (dir === 1) k.next();
           else k.prev();
         } else {
-          k.seek((audioRef.current?.currentTime ?? 0) + dir * SEEK_STEP_SEC);
+          k.seek((restorePosition.current ?? waitingPosition.current ?? audioRef.current?.currentTime ?? 0) + dir * SEEK_STEP_SEC);
         }
       }
     };
@@ -894,15 +984,23 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   const duration = mediaDuration > 0 ? mediaDuration : (current?.durationSec ?? 0);
   const hasNext = pos >= 0 && stepOrder(pos, queueLength, 1, mode.repeat === "all") !== null;
 
+  const sessionPosition = useCallback(() => restorePosition.current ?? waitingPosition.current ??
+    (restoring.current ? lastReadyPosition.current : audioRef.current?.currentTime ?? 0), []);
   // OS のメディア操作（⏯ キーやコントロールセンター）からも操作できるようにする
   useMediaSession({
     audio: audioRef,
     current,
-    playing: isPlaying,
+    playing: isPlaying && !buffering && !reconnecting,
+    position: sessionPosition,
     hasNext,
     handlers: {
       play: () => {
-        if (posRef.current >= 0) playOrReport(audioRef.current);
+        const audio = audioRef.current;
+        if (posRef.current < 0 || !audio) return;
+        if (audio.error || restoring.current || recoverRef.current || waitingPosition.current !== null) {
+          cancelRecover();
+          reloadActive(true);
+        } else playOrReport(audio);
       },
       pause,
       stop: () => {
@@ -973,37 +1071,71 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       setIsPlaying(true);
     },
     onPlaying: (e) => {
-      if (e.currentTarget !== audioRef.current) return;
+      const audio = e.currentTarget;
+      if (audio !== audioRef.current || audio.paused || audio.seeking || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
+          !fxOutputReady(audio) || audio.currentSrc !== audio.src || (restoring.current && restoring.current.phase !== "playing")) return;
+      restoring.current = null;
+      setBuffering(false);
+      const waiting = waitingPosition.current;
+      waitingPosition.current = null;
+      // 待機中に時計だけ進んだ場合は、実際に聞こえた位置まで戻す。
+      if (waiting !== null && audio.currentTime - waiting > 0.5) audio.currentTime = clampSeek(waiting, audio.duration);
+      lastReadyPosition.current = audio.currentTime;
+      setElapsed(audio.currentTime);
       // 見回りで読み込み直した場合も、鳴り始めたら表示を消す。
       cancelRecover();
       setError(null);
-      onPlaying(e.currentTarget);
+      updateVolume();
+      onPlaying(audio);
     },
     onCanPlay: (e) => {
       const audio = e.currentTarget;
       // 一時停止のまま読み込み直した場合には playing が来ない。
-      if (audio === audioRef.current && audio.paused && !recoverRef.current?.resume) cancelRecover();
+      if (audio === audioRef.current && audio.paused && !restoring.current && !recoverRef.current?.resume) cancelRecover();
     },
     onPause: (e) => {
       if (e.currentTarget !== audioRef.current || !e.currentTarget.paused) return;
+      if (restoring.current && restoring.current.phase !== "playing") return; // 読み込み直すための停止
       if (e.currentTarget.ended && mixPending()) return; // 曲の終わりの「停止」。重ねている次の曲は止めない（onEnded で引き継ぐ）
       resetMix();
       // システムが止めた（イヤホンが外れたなど）ときも、一時停止と同じに扱う。あとで勝手に、スピーカーから鳴り出さないように。
       // shortcut: 音源のエラーのあとは、ブラウザが自分で止めるものと見分けられないので除く。見分ける手段ができたら含める
-      if (!e.currentTarget.ended && !e.currentTarget.error) giveUpPlayback();
+      if (!e.currentTarget.ended && !e.currentTarget.error) {
+        restoring.current = null;
+        setBuffering(false);
+        giveUpPlayback();
+      }
       if (!e.currentTarget.ended) setIsPlaying(false); // 曲の終わりでは、次へ進むか止まるかを onEnded が決める
       stopSampling();
     },
     onSeeking: (e) => { if (e.currentTarget === audioRef.current) stopSampling(); },
-    onWaiting: (e) => { if (e.currentTarget === audioRef.current) stopSampling(); },
-    onEnded: (e) => { if (e.currentTarget === audioRef.current && e.currentTarget.ended) onEnded(); },
+    onSeeked: (e) => {
+      if (e.currentTarget === audioRef.current && restoring.current?.phase === "seek") playAfterRestore(e.currentTarget);
+    },
+    onWaiting: (e) => { if (e.currentTarget === audioRef.current) noteWaiting(e.currentTarget); },
+    onStalled: (e) => {
+      const audio = e.currentTarget;
+      if (audio === audioRef.current && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) noteWaiting(audio);
+    },
+    onEnded: (e) => {
+      const audio = e.currentTarget;
+      if (audio !== audioRef.current || !audio.ended) return;
+      if (waitingPosition.current !== null && wantsPlayback.current) scheduleRecover(audio, true, true);
+      else onEnded();
+    },
     onTimeUpdate: (e) => { if (e.currentTarget === audioRef.current) onTimeUpdate(e.currentTarget); },
     onLoadedMetadata: (e) => {
       const audio = e.currentTarget;
-      if (audio === audioRef.current && restorePosition.current !== null) {
-        // 読み込みの途中で、長さを 0 と知らせてくる環境がある。0 のときは長さが分からないものとして、位置を頭に戻さない
-        audio.currentTime = clampSeek(restorePosition.current, audio.duration > 0 ? audio.duration : NaN);
-        restorePosition.current = null;
+      if (audio === audioRef.current && restorePosition.current !== null && audio.currentSrc === audio.src) {
+        // 読み込みの途中で、長さを 0 と知らせてくる環境がある。0 のときは長さが分からないものとして、位置を頭に戻さない。
+        const position = clampSeek(restorePosition.current, audio.duration > 0 ? audio.duration : NaN);
+        const job = restoring.current;
+        if (job) job.phase = "seek";
+        if (audio.currentTime !== position) audio.currentTime = position;
+        lastReadyPosition.current = position;
+        if (job) {
+          if (!audio.seeking) playAfterRestore(audio);
+        } else restorePosition.current = null;
       }
       if (audio === audioRef.current && Number.isFinite(audio.duration)) setMediaDuration(audio.duration);
     },

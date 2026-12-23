@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyLoadFailure, recoverDelay, RECOVER_DELAYS_SEC, stallStep, stallWait, STALL_SEC, type StallState } from "./stallWatch.ts";
 
-const sample = (time: number, now: number, extra: Partial<{ key: string; active: boolean; online: boolean }> = {}) =>
+const sample = (time: number, now: number, extra: Partial<{ key: string; active: boolean; online: boolean; waiting: boolean }> = {}) =>
   ({ key: "a", time, now, active: true, online: true, ...extra });
 
 // 同じ位置のまま、ms ミリ秒ごとに count 回見回ったときの、読み込み直しの回数
@@ -108,4 +108,17 @@ test("読み込みの失敗の理由：サーバーの一時的な不調（5xx�
 test("読み込みの失敗の理由：つながっていてファイルもあるのに鳴らないなら、鳴らせない音声", () => {
   assert.equal(classifyLoadFailure({ status: 200, failed: false }, true), "unplayable");
   assert.equal(classifyLoadFailure({ status: 206, failed: false }, true), "unplayable");
+});
+
+
+test("音声データの待機中は再生位置だけ進んでも読み込み直す", () => {
+  let state: StallState | null = null;
+  for (let i = 0; i <= STALL_SEC; i += 1) {
+    const result = stallStep(state, sample(30 + i, i * 1000, { waiting: true }));
+    assert.equal(result.reload, i === STALL_SEC);
+    state = result.state;
+  }
+  const resumed = stallStep(state, sample(37, 8000, { waiting: false }));
+  assert.equal(resumed.reload, false);
+  assert.equal(resumed.state?.tries, 0);
 });

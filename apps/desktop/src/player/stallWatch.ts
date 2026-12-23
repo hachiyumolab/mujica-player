@@ -12,6 +12,7 @@ export type StallState = {
   time: number; // 最後に見た再生位置（秒）
   since: number; // その位置になった時刻（ミリ秒）
   tries: number; // この位置で読み込み直した回数
+  waiting: boolean; // 再生器が音声データを待っているか
 };
 
 export type StallSample = {
@@ -20,6 +21,7 @@ export type StallSample = {
   now: number; // 今の時刻（ミリ秒）
   active: boolean; // 鳴らしているはずか（一時停止・曲の終わり・読み込み直しの待ちでは偽）
   online: boolean; // 端末が通信できる状態か（できないあいだは読み込み直さず、つながったときに立て直す）
+  waiting?: boolean; // waiting のあと playing が来ていない、または音声データが足りない
 };
 
 // 読み込み直すまでに待つ時間（ミリ秒）。1 回目は STALL_SEC、そのあとは倍ずつ、MAX_STALL_SEC まで
@@ -30,9 +32,12 @@ export function stallWait(tries: number): number {
 // 1 秒ごとの見回り。次の状態と、今読み込み直すかを返す
 export function stallStep(state: StallState | null, sample: StallSample): { state: StallState | null; reload: boolean } {
   if (!sample.active) return { state: null, reload: false };
-  const fresh = { key: sample.key, time: sample.time, since: sample.now, tries: 0 };
-  // 見始め・曲が変わった・再生位置が進んだ：数え直す
-  if (!state || state.key !== sample.key || state.time !== sample.time) return { state: fresh, reload: false };
+  const waiting = sample.waiting === true;
+  const fresh = { key: sample.key, time: sample.time, since: sample.now, tries: 0, waiting };
+  // 音声データの待機中は、再生位置だけ進んでも立て直しの時間を数え続ける。
+  if (!state || state.key !== sample.key || state.waiting !== waiting || (!waiting && state.time !== sample.time)) {
+    return { state: fresh, reload: false };
+  }
   // 通信できないあいだは数えない（つながったら、改めて待つ）
   if (!sample.online) return { state: { ...state, since: sample.now }, reload: false };
   if (sample.now - state.since < stallWait(state.tries)) return { state, reload: false };
