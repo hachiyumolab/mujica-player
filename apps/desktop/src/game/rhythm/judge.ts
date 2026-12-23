@@ -4,10 +4,20 @@ export type Kind = "tap" | "hold" | "slide";
 export type ChartNote = { k: Kind; p: [number, number][] };
 export type Judgement = "PERFECT" | "GREAT" | "GOOD" | "MISS";
 
-const PRESS = [0.045, 0.09, 0.135];
-const RELEASE = [0.09, 0.135, 0.18];
+// PERFECT・GREAT・GOOD になる、時刻のずれ（秒）
+export const PRESS = [0.07, 0.12, 0.17];
+const RELEASE = [0.13, 0.18, 0.23];
 const WEIGHT: Record<Judgement, number> = { PERFECT: 1, GREAT: 0.7, GOOD: 0.4, MISS: 0 };
 const COMBO_CAP = 50;
+// 指は、レーンの境目にも落ちる。ノーツの左右に、レーン半分までのはみ出しは受け付ける。
+// はみ出した分は、時刻のずれに足して比べる（隣のレーンのノーツを、先に取ってしまわないように）
+const EDGE = 0.5;
+const EDGE_COST = 0.2; // 秒／レーン
+// レーンの内側を遅れて叩いた指は、次のノーツより、過ぎたばかりのノーツのものとみなす（速い連打で、1 つずれて外れ続けないように）
+const LATE_COST = 0.5;
+export const RELAY_REACH = 1.5; // 途中のノーツを通るときの、中心からの幅（レーン）
+
+const overhang = (x: number, lane: number) => Math.max(0, Math.abs(x - (lane + 0.5)) - 0.5);
 
 const grade = (error: number, limits: number[]): Judgement => {
   const e = Math.abs(error);
@@ -75,14 +85,19 @@ export function createPlay(chart: ChartNote[]) {
   return {
     state,
     total,
-    /** lane に指を置いた。いちばん近い時刻の、まだ押していないノーツに使う */
-    press(t: number, lane: number, pointer: number): Hit[] {
+    /** 指を置いた。x はレーンの単位の横の位置（0〜6）。いちばん近い、まだ押していないノーツに使う */
+    press(t: number, x: number, pointer: number): Hit[] {
       let best: Note | null = null;
+      let nearest = Infinity;
       for (let i = first; i < notes.length; i += 1) {
         const note = notes[i];
         if (note.pts[0][0] > t + PRESS[2]) break;
-        if (note.next !== 0 || note.pts[0][1] !== lane || Math.abs(note.pts[0][0] - t) > PRESS[2]) continue;
-        if (!best || Math.abs(note.pts[0][0] - t) < Math.abs(best.pts[0][0] - t)) best = note;
+        const off = t - note.pts[0][0], over = overhang(x, note.pts[0][1]);
+        if (note.next !== 0 || Math.abs(off) > PRESS[2] || over >= EDGE) continue;
+        const cost = (off > 0 && over === 0 ? off * LATE_COST : Math.abs(off)) + over * EDGE_COST;
+        if (cost >= nearest) continue;
+        best = note;
+        nearest = cost;
       }
       if (best) {
         score(grade(t - best.pts[0][0], PRESS), best, 0);
@@ -104,7 +119,7 @@ export function createPlay(chart: ChartNote[]) {
         const last = note.pts.length - 1;
         const end = note.pts[last];
         // 途中のノーツを残して離したら、残りは外れ。終わりは、スライドならレーンも合わせる
-        if (note.next < last || (note.k === "slide" && Math.floor(x) !== end[1])) {
+        if (note.next < last || (note.k === "slide" && overhang(x, end[1]) >= EDGE)) {
           drop(note);
         } else if (note.next === last) {
           score(grade(t - end[0], RELEASE), note, last);
@@ -143,7 +158,7 @@ export function createPlay(chart: ChartNote[]) {
           continue;
         }
         const x = note.pointer === null ? undefined : pointers.get(note.pointer);
-        const on = x !== undefined && Math.abs(x - (laneAt(note.pts, note.pts[index][0]) + 0.5)) <= 1;
+        const on = x !== undefined && Math.abs(x - (laneAt(note.pts, note.pts[index][0]) + 0.5)) <= RELAY_REACH;
         score(on ? "PERFECT" : "MISS", note, index);
         note.next += 1;
       }

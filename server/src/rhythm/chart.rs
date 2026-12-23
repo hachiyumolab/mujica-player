@@ -23,6 +23,9 @@ pub struct Note {
 #[derive(Serialize, PartialEq, Debug)]
 pub struct Chart {
     pub bpm: f64,
+    /// 最初の小節の頭（秒）と、1 小節の拍の数。小節の線と、背景の拍の動きに使う
+    pub offset: f64,
+    pub meter: i64,
     pub irregular: bool,
     #[serde(rename = "EASY")]
     pub easy: Vec<Note>,
@@ -41,17 +44,21 @@ pub struct Level {
     pub step: i64,
     /// 同じ親指で続けて叩く最短の秒数
     pub gap: f64,
-    /// 同時押しにする割合
+    /// 左右どちらの手でも、次のノーツまでの最短の秒数
+    pub rest: f64,
+    /// 1/4 拍以下の間隔を、続けてよい回数
+    pub burst: usize,
+    /// 同時押しにする割合の上限
     pub chords: f64,
     pub slides: bool,
     /// スライドの途中のノーツの間隔（拍）
     pub relay: f64,
 }
 
-pub const EASY: Level = Level { density: 1.5, step: 12, gap: 0.45, chords: 0.0, slides: false, relay: 0.0 };
-pub const NORMAL: Level = Level { density: 3.5, step: 6, gap: 0.23, chords: 0.05, slides: true, relay: 1.0 };
-pub const HARD: Level = Level { density: 6.5, step: 3, gap: 0.23, chords: 0.15, slides: true, relay: 0.5 };
-pub const EXTREME: Level = Level { density: 9.5, step: 2, gap: 0.15, chords: 0.3, slides: true, relay: 0.5 };
+pub const EASY: Level = Level { density: 1.2, step: 12, gap: 0.45, rest: 0.45, burst: 0, chords: 0.0, slides: false, relay: 0.0 };
+pub const NORMAL: Level = Level { density: 2.5, step: 6, gap: 0.3, rest: 0.22, burst: 0, chords: 0.05, slides: true, relay: 1.0 };
+pub const HARD: Level = Level { density: 4.5, step: 3, gap: 0.23, rest: 0.12, burst: 3, chords: 0.15, slides: true, relay: 0.5 };
+pub const EXTREME: Level = Level { density: 7.5, step: 2, gap: 0.15, rest: 0.095, burst: 8, chords: 0.4, slides: true, relay: 0.5 };
 
 /// 1 レーン動くごとに、次に叩けるまでの時間に足す秒数
 pub const MOVE: f64 = 0.03;
@@ -167,7 +174,8 @@ fn candidates(f: &Features, grid: &Grid, peaks: &[usize], loose: &[bool]) -> Vec
         let fraction = slot.rem_euclid(12);
         let usable = match fraction {
             0 | 3 | 6 | 9 => true,
-            2 | 4 | 8 | 10 => found.is_some(),
+            // 1/4 拍の音を、すぐ隣の 3 連の目盛りにも数えない
+            2 | 4 | 8 | 10 => found.is_some_and(|(_, off)| off < 60.0 / grid.bpm / 24.0),
             _ => false,
         };
         if !usable || level_at(&f.rms, time, 8) <= silence {
@@ -332,7 +340,57 @@ fn units(notes: &[Note]) -> usize {
     notes.iter().map(|n| n.p.len().max(1) - usize::from(n.k == Kind::Hold)).sum()
 }
 
-// 重要な順に、目安の数だけ選んで置く。置けずに減った分は、選ぶ数を増やしてやり直す
+// 重要な順に、間隔の決まりを守れるものだけを選ぶ
+fn pick(cands: &[Cand], ranked: &[usize], level: &Level, beat: f64, count: usize) -> Vec<usize> {
+    let mut chosen = vec![false; cands.len()];
+    let mut triplet = std::collections::HashMap::new(); // その拍を、3 連で刻むか（1/4 拍と混ぜると、近すぎる 2 つができる）
+    let mut left = count;
+    for &i in ranked {
+        if left == 0 {
+            break;
+        }
+        let kind = match cands[i].slot.rem_euclid(12) {
+            0 | 6 => None,
+            3 | 9 => Some(false),
+            _ => Some(true),
+        };
+        let of_beat = cands[i].slot.div_euclid(12);
+        if kind.is_some_and(|k| triplet.get(&of_beat).is_some_and(|&t| t != k)) {
+            continue;
+        }
+        // 前後の選んだノーツまでの秒数を、近い順にたどる
+        let before = (0..i).rev().filter(|&k| chosen[k]);
+        let after = (i + 1..cands.len()).filter(|&k| chosen[k]);
+        let fast = |mut near: Box<dyn Iterator<Item = usize> + '_>| {
+            let mut from = cands[i].time;
+            let mut runs = 0;
+            while let Some(k) = near.next() {
+                let apart = (cands[k].time - from).abs();
+                if runs == 0 && apart < level.rest - 1e-9 {
+                    return None;
+                }
+                if apart > beat / 4.0 + 0.005 {
+                    break;
+                }
+                runs += 1;
+                from = cands[k].time;
+            }
+            Some(runs)
+        };
+        let (Some(a), Some(b)) = (fast(Box::new(before)), fast(Box::new(after))) else { continue };
+        if a + b > level.burst {
+            continue;
+        }
+        chosen[i] = true;
+        left -= 1;
+        if let Some(k) = kind {
+            triplet.insert(of_beat, k);
+        }
+    }
+    (0..cands.len()).filter(|&i| chosen[i]).collect()
+}
+
+// 目安の数になるように選んで置く。置けずに減った分や、スライドの途中のノーツで増えた分は、選ぶ数を変えてやり直す
 fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, seconds: f64) -> Vec<Note> {
     let fits: Vec<usize> = (0..cands.len()).filter(|&i| {
         let fraction = cands[i].slot.rem_euclid(12);
@@ -342,41 +400,50 @@ fn build(cands: &[Cand], lanes: &[i32], level: &Level, grid: &Grid, seconds: f64
     let mut ranked = fits.clone();
     ranked.sort_by(|&a, &b| cands[b].weight.total_cmp(&cands[a].weight).then(a.cmp(&b)));
     let target = (level.density * seconds).round() as usize;
-    let mut count = (target as f64 / (1.0 + level.chords)).round() as usize;
-    let mut notes = Vec::new();
-    for _ in 0..4 {
-        let take = count.min(ranked.len());
-        let chords = (take as f64 * level.chords).round() as usize;
-        let mut picked: Vec<(usize, bool)> = ranked[..take].iter().enumerate()
-            .map(|(rank, &i)| (i, rank < chords && cands[i].slot.rem_euclid(6) == 0)).collect();
-        picked.sort_unstable();
+    let mut count = target;
+    let mut best = (usize::MAX, Vec::new()); // 目安との差と、その譜面
+    for _ in 0..5 {
+        let picked = pick(cands, &ranked, level, 60.0 / grid.bpm, (count as f64 / (1.0 + level.chords)).round() as usize);
         // 音が鳴っているのに 8 秒以上ノーツが無い区間を作らない
         let mut filled = Vec::new();
         let mut last = START;
-        for &(i, chord) in &picked {
+        for i in picked {
             while cands[i].time - last > 7.0 {
-                let best = fits.iter().copied().filter(|&j| cands[j].time > last + 1.0 && cands[j].time <= last + 7.0)
+                let strongest = fits.iter().copied().filter(|&j| cands[j].time > last + 1.0 && cands[j].time <= last + 7.0)
                     .max_by(|&a, &b| cands[a].weight.total_cmp(&cands[b].weight));
-                let Some(j) = best else { break };
-                filled.push((j, false));
+                let Some(j) = strongest else { break };
+                filled.push(j);
                 last = cands[j].time;
             }
-            filled.push((i, chord));
+            filled.push(i);
             last = cands[i].time;
         }
-        // 同時押しは両手を使うので、前後に叩ける間がある所にだけ置く（連打の中に入れると、次の音が置けなくなる）
-        let apart = |k: usize, other: usize| (cands[filled[k].0].time - cands[filled[other].0].time).abs() >= level.gap - 1e-9;
-        let list: Vec<(&Cand, bool, i32)> = filled.iter().enumerate()
-            .map(|(k, &(i, chord))| (&cands[i], chord && (k == 0 || apart(k, k - 1)) && (k + 1 >= filled.len() || apart(k, k + 1)), lanes[i]))
-            .collect();
-        notes = place(&list, level, grid);
+        // 足りない分は、強い音を同時押しにする。両手を使うので、前後に叩ける間がある、拍と半拍の所だけに置く。
+        // 同時押しどうしは、さらに倍の間を空ける（速い曲で、同時押しの連打にしない）
+        let mut chords = vec![false; filled.len()];
+        let mut left = count.saturating_sub(filled.len()).min((filled.len() as f64 * level.chords).round() as usize);
+        let mut strong: Vec<usize> = (0..filled.len()).filter(|&k| cands[filled[k]].slot.rem_euclid(6) == 0).collect();
+        strong.sort_by(|&a, &b| cands[filled[b]].weight.total_cmp(&cands[filled[a]].weight).then(a.cmp(&b)));
+        for k in strong {
+            let free = |other: usize| (cands[filled[k]].time - cands[filled[other]].time).abs() >= level.gap * if chords[other] { 2.0 } else { 1.0 } - 1e-9;
+            if left > 0 && (k == 0 || free(k - 1)) && (k + 1 == filled.len() || free(k + 1)) {
+                chords[k] = true;
+                left -= 1;
+            }
+        }
+        let list: Vec<(&Cand, bool, i32)> = filled.iter().zip(&chords).map(|(&i, &chord)| (&cands[i], chord, lanes[i])).collect();
+        let notes = place(&list, level, grid);
         let got = units(&notes);
-        if got * 100 >= target * 97 || take == ranked.len() {
+        let off = got.abs_diff(target);
+        if off < best.0 {
+            best = (off, notes);
+        }
+        if off * 100 <= target * 3 {
             break;
         }
-        count = count + (target - got).max(1);
+        count = (count + target).saturating_sub(got);
     }
-    notes
+    best.1
 }
 
 /// progress には、進み具合（百分率）を渡していく
@@ -415,6 +482,8 @@ pub fn chart(samples: &[f32], progress: &dyn Fn(u8)) -> Chart {
     };
     Chart {
         bpm,
+        offset: (grid.time(bar * 12) * 1000.0).round() / 1000.0,
+        meter,
         irregular: loose.iter().filter(|&&x| x).count() * 10 >= loose.len().max(1),
         easy: make(&EASY),
         normal: make(&NORMAL),
@@ -519,6 +588,16 @@ mod tests {
             assert!(notes[0].p[0].0 >= 1990);
             assert!(notes.windows(2).all(|w| w[0].p[0].0 <= w[1].p[0].0));
             assert!(notes.windows(2).all(|w| w[1].p[0].0 - w[0].p[0].0 < 8000));
+            // 同時押しのほかは、決めた間隔より近づけない。速い連打は、決めた回数より続けない
+            let gaps: Vec<u32> = notes.windows(2).map(|w| w[1].p[0].0 - w[0].p[0].0).filter(|&g| g > 0).collect();
+            assert!(gaps.iter().all(|&g| g as f64 >= level.rest * 1000.0 - 1.0), "近すぎる: {:?} ms", gaps.iter().min());
+            let quarter = 60_000.0 / made.bpm / 4.0 + 5.0;
+            let longest = gaps.iter().fold((0, 0), |(run, best), &g| {
+                let run = if g as f64 <= quarter { run + 1 } else { 0 };
+                (run, best.max(run))
+            }).1;
+            assert!(longest <= level.burst, "連打が {longest} 回続く");
+            assert!(count as f64 / 58.0 <= level.density * 1.1, "多すぎる: {} 毎秒", count as f64 / 58.0);
             if level.chords == 0.0 {
                 assert!(notes.windows(2).all(|w| w[0].p[0].0 < w[1].p[0].0));
             }
@@ -526,8 +605,13 @@ mod tests {
                 assert!(notes.iter().all(|n| n.k != Kind::Slide));
             }
         }
+        let beat = 60_000.0 / made.bpm;
+        assert!(made.easy.iter().all(|n| {
+            let off = (n.p[0].0 as f64 - made.offset * 1000.0).rem_euclid(beat);
+            off.min(beat - off) < 2.0
+        }), "拍の線と、拍の上のノーツが合わない");
         let rate = units(&made.easy) as f64 / 58.0;
-        assert!((1.2..1.8).contains(&rate), "EASY {rate}");
+        assert!((1.0..1.4).contains(&rate), "EASY {rate}");
         assert!(made.extreme.iter().any(|n| n.k != Kind::Tap), "伸びる音がある");
     }
 

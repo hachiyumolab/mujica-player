@@ -1,20 +1,25 @@
 // リズムゲームの画面の描画。消失点は画面の上端の中央で、すべての部品がそこへ向かって細くなる（要件の 2 章）。
 import { GLYPH } from "./glyphs";
 import { currentMotif, drawShard } from "../../dopagakiBackdrop";
+import { pickPalette, type Palette } from "../../player/artworkPalette";
 import { laneAt, type Hit, type Note } from "./judge";
+import { clamp, FAR, make, outsideBoard, rgba, scaleAt, smooth, soft, type View } from "./paint";
+import { beatPulse, createStage, type Moment } from "./stage";
 
 const TAU = Math.PI * 2;
-const FAR = 0.03;
 const FOG_END = 0.43;
 const BOARD = [0.8, 0.48, 0.34]; // 板の濃さ：奥・中ほど・手前。ノーツとのコントラスト比 7 を保てる範囲
 const ZONE = [0.955, 1.045] as const; // 判定の枠
+// 判定ごとの光。色だけでなく、輪の大きさ・光の高さ・粒の数も変えて、形でも見分けられるようにする。
+// 判定ラインは親指で隠れるので、指の上に出る「高さ」で差をつける（light は板の明かり、tall は画面の高さに対する割合）
+const EFFECT = {
+  PERFECT: { life: 0.6, light: 0.26, ring: 2.7, tall: 0.5, best: true, sparks: 34, speed: 1.15 },
+  GREAT: { life: 0.48, light: 0.22, ring: 1.8, tall: 0.24, best: false, sparks: 16, speed: 0.85 },
+  GOOD: { life: 0.36, light: 0.12, ring: 1.05, tall: 0, best: false, sparks: 5, speed: 0.6 },
+};
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const smooth = (v: number) => { const u = clamp(v, 0, 1); return u * u * (3 - 2 * u); };
-const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
-const make = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
-
-type Tone = { face: string; rim: string; side: string; glow: string; band: string };
+type Tone = { face: string; rim: string; side: string; band: string };
+type Tint = { from: string; to: string; halo: HTMLCanvasElement; star: HTMLCanvasElement; shards: HTMLCanvasElement[] };
 type Word = { img: HTMLCanvasElement; w: number; h: number; pad: number };
 
 // その色相の、淡い色
@@ -29,6 +34,7 @@ function measure(img: HTMLImageElement) {
   g.drawImage(img, 0, 0, 24, 24);
   const data = g.getImageData(0, 0, 24, 24);
   const px = data.data;
+  const palette = pickPalette(px, true);
   const lights: number[] = [];
   let sum = 0, hx = 0, hy = 0;
   for (let i = 0; i < px.length; i += 4) {
@@ -51,16 +57,11 @@ function measure(img: HTMLImageElement) {
   }
   g.putImageData(data, 0, 0);
   const glow = tint.map((v) => (v / 255) ** 2.2);
-  return { wash: c, peak: lights.sort((a, b) => a - b)[547], color, even: Math.min(1, 0.42 / (0.2126 * glow[0] + 0.7152 * glow[1] + 0.0722 * glow[2])) };
+  return { palette, wash: c, peak: lights.sort((a, b) => a - b)[547], color, even: Math.min(1, 0.42 / (0.2126 * glow[0] + 0.7152 * glow[1] + 0.0722 * glow[2])) };
 }
 
-export type Frame = {
-  now: number; // 曲の時刻（秒）
+export type Frame = Moment & {
   notes: Note[];
-  lead: number; // 奥から手前まで何秒か
-  beat: number; // 拍の弾み（0〜1）
-  bpm: number;
-  offset: number;
   score: number;
   combo: number;
   progress: number; // 曲のどこまで来たか（0〜1）
@@ -71,31 +72,32 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
   // 色は CSS のトークンから読む
   const style = getComputedStyle(canvas);
   const token = (name: string) => style.getPropertyValue(`--rg-${name}`).trim();
-  const tone = (kind: string): Tone => ({ face: token(`${kind}-face`), rim: token(`${kind}-rim`), side: token(`${kind}-side`), glow: token(`${kind}-glow`), band: token(`${kind}-band`) });
+  const tone = (kind: string): Tone => ({ face: token(`${kind}-face`), rim: token(`${kind}-rim`), side: token(`${kind}-side`), band: token(`${kind}-band`) });
   const TONE = { tap: tone("tap"), hold: tone("hold"), slide: tone("slide") };
   const WHITE = token("white");
   const look = art ? measure(art) : null;
-  const LIGHT = look?.color ?? TONE.tap.glow;
+  const LIGHT = look?.color ?? token("glow");
   const even = look?.even ?? 1;
   const motif = currentMotif();
-  TONE.tap.glow = LIGHT;
+
+  // 演出の 3 色。標準のスキンはジャケットの色、ほかのスキンはスキンの色（本家と同じ決まり）
+  const theme = document.documentElement.dataset.theme;
+  const fromArt = !theme || theme === "standard" ? look?.palette : null;
+  const palette = fromArt ?? ([1, 2, 3].map((n) => token(`stage-${n}`)) as unknown as Palette);
 
   let W = 0, H = 0, DPR = 1, cx = 0, yv = 0, yj = 0, hw = 0, near = 1;
+  let view: View, stage: ReturnType<typeof createStage>, latest: Moment | null = null;
   let bg: HTMLCanvasElement;
   let fades: Record<string, CanvasGradient> = {};
   let words: Record<string, Word> = {};
   let glyphCache = new Map<string, Word>();
-  let halo: HTMLCanvasElement, star: HTMLCanvasElement, shards: HTMLCanvasElement[];
-  let sparks: { x: number; y: number; vx: number; vy: number; size: number; shape: string; t: number; life: number; kind: Hit["kind"] }[] = [];
-  let hits: { lane: number; t: number; kind: Hit["kind"]; power: number }[] = [];
-  let judge: { j: Hit["judge"]; t: number } | null = null;
+  let shade: HTMLCanvasElement; // 得点とコンボの後ろを暗くする、ぼやけた影
+  let tints: Record<keyof typeof EFFECT | "HELD", Tint>; // HELD は、押し続けている間の粒。ジャケットの色
+  let sparks: { x: number; y: number; vx: number; vy: number; size: number; shape: string; t: number; life: number; tint: Tint }[] = [];
+  let hits: { lane: number; t: number; judge: keyof typeof EFFECT; scale: number; wide: number }[] = [];
+  let judge: { j: Hit["judge"]; t: number; pop: number } | null = null; // pop は、文字を弾ませた時刻
   let streak = -9, comboAt = -9, lastCombo = 0, last = 0;
   let particleScale = 1;
-  const motes = Array.from({ length: 60 }, (_, i) => {
-    const r = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
-    return { a: r(1) * TAU, d: 0.42 + r(2), p: r(3), w: 0.5 + r(4) * 0.9, star: r(5) < 0.16 };
-  });
-
   const X = (lane: number, s: number) => cx + (lane / 3 - 1) * hw * s;
   const Y = (s: number) => yv + (yj - yv) * s;
   const fog = (s: number) => smooth((s - FAR) / (FOG_END - FAR));
@@ -145,14 +147,6 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     }
   }
 
-  function soft(size: number, stops: [number, string][]) {
-    const c = make(size, size), g = c.getContext("2d")!, r = size / 2, grad = g.createRadialGradient(r, r, 0, r, r, r);
-    stops.forEach(([p, color]) => grad.addColorStop(p, color));
-    g.fillStyle = grad;
-    g.fillRect(0, 0, size, size);
-    return c;
-  }
-
   function fade(color: string, alpha: number) {
     const g = ctx.createLinearGradient(0, Y(FAR), 0, Y(1));
     for (let i = 0; i <= 12; i += 1) g.addColorStop(i / 12, rgba(color, alpha * fog(FAR + ((1 - FAR) * i) / 12)));
@@ -191,6 +185,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     b.fillStyle = deep;
     b.fillRect(0, 0, W, H);
 
+    view = { W, H, cx, yv, yj, hw, near };
+    stage = createStage(bg, view, { palette, white: WHITE, light: LIGHT, even });
+
     const glass = ctx.createLinearGradient(0, 0, 0, H);
     glass.addColorStop(0, rgba(token("board-far"), BOARD[0]));
     glass.addColorStop(0.4, rgba(token("board-mid"), BOARD[1]));
@@ -201,17 +198,28 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
       fades[`${kind}On`] = fade(c.band, 0.66);
       fades[`${kind}Edge`] = fade(c.face, 0.9);
     }
-    halo = soft(128, [[0, rgba(WHITE, 0.9)], [0.12, rgba(WHITE, 0.5)], [0.35, rgba(LIGHT, 0.28)], [1, rgba(LIGHT, 0)]]);
-    star = soft(64, [[0, rgba(WHITE, 1)], [0.25, rgba(LIGHT, 0.6)], [1, rgba(LIGHT, 0)]]);
-    // 既存のスキンの破片を小さな絵にしておく。豆の割れ目の描画が背景を消さないよう、別のキャンバスを使う。
-    shards = Array.from({ length: motif === "terminal" ? 4 : 1 }, (_, index) => {
-      const c = make(64, 64), g = c.getContext("2d")!;
-      g.translate(32, 32);
-      g.fillStyle = LIGHT;
-      g.strokeStyle = token("depth");
-      drawShard(g, motif, 18, index);
-      return c;
+    const tint = (from: string, to: string): Tint => ({
+      from,
+      to,
+      halo: soft(128, [[0, rgba(WHITE, 0.9)], [0.12, rgba(WHITE, 0.5)], [0.35, rgba(from, 0.28)], [1, rgba(from, 0)]]),
+      star: soft(64, [[0, rgba(WHITE, 1)], [0.25, rgba(from, 0.6)], [1, rgba(from, 0)]]),
+      // 既存のスキンの破片を小さな絵にしておく。豆の割れ目の描画が背景を消さないよう、別のキャンバスを使う。
+      shards: Array.from({ length: motif === "terminal" ? 4 : 1 }, (_, index) => {
+        const c = make(64, 64), g = c.getContext("2d")!;
+        g.translate(32, 32);
+        g.fillStyle = from;
+        g.strokeStyle = token("depth");
+        drawShard(g, motif, 18, index);
+        return c;
+      }),
     });
+    tints = {
+      PERFECT: tint(token("perfect-from"), token("perfect-to")),
+      GREAT: tint(token("great-from"), token("great-to")),
+      GOOD: tint(token("good-from"), token("good-to")),
+      HELD: tint(LIGHT, LIGHT),
+    };
+    shade = soft(64, [[0, rgba(token("depth"), 0.55)], [0.35, rgba(token("depth"), 0.42)], [0.7, rgba(token("depth"), 0.14)], [1, rgba(token("depth"), 0)]]);
     const size = H * 0.05;
     words = {
       ALL: word("ALL PERFECT", H * 0.085, [token("perfect-from"), WHITE, token("perfect-to")], 9),
@@ -226,21 +234,24 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     };
   }
 
-  function spray(x: number, kind: Hit["kind"], power: number, now: number) {
+  function spray(x: number, tint: Tint, speed: number, now: number) {
     const r = Math.random(), shape = r < 0.28 ? "star" : r < 0.44 ? "gem" : "line";
-    sparks.push({ x, y: yj + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 70, vy: -H * (0.2 + Math.random() ** 1.6 * 1.15) * (0.6 + power * 0.5), size: shape === "line" ? 1 + Math.random() * 1.2 : 4 + Math.random() * 8, shape, t: now, life: 0.4 + Math.random() * 0.55, kind });
+    sparks.push({ x, y: yj + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 70, vy: -H * (0.2 + Math.random() ** 1.6 * 1.15) * speed, size: shape === "line" ? 0.8 + Math.random() * 0.8 : 4 + Math.random() * 8, shape, t: now, life: 0.4 + Math.random() * 0.55, tint });
   }
 
   /** 判定が出たときの光と文字 */
   function effect(hit: Hit, now: number) {
-    judge = { j: hit.judge, t: now };
+    // 同じ判定が続く間は、文字を弾ませ直さない（速い曲で、文字がちらつかないように）
+    judge = { j: hit.judge, t: now, pop: judge?.j === hit.judge && now - judge.t < 0.3 ? judge.pop : now };
     if (hit.judge === "MISS" || calm) return;
-    const power = hit.relay ? 0.55 : { PERFECT: 1, GREAT: 0.7, GOOD: 0.45 }[hit.judge];
+    const { sparks: count, speed } = EFFECT[hit.judge], scale = hit.relay ? 0.55 : 1; // 途中のノーツは控えめに
+    // 速い連打では、広く光る部分だけを弱める（同じ場所が 1 秒に何度も明滅しないように）。輪と粒は、いつも出す
+    const before = hits[hits.length - 1], gap = before ? now - before.t : 1;
+    const wide = before && gap < 0.02 ? before.wide : clamp(gap / 0.4, 0.25, 1); // 同時押しは、2 つとも同じ明るさ
     // 同じレーンを連打しても、光を加算して白飛びさせない。
-    const old = hits.find((item) => item.lane === hit.lane);
-    if (old) Object.assign(old, { t: now, kind: hit.kind, power });
-    else hits.push({ lane: hit.lane, t: now, kind: hit.kind, power });
-    for (let i = 0; i < 26 * power * particleScale; i += 1) spray(X(hit.lane + 0.5, 1) + (Math.random() - 0.5) * (hw / 3) * 0.95, hit.kind, power, now);
+    hits = hits.filter((item) => item.lane !== hit.lane);
+    hits.push({ lane: hit.lane, t: now, judge: hit.judge, scale, wide });
+    for (let i = 0; i < count * scale * particleScale; i += 1) spray(X(hit.lane + 0.5, 1) + (Math.random() - 0.5) * (hw / 3) * 0.95, tints[hit.judge], speed * scale, now);
   }
 
   function quad(a: number, b: number, s1: number, s2: number) {
@@ -252,114 +263,24 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     ctx.closePath();
   }
 
-  function outsideBoard() {
-    const top = FAR * 0.3;
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.moveTo(X(0, top), Y(top));
-    ctx.lineTo(X(6, top), Y(top));
-    ctx.lineTo(X(6, near), Y(near));
-    ctx.lineTo(X(0, near), Y(near));
-    ctx.closePath();
-    ctx.clip("evenodd");
-  }
-
-  // 網目の球体。板の後ろでは網目を描かず、ぼんやりした明かりだけにする
-  function drawOrb(now: number, beat: number) {
-    const LAT = 14, LON = 26;
-    const R = H * 0.36 * (1 + 0.05 * beat), yaw = Math.sin(now / 5.1) * 0.6, pitch = 0.35 + Math.sin(now / 4.3) * 0.2, spin = now * 0.22;
-    const x0 = cx + (0.62 * Math.sin(now / 2.9) + 0.38 * Math.sin(now / 1.8)) * R * 0.72, y0 = H * 0.33 + (0.5 * Math.sin(now / 2.5) + 0.3 * Math.sin(now / 1.5)) * R * 0.3 - R * 0.05 * beat;
-    const points = Array.from({ length: LAT + 1 }, (_, i) => Array.from({ length: LON }, (_, j) => {
-      const phi = (i / LAT) * Math.PI, a = (j / LON) * TAU + spin;
-      const bump = 1 + (0.05 + 0.1 * beat) * Math.sin(3 * a + now * 1.7) * Math.sin(phi) * Math.sin(2 * phi + now) + 0.05 * beat * Math.sin(7 * phi - now * 3);
-      let x = Math.sin(phi) * Math.cos(a) * bump, y = -Math.cos(phi) * bump, z = Math.sin(phi) * Math.sin(a) * bump;
-      [x, z] = [x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw)];
-      [y, z] = [y * Math.cos(pitch) + z * Math.sin(pitch), z * Math.cos(pitch) - y * Math.sin(pitch)];
-      const depth = 1 + z / 4.5;
-      return { x: x0 + x * depth * R, y: y0 + y * depth * R, z };
-    }));
-    const color = ctx.createLinearGradient(x0 - R, y0 - R, x0 + R, y0 + R);
-    color.addColorStop(0, token("orb-from"));
-    color.addColorStop(0.5, LIGHT);
-    color.addColorStop(1, token("orb-to"));
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const blur = ctx.createRadialGradient(x0, y0, 0, x0, y0, R * 1.3);
-    blur.addColorStop(0, rgba(LIGHT, 0.2 * even));
-    blur.addColorStop(0.55, rgba(LIGHT, (0.2 + 0.05 * beat) * even));
-    blur.addColorStop(0.85, rgba(LIGHT, 0.1 * even));
-    blur.addColorStop(1, rgba(LIGHT, 0));
-    ctx.fillStyle = blur;
-    ctx.fillRect(0, 0, W, H);
-    outsideBoard();
-    ctx.strokeStyle = color;
-    for (const front of [false, true]) {
-      ctx.globalAlpha = front ? 0.42 + 0.2 * beat : 0.12;
-      ctx.lineWidth = front ? 1 : 0.7;
-      ctx.beginPath();
-      for (let i = 0; i <= LAT; i += 1) {
-        for (let j = 0; j < LON; j += 1) {
-          for (const b of [points[i][(j + 1) % LON], points[i + 1]?.[j]]) {
-            const a = points[i][j];
-            if (b && a.z + b.z > 0 === front) {
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-            }
-          }
-        }
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawMotes(now: number, lead: number) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = WHITE;
-    for (const m of motes) {
-      const p = (m.p + now / (lead * 3.2)) % 1, s = Math.exp(-3.2 * (1 - p)) * 1.2, light = smooth((s - 0.06) / 0.5);
-      const mx = Math.cos(m.a) * m.d * W * 0.7, my = Math.sin(m.a) * m.d * W * 0.42 + H * 0.45;
-      const x = cx + mx * s, y = yv + my * s;
-      if (m.star) {
-        const r = 7 * s;
-        ctx.globalAlpha = light * 0.5;
-        ctx.drawImage(star, x - r, y - r, r * 2, r * 2);
-        continue;
-      }
-      ctx.globalAlpha = light * 0.28;
-      ctx.lineWidth = m.w;
-      ctx.beginPath();
-      ctx.moveTo(cx + mx * s * 0.95, yv + my * s * 0.95);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   function drawBoard(f: Frame, S: (dt: number) => number) {
     const top = FAR * 0.3;
     quad(0, 6, top, near);
     ctx.fillStyle = fades.glass;
     ctx.fill();
-    // 叩いたレーンが淡く光る。続けて叩いても、重ねて明るくはしない
-    const lit = new Map<number, { light: number; kind: Hit["kind"] }>();
+    // 叩いたレーンが、判定の色に淡く光る
     for (const h of hits) {
-      const light = 0.3 * even * h.power * (1 - (f.now - h.t) / 0.45) ** 2;
-      if (light > (lit.get(h.lane)?.light ?? 0)) lit.set(h.lane, { light, kind: h.kind });
-    }
-    for (const [lane, { light, kind }] of lit) {
-      const g = ctx.createLinearGradient(0, yj, 0, Y(0.3));
-      g.addColorStop(0, rgba(TONE[kind].glow, light));
-      g.addColorStop(1, rgba(TONE[kind].glow, 0));
-      quad(lane, lane + 1, 0.3, 1);
+      const { light, life } = EFFECT[h.judge], g = ctx.createLinearGradient(0, yj, 0, Y(0.3));
+      g.addColorStop(0, rgba(tints[h.judge].from, light * h.wide * h.scale * (1 - (f.now - h.t) / life) ** 2));
+      g.addColorStop(1, rgba(tints[h.judge].from, 0));
+      quad(h.lane, h.lane + 1, 0.3, 1);
       ctx.fillStyle = g;
       ctx.fill();
     }
     ctx.fillStyle = fades.hair;
     for (let l = 1; l < 6; l += 1) { quad(l - 0.005, l + 0.005, top, near); ctx.fill(); }
     ctx.strokeStyle = WHITE;
-    const bar = (60 / f.bpm) * 4;
+    const bar = (60 / f.bpm) * f.meter;
     for (let k = Math.ceil((f.now - f.offset - 0.15) / bar); k * bar + f.offset < f.now + f.lead * 1.6; k += 1) {
       const s = S(k * bar + f.offset - f.now);
       if (s > near) continue;
@@ -376,15 +297,15 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     const run = (f.now - streak) / 0.9; // 50・100・200 コンボで、板の外側を光が走る
     if (run >= 0 && run < 1 && !calm) {
       ctx.save();
-      outsideBoard();
+      outsideBoard(ctx, view);
       ctx.globalCompositeOperation = "lighter";
       const s = Math.exp(-3 * run), r = H * 0.34 * s + 12;
       ctx.globalAlpha = (1 - run) * 0.9;
-      for (const l of [0, 6]) ctx.drawImage(halo, X(l, s) - r, Y(s) - r, r * 2, r * 2);
+      for (const l of [0, 6]) ctx.drawImage(tints.HELD.halo, X(l, s) - r, Y(s) - r, r * 2, r * 2);
       ctx.restore();
     }
     quad(0, 6, ...ZONE);
-    ctx.fillStyle = rgba(LIGHT, 0.08 + 0.06 * f.beat);
+    ctx.fillStyle = rgba(LIGHT, 0.08 + 0.06 * beatPulse(f.now, f.bpm, f.offset));
     ctx.fill();
     ctx.strokeStyle = LIGHT;
     ctx.lineWidth = 1;
@@ -474,7 +395,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     strip(-0.4, 0.4, fades[on ? `${n.k}On` : n.k]);
     strip(-0.41, -0.395, fades[`${n.k}Edge`]);
     strip(0.395, 0.41, fades[`${n.k}Edge`]);
-    if (on && !calm && Math.random() < 0.5 * particleScale) spray(X(laneAt(n.pts, f.now) + 0.5, 1) + (Math.random() - 0.5) * (hw / 3) * 0.7, n.k, 0.45, f.now);
+    if (on && !calm && Math.random() < 0.5 * particleScale) spray(X(laneAt(n.pts, f.now) + 0.5, 1) + (Math.random() - 0.5) * (hw / 3) * 0.7, tints.HELD, 0.8, f.now);
   }
 
   function drawNotes(f: Frame, S: (dt: number) => number) {
@@ -508,30 +429,61 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     for (const n of items) slab(n.lane, S(n.dt), n.kind, n.relay, n.toward);
   }
 
+  // 細い十字のきらめき。丸い明かりの絵を縦と横に伸ばすと、端が消える細い線になる
+  function glint(img: HTMLCanvasElement, x: number, y: number, w: number, h: number, thin: number, alpha: number) {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, x - w, y - thin, w * 2, thin * 2);
+    ctx.drawImage(img, x - thin, y - h, thin * 2, h * 2);
+  }
+
   function drawHits(now: number) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const lane = hw / 3;
     for (const h of hits) {
-      const age = (now - h.t) / 0.45, x = X(h.lane + 0.5, 1), rest = (1 - age) ** 2;
-      ctx.globalAlpha = clamp(rest * h.power * even, 0, 0.9);
-      ctx.drawImage(halo, x - lane * 0.8, yj - lane * 0.3, lane * 1.6, lane * 0.6);
-      if (calm) continue;
-      // 両端から立つ、細い光の柱
-      ctx.fillStyle = TONE[h.kind].glow;
-      const tall = H * 0.22 * h.power * (0.5 + age);
-      for (const edge of [-0.46, 0.46]) ctx.fillRect(x + edge * lane - 0.6, yj - tall, 1.2, tall);
+      const look = EFFECT[h.judge], tint = tints[h.judge], x = X(h.lane + 0.5, 1);
+      const age = (now - h.t) / look.life, rest = (1 - age) ** 2, grow = 1 - (1 - age) ** 3;
+      const wide = lane * look.ring * h.scale, tall = H * look.tall * h.scale * (0.4 + 0.6 * grow);
+      ctx.globalAlpha = rest * h.wide * 0.45;
+      ctx.drawImage(tint.halo, x - wide * 0.32, yj - wide * 0.11, wide * 0.64, wide * 0.22);
+      const paint = ctx.createLinearGradient(x - lane, 0, x + lane, 0);
+      paint.addColorStop(0, tint.from);
+      paint.addColorStop(1, tint.to);
+      ctx.strokeStyle = paint;
+      // 寝かせた輪。up だけ板から浮かせる
+      const ring = (r: number, up: number, flat: number, alpha: number, line: number) => {
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = line;
+        ctx.beginPath();
+        ctx.ellipse(x, yj - up, r, r * flat, 0, 0, TAU);
+        ctx.stroke();
+      };
+      ring((wide / 2) * (0.4 + 0.6 * grow), 0, 0.34, rest * 0.95, 0.8 + 2.2 * (1 - age));
+      if (tall > 0) { // レーンの幅の、上へ消える光の幕と、両端の細い柱
+        const up = ctx.createLinearGradient(0, yj, 0, yj - tall);
+        up.addColorStop(0, tint.to);
+        up.addColorStop(1, rgba(tint.from, 0));
+        ctx.fillStyle = up;
+        ctx.globalAlpha = rest * h.wide * 0.16;
+        ctx.fillRect(x - lane * 0.48, yj - tall, lane * 0.96, tall);
+        ctx.globalAlpha = rest;
+        for (const edge of [-0.48, 0.48]) ctx.fillRect(x + edge * lane - 1, yj - tall, 2, tall);
+      }
+      if (look.best && h.scale === 1) { // PERFECT だけ、輪がもう 1 つ昇り、細い十字の光が出る
+        ring(lane * (0.52 + 0.1 * grow), tall * 0.72 * grow, 0.3 - 0.12 * grow, (1 - age) * 0.8, 1.2);
+        glint(tint.star, x, yj, lane * (0.9 + 0.9 * grow), H * (0.1 + 0.1 * grow), 1 + 3 * (1 - age), rest * h.wide);
+      }
     }
     for (const p of sparks) {
       const rest = 1 - (now - p.t) / p.life;
       ctx.globalAlpha = clamp(rest, 0, 1) * 0.9;
       if (p.shape === "star") {
-        ctx.drawImage(star, p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+        glint(p.tint.star, p.x, p.y, p.size, p.size * 1.4, 1.3, ctx.globalAlpha);
       } else if (p.shape === "gem" && motif !== "galaxy") {
-        const shard = shards[Math.floor(p.size) % shards.length];
+        const shard = p.tint.shards[Math.floor(p.size) % p.tint.shards.length];
         ctx.drawImage(shard, p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
       } else if (p.shape === "gem") {
-        ctx.strokeStyle = TONE[p.kind].glow;
+        ctx.strokeStyle = p.tint.from;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y - p.size);
@@ -541,11 +493,11 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
         ctx.closePath();
         ctx.stroke();
       } else {
-        ctx.strokeStyle = WHITE;
+        ctx.strokeStyle = p.tint.to;
         ctx.lineWidth = p.size;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+        ctx.lineTo(p.x - p.vx * 0.07, p.y - p.vy * 0.07);
         ctx.stroke();
       }
     }
@@ -554,6 +506,7 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
 
   function drawHud(f: Frame) {
     const margin = Math.max(20, W * 0.055), top = H * 0.07;
+    ctx.drawImage(shade, margin - H * 0.24, top - H * 0.2, H * 0.78, H * 0.56);
     put(words.SCORE, margin + words.SCORE.w / 2 - words.SCORE.pad, top);
     number(String(Math.floor(f.score)).padStart(7, "0"), margin, top + H * 0.062, H * 0.043, [WHITE]);
     // 数字の下の細いバー。目盛りはランクの境目（70・80・90・95 万）
@@ -568,7 +521,9 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
       put(words[name], margin + bar * at, y + H * (name === "S" ? 0.052 : 0.028));
     }
     if (f.combo >= 2) {
-      const x = W - margin - H * 0.14, pop = 1 + 0.12 * Math.max(0, 1 - (f.now - comboAt) / 0.14);
+      const x = W - margin - H * 0.14;
+      ctx.drawImage(shade, x - H * 0.36, H * 0.41 - H * 0.3, H * 0.72, H * 0.6);
+      const pop = 1 + 0.12 * Math.max(0, 1 - (f.now - comboAt) / 0.14);
       ctx.save();
       ctx.translate(x, H * 0.38);
       ctx.scale(pop, pop);
@@ -592,20 +547,17 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
     lastCombo = f.combo;
     for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - 2.6 * dt; }
     sparks = sparks.filter((p) => f.now >= p.t && f.now - p.t < p.life).slice(-Math.round(200 * particleScale));
-    hits = hits.filter((h) => f.now >= h.t && f.now - h.t < 0.45);
-    // 残り時間に対して指数で縮める（本物の遠近法だと、手前で速すぎて目で追えない）
-    const S = (t: number) => Math.exp((-Math.log(1 / FAR) * t) / f.lead);
+    hits = hits.filter((h) => f.now >= h.t && f.now - h.t < EFFECT[h.judge].life);
+    const S = (t: number) => scaleAt(t, f.lead);
+    latest = f;
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.drawImage(bg, 0, 0, W, H);
-    if (!calm) {
-      drawMotes(f.now, f.lead);
-      drawOrb(f.now, f.beat);
-    }
+    if (calm) ctx.drawImage(bg, 0, 0, W, H);
+    else stage.draw(ctx, f, particleScale);
     drawBoard(f, S);
     drawHits(f.now);
     if (judge && f.now >= judge.t && f.now - judge.t < 0.6) {
-      const age = f.now - judge.t, scale = 1 + 0.16 * Math.max(0, 1 - age / 0.09);
+      const age = f.now - judge.t, scale = 1 + 0.16 * Math.max(0, 1 - (f.now - judge.pop) / 0.09);
       const y = H * 0.66;
       // ノーツが文字に重なる間は、文字を薄くする
       const covered = f.notes.some((n) => n.next < n.pts.length && Math.abs(Y(S(n.pts[n.next][0] - f.now)) - y) < H * 0.05 && n.pts[n.next][1] >= 1 && n.pts[n.next][1] <= 4);
@@ -621,13 +573,15 @@ export function createRenderer(canvas: HTMLCanvasElement, art: HTMLImageElement 
   function celebrate(allPerfect: boolean, progress: number) {
     const opacity = smooth(progress / 0.2) * (1 - smooth((progress - 0.8) / 0.2));
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.drawImage(bg, 0, 0, W, H);
+    // 背景は止めずに、曲の終わりの続きを描く
+    if (latest) stage.draw(ctx, { ...latest, now: latest.now + progress * 1.6 }, particleScale);
+    else ctx.drawImage(bg, 0, 0, W, H);
     ctx.fillStyle = rgba(token("depth"), 0.55);
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     const radius = Math.hypot(W, H) * 0.35;
     ctx.globalAlpha = opacity * 0.12;
-    ctx.drawImage(halo, cx - radius, H / 2 - radius, radius * 2, radius * 2);
+    ctx.drawImage(tints.HELD.halo, cx - radius, H / 2 - radius, radius * 2, radius * 2);
     ctx.strokeStyle = LIGHT;
     ctx.lineWidth = 1;
     for (let i = 0; i < 3; i += 1) {

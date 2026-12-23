@@ -6,17 +6,15 @@
   --rg-tap-face: #f6f6ff;
   --rg-tap-rim: #a9a8fc;
   --rg-tap-side: #7474c0;
-  --rg-tap-glow: #c4c8ff;
+  --rg-glow: #c4c8ff;
   --rg-tap-band: #a9a8fc;
   --rg-hold-face: #fffbee;
   --rg-hold-rim: #eac878;
   --rg-hold-side: #9f8243;
-  --rg-hold-glow: #ffe8a9;
   --rg-hold-band: #f0cc78;
   --rg-slide-face: #effff8;
   --rg-slide-rim: #8cddad;
   --rg-slide-side: #478c72;
-  --rg-slide-glow: #abf4cc;
   --rg-slide-band: #8cddad;
   --rg-perfect-from: #dacbff;
   --rg-perfect-to: #a5e8ff;
@@ -25,8 +23,10 @@
   --rg-good-from: #c3edd3;
   --rg-good-to: #99dfc0;
   --rg-miss: #efb2bd;
-  --rg-orb-from: #a5aafa;
-  --rg-orb-to: #6d85cf;
+  /* 背景の演出の 3 色。ジャケットの色を使えないときと、標準でないスキンで使う（index.css の --dopa-1〜3 のダークと同じ色） */
+  --rg-stage-1: #4de1ff;
+  --rg-stage-2: #9b5cff;
+  --rg-stage-3: #ff4fb8;
   --rg-combo-from: #f1d7ff;
   --rg-combo-mid: #f8f9ff;
   --rg-combo-to: #9bc8f4;
@@ -40,11 +40,11 @@
   --rg-panel-border: #566078;
   --rg-shade: rgb(9 11 20 / 72%);
 }
-:root[data-theme="latte"] { --rg-backdrop: #271c19; --rg-orb-from: #efc7a6; --rg-orb-to: #a76e53; --rg-tap-glow: #f5cfac; }
-:root[data-theme="terminal"] { --rg-backdrop: #10291e; --rg-orb-from: #b5e7ba; --rg-orb-to: #51a86c; --rg-tap-glow: #c0f5c6; }
-:root[data-theme="ocean"] { --rg-backdrop: #102637; --rg-orb-from: #a0e9ea; --rg-orb-to: #598ad7; --rg-tap-glow: #a3e9f4; }
-:root[data-theme="forest"] { --rg-backdrop: #202b1c; --rg-orb-from: #c0df8a; --rg-orb-to: #809d52; --rg-tap-glow: #e9e7a7; }
-:root[data-theme="nebula"] { --rg-backdrop: #21162e; --rg-orb-from: #e3a8f5; --rg-orb-to: #7c6bda; --rg-tap-glow: #e5c0fc; }
+:root[data-theme="latte"] { --rg-backdrop: #271c19; --rg-stage-1: #e6a467; --rg-stage-2: #b0643a; --rg-stage-3: #f3e3c9; --rg-glow: #f5cfac; }
+:root[data-theme="terminal"] { --rg-backdrop: #10291e; --rg-stage-1: #39ff6a; --rg-stage-2: #12b84a; --rg-stage-3: #ffb000; --rg-glow: #c0f5c6; }
+:root[data-theme="ocean"] { --rg-backdrop: #102637; --rg-stage-1: #3fd6e8; --rg-stage-2: #2167d6; --rg-stage-3: #5ef2d0; --rg-glow: #a3e9f4; }
+:root[data-theme="forest"] { --rg-backdrop: #202b1c; --rg-stage-1: #e3b964; --rg-stage-2: #5f9c48; --rg-stage-3: #f2e27a; --rg-glow: #e9e7a7; }
+:root[data-theme="nebula"] { --rg-backdrop: #21162e; --rg-glow: #e5c0fc; }
 
 .rhythm-picker .game-sub,
 .rhythm-setup .game-sub {
@@ -265,9 +265,9 @@
   overflow-wrap: anywhere;
 }
 .rhythm-modal h2, .rhythm-modal p { margin: 0; font-size: var(--text-lg); }
-.rhythm-modal progress { align-self: center; accent-color: var(--rg-tap-glow); }
+.rhythm-modal progress { align-self: center; accent-color: var(--rg-glow); }
 .rhythm-modal .btn { background: var(--rg-backdrop); border-color: var(--rg-panel-border); color: var(--rg-white); }
-.rhythm-modal .btn.primary { background: var(--rg-tap-glow); border-color: var(--rg-tap-glow); color: var(--rg-backdrop); }
+.rhythm-modal .btn.primary { background: var(--rg-glow); border-color: var(--rg-glow); color: var(--rg-backdrop); }
 /* 横向きの短い画面でも、開始と結果の操作を一画面で確認できる配置。 */
 .rhythm-result-summary,
 .rhythm-result-details {

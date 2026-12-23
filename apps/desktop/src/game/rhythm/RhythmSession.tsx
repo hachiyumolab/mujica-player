@@ -1,13 +1,16 @@
 // 音声の時計を基準に、判定と描画を進める全画面のプレイ画面。
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { coverApp } from "../../appVisibility";
 import { useI18n } from "../../i18n";
 import { PauseIcon } from "../../icons";
 import { reducedMotion } from "../../device";
 import { pushEscape } from "../../escapeStack";
+import type { AudioProfile } from "../../player/audioProfile";
+import { readStoredProfile, serverAudioOf } from "../../player/profileStore";
 import { setBackGuard } from "../gamePage";
 import { createRenderer } from "./draw";
-import { createPlay, laneAt, type Hit } from "./judge";
+import { createPlay, laneAt, PRESS, RELAY_REACH, type Hit } from "./judge";
 import { audioEventTime, LEAD, loadArt, readAudio, type Chart, type Level } from "./prepare";
 import type { RhythmResult } from "./RhythmGame";
 
@@ -42,6 +45,7 @@ export function RhythmSession(props: Props) {
     const pointers = new Map<number, number>();
     const oldGamePlay = document.documentElement.dataset.gamePlay;
     document.documentElement.dataset.gamePlay = "1";
+    coverApp(true);
     const oldSession = navigator.mediaSession?.metadata;
     if (navigator.mediaSession && typeof MediaMetadata !== "undefined") {
       navigator.mediaSession.metadata = new MediaMetadata({ title: t("rhythm.name"), artist: "Muj¡c@" });
@@ -59,6 +63,10 @@ export function RhythmSession(props: Props) {
     let finished = false;
     let celebration: { start: number; allPerfect: boolean } | null = null;
     const calm = reducedMotion();
+    // 背景の演出に使う、音の強さとサビの位置（サーバーの測定結果）。読めなくても、拍だけで動く
+    let motion: AudioProfile["motion"] | null = null;
+    const server = calm ? null : serverAudioOf(source);
+    if (server) void readStoredProfile(server, signal).then((profile) => { motion = profile?.motion ?? null; }).catch(() => {});
     // 正の調整値は、聞こえた音が遅い分だけ入力時刻を戻す。
     const clock = (at = context.currentTime) => startOffset + at - startAt;
     const calibratedClock = (at = context.currentTime) => clock(at) - offset / 1000;
@@ -141,9 +149,8 @@ export function RhythmSession(props: Props) {
         }
         if (gain) gain.gain.value = latest.current.volume;
         const score = play.result().score;
-        const beat = ((now * chart.bpm / 60) % 1 + 1) % 1;
-        renderer.draw({ now, notes: play.state.notes, lead, beat: Math.exp(-beat * 8), bpm: chart.bpm,
-          offset: 0, score, combo: play.state.combo, progress: now / buffer.duration });
+        renderer.draw({ now, notes: play.state.notes, lead, bpm: chart.bpm, offset: chart.offset, meter: chart.meter, motion,
+          score, combo: play.state.combo, progress: now / buffer.duration });
         if (currentPhase !== "paused") raf = requestAnimationFrame(draw);
       } catch (reason) { fail(reason); }
     }
@@ -231,13 +238,13 @@ export function RhythmSession(props: Props) {
       const time = inputClock(event);
       if (time >= judgedUntil) {
         advance(time);
-        const hits = play.press(time, Math.floor(x), id);
+        const hits = play.press(time, x, id);
         show(hits, calibratedClock());
         if (hits.length > 0) return;
       }
       const held = play.state.notes.find((note) => note.k !== "tap" && !note.broken && note.next > 0 &&
-        note.next < note.pts.length && note.pointer === null && time >= note.pts[0][0] - 0.135 &&
-        Math.abs(x - (laneAt(note.pts, time) + 0.5)) <= 1);
+        note.next < note.pts.length && note.pointer === null && time >= note.pts[0][0] - PRESS[2] &&
+        Math.abs(x - (laneAt(note.pts, time) + 0.5)) <= RELAY_REACH);
       if (held) held.pointer = id;
       else if (id < 0) play.moveKey(time, Math.floor(x), id);
     }
@@ -344,6 +351,7 @@ export function RhythmSession(props: Props) {
       context.removeEventListener("statechange", contextState);
       setBackGuard(null);
       removeEscape();
+      coverApp(false);
       if (oldGamePlay === undefined) delete document.documentElement.dataset.gamePlay;
       else document.documentElement.dataset.gamePlay = oldGamePlay;
       if (navigator.mediaSession) navigator.mediaSession.metadata = oldSession ?? null;
