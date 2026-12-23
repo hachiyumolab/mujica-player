@@ -6,6 +6,9 @@ import type { Sort } from "./libraryData";
 
 const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
 
+// スターでの絞り込み。exact なら count 個だけ、そうでなければ count 個以上
+export type StarFilter = { count: number; exact: boolean };
+
 export type BrowseState = ReturnType<typeof useBrowseState>;
 
 export function useBrowseState() {
@@ -15,7 +18,7 @@ export function useBrowseState() {
   const [playlistQuery, setPlaylistQuery] = useState(""); // プレイリスト名の検索語は、開いた先の曲の絞り込みには使わない
   const [libraryScope, setLibraryScope] = useState<"all" | "device">("all");
   const [markFilter, setMarkFilter] = useState<TrackMark[]>([]); // この評価がすべて付いた曲だけを見せる。空は絞らない
-  const [starFilter, setStarFilter] = useState(0); // この個数以上のスターが付いた曲だけを見せる。0 は絞らない
+  const [starFilter, setStarFilter] = useState<StarFilter | null>(null); // null は絞らない
   const rowLimits = useRef(new Map<string, number>()); // ページごとの、曲の表で描いていた行数
 
   // 検索語は入力が止まってから送る

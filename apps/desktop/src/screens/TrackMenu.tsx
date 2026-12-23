@@ -90,7 +90,9 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
   }, [x, y, above, pressed, entries]);
 
   useEscape(onClose);
-  // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）
+  // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）。
+  // ボタンから開いたメニューは、開いたまま選ぶと後ろの一覧が縮んでスクロール位置が変わることがあるので、利用者のホイール操作だけで閉じる
+  const scrollEvent = anchor ? "wheel" : "scroll";
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       // 背景の薄い膜は、指を離したとき（click）に閉じる。下の画面に操作が抜けないように
@@ -98,17 +100,17 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
     };
     const onScroll = (e: Event) => {
       // プレイリストが多いときは、メニューの中を最後までスクロールできるようにする。
-      if (e.target !== ref.current) onClose();
+      if (!ref.current?.contains(e.target as Node)) onClose();
     };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("resize", onClose);
-    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener(scrollEvent, onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("resize", onClose);
-      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener(scrollEvent, onScroll, true);
     };
-  }, [onClose]);
+  }, [onClose, scrollEvent]);
 
   // 開いたら最初の項目にフォーカスを移す（キーボードでも操作できるように）
   useEffect(() => {

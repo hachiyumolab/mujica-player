@@ -791,6 +791,31 @@
   width: auto;
   min-width: 0;
 }
+/* 絞り込みのスター：星の列と、「以上」と「のみ」の切り替えを、メニューの幅いっぱいに置く */
+.menu-stars {
+  display: grid;
+  gap: var(--space-1);
+}
+.menu-stars .star-rating .star {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+.menu-stars .seg button {
+  flex: 1;
+  padding: 0 var(--space-1); /* 文字が長くても、メニューの幅を広げない（広がると、星の位置がずれる） */
+  white-space: nowrap;
+}
+/* メニューの地と同じ色になるので、選んでいるほうは差し色で示す */
+.menu-stars .seg button.on {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+@media (hover: none) {
+  .menu-stars .seg button {
+    height: 38px;
+  }
+}
 .menu-item {
   display: block;
   width: 100%;
@@ -833,6 +858,10 @@
 }
 .menu-check.off {
   visibility: hidden;
+}
+/* ✓ の付く項目があるメニューでは、✓ の無い項目も文字の頭をそろえる */
+.menu:has(.menu-check) .menu-item:not(:has(.menu-check)) {
+  padding-inline-start: calc(10px + 14px + var(--space-2));
 }
 /* 指の端末のメニューの印。名前の頭がそろうように、幅を決めておく */
 .menu-icon {

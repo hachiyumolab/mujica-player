@@ -10,18 +10,48 @@ import "./StarRating.css";
 
 const CHOICES = Array.from({ length: MAX_STARS }, (_, i) => i + 1);
 
+// 星の列。owner は、先読みの塗りを持ち越さないための印（曲の ID など。変わったら、前の先読みを見せない）
+export function StarButtons({ value, owner, label, disabled, dopa, className, onChoose }: {
+  value: number;
+  owner: string;
+  label: (count: number) => string;
+  disabled?: boolean;
+  dopa?: string;
+  className?: string;
+  onChoose: (count: number) => void;
+}) {
+  const [hover, setHover] = useState({ owner, count: 0 }); // マウスを乗せているスターの数（0 は乗せていない）
+  const setPreview = (count: number) => setHover({ owner, count });
+  const shown = (hover.owner === owner && hover.count) || value;
+  return (
+    <span className={className ? `star-rating ${className}` : "star-rating"} role="group" aria-label={t("stars.name")}
+      onPointerLeave={() => setPreview(0)}
+      // 曲の行の中に置くので、行の選択・長押し・再生に伝えない
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}>
+      {CHOICES.map((count) => (
+        <button key={count} type="button" className={count <= shown ? "star on" : "star"} aria-pressed={count === value} data-dopa={dopa} data-stars={count}
+          aria-label={label(count)} title={label(count)} disabled={disabled}
+          // 先読みはマウスだけ。指で押すと「離れた」合図が来ず、塗りが残ってしまう
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(count); }}
+          onClick={(event) => {
+            event.stopPropagation();
+            // 外したあとは、マウスが乗ったままでも、先読みの塗りを消す（外れたことが見えるように）
+            if (count === value) setPreview(0);
+            onChoose(count);
+          }}>
+          <StarIcon filled={count <= shown} />
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function StarRating({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   const { byId, stars, canMark, setStars } = useLibrary();
   const value = stars.get(trackId) ?? 0;
-  // マウスを乗せているスターの数（0 は乗せていない）。曲ごとに持ち、曲が変わったら、前の曲の先読みを見せない
-  const [hover, setHover] = useState({ trackId, count: 0 });
-  const preview = hover.trackId === trackId ? hover.count : 0;
-  const setPreview = (count: number) => setHover({ trackId, count });
   const [busy, setBusy] = useState(false);
-  const shown = preview || value;
   async function choose(count: number) {
-    // 外したあとは、マウスが乗ったままでも、先読みの塗りを消す（外れたことが見えるように）
-    if (count === value) setPreview(0);
     setBusy(true);
     try {
       await setStars(trackId, count === value ? null : count);
@@ -32,24 +62,8 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
     }
   }
   return (
-    <span className={className ? `star-rating ${className}` : "star-rating"} role="group" aria-label={t("stars.name")}
-      onPointerLeave={() => setPreview(0)}
-      // 曲の行の中に置くので、行の選択・長押し・再生に伝えない
-      onPointerDown={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}>
-      {CHOICES.map((count) => {
-        const label = t(count === value ? "stars.unset" : "stars.set", { count });
-        return (
-          <button key={count} type="button" className={count <= shown ? "star on" : "star"} aria-pressed={count === value} data-dopa="rating" data-stars={count}
-            aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
-            // 先読みはマウスだけ。指で押すと「離れた」合図が来ず、塗りが残ってしまう
-            onPointerEnter={(event) => { if (event.pointerType === "mouse") setPreview(count); }}
-            onClick={(event) => { event.stopPropagation(); void choose(count); }}>
-            <StarIcon filled={count <= shown} />
-          </button>
-        );
-      })}
-    </span>
+    <StarButtons value={value} owner={trackId} label={(count) => t(count === value ? "stars.unset" : "stars.set", { count })}
+      disabled={!canMark || busy || !byId.has(trackId)} dopa="rating" className={className} onChoose={(count) => void choose(count)} />
   );
 }
 
