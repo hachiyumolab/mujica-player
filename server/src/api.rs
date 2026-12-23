@@ -105,6 +105,8 @@ fn host_allowed(host: &str, extra: &str) -> bool {
 /// 書き換え要求を通してよいか。純粋な関数にしてテストする。
 fn write_allowed(origin: Option<&str>, host: Option<&str>, sec_fetch_site: Option<&str>) -> bool {
     match origin {
+        // ブラウザーが付ける印で、ページからは偽れない。Safari などは、同じ配信元でも Origin を null にすることがある
+        _ if sec_fetch_site == Some("same-origin") => true,
         Some(o) if APP_ORIGINS.contains(&o) => true,
         // 同じ配信元か（PWA の画面からの操作）。Origin の host 部分を Host ヘッダーと比べる
         Some(o) => o
@@ -113,7 +115,7 @@ fn write_allowed(origin: Option<&str>, host: Option<&str>, sec_fetch_site: Optio
             .zip(host)
             .is_some_and(|(authority, host)| authority == host),
         // Origin が無いのはブラウザー以外のアプリ。別サイトと分かる Sec-Fetch-Site だけ弾く
-        None => matches!(sec_fetch_site, None | Some("same-origin") | Some("none")),
+        None => matches!(sec_fetch_site, None | Some("none")),
     }
 }
 
@@ -161,7 +163,7 @@ pub async fn security_headers(request: axum::extract::Request, next: axum::middl
     let headers = response.headers_mut();
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
-    headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("same-origin"));
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("frame-ancestors 'none'; base-uri 'none'"),
@@ -194,6 +196,10 @@ mod csrf_tests {
         assert!(write_allowed(Some("http://100.64.0.1:3920"), host, Some("same-origin")));
         // ブラウザー以外のアプリ（Android など。Origin も Sec-Fetch-Site も無い）
         assert!(write_allowed(None, host, None));
+        // 同じ配信元でも、Safari などが Origin を null にしたとき。別サイトの null は断る
+        assert!(write_allowed(Some("null"), host, Some("same-origin")));
+        assert!(!write_allowed(Some("null"), host, Some("cross-site")));
+        assert!(!write_allowed(Some("null"), host, None));
         // 別サイトのフォーム（Origin が違う）
         assert!(!write_allowed(Some("https://evil.example"), host, Some("cross-site")));
         // Origin は無くても、別サイトだと分かるもの
