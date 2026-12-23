@@ -391,7 +391,6 @@ export const th: Messages = {
   "mark.star": "เพิ่มในรายการโปรด",
   "mark.unstar": "นำออกจากรายการโปรด",
   "mark.starShort": "รายการโปรด",
-  "mark.dislikeFilter": "แสดงเฉพาะเพลงที่ไม่ถูกใจ",
   "mark.undislike": "ยกเลิกไม่ถูกใจ",
   "mark.dislike": "ไม่ถูกใจ",
   "mark.dislikeShort": "ไม่ถูกใจ",

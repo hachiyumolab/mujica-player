@@ -223,9 +223,10 @@ export function overlaps(a: Box, b: Box): boolean {
 // 曲名（と、アルバムなどの名前）を最優先にし、表の実際の幅が足りなくなったら、読む頻度の低い補助列から省く。
 // CSS で隠す（display: none）だけでは、table-layout: fixed の表は隠した列の幅を取ったままになり、
 // 曲名が先に切れてしまう（WebView の種類によらず）。なので列そのものを描かない。width が 0（まだ測っていない）なら全部出す
-export function trackColumns(width: number) {
+// taken は、行の右端に評価のボタンを置く分（指の端末）。その分だけ、補助列を早めに省く
+export function trackColumns(width: number, taken = 0) {
   const fits = (min: number) => width === 0 || width >= min;
-  return { genre: fits(860), album: fits(720), stars: fits(640), artist: fits(540), time: fits(400), num: fits(320) };
+  return { genre: fits(860 + taken), album: fits(720 + taken), stars: fits(640 + taken), artist: fits(540), time: fits(400), num: fits(320) };
 }
 
 export function groupColumnVisible(id: string, width: number): boolean {

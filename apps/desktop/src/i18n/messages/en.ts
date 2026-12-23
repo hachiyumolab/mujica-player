@@ -391,7 +391,6 @@ export const en: Messages = {
   "mark.star": "Add to Favorites",
   "mark.unstar": "Remove from Favorites",
   "mark.starShort": "Favorites",
-  "mark.dislikeFilter": "Show disliked songs only",
   "mark.undislike": "Remove dislike",
   "mark.dislike": "Dislike",
   "mark.dislikeShort": "Disliked",

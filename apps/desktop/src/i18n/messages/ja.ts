@@ -401,7 +401,6 @@ export const ja = {
   "mark.star": "お気に入りに追加",
   "mark.unstar": "お気に入りから外す",
   "mark.starShort": "お気に入り",
-  "mark.dislikeFilter": "イマイチの曲だけ表示",
   "mark.undislike": "イマイチを外す",
   "mark.dislike": "イマイチにする",
   "mark.dislikeShort": "イマイチ",

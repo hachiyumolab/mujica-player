@@ -406,7 +406,6 @@ export const ru: Messages = {
   "mark.star": "Добавить в избранное",
   "mark.unstar": "Убрать из избранного",
   "mark.starShort": "Избранное",
-  "mark.dislikeFilter": "Показывать только треки «Не нравится»",
   "mark.undislike": "Снять отметку «Не нравится»",
   "mark.dislike": "Не нравится",
   "mark.dislikeShort": "Не нравится",

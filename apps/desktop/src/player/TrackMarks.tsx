@@ -50,7 +50,7 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   );
 }
 
-// 3種類の評価を並べる
+// 3 つの印を並べる
 export function TrackMarks({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>

@@ -391,7 +391,6 @@ export const ptBR: Messages = {
   "mark.star": "Adicionar às favoritas",
   "mark.unstar": "Remover das favoritas",
   "mark.starShort": "Favoritas",
-  "mark.dislikeFilter": "Mostrar só músicas que não gostei",
   "mark.undislike": "Remover não gostei",
   "mark.dislike": "Não gostei",
   "mark.dislikeShort": "Não gostei",

@@ -391,7 +391,6 @@ export const de: Messages = {
   "mark.star": "Zu Favoriten hinzufügen",
   "mark.unstar": "Aus Favoriten entfernen",
   "mark.starShort": "Favoriten",
-  "mark.dislikeFilter": "Nur Titel mit „Gefällt mir nicht“ anzeigen",
   "mark.undislike": "Gefällt mir nicht entfernen",
   "mark.dislike": "Gefällt mir nicht",
   "mark.dislikeShort": "Gefällt mir nicht",

@@ -391,7 +391,6 @@ export const vi: Messages = {
   "mark.star": "Thêm vào yêu thích",
   "mark.unstar": "Xóa khỏi yêu thích",
   "mark.starShort": "Yêu thích",
-  "mark.dislikeFilter": "Chỉ hiện bài không thích",
   "mark.undislike": "Bỏ đánh dấu không thích",
   "mark.dislike": "Không thích",
   "mark.dislikeShort": "Không thích",

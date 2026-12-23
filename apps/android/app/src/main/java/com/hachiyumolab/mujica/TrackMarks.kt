@@ -15,21 +15,21 @@ internal enum class TrackMark(val wireKey: String, val legacyKey: String, val la
     fun actionLabel(selected: Boolean) = if (selected) "${label}を外す" else if (this == STAR) "お気に入りにする" else "${label}を付ける"
 }
 
-// 旧版でいいねとお気に入りの両方が付いていた曲は、お気に入りとして表示する。
-// イマイチとの競合は操作時刻で決める。同時刻はお気に入り、イマイチ、いいねの順にする。
-internal fun resolveTrackMark(likeAt: Long?, dislikeAt: Long?, starAt: Long?): TrackMark? {
-    if (starAt != null && (dislikeAt == null || maxOf(starAt, likeAt ?: Long.MIN_VALUE) >= dislikeAt)) return TrackMark.STAR
-    if (dislikeAt != null && (likeAt == null || dislikeAt >= likeAt)) return TrackMark.DISLIKE
-    return TrackMark.FAVORITE.takeIf { likeAt != null }
+// いいねとイマイチは、どちらか一方だけ付く。お気に入りは、どちらとも一緒に付けられる。
+internal fun exclusiveMarks(kind: TrackMark): List<TrackMark> =
+    if (kind == TrackMark.STAR) listOf(kind) else listOf(TrackMark.FAVORITE, TrackMark.DISLIKE)
+
+// 付いている印。いいねとイマイチの競合は操作時刻で決め、同時刻はイマイチにする。
+internal fun resolveTrackMarks(likeAt: Long?, dislikeAt: Long?, starAt: Long?): Set<TrackMark> = buildSet {
+    if (dislikeAt != null && (likeAt == null || dislikeAt >= likeAt)) add(TrackMark.DISLIKE)
+    else if (likeAt != null) add(TrackMark.FAVORITE)
+    if (starAt != null) add(TrackMark.STAR)
 }
 
-// 同じ曲の ID・音源ハッシュに付いた評価を、一つの操作時刻で更新する。
-internal fun ratingChanges(keys: List<String>, selected: TrackMark?, memory: JSONObject, at: Long): List<ListeningRecord> =
-    TrackMark.entries.flatMap { kind ->
-        keys.map { key ->
-            val value = if (kind == selected && key == keys.first()) memory else null
-            ListeningRecord(kind.wireKey, key, value, at)
-        }
+// 同じ曲の ID・音源ハッシュに付いた印と、一緒には付かない印を、一つの操作時刻で更新する。
+internal fun markChanges(keys: List<String>, kind: TrackMark, on: Boolean, memory: JSONObject, at: Long): List<ListeningRecord> =
+    exclusiveMarks(kind).flatMap { mark ->
+        keys.map { key -> ListeningRecord(mark.wireKey, key, if (on && mark == kind && key == keys.first()) memory else null, at) }
     }
 
 private data class MarkState(val record: ListeningRecord, val dirty: Boolean)
@@ -89,27 +89,28 @@ internal class TrackMarks(context: Context, baseUrl: String, private val onChang
         return added?.takeIf { it >= (removed ?: Long.MIN_VALUE) }
     }
 
-    fun rating(track: Track): TrackMark? {
+    fun of(track: Track): Set<TrackMark> {
         revision // Compose に端末内の操作とサーバーからの反映を通知する。
         val keys = trackKeys(track)
-        return resolveTrackMark(activeAt(TrackMark.FAVORITE, keys), activeAt(TrackMark.DISLIKE, keys), activeAt(TrackMark.STAR, keys))
+        return resolveTrackMarks(activeAt(TrackMark.FAVORITE, keys), activeAt(TrackMark.DISLIKE, keys), activeAt(TrackMark.STAR, keys))
     }
 
-    fun contains(kind: TrackMark, track: Track): Boolean = rating(track) == kind
+    fun contains(kind: TrackMark, track: Track): Boolean = kind in of(track)
 
     fun toggle(kind: TrackMark, track: Track) {
         val keys = trackKeys(track)
-        val selected = kind.takeUnless { rating(track) == kind }
-        // 一つの評価を選んだら、ほかの評価を同じ時刻で解除する。
+        val on = !contains(kind, track)
+        val marks = exclusiveMarks(kind)
+        // いいねとイマイチは、片方を付けたら、もう片方を同じ時刻で解除する。
         // まだ受信していない別端末の古い印も、解除されたことが伝わるように記録する。
-        val latest = TrackMark.entries.maxOf { mark ->
+        val latest = marks.maxOf { mark ->
             keys.maxOf { key -> records[recordKey(mark.wireKey, key)]?.record?.at ?: 0L }
         }
         val at = maxOf(System.currentTimeMillis(), latest + 1)
-        for (record in ratingChanges(keys, selected, track.syncMemory(), at)) {
+        for (record in markChanges(keys, kind, on, track.syncMemory(), at)) {
             records[recordKey(record.kind, record.key)] = MarkState(record, true)
         }
-        for (mark in TrackMark.entries) legacy.getValue(mark).removeAll(keys.toSet())
+        for (mark in marks) legacy.getValue(mark).removeAll(keys.toSet())
         persist()
         onChanged()
     }

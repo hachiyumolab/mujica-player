@@ -391,7 +391,6 @@ export const ko: Messages = {
   "mark.star": "즐겨찾기에 추가",
   "mark.unstar": "즐겨찾기에서 삭제",
   "mark.starShort": "즐겨찾기",
-  "mark.dislikeFilter": "별로예요 표시한 곡만 보기",
   "mark.undislike": "별로예요 해제",
   "mark.dislike": "별로예요 표시",
   "mark.dislikeShort": "별로예요",

@@ -391,7 +391,6 @@ export const id: Messages = {
   "mark.star": "Tambahkan ke favorit",
   "mark.unstar": "Hapus dari favorit",
   "mark.starShort": "Favorit",
-  "mark.dislikeFilter": "Tampilkan hanya lagu yang kurang disukai",
   "mark.undislike": "Hapus kurang suka",
   "mark.dislike": "Kurang suka",
   "mark.dislikeShort": "Kurang suka",

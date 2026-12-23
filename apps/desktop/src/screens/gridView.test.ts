@@ -104,6 +104,7 @@ test("狭い表：補助列から省き、曲名はいつも残す（まだ測�
   assert.deepEqual(trackColumns(0), { genre: true, album: true, stars: true, artist: true, time: true, num: true });
   assert.deepEqual(trackColumns(900), { genre: true, album: true, stars: true, artist: true, time: true, num: true });
   assert.deepEqual(trackColumns(737), { genre: false, album: true, stars: true, artist: true, time: true, num: true });
+  assert.deepEqual(trackColumns(737, 76), { genre: false, album: false, stars: true, artist: true, time: true, num: true });
   assert.deepEqual(trackColumns(600), { genre: false, album: false, stars: false, artist: true, time: true, num: true });
   assert.deepEqual(trackColumns(300), { genre: false, album: false, stars: false, artist: false, time: false, num: false });
   assert.equal(groupColumnVisible("plays", 800), false);

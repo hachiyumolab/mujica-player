@@ -391,7 +391,6 @@ export const zhHant: Messages = {
   "mark.star": "加入我的最愛",
   "mark.unstar": "從我的最愛移除",
   "mark.starShort": "我的最愛",
-  "mark.dislikeFilter": "僅顯示不喜歡的歌曲",
   "mark.undislike": "取消不喜歡",
   "mark.dislike": "不喜歡",
   "mark.dislikeShort": "不喜歡",

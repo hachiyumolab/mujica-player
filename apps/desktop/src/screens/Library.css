@@ -1657,10 +1657,10 @@
     width: 44px;
   }
   .lib-table .c-more.with-mark {
-    width: 88px; /* 評価（40px）と「…」（44px）と、左右の余白。足りないと、ボタンが省略記号に置き換わって押せなくなる */
+    width: 120px; /* 評価 2 つ（36px ずつ）と「…」（44px）と、左右の余白。足りないと、ボタンが省略記号に置き換わって押せなくなる */
   }
   .lib-table .row-mark {
-    width: 40px;
+    width: 36px;
   }
   .lib-table .with-mark > button {
     vertical-align: middle;

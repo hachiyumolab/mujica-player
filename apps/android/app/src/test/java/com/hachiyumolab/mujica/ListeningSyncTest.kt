@@ -73,29 +73,29 @@ class ListeningSyncTest {
     }
 
     @Test
-    fun selectingOneMarkClearsOtherMarksAndBothAliasesTogether() {
+    fun likeAndDislikeReplaceEachOtherAndBothAliasesTogether() {
         val keys = listOf("hash:song", "id:song")
         val memory = JSONObject().put("id", "song")
-        val changes = ratingChanges(keys, TrackMark.DISLIKE, memory, 120)
-        assertEquals(6, changes.size)
-        assertTrue(changes.all { it.at == 120L })
+        val changes = markChanges(keys, TrackMark.DISLIKE, true, memory, 120)
+        assertEquals(4, changes.size)
+        assertTrue(changes.all { it.at == 120L && it.kind != "star" })
         val selected = changes.single { it.value != null }
         assertEquals("dislike", selected.kind)
         assertEquals("hash:song", selected.key)
         assertEquals(memory, selected.value)
-        assertTrue(ratingChanges(keys, null, memory, 121).all { it.value == null })
+        assertTrue(markChanges(keys, TrackMark.FAVORITE, false, memory, 121).all { it.value == null })
+        assertEquals(listOf("star", "star"), markChanges(keys, TrackMark.STAR, true, memory, 122).map { it.kind })
     }
 
     @Test
-    fun conflictingMarksResolveToOneRating() {
-        assertNull(resolveTrackMark(null, null, null))
-        assertEquals(TrackMark.FAVORITE, resolveTrackMark(10, null, null))
-        assertEquals(TrackMark.STAR, resolveTrackMark(20, null, 10))
-        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 20, null))
-        assertEquals(TrackMark.FAVORITE, resolveTrackMark(20, 10, null))
-        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 20, 15))
-        assertEquals(TrackMark.DISLIKE, resolveTrackMark(10, 10, null))
-        assertEquals(TrackMark.STAR, resolveTrackMark(null, 10, 10))
+    fun favoriteCoexistsWithLikeOrDislike() {
+        assertEquals(emptySet<TrackMark>(), resolveTrackMarks(null, null, null))
+        assertEquals(setOf(TrackMark.FAVORITE), resolveTrackMarks(10, null, null))
+        assertEquals(setOf(TrackMark.FAVORITE, TrackMark.STAR), resolveTrackMarks(20, null, 10))
+        assertEquals(setOf(TrackMark.DISLIKE), resolveTrackMarks(10, 20, null))
+        assertEquals(setOf(TrackMark.FAVORITE), resolveTrackMarks(20, 10, null))
+        assertEquals(setOf(TrackMark.DISLIKE, TrackMark.STAR), resolveTrackMarks(10, 20, 15))
+        assertEquals(setOf(TrackMark.DISLIKE), resolveTrackMarks(10, 10, null))
     }
 
     @Test

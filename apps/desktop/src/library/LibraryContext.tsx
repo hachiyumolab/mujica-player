@@ -4,7 +4,7 @@ import type { DragEvent, ReactNode } from "react";
 import { appendTrackIds, toTrack } from "../screens/libraryData";
 import { useCatalog } from "./useCatalog";
 import type { LibraryPlaylist } from "./catalog";
-import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, shownIds, withRatings, withUnseen, withoutTrack, type TrackMark, type TrackMemory } from "../listening/listeningData";
+import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, shownIds, withMark, withUnseen, withoutTrack, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
 import type { RatingChange } from "../listening/syncData";
 import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
@@ -126,7 +126,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
           const memory = memoryOf(trackId) ?? previous.get(trackId);
           return memory ? [memory] : [];
         });
-        // 並べ替えで、旧版の重複評価など表示されていない記録を失わないようにする。
+        // 並べ替えで、いいねとイマイチが重なって表示されていない記録を失わないようにする。
         const added = next.filter((track) => !previous.has(resolveMemory(track) ?? track.id));
         const mark = id === "personal-current" ? "like" : "star";
         const nextIds = new Set(ids);
@@ -134,8 +134,8 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
           const resolved = resolveMemory(track);
           return resolved !== undefined && !nextIds.has(resolved);
         });
-        operations = [{ memories: removed, selected: null }, { memories: added, selected: mark }];
-        const updated = withRatings(withRatings(current, removed, null, resolveMemory), added, mark, resolveMemory);
+        operations = [{ memories: removed, mark, on: false }, { memories: added, mark, on: true }];
+        const updated = withMark(withMark(current, removed, mark, false, resolveMemory), added, mark, true, resolveMemory);
         const hidden = updated.lists[id].filter((track) => !displayed.includes(track) && !added.includes(track));
         return {
           ...updated,
@@ -173,9 +173,9 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
       const rated = ratedLists(current, resolveMemory)[id];
       const existing = new Set(shownIds(rated, resolveMemory));
       added = memories.filter((track) => !existing.has(track.id)).length;
-      const next = withRatings(current, memories, mark, resolveMemory);
+      const next = withMark(current, memories, mark, true, resolveMemory);
       return mark === "like" && added && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
-    }, () => [{ memories, selected: mark }]);
+    }, () => [{ memories, mark, on: true }]);
     const name = PERSONAL_LISTS[id];
     return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added, playlistId: added ? id : undefined };
   }
@@ -187,9 +187,9 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     await updateProfile(listeningScope, (current) => {
       const tracks = ratedLists(current, resolveMemory)[MARK_LISTS[mark]];
       on = withoutTrack(tracks, memory, resolveMemory).length === tracks.length;
-      const next = withRatings(current, [memory], on ? mark : null, resolveMemory);
+      const next = withMark(current, [memory], mark, on, resolveMemory);
       return on && mark === "like" && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
-    }, () => [{ memories: [memory], selected: on ? mark : null }]);
+    }, () => [{ memories: [memory], mark, on }]);
     return on;
   }
 

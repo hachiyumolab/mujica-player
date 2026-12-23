@@ -391,7 +391,6 @@ export const zhHans: Messages = {
   "mark.star": "添加到收藏",
   "mark.unstar": "从收藏移除",
   "mark.starShort": "收藏",
-  "mark.dislikeFilter": "仅显示不喜欢的歌曲",
   "mark.undislike": "取消不喜欢",
   "mark.dislike": "不喜欢",
   "mark.dislikeShort": "不喜欢",

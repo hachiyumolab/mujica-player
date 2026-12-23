@@ -41,46 +41,44 @@ export function isPersonalList(id: string): id is VisiblePersonalListId {
 // 曲の評価と保存先。既存の同期種別と ID はそのまま使う。
 export type TrackMark = "like" | "dislike" | "star";
 export const MARK_LISTS: Record<TrackMark, PersonalListId> = { like: "personal-current", dislike: "personal-dislikes", star: "personal-favorites" };
-const MARK_PRIORITY: TrackMark[] = ["star", "dislike", "like"];
+// いいねとイマイチは、どちらか一方だけ付く。お気に入りは、どちらとも一緒に付けられる
+export function exclusiveMarks(mark: TrackMark): readonly TrackMark[] {
+  return mark === "star" ? ["star"] : ["dislike", "like"];
+}
 
 function memoryKeys(track: TrackMemory, resolve: (track: TrackMemory) => string | undefined): string[] {
   return [trackKey(track), `id:${resolve(track) ?? track.id}`];
 }
 
-// 旧版でいいねとお気に入りの両方を付けていた曲は、お気に入りを優先して見せる。
-// 以前の保存内容は、利用者がその曲の評価を選び直すまで引き継ぐ。
+// 同期の途中などで、いいねとイマイチの両方が残っている曲は、イマイチだけを見せる（保存した内容は変えない）。
 export function ratedLists(profile: ListeningProfile, resolve: (track: TrackMemory) => string | undefined): ListeningProfile["lists"] {
-  const lists = { ...profile.lists };
-  const used = new Set<string>();
-  for (const mark of MARK_PRIORITY) {
-    const id = MARK_LISTS[mark];
-    lists[id] = (profile.lists[id] ?? []).filter((track) => !memoryKeys(track, resolve).some((key) => used.has(key)));
-    for (const track of lists[id]) for (const key of memoryKeys(track, resolve)) used.add(key);
-  }
-  return lists;
+  const { like, dislike } = MARK_LISTS;
+  const disliked = new Set(profile.lists[dislike].flatMap((track) => memoryKeys(track, resolve)));
+  return { ...profile.lists, [like]: profile.lists[like].filter((track) => !memoryKeys(track, resolve).some((key) => disliked.has(key))) };
 }
 
-// 一度の操作で他の評価を外す。同じ評価を選ぶ操作では、評価を全て解除する。
-export function withRatings(profile: ListeningProfile, memories: TrackMemory[], selected: TrackMark | null,
+// 印を付ける・外す。いいねとイマイチは、片方を付けるともう片方が外れる。
+export function withMark(profile: ListeningProfile, memories: TrackMemory[], mark: TrackMark, on: boolean,
   resolve: (track: TrackMemory) => string | undefined): ListeningProfile {
   const targets = new Map(memories.flatMap((track) => memoryKeys(track, resolve).map((key) => [key, track] as const)));
   if (!targets.size) return profile;
   const lists = { ...profile.lists };
   let changed = false;
-  for (const mark of MARK_PRIORITY) {
-    const id = MARK_LISTS[mark];
-    const before = profile.lists[id] ?? [];
+  for (const kind of exclusiveMarks(mark)) {
+    const id = MARK_LISTS[kind];
+    const before = profile.lists[id];
+    const adding = on && kind === mark;
     const remaining: TrackMemory[] = [];
     const used = new Set<string>();
     for (const track of before) {
       const target = memoryKeys(track, resolve).map((key) => targets.get(key)).find((value) => value !== undefined);
       if (!target) { remaining.push(track); continue; }
-      if (mark !== selected || used.has(trackKey(target))) continue;
+      if (!adding || used.has(trackKey(target))) continue;
       used.add(trackKey(target));
       // 新しく操作した評価は、同期で使う音源の現在のキーへそろえる。
       remaining.push(trackKey(track) === trackKey(target) && track.id === target.id ? track : target);
     }
-    if (mark === selected) {
+    if (adding) {
       for (const track of memories) {
         const key = trackKey(track);
         if (used.has(key)) continue;

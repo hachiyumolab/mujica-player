@@ -26,7 +26,7 @@ import {
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View } from "../library/LibraryContext";
 import { watchListening } from "../listening/listeningStore";
-import { isPersonalList, MARK_LISTS } from "../listening/listeningData";
+import { exclusiveMarks, isPersonalList, MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, MarkButton, TrackMarks } from "../player/TrackMarks";
 import { StarRating, StarsView } from "../player/StarRating";
 import { createPortal } from "react-dom";
@@ -186,6 +186,9 @@ const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重�
 
 // スターの絞り込みの選択肢（スターが何個以上の曲か）。1 は「スターが付いている曲」
 const STAR_FILTERS = [5, 4, 3, 1];
+const ROW_MARKS_PX = 76; // 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）
+const NO_MARKS: TrackMark[] = []; // 評価で絞り込まないとき（毎回同じものを渡し、一覧を作り直さない）
+
 function starFilterLabel(min: number): string {
   return min === 5 ? t("stars.five") : min === 1 ? t("stars.any") : t("stars.min", { count: min });
 }
@@ -234,7 +237,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
     sort, setSort, query, setQuery, settledQuery, setSettledQuery, playlistQuery, setPlaylistQuery,
-    libraryScope, setLibraryScope, dislikeFilter, setDislikeFilter, starFilter, setStarFilter, rowLimits,
+    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowLimits,
   } = browse;
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, api, demo, online, loading, serverError, deviceError, reload,
@@ -271,10 +274,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setSettledQuery("");
     setSource(`pl:${id}`);
   }
-  // イマイチの曲を見直すための絞り込みは、曲の一覧だけに適用する。
-  const dislikeOnly = source === "songs" && !searchPage && dislikeFilter;
-  // スターで見直すための絞り込み（starFilter 個以上のスターが付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
-  const starMin = source === "songs" && !searchPage ? starFilter : 0;
+  // 評価とスター（starFilter 個以上。0 は絞らない）での絞り込みは、曲の一覧だけに適用する
+  const filterable = source === "songs" && !searchPage;
+  const onlyMarks = filterable ? markFilter : NO_MARKS;
+  const starMin = filterable ? starFilter : 0;
+  const filtering = onlyMarks.length > 0 || starMin > 0;
   const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false); // 表示中のプレイリストの名前を変更中か
   const [renameText, setRenameText] = useState(""); // 表示中のプレイリストの新しい名前
@@ -483,8 +487,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const visible: Track[] = useMemo(() => {
     const order = pendingReorder && pendingReorder.playlistId === playlist?.id ? pendingReorder.ids : playlist?.track_ids;
     const list = order ? playlistTracks(tracks, order) : seasonPage ? seasonal?.tracks ?? [] : source.startsWith("pl:") ? [] : tracks;
-    return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && (!dislikeOnly || marks.dislike.has(track.id)) && (!starMin || (stars.get(track.id) ?? 0) >= starMin));
-  }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, search, deviceOnly, localPaths, dislikeOnly, marks.dislike, starMin, stars]);
+    return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && onlyMarks.every((mark) => marks[mark].has(track.id)) && (!starMin || (stars.get(track.id) ?? 0) >= starMin));
+  }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, search, deviceOnly, localPaths, onlyMarks, marks, starMin, stars]);
   const albums = useMemo(() => groupAlbums(visible), [visible]);
   // 表示する曲が０件になっても、開いているアルバムの名前とジャケットは残す。
   const album = useMemo(() => albumKey === null ? null
@@ -753,7 +757,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setPicker(null);
     setSelMenu(null); // 帯のメニューも閉じる（残すと、次に選んだときに勝手に開く）
     anchorRef.current = null;
-  }, [source, search, deviceOnly, dislikeOnly, starMin, albumKey, artistKey, genreKey, baseUrl]);
+  }, [source, search, deviceOnly, onlyMarks, starMin, albumKey, artistKey, genreKey, baseUrl]);
 
   // 表から消えた曲（ライブラリから外したなど）は、選択からも外す
   useEffect(() => {
@@ -769,7 +773,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]); // 今のページ（一覧の種類と、開いているアルバムなど）
   // ページを移ったときは、そのページで前に描いていた行数にする。足りないと、App が覚えた深い位置まで戻れない。
   // 位置を戻すのは描いた直後なので、useEffect では間に合わず、描いている途中で決める
-  const rowFilter = JSON.stringify([search, sort, deviceOnly, dislikeOnly, starMin, baseUrl, !!detail.artistAlbumOnly]);
+  const rowFilter = JSON.stringify([search, sort, deviceOnly, onlyMarks, starMin, baseUrl, !!detail.artistAlbumOnly]);
   const [rowLimit, setRowLimit] = useState(() => rowLimits.current.get(pageKey) ?? ROW_STEP); // 曲の表で描く行数
   const [rowsFor, setRowsFor] = useState({ page: pageKey, filter: rowFilter });
   if (rowsFor.page !== pageKey || rowsFor.filter !== rowFilter) {
@@ -835,7 +839,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   useScrollTopOnFilter(
     rootRef,
     pageKey,
-    JSON.stringify([search, playlistSearch, libraryScope, dislikeOnly, starMin, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
+    JSON.stringify([search, playlistSearch, libraryScope, onlyMarks, starMin, sort, groupKind ? groupSort[groupKind] : null, albumArtistsOnly, !!detail.artistAlbumOnly]),
   );
   // ページ（開いている一覧・プレイリスト・アルバムなど）が変わったら、開いていたメニューと欄を閉じる。
   // Library は画面を移っても残るので、閉じないと、メニューの項目が移った先のプレイリストに効いてしまう
@@ -889,7 +893,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     [groups, shown, tracksOf]);
   const playableCount = useMemo(() => collectionTracks.filter(playable).length, [collectionTracks, playable]);
   // 全曲シャッフルだけはイマイチの曲を外す。検索やイマイチの絞り込み、アルバムの再生は明示した範囲を尊重する。
-  const allSongs = source === "songs" && !searchPage && !search.trim() && !deviceOnly && !dislikeOnly && !starMin;
+  const allSongs = source === "songs" && !searchPage && !search.trim() && !deviceOnly && !filtering;
   const shuffleCount = allSongs ? collectionTracks.filter((track) => playable(track) && !marks.dislike.has(track.id)).length : playableCount;
 
   // まだキューが無ければ、下のプレーヤーからも今の一覧を再生できる。
@@ -1979,7 +1983,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   function emptyText(): { title: string; body: string } {
     if (searchPage && !search) return { title: t("lib.searchPlaceholder"), body: "" };
     if (playlistIndex) return { title: playlistSearch ? t("err.playlistNotFound") : t("lib.noPlaylists"), body: "" };
-    if (dislikeOnly || starMin) return { title: t("lib.notFound"), body: "" };
+    if (filtering) return { title: t("lib.notFound"), body: "" };
     if (noAlbumArtistMatches) return { title: t("lib.noAlbumArtists"), body: t("lib.noAlbumArtistsBody") };
     if (deviceOnly) return search
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
@@ -2085,7 +2089,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const rowMark = TOUCH && canMark; // 曲の行に、評価のボタンを置くか
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
-  const cols = trackColumns(tableWidth);
+  const cols = trackColumns(tableWidth, rowMark ? ROW_MARKS_PX : 0);
   // ホームの「いいね」のカード
   const likesCard = () => (
     <MyBoomCard
@@ -2236,13 +2240,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     </button>
   );
 
-  // 「曲」の絞り込み（イマイチの曲だけ・スターの数）。並べ替えのすぐ左に置く。効いているときは色を付け、広い画面では中身も出す
-  const filterLabel = [dislikeOnly && t("mark.dislikeShort"), starMin > 0 && starFilterLabel(starMin)].filter(Boolean).join("・");
+  // 「曲」の絞り込み（評価・スターの数）。並べ替えのすぐ左に置く。効いているときは色を付け、広い画面では中身も出す
+  const filterLabel = [...onlyMarks.map((mark) => PERSONAL_LISTS[MARK_LISTS[mark]]), starMin > 0 && starFilterLabel(starMin)].filter(Boolean).join("・");
   const clearFilter = () => {
-    setDislikeFilter(false);
+    setMarkFilter([]);
     setStarFilter(0);
   };
-  const filterControl = source === "songs" && !searchPage && (
+  const filterControl = filterable && (
     <button
       type="button"
       className={filterLabel ? "lib-sort lib-filter on" : "lib-sort lib-filter"}
@@ -3062,7 +3066,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
                     <td className={rowMark ? "c-more with-mark" : "c-more"}>
                       {/* 指の端末：付いている評価を出し、押すと外す。評価が無ければ「いいね」を付ける（ほかの評価は「…」から） */}
-                      {rowMark && <MarkButton mark={MARK_CHOICES.find((mark) => marks[mark].has(t.id)) ?? "like"} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />}
+                      {rowMark && ([marks.dislike.has(t.id) ? "dislike" : "like", "star"] as const).map((mark) => <MarkButton key={mark === "star" ? "heart" : "thumb"} mark={mark} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />)}
                       <button
                         type="button"
                         className="row-more"
@@ -3157,19 +3161,19 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           <div className="empty-icon">{search ? <SearchIcon /> : <NoteIcon />}</div>
           <h2>{emptyLibrary.title}</h2>
           {emptyLibrary.body && <p>{emptyLibrary.body}</p>}
-          {dislikeOnly || starMin ? <button type="button" className="btn" onClick={clearFilter}>{t("lib.clearFilter")}</button>
+          {filtering ? <button type="button" className="btn" onClick={clearFilter}>{t("lib.clearFilter")}</button>
             : noAlbumArtistMatches ? <button type="button" className="btn" onClick={toggleAlbumArtists}>{t("lib.clearFilter")}</button>
             : deviceOnly && <button type="button" className="btn" onClick={() => setLibraryScope("all")}>{t("lib.showAllBtn")}</button>}
           {/* 開いていたプレイリストが無いとき（ほかの端末で消したなど）は、プレイリストの一覧へ */}
           {!playlist && source.startsWith("pl:") && (
             <button type="button" className="btn" onClick={() => setSource("playlists", { replace: true })}>{t("lib.toPlaylistList")}</button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
+          {!filtering && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
             <button type="button" className="btn primary" onClick={onOpenQiDrive}>
               {t("lib.openQiDrive")}
             </button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !deviceOnly && !baseUrl && !demo && (
+          {!filtering && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !deviceOnly && !baseUrl && !demo && (
             <button type="button" className="btn primary" onClick={onOpenDeviceSync}>{t("lib.importDeviceAudio")}</button>
           )}
         </div>
@@ -3515,7 +3519,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onClose={() => setFilterMenu(null)}
           // 選んでいる項目をもう一度選ぶと、その絞り込みを解除する
           entries={[
-            { kind: "item", label: t("mark.dislikeFilter"), checked: dislikeFilter, onSelect: () => setDislikeFilter(!dislikeFilter) },
+            // いいねとイマイチは、両方が付く曲は無いので、選び直すと切り替わる
+            ...MARK_CHOICES.map((mark): MenuEntry => ({ kind: "item", label: PERSONAL_LISTS[MARK_LISTS[mark]], checked: markFilter.includes(mark),
+              onSelect: () => setMarkFilter((now) => now.includes(mark) ? now.filter((on) => on !== mark) : [...now.filter((on) => !exclusiveMarks(mark).includes(on)), mark]) })),
             { kind: "divider" },
             ...STAR_FILTERS.map((min): MenuEntry => ({ kind: "item", label: starFilterLabel(min), checked: starFilter === min,
               onSelect: () => setStarFilter(starFilter === min ? 0 : min) })),
