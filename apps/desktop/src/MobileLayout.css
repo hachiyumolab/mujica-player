@@ -536,16 +536,11 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  max-height: none;
   flex: none; /* 縦に引き伸ばさない（操作ボタンを、画面の下へ押し流さない） */
 }
 .app.mobile .now-track-details {
   align-items: center;
   text-align: center;
-}
-/* 「次に再生」の一覧は、再生キューの窓に任せる */
-.app.mobile .now-next {
-  display: none;
 }
 
 /* 操作のまとまり（再生位置・ボタン・キュー） */

@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::config::ParseOptions;
+use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::picture::PictureType;
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey};
@@ -32,14 +33,15 @@ pub struct AudioMetadata {
 // （一覧や画面には、縮小した版を配るので、元の画像が大きくても表示は重くならない）
 const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
 
-pub fn read(path: &Path) -> Result<AudioMetadata, ApiError> {
-    let tagged = Probe::open(path)
+fn open(path: &Path, options: ParseOptions) -> Result<TaggedFile, ApiError> {
+    Probe::open(path)
         .map_err(|e| {
             ApiError::unprocessable(
                 "unsupported_audio",
                 format!("音声形式を判定できません: {e}"),
             )
         })?
+        .options(options)
         .guess_file_type()
         .map_err(|e| {
             ApiError::unprocessable(
@@ -53,8 +55,25 @@ pub fn read(path: &Path) -> Result<AudioMetadata, ApiError> {
                 "invalid_audio",
                 format!("音声ファイルを解析できません: {e}"),
             )
-        })?;
+        })
+}
 
+/// 歌詞だけを読む。長さの計算とジャケットの取り出しを省くので、曲の情報をすべて読むより軽い。
+/// MP3 などは USLT、M4A は ©lyr、FLAC と Ogg は UNSYNCEDLYRICS と LYRICS を見る
+pub fn read_lyrics(path: &Path) -> Result<Option<String>, ApiError> {
+    let tagged = open(path, ParseOptions::new().read_properties(false).read_cover_art(false))?;
+    let lyrics = tagged
+        .tags()
+        .iter()
+        .flat_map(|tag| [ItemKey::UnsyncLyrics, ItemKey::Lyrics].map(|key| tag.get_string(key)))
+        .flatten()
+        .find(|text| !text.trim().is_empty())
+        .map(str::to_owned);
+    Ok(lyrics)
+}
+
+pub fn read(path: &Path) -> Result<AudioMetadata, ApiError> {
+    let tagged = open(path, ParseOptions::new())?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let cover = tagged
         .tags()
@@ -119,7 +138,45 @@ pub fn cover_mime(bytes: &[u8]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::cover_mime;
+    use super::{cover_mime, read_lyrics};
+
+    // 歌詞の項目（USLT）が並んだ、最小の MP3 を作る。文字は、よく使われる UTF-16
+    fn mp3_with_lyrics(texts: &[&str]) -> Vec<u8> {
+        let utf16 = |text: &str| -> Vec<u8> { [0xfeff].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect() };
+        let mut frames = Vec::new();
+        for text in texts {
+            let mut body = b"\x01jpn".to_vec(); // 文字の種類（UTF-16）と言語
+            body.extend(utf16("\0")); // 説明は空
+            body.extend(utf16(text));
+            frames.extend(b"USLT");
+            frames.extend((body.len() as u32).to_be_bytes());
+            frames.extend([0, 0]);
+            frames.extend(body);
+        }
+        let size = frames.len();
+        let mut bytes = vec![b'I', b'D', b'3', 3, 0, 0, 0, 0, (size >> 7) as u8, (size & 0x7f) as u8];
+        bytes.extend(frames);
+        for _ in 0..8 {
+            // 128kbps・44.1kHz の無音のフレーム（417 バイト）
+            bytes.extend([0xff, 0xfb, 0x90, 0x64]);
+            bytes.extend([0u8; 413]);
+        }
+        bytes
+    }
+
+    #[test]
+    fn 歌詞は改行と空行をそのまま読み_空の歌詞は無いものとして扱う() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("song.mp3");
+        let read = |texts: &[&str]| {
+            std::fs::write(&file, mp3_with_lyrics(texts)).unwrap();
+            read_lyrics(&file).unwrap()
+        };
+        assert_eq!(read(&["一行目\r\n二行目\r\n\r\n次の段"]).as_deref(), Some("一行目\r\n二行目\r\n\r\n次の段"));
+        assert_eq!(read(&[]), None);
+        assert_eq!(read(&[" \n "]), None);
+        assert_eq!(read(&["", "二つ目に入っている歌詞"]).as_deref(), Some("二つ目に入っている歌詞"));
+    }
 
     #[test]
     fn cover_type_is_decided_by_the_image_bytes() {

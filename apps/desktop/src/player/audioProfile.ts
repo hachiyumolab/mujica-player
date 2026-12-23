@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { BEAT_HOP_SECONDS, estimateBeat, onsetEnvelope, type Beat } from "./beat";
 import { spectrumCollector, type Spectrum } from "./spectrum";
 import { isSavingStream } from "../library/savingStream";
-import { readKeptProfile, readStoredProfile, serverAudioOf, storeProfile } from "./profileStore";
+import { localPathOf, readKeptProfile, readStoredProfile, serverAudioOf, storeProfile } from "./profileStore";
 
 const BLOCK_SECONDS = 0.125;
 const SILENCE_DB = -62;
@@ -324,8 +324,8 @@ export function crossfadeVolumes(progress: number, shape: number, fromLevel: num
 
 async function readAudioForAnalysis(src: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
   if (isTauri()) {
-    const asset = /^(?:asset:\/\/localhost|https?:\/\/asset\.localhost)\/([^?#]+)$/.exec(src);
-    if (asset) return invoke<ArrayBuffer>("local_audio_for_analysis", { path: decodeURIComponent(asset[1]) });
+    const path = localPathOf(src);
+    if (path) return invoke<ArrayBuffer>("local_audio_for_analysis", { path });
     const remote = /^(https?:\/\/[^?#]+)\/api\/v1\/library\/tracks\/([^/?#]+)\/audio$/.exec(src);
     if (remote) return invoke<ArrayBuffer>("mujica_audio_for_analysis", { baseUrl: remote[1], id: decodeURIComponent(remote[2]) });
   }

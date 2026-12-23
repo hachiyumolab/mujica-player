@@ -8,6 +8,7 @@
   z-index: 65;
   overflow: hidden;
   pointer-events: none;
+  transition: opacity 0.24s ease; /* 歌詞を出している間は弱める（player/Lyrics.css） */
 }
 
 .dopa-layer > * { position: absolute; pointer-events: none; }

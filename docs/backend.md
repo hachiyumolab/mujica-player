@@ -38,6 +38,7 @@ Backend は Rust + Axum の HTTP API で、Linux 上で動かす。SQLite は共
 | `server/src/api.rs` | HTTP route、音楽フォルダのファイルの返却、API エラー変換 |
 | `server/src/database.rs` | SQLite 初期化、曲の取得・Upsert・削除 |
 | `server/src/metadata.rs` | Lofty によるタグと音声特性の抽出 |
+| `server/src/lyrics.rs` | 曲のタグの歌詞を返す |
 | `server/src/models.rs` | JSON 入力・応答型 |
 | `server/src/error.rs` | `{error:{code,message}}` 形式のエラー応答 |
 | `server/Cargo.toml` | Backend の Rust 依存関係 |
@@ -290,6 +291,18 @@ API：
 - `GET` は `ETag` を付けて `Cache-Control: private, no-cache` で返し、`If-None-Match` が合えば 304。
 - 端末は、元の音質から解析した結果だけを置く（小さくした音声では、音量の測り方が少し変わるため）。通信を節約する再生（`quality=standard|saver`）でも、置いてある結果は読める。
 
+### `GET /api/v1/library/tracks/{id}/lyrics`
+
+音声ファイルのタグに入っている歌詞を返す（F29。[仕様](lyrics-spec.md)）。
+
+```json
+{ "text": "1 行目\n2 行目" }
+```
+
+- 歌詞が無い曲と、空白だけの曲の `text` は `null`。改行はタグに入っているまま返すので、`\r\n` のこともある。
+- 頼まれるたびにファイルから読む。長さの計算とジャケットの取り出しは省く。
+- 該当 ID が無いときと、ファイルが無いときは 404。
+
 ### `GET /api/v1/library/tracks/{id}/audio`
 
 `quality` を付けると、小さくした音声を返す（端末へのダウンロード F25 と、再生の音質の設定。[仕様](download-spec.md)）。小さくした音声も `Range`（単一の範囲）に応える。
@@ -350,7 +363,7 @@ SQLite のカタログ行だけを削除し、成功時 204 No Content を返す
 | `channels` | channel count |
 | `file_size` | 音声ファイルの byte size |
 
-Lofty は AAC/ADTS、APE、AIFF、FLAC、MP3、MP4、MPC、Opus、Ogg Vorbis、Speex、WAV、WavPack 等を扱う。形式ごとに扱えるタグは異なる。コメントと歌詞は保存対象外。
+Lofty は AAC/ADTS、APE、AIFF、FLAC、MP3、MP4、MPC、Opus、Ogg Vorbis、Speex、WAV、WavPack 等を扱う。形式ごとに扱えるタグは異なる。コメントと歌詞は保存対象外（歌詞は、`GET /api/v1/library/tracks/{id}/lyrics` のたびにファイルから読む）。
 
 ## 7. SQLite スキーマと動作
 

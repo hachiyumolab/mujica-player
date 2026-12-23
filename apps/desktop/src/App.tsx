@@ -748,7 +748,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           {renderPage(place, slots)}
 
           {/* 再生画面は、内容のパネルにかぶせる（プレーヤーは、パネルの外にある） */}
-          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} edgeBack={touchBack}
+          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} wide={isWide} theme={theme} edgeBack={touchBack}
             playlistRequest={playlistRequest} onPlaylistRequestHandled={consumePlaylistRequest}
             onOpenTrackDetail={openTrackDetail} />}
         </div>

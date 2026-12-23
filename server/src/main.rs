@@ -12,6 +12,7 @@ mod game_sync;
 mod history;
 mod imports;
 mod listening_sync;
+mod lyrics;
 mod metadata;
 mod models;
 mod music;

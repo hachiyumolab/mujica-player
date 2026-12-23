@@ -5,7 +5,8 @@
 use std::io::Read;
 use std::path::Path;
 
-use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::config::ParseOptions;
+use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -142,14 +143,32 @@ pub fn content_hash(path: &Path) -> Result<String, String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-// ファイルのタグと音声の情報を読む。音声として読めないファイルは Err。
-pub fn read_meta(path: &Path) -> Result<LocalMeta, String> {
-    let tagged = Probe::open(path)
+fn open_tagged(path: &Path, options: ParseOptions) -> Result<TaggedFile, String> {
+    Probe::open(path)
         .map_err(|e| format!("音声形式を判定できません: {e}"))?
+        .options(options)
         .guess_file_type()
         .map_err(|e| format!("音声形式を判定できません: {e}"))?
         .read()
-        .map_err(|e| format!("音声ファイルを解析できません: {e}"))?;
+        .map_err(|e| format!("音声ファイルを解析できません: {e}"))
+}
+
+// 歌詞だけを読む（タグのどの項目を見るかは、サーバーの metadata.rs の read_lyrics と同じ）
+pub fn read_lyrics(path: &Path) -> Result<Option<String>, String> {
+    let tagged = open_tagged(path, ParseOptions::new().read_properties(false).read_cover_art(false))?;
+    let lyrics = tagged
+        .tags()
+        .iter()
+        .flat_map(|tag| [ItemKey::UnsyncLyrics, ItemKey::Lyrics].map(|key| tag.get_string(key)))
+        .flatten()
+        .find(|text| !text.trim().is_empty())
+        .map(str::to_owned);
+    Ok(lyrics)
+}
+
+// ファイルのタグと音声の情報を読む。音声として読めないファイルは Err。
+pub fn read_meta(path: &Path) -> Result<LocalMeta, String> {
+    let tagged = open_tagged(path, ParseOptions::new())?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
     let properties = tagged.properties();
     let file_size = std::fs::metadata(path)
@@ -571,6 +590,23 @@ mod tests {
         let connection = open(&db).unwrap();
         connection.execute_batch("SELECT 1;").unwrap();
         assert!(db.exists());
+    }
+
+    #[test]
+    fn lyrics_are_read_from_the_tag_and_blank_lyrics_count_as_none() {
+        use lofty::config::WriteOptions;
+        use lofty::tag::{Tag, TagExt, TagType};
+        let dir = tempfile::tempdir().unwrap();
+        let song = dir.path().join("song.wav");
+        std::fs::write(&song, silent_wav(1, 128)).unwrap();
+        assert_eq!(read_lyrics(&song).unwrap(), None);
+        for (text, expected) in [(" \n ", None), ("はじめの行\n\n次の段", Some("はじめの行\n\n次の段"))] {
+            let mut tag = Tag::new(TagType::Id3v2);
+            tag.insert_text(ItemKey::UnsyncLyrics, text.into());
+            tag.save_to_path(&song, WriteOptions::default()).unwrap();
+            assert_eq!(read_lyrics(&song).unwrap().as_deref(), expected);
+        }
+        assert!(read_lyrics(&dir.path().join("missing.wav")).is_err());
     }
 
     #[test]
