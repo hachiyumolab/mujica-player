@@ -5,6 +5,12 @@ export function commandKey(key: string, isMac = IS_MAC): string {
   return isMac ? `⌘${key}` : `Ctrl+${key}`;
 }
 
+// 文字を入力する欄や、選択肢の欄の中か（中なら、一覧のキー操作として受け取らない）
+export function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement &&
+    (target.isContentEditable || !!target.closest("input, textarea, select, [role='textbox'], [role='combobox']"));
+}
+
 // 文字入力中や修飾キーとの組み合わせを、単独の文字キーとして扱わない。
 export function playerLetterOf(event: Pick<KeyboardEvent,
   "key" | "defaultPrevented" | "repeat" | "isComposing" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string | undefined {
