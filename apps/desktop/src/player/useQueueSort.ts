@@ -10,6 +10,7 @@ import { pushEscape } from "../escapeStack";
 import { clickSelection } from "../screens/libraryData";
 import { useEscape } from "../useEscape";
 import { startSortDrag, type SortDrag } from "./queueSortDrag";
+import { useGripHold, type GripPress } from "./useGripHold";
 
 const GRAB_PX = 4; // 行そのものをつかむときは、これだけ動かしてから（クリックと区別する）
 
@@ -26,6 +27,7 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
   const dragged = useRef(false); // 直前の押しが「つかむ」になったか（離したあとのクリックを、行の操作にしない）
   const drag = useRef<SortDrag | null>(null);
   const cancelPress = useRef<() => void>(undefined);
+  const holdGrip = useGripHold();
 
   const chosen = rows.filter((row) => !row.fixed && (picked ?? selected).has(row.item));
   const clear = () => { if (selected.size) setSelected(new Set()); };
@@ -58,8 +60,8 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
     anchor.current = item;
   }
 
-  // つまみ（byGrip）はすぐに、行そのものは少し動かしてからつかむ
-  function press(event: PointerEvent<HTMLElement>, id: number, byGrip: boolean) {
+  // つまみ（byGrip）はすぐに、行そのものは少し動かしてからつかむ（指でつまみを押さえる時間は useGripHold.ts）
+  function press(event: GripPress, id: number, byGrip: boolean) {
     if (event.button !== 0) return;
     if (drag.current) flushSync(() => drag.current?.stop()); // 前に離した行が、まだ滑っている
     const scope = event.currentTarget.closest<HTMLElement>("[data-queue-scope]");
@@ -111,11 +113,7 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
-    if (byGrip) {
-      event.preventDefault();
-      event.stopPropagation();
-      grab(clientY);
-    }
+    if (byGrip) grab(clientY);
   }
 
   // つまみにフォーカスして ↑↓ で 1 つずつ動かす。今の曲をまたぐと、再生済みと次に再生のあいだを移る
@@ -152,7 +150,7 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
       onPointerDown: (event: PointerEvent<HTMLElement>) => { if (grabbable && event.pointerType === "mouse") press(event, id, false); },
     }),
     gripEvents: (id: number) => ({
-      onPointerDown: (event: PointerEvent<HTMLElement>) => press(event, id, true),
+      onPointerDown: (event: PointerEvent<HTMLElement>) => holdGrip(event, (at) => press(at, id, true)),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => key(event, id),
     }),
   };

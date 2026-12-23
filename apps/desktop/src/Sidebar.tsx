@@ -6,7 +6,6 @@
 //   下：取り込み中の進み具合（あるときだけ）と設定
 // 接続先・取り込み状況・音楽フォルダなどの管理は、すべて設定の中に置く。
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useEscape } from "./useEscape";
 import { createPortal } from "react-dom";
@@ -20,6 +19,7 @@ import { appendTrackIds, moveBefore, playlistNameError, sortByOrder, uniquePlayl
 import { MarqueeLabel } from "./MarqueeLabel";
 import { TOUCH } from "./device";
 import "./player/QueueGrip.css";
+import { useGripHold } from "./player/useGripHold";
 import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
@@ -206,9 +206,9 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     });
   }
 
-  // 指の端末：右端の ≡ をなぞって並べ替える（ドラッグ＆ドロップは指では使えない）
-  function startGrip(event: ReactPointerEvent<HTMLElement>, id: string) {
-    event.preventDefault();
+  const holdGrip = useGripHold();
+  // 指の端末：右端の ≡ を押さえてから動かして並べ替える（ドラッグ＆ドロップは指では使えない）
+  function startGrip(id: string) {
     let drop: { id: string; after: boolean } | null = null;
     setDragFrom(id);
     const move = (e: PointerEvent) => {
@@ -574,7 +574,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
                 </button>}
                 {TOUCH && canOrder && (
                   <button type="button" className="queue-grip pl-grip" data-swipe-ignore=""
-                    aria-label={t("queue.reorder", { title: p.name })} onPointerDown={(e) => startGrip(e, p.id)}>
+                    aria-label={t("queue.reorder", { title: p.name })} onPointerDown={(e) => holdGrip(e, () => startGrip(p.id))}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" /></svg>
                   </button>
                 )}
