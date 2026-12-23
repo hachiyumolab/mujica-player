@@ -21,7 +21,7 @@
 
 #### 追加
 - 別の Web サイトから勝手に書き換えられないようにした（CSRF 対策）。書き換えの要求は、アプリの画面・同じ配信元の PWA・ブラウザー以外のアプリ（Android など）からだけ受け付け、別サイトのフォームやスクリプトからのものは断る。音やジャケットの読み取りは、これまでどおり通す。
-- すべての応答に、安全のためのヘッダー（`nosniff`・`X-Frame-Options: DENY`・`Content-Security-Policy: frame-ancestors 'none'`・`Referrer-Policy: no-referrer`）を付けた。
+- すべての応答に、安全のためのヘッダー（`nosniff`・`X-Frame-Options: DENY`・`Content-Security-Policy: frame-ancestors 'none'`・`Referrer-Policy: same-origin`）を付けた。
 - 自分のサーバーを指さない宛先への要求を断るようにした（DNS リバインディング対策）。IP アドレスや VPN の名前（`.ts.net`）では、これまでどおり使える。独自ドメインで使うときは `MUJICA_ALLOWED_HOSTS` に指定する。
 
 #### 変更
