@@ -236,7 +236,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
 
     fun toggleMark(kind: TrackMark, track: Track) = marks.toggle(kind, track)
     fun isMarked(kind: TrackMark, track: Track) = marks.contains(kind, track)
-    fun rating(track: Track) = marks.rating(track)
+    fun marksOf(track: Track) = marks.of(track)
     fun marked(kind: TrackMark): List<Track> = marks.select(kind, byId.values)
 
     // 曲 ID が変わっても、同じ音源なら見つけられるようにする

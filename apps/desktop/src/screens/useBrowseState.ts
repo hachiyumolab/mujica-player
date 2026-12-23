@@ -1,6 +1,7 @@
 // 一覧の見せ方（検索語・並べ替え・絞り込み・描いた行数）。
 // 手前の画面と、戻る操作の間だけ後ろに見せる 1 つ前の画面が、同じ値を読むので、ライブラリの外（App）で持つ。
 import { useEffect, useRef, useState } from "react";
+import type { TrackMark } from "../listening/listeningData";
 import type { Sort } from "./libraryData";
 
 const SEARCH_DELAY_MS = 300; // 検索語を入力してから送るまでの待ち時間
@@ -13,7 +14,7 @@ export function useBrowseState() {
   const [settledQuery, setSettledQuery] = useState(""); // 一覧で表示に使う検索語（入力が止まってから）
   const [playlistQuery, setPlaylistQuery] = useState(""); // プレイリスト名の検索語は、開いた先の曲の絞り込みには使わない
   const [libraryScope, setLibraryScope] = useState<"all" | "device">("all");
-  const [dislikeFilter, setDislikeFilter] = useState(false);
+  const [markFilter, setMarkFilter] = useState<TrackMark[]>([]); // この評価がすべて付いた曲だけを見せる。空は絞らない
   const [starFilter, setStarFilter] = useState(0); // この個数以上のスターが付いた曲だけを見せる。0 は絞らない
   const rowLimits = useRef(new Map<string, number>()); // ページごとの、曲の表で描いていた行数
 
@@ -25,6 +26,6 @@ export function useBrowseState() {
 
   return {
     sort, setSort, query, setQuery, settledQuery, setSettledQuery, playlistQuery, setPlaylistQuery,
-    libraryScope, setLibraryScope, dislikeFilter, setDislikeFilter, starFilter, setStarFilter, rowLimits,
+    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowLimits,
   };
 }

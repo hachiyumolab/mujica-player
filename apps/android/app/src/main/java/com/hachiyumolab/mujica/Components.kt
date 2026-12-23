@@ -267,9 +267,9 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
         add(MenuEntry("次に再生") { actions.addToQueue(listOf(track), next = true) })
         add(MenuEntry("キューの最後に追加") { actions.addToQueue(listOf(track), next = false) })
         if (!device) {
-            val rating = model.rating(track)
+            val marks = model.marksOf(track)
             for (kind in TrackMark.entries) {
-                add(MenuEntry(kind.actionLabel(rating == kind)) { model.toggleMark(kind, track) })
+                add(MenuEntry(kind.actionLabel(kind in marks)) { model.toggleMark(kind, track) })
             }
             if (server) add(MenuEntry("プレイリストに追加") { actions.pickPlaylist(listOf(track)) })
         }
@@ -355,7 +355,7 @@ internal fun TrackRow(
             }
         }
         if (track.deviceUri == null) {
-            model.rating(track)?.let { kind ->
+            for (kind in model.marksOf(track)) {
                 Icon(MujicaIcons.trackMark(kind), kind.label, Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.of(kind))
             }
         }

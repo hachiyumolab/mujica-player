@@ -214,6 +214,13 @@ export const ChevronRightIcon = (p: IconProps) => (
   </Line>
 );
 
+// 絞り込み（じょうご）
+export const FilterIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" />
+  </Line>
+);
+
 // 並び順（上下の矢印）
 export const SortIcon = (p: IconProps) => (
   <Line {...p}>

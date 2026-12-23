@@ -309,10 +309,10 @@ private fun TrackDetails(
     }
     if (track != null && track.deviceUri == null) {
         model.marks.revision
-        val rating = model.rating(track)
+        val marks = model.marksOf(track)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             for (kind in TrackMark.entries) {
-                val selected = rating == kind
+                val selected = kind in marks
                 IconButton(onClick = { model.toggleMark(kind, track) }) {
                     Icon(
                         MujicaIcons.trackMark(kind, selected),

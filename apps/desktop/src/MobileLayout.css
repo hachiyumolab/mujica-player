@@ -309,6 +309,11 @@
   background: var(--control-bg);
   color: var(--text);
 }
+.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-filter.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--link-hover);
+}
 .app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort svg {
   width: 20px;
   height: 20px;

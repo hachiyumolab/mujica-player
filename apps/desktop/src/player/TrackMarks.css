@@ -118,16 +118,16 @@ tr:hover .row-marks .mark,
 .row-marks:has(:focus-visible) .mark {
   display: inline-flex;
 }
-/* 指の端末：付いている印を見せるだけ（押すと行の再生になる。付け外しは「…」と再生画面で） */
-@media (hover: none) {
-  .row-marks .mark {
-    width: 20px;
-    height: 20px;
-    pointer-events: none;
-  }
-  .app tr .row-marks .mark:not(.on) {
-    display: none; /* 押したあとに残る :hover で出さない */
-  }
+/* 指の端末：行の右端の評価。付いていないときは、曲名のじゃまをしない薄さにする */
+.row-mark svg {
+  width: 20px;
+  height: 20px;
+}
+.row-mark.resting {
+  pointer-events: none; /* 選んでいるあいだは、押したら行を選ぶ */
+}
+.row-mark:not(.on) {
+  color: var(--text-faint);
 }
 
 /* いいね・お気に入りのリストの絵（ジャケットの代わり） */
@@ -149,32 +149,12 @@ tr:hover .row-marks .mark,
   height: 46%;
 }
 
-/* 曲のタイル：付いている印を、ジャケットの左上に小さく出す（見せるだけ） */
-.tile-marks {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  z-index: 1;
-  display: flex;
-  gap: 2px;
-  padding: 4px 6px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  pointer-events: none;
-}
-.tile-marks svg {
-  width: 14px;
-  height: 14px;
-}
-.mark-like-icon,
 .mark-like-btn svg {
   color: var(--mark-like);
 }
-.mark-dislike-icon,
 .mark-dislike-btn svg {
   color: var(--mark-dislike);
 }
-.mark-star-icon,
 .mark-star-btn svg {
   color: var(--mark-star);
 }

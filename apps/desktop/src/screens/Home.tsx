@@ -5,7 +5,7 @@
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import "./Home.css";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { NoteIcon, PauseIcon, PlayIcon } from "../icons";
@@ -18,7 +18,6 @@ import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { formatArtists } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
-import { SeasonSongs } from "./SeasonSongs";
 import type { SeasonId } from "./seasonalData";
 import { SEASON_TITLE } from "./seasonTitles";
 
@@ -35,7 +34,7 @@ type Props = {
   seasonCurrent: boolean; // プレーヤーの曲が、季節の曲から流したものか（止めているときも）
   onToggle: () => void; // プレーヤーの再生と一時停止
   onPlaySeason: (index: number) => void; // 季節の曲を、何番目から流すか
-  onRemoveFromSeason: (track: Track) => void;
+  onOpenSeason: () => void; // 季節の曲のページを開く
   likes: ReactNode; // 「いいね」のカード
   coverSeed: number; // 重ねる絵の選び方（画面を開くたびに変わる。アルバムの一覧と同じ）
   onOpenAlbum: (key: string) => void;
@@ -45,8 +44,7 @@ type Props = {
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onRemoveFromSeason, likes, artOf, playable, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
-  const [seasonOpen, setSeasonOpen] = useState(false); // 季節の曲の一覧を開いているか
+export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onOpenSeason, likes, artOf, playable, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
   // 続きから：プレーヤーの曲。無ければ、最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
     const byId = new Map(tracks.map((t) => [t.id, t]));
@@ -120,20 +118,15 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
             mark={<NoteIcon />}
             seed={coverSeed}
             salt={season.id}
-            onOpen={() => setSeasonOpen(true)}
+            onOpen={onOpenSeason}
             onPlayFrom={onPlaySeason}
           >
             <button type="button" className="btn primary" data-dopa="play" onClick={() => (seasonCurrent ? onToggle() : onPlaySeason(0))}>
               {seasonCurrent && playing ? <PauseIcon /> : <PlayIcon />}
               {t(seasonCurrent && playing ? "player.pause" : "player.play")}
             </button>
-            <button type="button" className="btn" aria-expanded={seasonOpen} onClick={() => setSeasonOpen(!seasonOpen)}>
-              {t(seasonOpen ? "lib.close" : "lib.showAllBtn")}
-            </button>
+            <button type="button" className="btn" onClick={onOpenSeason}>{t("lib.showAllBtn")}</button>
           </MyBoomCard>
-        )}
-        {season && seasonOpen && (
-          <SeasonSongs label={t(SEASON_TITLE[season.id])} tracks={season.tracks} onPlayFrom={onPlaySeason} onRemove={onRemoveFromSeason} />
         )}
       </section>
 

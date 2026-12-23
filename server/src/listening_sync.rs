@@ -10,7 +10,6 @@ use serde_json::Value;
 const MAX_CHANGES: usize = 1000;
 const PAGE: i64 = 2000;
 const KINDS: &[&str] = &["like", "dislike", "star", "order", "past", "since", "listen", "season", "rating"];
-const MARKS: &[&str] = &["like", "dislike", "star"];
 // 古いバージョンのアプリは、知らない種類の記録を「再生の記録」として取り込んでしまう。
 // そこで、この種類は、受け取れると申告した端末（`accepts`）にだけ返す
 const NEW_KINDS: &[&str] = &["season", "dislike", "rating"];
@@ -109,38 +108,36 @@ fn merged(current: Option<&Record>, incoming: &Record) -> Option<Record> {
     (next != *current).then_some(next)
 }
 
-// 新しい印を選んだとき、同じ曲のほかの印を外す。競合したら新しい操作が勝ち、同時刻なら先に受理した操作を残す。
-// 同期前の記録（at = 0）や旧端末の like/star の併存には手を加えない。
+// いいねとイマイチは、どちらか一方だけ付く。お気に入り（star）は、どちらとも一緒に付けられる
+fn opposite(kind: &str) -> Option<&'static str> {
+    match kind {
+        "like" => Some("dislike"),
+        "dislike" => Some("like"),
+        _ => None,
+    }
+}
+
+// いいねかイマイチを付けたとき、同じ曲の反対の印を外す。競合したら新しい操作が勝ち、同時刻なら先に受理した操作を残す。
+// 同期前の記録（at = 0）には手を加えない。
 fn mark_records(connection: &Connection, next: Record, exclusive: bool, kept: &mut Vec<(String, String)>) -> Result<Vec<Record>, ApiError> {
-    if next.at <= 0 || next.value.is_none() || !MARKS.contains(&next.kind.as_str()) {
+    let Some(other) = opposite(&next.kind).filter(|_| next.at > 0 && next.value.is_some()) else {
+        return Ok(vec![next]);
+    };
+    let current = find(connection, other, &next.key).map_err(failed)?;
+    let active = current.as_ref().filter(|record| record.value.is_some());
+    // イマイチを知らない旧端末からの操作では、付いている印だけを外す
+    if !exclusive && active.is_none() {
         return Ok(vec![next]);
     }
-    let mut others = Vec::new();
-    for &kind in MARKS {
-        if kind == next.kind || (!exclusive && kind != "dislike") {
-            continue;
-        }
-        let current = find(connection, kind, &next.key).map_err(failed)?;
-        // 旧端末は like と star を独立して扱うが、新たにどちらかを付ければ苦手の印は外れる。
-        if exclusive || current.as_ref().is_some_and(|record| record.value.is_some()) {
-            others.push((kind, current));
-        }
-    }
-    if let Some(winner) = others.iter().filter_map(|(_, record)| record.as_ref())
-        .filter(|record| record.value.is_some() && record.at >= next.at).max_by_key(|record| record.at) {
+    if let Some(winner) = active.filter(|record| record.at >= next.at) {
         // 新しい印が既にあれば、古い付け直しを受け入れない。端末には勝った印も返す。
         kept.push((winner.kind.clone(), winner.key.clone()));
         return Ok(vec![Record { value: None, at: winner.at, ..next }]);
     }
     // まだ付けたことがない印も解除の記録を持たせ、圏外だった端末が古い操作を後から送っても復活させない。
-    let mut records: Vec<Record> = others.into_iter().filter_map(|(kind, current)| {
-        if current.is_some_and(|record| record.at > next.at || (record.at == next.at && record.value.is_none())) {
-            return None;
-        }
-        Some(Record { kind: kind.to_owned(), key: next.key.clone(), value: None, at: next.at })
-    }).collect();
-    records.insert(0, next);
-    Ok(records)
+    let released = current.is_some_and(|record| record.at > next.at || (record.at == next.at && record.value.is_none()));
+    let removed = Record { kind: other.to_owned(), key: next.key.clone(), value: None, at: next.at };
+    Ok(if released { vec![next] } else { vec![next, removed] })
 }
 
 // 記録の形の検査。種類が決まったものの 1 つで、キーが空でなく 512 バイト以内であること
@@ -288,62 +285,62 @@ mod tests {
         assert_eq!(after.changes, vec![removed]);
     }
 
-    #[test]
-    fn 新しい印を付けるまでは従来の印を両方保持する() {
-        let (_dir, mut c) = db();
-        let value = Some(json!({"id": "a"}));
-        let liked = record("like", "id:a", value.clone(), 0);
-        let starred = record("star", "id:a", value.clone(), 0);
-        send_new(&mut c, 0, vec![liked, starred]);
-        // 旧端末からの後日の操作でも、従来通り好きと星の両方を保存する。
-        send(&mut c, 0, vec![record("like", "id:a", value.clone(), 10), record("star", "id:a", value.clone(), 20)]);
-        assert_eq!(all_records(&c).unwrap().iter().filter(|record| record.value.is_some()).count(), 2);
-        // 新しい端末で苦手に変えたら、ほかの印も同じ時刻で外す。
-        send_new(&mut c, 0, vec![record("dislike", "id:a", value.clone(), 30)]);
-        assert_eq!(find(&c, "like", "id:a").unwrap(), Some(record("like", "id:a", None, 30)));
-        assert_eq!(find(&c, "star", "id:a").unwrap(), Some(record("star", "id:a", None, 30)));
-        // オフライン中の古い印は、旧端末から送られても戻らない。
-        send(&mut c, 0, vec![record("star", "id:a", value.clone(), 25)]);
-        assert_eq!(find(&c, "star", "id:a").unwrap(), Some(record("star", "id:a", None, 30)));
-        // 旧端末で新しく選んだ印は苦手より優先する。旧端末同士の好き・星の区別は従来通り。
-        send(&mut c, 0, vec![record("star", "id:a", value.clone(), 40), record("like", "id:a", value.clone(), 45)]);
-        assert_eq!(find(&c, "dislike", "id:a").unwrap(), Some(record("dislike", "id:a", None, 40)));
-        assert_eq!(all_records(&c).unwrap().iter().filter(|record| record.value.is_some()).count(), 2);
-        send_new(&mut c, 0, vec![record("like", "id:a", value.clone(), 50)]);
-        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
-        assert_eq!(active, vec![record("like", "id:a", value, 50)]);
+    fn active(connection: &Connection) -> Vec<Record> {
+        all_records(connection).unwrap().into_iter().filter(|record| record.value.is_some()).collect()
     }
 
     #[test]
-    fn 同じ曲の競合は新しい印を残し同時刻なら先に受理した印を残す() {
+    fn お気に入りは_いいねともイマイチとも一緒に付く() {
         let (_dir, mut c) = db();
         let value = Some(json!({"id": "a"}));
-        let star = record("star", "id:a", value.clone(), 20);
-        let first = send(&mut c, 0, vec![star.clone()]);
-        // 古い端末でまだ知らない苦手を選んだ操作が遅れて届いても、新しい星が勝つ。
+        let star = record("star", "id:a", value.clone(), 10);
+        let like = record("like", "id:a", value.clone(), 20);
+        let dislike = record("dislike", "id:a", value.clone(), 30);
+        send_new(&mut c, 0, vec![star.clone(), like.clone()]);
+        assert_eq!(active(&c), vec![star.clone(), like]);
+        // イマイチに変えると、いいねだけが外れる。
+        send_new(&mut c, 0, vec![dislike.clone()]);
+        assert_eq!(active(&c), vec![star, dislike.clone()]);
+        // お気に入りを付け直しても外しても、イマイチは残る。旧端末からでも同じ。
+        let again = record("star", "id:a", value, 40);
+        send(&mut c, 0, vec![again.clone()]);
+        assert_eq!(active(&c), vec![dislike.clone(), again]);
+        send_new(&mut c, 0, vec![record("star", "id:a", None, 50)]);
+        assert_eq!(active(&c), vec![dislike]);
+    }
+
+    #[test]
+    fn いいねとイマイチの競合は新しい印を残し同時刻なら先に受理した印を残す() {
+        let (_dir, mut c) = db();
+        let value = Some(json!({"id": "a"}));
+        let like = record("like", "id:a", value.clone(), 20);
+        let first = send(&mut c, 0, vec![like.clone()]);
+        // まだいいねを知らない端末で選んだ古いイマイチが遅れて届いても、新しいいいねが勝つ。
         let rejected = send_new(&mut c, first.seq, vec![record("dislike", "id:a", value.clone(), 10)]);
-        assert!(rejected.changes.contains(&star));
+        assert!(rejected.changes.contains(&like));
         assert!(rejected.changes.contains(&record("dislike", "id:a", None, 20)));
         let second = send_new(&mut c, rejected.seq, vec![record("dislike", "id:a", value.clone(), 30)]);
-        // 同時刻の別の印は、すでに保存された解除記録に負ける。
+        assert_eq!(find(&c, "like", "id:a").unwrap(), Some(record("like", "id:a", None, 30)));
+        // 同時刻の反対の印は、すでに保存された解除記録に負ける。
         let tied = send_new(&mut c, second.seq, vec![record("like", "id:a", value.clone(), 30)]);
         assert_eq!(tied.seq, second.seq);
         assert_eq!(tied.changes, vec![record("like", "id:a", None, 30)]);
-        // より新しい操作だけが勝てる。別の曲の記録には影響しない。
-        send_new(&mut c, tied.seq, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value.clone(), 40)]);
-        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
-        assert_eq!(active, vec![record("like", "id:b", value.clone(), 40), record("star", "id:a", value, 40)]);
+        // イマイチを知らない旧端末でも、新しく付けたいいねは勝つ。別の曲の記録には影響しない。
+        let later = record("like", "id:a", value.clone(), 40);
+        let separate = record("dislike", "id:b", value, 35);
+        send_new(&mut c, tied.seq, vec![separate.clone()]);
+        send(&mut c, tied.seq, vec![later.clone()]);
+        assert_eq!(active(&c), vec![separate, later]);
     }
 
     #[test]
-    fn スターは対応端末だけに返り_3つの評価とは独立して_新しい操作が勝つ() {
+    fn スターは対応端末だけに返り_ほかの評価とは独立して_新しい操作が勝つ() {
         let (_dir, mut c) = db();
         let point = |stars: u8| Some(json!({"track": {"id": "a"}, "stars": stars}));
         let liked = record("like", "id:a", Some(json!({"id": "a"})), 10);
         send(&mut c, 0, vec![liked.clone(), record("rating", "id:a", point(4), 20)]);
         // スターを付けても、いいねは外れない。
-        let active: Vec<_> = all_records(&c).unwrap().into_iter().filter(|record| record.value.is_some()).collect();
-        assert_eq!(active, vec![liked, record("rating", "id:a", point(4), 20)]);
+        assert_eq!(active(&c), vec![liked, record("rating", "id:a", point(4), 20)]);
         // 申告のない旧端末には、スターの記録を返さない。申告した端末には返す。
         assert!(send(&mut c, 0, Vec::new()).changes.iter().all(|record| record.kind != "rating"));
         let accepted = exchange(&mut c, SyncRequest { since: 0, changes: Vec::new(), accepts: vec!["rating".into()] }).unwrap();

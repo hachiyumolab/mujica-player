@@ -4,7 +4,7 @@
 // 書き込みの入口（印の付け外し、再生の記録、復元、履歴の消去）は変えず、差から変更を見つける。
 import { pinKey, pinsOf, type SeasonPin } from "./seasonPins";
 import { isStars, starsOf, type StarPoint } from "./starPoints";
-import { MARK_LISTS, trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMark, type TrackMemory } from "./listeningData";
+import { exclusiveMarks, MARK_LISTS, trackKey, type Listen, type ListeningProfile, type PastList, type PersonalListId, type TrackMark, type TrackMemory } from "./listeningData";
 
 export type SyncKind = "like" | "star" | "dislike" | "order" | "past" | "since" | "listen" | "season" | "rating";
 export type SyncRecord = { kind: SyncKind; key: string; value: unknown; at: number };
@@ -63,18 +63,19 @@ export function detectChanges(state: SyncState, profile: ListeningProfile, liste
   return { ...state, started: true, entries };
 }
 
-// 評価を選び直した時点で3種類の書き込みを記録する。未取得の古い ID 名義の印も復活させない。
+// 評価を付け外しした時点で、一緒に変わる種類（いいねとイマイチは両方）の書き込みを記録する。未取得の古い ID 名義の印も復活させない。
 // 過去のマークの読み込みと同時に操作した場合にも、その操作の時刻を失わない。
-export type RatingChange = { memories: TrackMemory[]; selected: TrackMark | null };
+export type RatingChange = { memories: TrackMemory[]; mark: TrackMark; on: boolean };
 export function recordRatingChanges(state: SyncState, changes: RatingChange[], now: number): SyncState {
   const entries = { ...state.entries };
-  for (const { memories, selected } of changes) {
+  for (const { memories, mark, on } of changes) {
+    const kinds = exclusiveMarks(mark);
     for (const track of memories) {
       const canonical = trackKey(track);
       const keys = new Set([canonical, `id:${track.id}`]);
-      const at = Math.max(now, ...LISTS.flatMap(([kind]) => [...keys].map((key) => (entries[entryId(kind, key)]?.at ?? 0) + 1)));
-      for (const [kind] of LISTS) {
-        for (const key of keys) entries[entryId(kind, key)] = { sig: kind === selected && key === canonical ? "1" : null, at, dirty: true };
+      const at = Math.max(now, ...kinds.flatMap((kind) => [...keys].map((key) => (entries[entryId(kind, key)]?.at ?? 0) + 1)));
+      for (const kind of kinds) {
+        for (const key of keys) entries[entryId(kind, key)] = { sig: on && kind === mark && key === canonical ? "1" : null, at, dirty: true };
       }
     }
   }

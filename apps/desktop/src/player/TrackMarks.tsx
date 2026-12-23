@@ -32,8 +32,7 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   return (
     <button type="button" className={["mark", `mark-${mark}`, on && "on", className].filter(Boolean).join(" ")}
       data-dopa={mark} aria-pressed={on} aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
-      // 曲の行の中に置くので、行の選択・長押し・再生に伝えない
-      onPointerDown={(event) => event.stopPropagation()}
+      // 曲の行の中に置くので、押したことを行の選択・再生に伝えない（触れたことは伝える。ここからも、行のスワイプや長押しを始められるように）
       onDoubleClick={(event) => event.stopPropagation()}
       onClick={async (event) => {
         event.stopPropagation();
@@ -51,7 +50,7 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   );
 }
 
-// 3種類の評価を並べる
+// 3 つの印を並べる
 export function TrackMarks({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>
