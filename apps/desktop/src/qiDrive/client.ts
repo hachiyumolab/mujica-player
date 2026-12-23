@@ -192,6 +192,12 @@ export function deletePlaylist(baseUrl: string, id: string): Promise<unknown> {
   return invoke("mujica_delete_playlist", { baseUrl, id });
 }
 
+// 削除したプレイリスト・ライブラリから外した曲を、同じ ID のまま元に戻す（サーバーは 30 日間残している）。
+export function restoreDeleted(baseUrl: string, id: string): Promise<unknown> {
+  if (IS_PWA) return webRequest(`/trash/${encodeURIComponent(id)}/restore`, "POST");
+  return invoke("mujica_restore_deleted", { baseUrl, id });
+}
+
 // プレイリストの曲を、指定の並びに置き換える。
 // baseTrackIds は編集を始めたときの並び。サーバーの今の並びと違えば、置き換えずに失敗する（isPlaylistChanged で見分ける）。
 export function setPlaylistTracks(baseUrl: string, id: string, trackIds: string[], baseTrackIds?: string[]): Promise<Playlist> {

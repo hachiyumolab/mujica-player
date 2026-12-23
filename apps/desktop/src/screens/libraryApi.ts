@@ -9,6 +9,7 @@ import {
   relinkCandidates,
   relinkTrack,
   removeTrack,
+  restoreDeleted,
   renamePlaylist,
   reorderPlaylists,
   rescanTrack,
@@ -31,6 +32,7 @@ export type LibraryApi = {
   reorderPlaylists(ids: string[]): Promise<unknown>; // ids は上から順に並べた ID
   deletePlaylist(id: string): Promise<unknown>;
   removeTrack(id: string): Promise<unknown>;
+  restoreDeleted(id: string): Promise<unknown>; // 削除したプレイリスト・外した曲を元に戻す
   rescanTrack(id: string): Promise<ApiTrack>;
   relinkCandidates(id: string): Promise<RelinkCandidates>;
   relinkTrack(id: string, path: string): Promise<ApiTrack>;
@@ -60,6 +62,7 @@ export function serverApi(baseUrl: string): LibraryApi {
     reorderPlaylists: (ids) => reorderPlaylists(baseUrl, ids),
     deletePlaylist: (id) => deletePlaylist(baseUrl, id),
     removeTrack: (id) => removeTrack(baseUrl, id),
+    restoreDeleted: (id) => restoreDeleted(baseUrl, id),
     rescanTrack: (id) => rescanTrack(baseUrl, id),
     relinkCandidates: (id) => relinkCandidates(baseUrl, id),
     relinkTrack: (id, path) => relinkTrack(baseUrl, id, path),
@@ -90,6 +93,7 @@ function demoPlaylists(): Playlist[] {
 let demoTracks: ApiTrack[] = DEMO_TRACKS.map((t) => ({ ...t }));
 let demoLists: Playlist[] = demoPlaylists();
 let demoSeq = 0;
+const demoDeleted = new Map<string, () => void>(); // 削除したものの ID → 元に戻す処理
 
 // 検索語（タイトル・アーティスト・アルバム）で絞る。サーバーと同じく、大文字小文字は区別しない。
 function matches(track: ApiTrack, q: string): boolean {
@@ -152,15 +156,24 @@ export const demoApi: LibraryApi = {
     return undefined;
   },
   async deletePlaylist(id) {
-    findList(id);
+    const deleted = findList(id);
+    const at = demoLists.indexOf(deleted);
     demoLists = demoLists.filter((p) => p.id !== id);
+    demoDeleted.set(id, () => { demoLists = [...demoLists.slice(0, at), deleted, ...demoLists.slice(at)]; });
     return undefined;
   },
   async removeTrack(id) {
     if (!demoTracks.some((t) => t.id === id)) throw new Error(t("err.trackNotFound"));
+    const [tracks, lists] = [demoTracks, demoLists];
+    demoDeleted.set(id, () => { [demoTracks, demoLists] = [tracks, lists]; });
     demoTracks = demoTracks.filter((t) => t.id !== id);
     // プレイリストからも外れる（サーバーと同じ）
     demoLists = demoLists.map((p) => ({ ...p, track_ids: p.track_ids.filter((t) => t !== id) }));
+    return undefined;
+  },
+  async restoreDeleted(id) {
+    demoDeleted.get(id)?.();
+    demoDeleted.delete(id);
     return undefined;
   },
   async rescanTrack(id) {

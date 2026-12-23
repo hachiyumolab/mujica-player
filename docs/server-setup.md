@@ -54,6 +54,7 @@ MUJICA_TAILSCALE_IP=100.x.y.z      # サーバーの VPN アドレス（tailscal
 MUJICA_MUSIC_DIR=/path/to/music    # 音楽フォルダ
 # MUJICA_MUSIC_GID=1000            # アップロードを使用する場合（4 章を参照）
 # MUJICA_UPLOAD_DIR=Music          # アップロード先を音楽フォルダ内に指定する場合
+# MUJICA_MEMORY_LIMIT=2g           # コンテナのメモリ上限を変える場合（既定は 4g）
 ```
 
 次のコマンドで起動します。初回はイメージのビルドに数分かかります。

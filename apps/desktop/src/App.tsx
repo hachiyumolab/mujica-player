@@ -546,7 +546,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   );
 
   // 全体の通知（少しすると消える）
-  const notify = useCallback<Notify>((text, playlistId) => setNotice({ text, playlistId }), []);
+  const notify = useCallback<Notify>((text, playlistId, undo) => setNotice({ text, playlistId, undo }), []);
   useZoom(notify); // ⌘＋ / ⌘− / ⌘0 で、アプリ全体の大きさを変える
 
   // F11 ではウィンドウの枠やタイトルバーも隠れる、OS の全画面表示を切り替える。
@@ -577,7 +577,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   useEffect(() => {
     if (synced) notify(synced.text);
   }, [synced, notify]);
-  useNoticeTimeout(notice, setNotice, false, notice?.playlistId ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(notice, setNotice, false, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
 
   // 取り込みを見張る。終わったら知らせて、ライブラリを読み直す（取り込んだ曲がすぐ一覧に出るように）
   const importing = useImportMonitor(baseUrl, health === "ok", (job) => {

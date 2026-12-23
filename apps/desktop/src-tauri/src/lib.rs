@@ -785,6 +785,12 @@ async fn mujica_delete_playlist(base_url: String, id: String) -> Result<serde_js
     mujica::delete_playlist(&base_url, &id).await
 }
 
+// 削除したプレイリスト・ライブラリから外した曲を、元に戻す（Mujica API 経由）
+#[tauri::command]
+async fn mujica_restore_deleted(base_url: String, id: String) -> Result<serde_json::Value, String> {
+    mujica::restore_deleted(&base_url, &id).await
+}
+
 // 曲をライブラリに登録する（Mujica API 経由。音楽フォルダのファイルからタグを読む）
 #[tauri::command]
 async fn mujica_register_track(base_url: String, path: String) -> Result<serde_json::Value, String> {
@@ -923,6 +929,7 @@ pub fn run() {
             mujica_reorder_playlists,
             mujica_delete_playlist,
             mujica_remove_track,
+            mujica_restore_deleted,
             mujica_rescan_track,
             mujica_relink_candidates,
             mujica_relink_track,

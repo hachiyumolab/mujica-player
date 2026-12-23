@@ -109,7 +109,8 @@ cargo run --manifest-path server/Cargo.toml
 | `PUT /api/v1/playlists/order` | `{"ids":["ID", "ID"]}` で、プレイリスト自体の並び順を変える（上から順）。一覧に無いものは今の順のまま最後に付く。存在しない ID や重なった ID は 400 で断り、並びは変えない。新しく作ったプレイリストは最後に入る |
 | `GET /api/v1/playlists/{id}` | 1件を取得 |
 | `PATCH /api/v1/playlists/{id}` | `{"name":"新しい名前"}` で名前変更 |
-| `DELETE /api/v1/playlists/{id}` | プレイリストを削除 |
+| `DELETE /api/v1/playlists/{id}` | プレイリストを削除（30 日以内なら、下の `trash` で元に戻せる） |
+| `POST /api/v1/trash/{id}/restore` | 削除したプレイリスト・ライブラリから外した曲（`id` は、削除に使った ID）を元に戻す。プレイリストは曲順・並び順・古い版、曲はジャケット・プレイリストの中の位置・再生の記録まで、同じ ID で戻る。残っていなければ 404、同じファイルがすでに登録し直されていれば 409（`already_exists`）で、何も変えない |
 | `PUT /api/v1/playlists/{id}/tracks` | `{"track_ids":["曲ID", "曲ID"]}` で曲順全体を置き換える。曲順が変わるときは、変える前の曲順を古い版として残す。`base_track_ids`（編集を始めたときの曲順。省略可）が今の曲順と違えば、置き換えずに 409（`playlist_changed`）を返す |
 | `GET /api/v1/playlists/{id}/versions` | 残っている古い版（名前・曲順・保存日時）を新しい順に返す。名前か曲順が変わったときだけ残し、最大 10 件 |
 

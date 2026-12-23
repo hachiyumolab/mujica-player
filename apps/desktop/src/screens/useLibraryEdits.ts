@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { burstDopaGlitter, snapshotForDopa } from "../dopagakiBus";
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary } from "../library/LibraryContext";
-import type { Notify } from "../NoticeToast";
+import { undoWith, type Notify } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
 import type { RelinkCandidates } from "../qiDrive/client";
 import { describeError } from "../qiDrive/errors";
@@ -101,29 +101,35 @@ export function useLibraryEdits(setNotice: Notify) {
   // 開いているプレイリストを削除する（曲そのものは消えない）
   const deleteOpen = (plist: LibraryPlaylist) => attempt("sidebar.deleteFailed", async () => {
     const snapshot = snapshotForDopa(document.querySelector(".lib-head")); // D.P.G.K.モード：消える前の見出しを写し取る
-    await api.deletePlaylist(plist);
+    const restore = await api.deletePlaylist(plist);
     burstDopaGlitter({ kind: "remove", snapshot });
-    setNotice(t("sidebar.deleted", { name: plist.name }));
+    setNotice(t("sidebar.deleted", { name: plist.name }), undefined, undoWith(restore, setNotice));
   });
 
   // 一覧で選んだプレイリストを、まとめて削除する。1 つ失敗しても、残りは続ける
   const deleteMany = (list: LibraryPlaylist[]) => attempt("sidebar.deleteFailed", async () => {
-    let done = 0;
+    const restores: (() => Promise<void>)[] = [];
     let firstError: unknown = null;
     // D.P.G.K.モード：消える前のタイルを写し取っておき、消せたものから順に崩して見せる
     const snapshots = new Map(list.map((p) => [p.id, snapshotForDopa(document.querySelector(`[data-tile-key="${CSS.escape(p.id)}"]`))]));
     for (const p of list) {
       try {
-        await api.deletePlaylist(p);
+        restores.push(await api.deletePlaylist(p));
         burstDopaGlitter({ kind: "remove", snapshot: snapshots.get(p.id) });
-        done += 1;
       } catch (e) {
         firstError ??= e;
       }
     }
+    const done = restores.length;
+    const restoreAll = async () => {
+      while (restores.length > 0) {
+        await restores[restores.length - 1]();
+        restores.pop(); // 途中で失敗しても、もう一度押せば残りから戻せる
+      }
+    };
     setNotice(firstError
       ? t("lib.deletedPartial", { done, rest: list.length - done, error: describeError(String(firstError)) })
-      : t("lib.deletedMany", { count: done }));
+      : t("lib.deletedMany", { count: done }), undefined, done > 0 ? undoWith(restoreAll, setNotice) : undefined);
   });
 
   // 曲の情報（タグなど）を、音楽フォルダのファイルから読み直す
@@ -144,9 +150,9 @@ export function useLibraryEdits(setNotice: Notify) {
 
   // 曲をライブラリから外す。音楽フォルダのファイルは消えない
   const unregister = (id: string) => attempt("lib.unregisterFailed", async () => {
-    await api.removeTracks([id]);
+    const restore = await api.removeTracks([id]);
     player.forget(id);
-    setNotice(t("lib.unregistered"));
+    setNotice(t("lib.unregistered"), undefined, undoWith(restore, setNotice));
   });
 
   return { busy, saveTracks, addToPersonalList, addTo, removeFrom, moveIn, rename, deleteOpen, deleteMany, rescan, findCandidates, relinkTo, unregister };
