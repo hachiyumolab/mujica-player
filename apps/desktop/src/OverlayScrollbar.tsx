@@ -44,6 +44,8 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
     const update = (clamp: boolean) => {
       // 画面の幅によって、スクロールしない指定に戻る要素もある
       const overflow = vertical ? getComputedStyle(el).overflowY : getComputedStyle(el).overflowX;
+      // つまみも中身の高さに数えられるので、外して測る（中身が減ったときに、つまみの分だけ、何も無いところが残らないように）
+      if (clamp) thumb.style.display = "none";
       const { view, content, max } = sizes();
       if (overflow !== "auto" && overflow !== "scroll") {
         thumb.style.display = "none";
