@@ -287,7 +287,7 @@ fn analyze_file(input: &Path) -> Result<Option<String>, String> {
 
 /// ffmpeg で、解析用の音（24 kHz・モノラルかステレオの f32）に読み替える。チャンネルごとの標本の並びを返す。
 /// 画面側の解析と同じく、元のチャンネル数を保つ（モノラルはモノラル）。
-fn decode_pcm(input: &Path) -> Result<Vec<Vec<f32>>, String> {
+pub(crate) fn decode_pcm(input: &Path) -> Result<Vec<Vec<f32>>, String> {
     let mut child = std::process::Command::new(transcode::ffmpeg_command())
         .args(["-nostdin", "-hide_banner", "-loglevel", "error", "-i"])
         .arg(input)

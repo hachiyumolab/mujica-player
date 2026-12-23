@@ -65,6 +65,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::game_sync::router())
         .merge(crate::backup::router())
         .merge(crate::analysis::router())
+        .merge(crate::rhythm::router())
         .layer(axum::middleware::from_fn(allow_app_origin))
         .layer(axum::middleware::from_fn(guard_csrf))
         .with_state(state)
