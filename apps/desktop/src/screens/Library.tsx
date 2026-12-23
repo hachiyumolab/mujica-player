@@ -26,9 +26,9 @@ import {
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View } from "../library/LibraryContext";
 import { watchListening } from "../listening/listeningStore";
-import { exclusiveMarks, isPersonalList, MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
+import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, MarkButton, TrackMarks } from "../player/TrackMarks";
-import { StarButtons, StarRating, StarsView } from "../player/StarRating";
+import { StarRating, StarsView } from "../player/StarRating";
 import { createPortal } from "react-dom";
 import { silentWavBytes } from "./silentWav";
 import { getStreamQuality } from "../library/streamQuality";
@@ -132,7 +132,8 @@ import {
 } from "./gridView";
 import { DownloadPanel } from "./DownloadPanel";
 import { cancelRest, finishItem, newBatch, progressItem, startItem, type DownloadBatch } from "./downloadBatch";
-import type { BrowseState, StarFilter } from "./useBrowseState";
+import type { BrowseState } from "./useBrowseState";
+import { FilterPanel, starFilterLabel } from "./FilterPanel";
 import { GAME_HOME, type GamePage } from "../game/gamePage";
 import { Game, type GameTrack } from "./Game";
 import { Reflection, type ReflectionTab } from "./Reflection";
@@ -188,7 +189,6 @@ const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重�
 const ROW_MARKS_PX = 76; // 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）
 const NO_MARKS: TrackMark[] = []; // 評価で絞り込まないとき（毎回同じものを渡し、一覧を作り直さない）
 
-const starFilterLabel = ({ count, exact }: StarFilter) => t(exact ? "stars.only" : "stars.min", { count });
 // プレイリストのページの、下の段（自分で作ったプレイリスト）の見出し
 // 読むたびに今の言語にするため、関数にしてある
 const madePlaylistsLabel = () => t("lib.myPlaylists");
@@ -276,7 +276,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const onlyMarks = filterable ? markFilter : NO_MARKS;
   const onlyStars = filterable ? starFilter : null;
   const filtering = onlyMarks.length > 0 || onlyStars !== null;
-  const filterStars = onlyStars?.count ?? 0;
   const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false); // 表示中のプレイリストの名前を変更中か
   const [renameText, setRenameText] = useState(""); // 表示中のプレイリストの新しい名前
@@ -3513,36 +3512,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <TrackMenu
           x={filterMenu.x}
           y={filterMenu.y}
-          anchor
+          panel={t("lib.filter")}
           onClose={() => setFilterMenu(null)}
-          // いくつも選べるように、選んでも閉じない。選んでいる項目をもう一度選ぶと、その絞り込みを解除する
-          entries={[
-            // いいねとイマイチは、両方が付く曲は無いので、選び直すと切り替わる
-            ...MARK_CHOICES.map((mark): MenuEntry => ({ kind: "item", label: PERSONAL_LISTS[MARK_LISTS[mark]], checked: markFilter.includes(mark), keepOpen: true,
-              onSelect: () => setMarkFilter((now) => now.includes(mark) ? now.filter((on) => on !== mark) : [...now.filter((on) => !exclusiveMarks(mark).includes(on)), mark]) })),
-            { kind: "divider" },
-            {
-              kind: "content",
-              content: (
-                <div className="menu-stars">
-                  <StarButtons value={filterStars} owner="filter" label={(count) => t("stars.value", { count })}
-                    onChoose={(count) => setStarFilter(count === filterStars ? null : { count, exact: starFilter?.exact ?? false })} />
-                  {starFilter && (
-                    <div className="seg" role="group" aria-label={t("stars.name")}>
-                      {[false, true].map((exact) => (
-                        <button key={String(exact)} type="button" className={starFilter.exact === exact ? "on" : undefined} aria-pressed={starFilter.exact === exact}
-                          onClick={() => setStarFilter({ ...starFilter, exact })}>
-                          {starFilterLabel({ ...starFilter, exact })}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ),
-            },
-            { kind: "divider" },
-            { kind: "item", label: t("lib.clearFilter"), disabled: !filterLabel, onSelect: clearFilter },
-          ]}
+          entries={[{
+            kind: "content",
+            content: (
+              <FilterPanel marks={markFilter} stars={starFilter} count={shown.length} onMarks={setMarkFilter} onStars={setStarFilter}
+                onClear={clearFilter} onClose={() => setFilterMenu(null)} />
+            ),
+          }]}
         />
       )}
       {sortMenu && (
