@@ -973,7 +973,6 @@ export const ja = {
   "season.menuAdd": "季節の曲に追加…",
   "season.pickerTitle": "季節の曲に追加",
   "season.pickerAuto": "自動で入っています",
-  "season.remove": "「{name}」を季節の曲から外す",
   "season.removeShort": "季節の曲から外す",
   "season.removed": "「{title}」を季節の曲から外しました",
   "season.undo": "元に戻す",

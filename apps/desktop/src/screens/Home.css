@@ -25,7 +25,7 @@
   .home-hero > .myboom:not(.home-season) {
     order: 0;
   }
-  .home-hero > :is(.home-season, .season-songs, .myboom:first-child) {
+  .home-hero > :is(.home-season, .myboom:first-child) {
     grid-column: 1 / -1;
   }
   /* 横に並ぶ 2 枚は、ジャケットの大きさをそろえる */

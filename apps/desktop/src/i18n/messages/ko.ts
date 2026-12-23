@@ -963,7 +963,6 @@ export const ko: Messages = {
   "season.menuAdd": "계절 노래에 추가…",
   "season.pickerTitle": "계절 노래에 추가",
   "season.pickerAuto": "자동으로 포함됨",
-  "season.remove": "“{name}”을(를) 선반에서 빼기",
   "season.removeShort": "선반에서 빼기",
   "season.removed": "“{title}”을(를) 선반에서 뺐습니다",
   "season.undo": "실행 취소",

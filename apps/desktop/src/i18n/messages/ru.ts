@@ -978,7 +978,6 @@ export const ru: Messages = {
   "season.menuAdd": "Добавить в сезонные песни…",
   "season.pickerTitle": "Добавить в сезонные песни",
   "season.pickerAuto": "Добавлена автоматически",
-  "season.remove": "Убрать «{name}» с полки",
   "season.removeShort": "Убрать с полки",
   "season.removed": "«{title}» убрана с полки",
   "season.undo": "Отменить",

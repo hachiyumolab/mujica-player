@@ -963,7 +963,6 @@ export const th: Messages = {
   "season.menuAdd": "เพิ่มในเพลงตามฤดูกาล…",
   "season.pickerTitle": "เพิ่มในเพลงตามฤดูกาล",
   "season.pickerAuto": "รวมอยู่แล้วโดยอัตโนมัติ",
-  "season.remove": "นำ “{name}” ออกจากชั้น",
   "season.removeShort": "นำออกจากชั้น",
   "season.removed": "นำ “{title}” ออกจากชั้นแล้ว",
   "season.undo": "เลิกทำ",

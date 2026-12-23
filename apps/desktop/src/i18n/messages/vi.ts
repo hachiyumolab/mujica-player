@@ -963,7 +963,6 @@ export const vi: Messages = {
   "season.menuAdd": "Thêm vào bài hát theo mùa…",
   "season.pickerTitle": "Thêm vào bài hát theo mùa",
   "season.pickerAuto": "Đã tự động thêm",
-  "season.remove": "Gỡ “{name}” khỏi kệ",
   "season.removeShort": "Gỡ khỏi kệ",
   "season.removed": "Đã gỡ “{title}” khỏi kệ",
   "season.undo": "Hoàn tác",

@@ -963,7 +963,6 @@ export const it: Messages = {
   "season.menuAdd": "Aggiungi ai brani di stagione…",
   "season.pickerTitle": "Aggiungi ai brani di stagione",
   "season.pickerAuto": "Incluso automaticamente",
-  "season.remove": "Rimuovi “{name}” dallo scaffale",
   "season.removeShort": "Rimuovi dallo scaffale",
   "season.removed": "“{title}” rimosso dallo scaffale",
   "season.undo": "Annulla",

@@ -19,7 +19,7 @@ import { t } from "../i18n";
 // プレイリストや評価に曲を足した結果。added は、実際に増えた曲の数（すでに入っていた曲は数えない）
 export type AddResult = { message: string; added: number; playlistId?: string }; // playlistId：曲を足したプレイリスト（足した曲が無ければ付けない）
 
-export type View = "home" | "reflection" | "game" | "search" | "songs" | "albums" | "artists" | "genres" | "playlists" | `pl:${string}`;
+export type View = "home" | "season" | "reflection" | "game" | "search" | "songs" | "albums" | "artists" | "genres" | "playlists" | `pl:${string}`;
 
 // ドラッグで曲を運ぶときの種類（サイドバーのプレイリストに落とすと追加する）
 export const TRACKS_MIME = "application/x-mujica-tracks";

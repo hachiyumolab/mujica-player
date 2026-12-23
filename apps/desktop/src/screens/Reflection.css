@@ -143,13 +143,7 @@
   color: var(--text);
 }
 
-/* 季節・行事の曲の棚：曲が多いときの「すべて表示」ボタン */
-/* 季節の曲：1 曲を外すボタンと、追加先を選ぶ窓 */
-.season-songs .season-remove {
-  padding: var(--space-1);
-  color: var(--text-muted);
-}
-
+/* 季節の曲：追加先を選ぶ窓 */
 .season-picker-track {
   margin: 0 0 var(--space-3);
   color: var(--text-muted);

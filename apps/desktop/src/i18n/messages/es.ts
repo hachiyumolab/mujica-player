@@ -963,7 +963,6 @@ export const es: Messages = {
   "season.menuAdd": "Añadir a canciones de temporada…",
   "season.pickerTitle": "Añadir a canciones de temporada",
   "season.pickerAuto": "Incluida automáticamente",
-  "season.remove": "Quitar «{name}» de la estantería",
   "season.removeShort": "Quitar de la estantería",
   "season.removed": "«{title}» se quitó de la estantería",
   "season.undo": "Deshacer",

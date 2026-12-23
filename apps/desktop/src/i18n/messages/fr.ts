@@ -963,7 +963,6 @@ export const fr: Messages = {
   "season.menuAdd": "Ajouter aux titres de saison…",
   "season.pickerTitle": "Ajouter aux titres de saison",
   "season.pickerAuto": "Inclus automatiquement",
-  "season.remove": "Retirer « {name} » de l’étagère",
   "season.removeShort": "Retirer de l’étagère",
   "season.removed": "« {title} » retiré de l’étagère",
   "season.undo": "Annuler",

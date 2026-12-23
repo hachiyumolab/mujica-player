@@ -963,7 +963,6 @@ export const id: Messages = {
   "season.menuAdd": "Tambahkan ke lagu musiman…",
   "season.pickerTitle": "Tambahkan ke lagu musiman",
   "season.pickerAuto": "Ditambahkan otomatis",
-  "season.remove": "Hapus “{name}” dari rak",
   "season.removeShort": "Hapus dari rak",
   "season.removed": "“{title}” dihapus dari rak",
   "season.undo": "Urungkan",

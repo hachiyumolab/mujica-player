@@ -963,7 +963,6 @@ export const zhHant: Messages = {
   "season.menuAdd": "加入應季歌曲…",
   "season.pickerTitle": "加入應季歌曲",
   "season.pickerAuto": "已自動收錄",
-  "season.remove": "將「{name}」從架上移除",
   "season.removeShort": "從架上移除",
   "season.removed": "已將「{title}」從架上移除",
   "season.undo": "復原",

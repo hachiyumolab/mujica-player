@@ -963,7 +963,6 @@ export const zhHans: Messages = {
   "season.menuAdd": "添加到应季歌曲…",
   "season.pickerTitle": "添加到应季歌曲",
   "season.pickerAuto": "已自动收录",
-  "season.remove": "将“{name}”从架子上移除",
   "season.removeShort": "从架子上移除",
   "season.removed": "已将“{title}”从架子上移除",
   "season.undo": "撤销",

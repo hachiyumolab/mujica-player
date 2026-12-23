@@ -963,7 +963,6 @@ export const de: Messages = {
   "season.menuAdd": "Zu Jahreszeiten-Songs hinzufügen …",
   "season.pickerTitle": "Zu Jahreszeiten-Songs hinzufügen",
   "season.pickerAuto": "Automatisch enthalten",
-  "season.remove": "„{name}“ aus dem Regal entfernen",
   "season.removeShort": "Aus dem Regal entfernen",
   "season.removed": "„{title}“ aus dem Regal entfernt",
   "season.undo": "Rückgängig",

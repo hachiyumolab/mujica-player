@@ -963,7 +963,6 @@ export const ptBR: Messages = {
   "season.menuAdd": "Adicionar às músicas da estação…",
   "season.pickerTitle": "Adicionar às músicas da estação",
   "season.pickerAuto": "Incluída automaticamente",
-  "season.remove": "Remover “{name}” da prateleira",
   "season.removeShort": "Remover da prateleira",
   "season.removed": "“{title}” removida da prateleira",
   "season.undo": "Desfazer",

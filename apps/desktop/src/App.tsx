@@ -57,7 +57,7 @@ type Screen = View | "settings";
 
 // その画面が、スマホのどのタブの中にあるか（振り返りとゲームはホームの中の切り替え。設定は、ホームの右上から開くのでホームの中）
 function tabOf(screen: Screen): MobileTab {
-  if (screen === "home" || screen === "reflection" || screen === "game" || screen === "settings") return "home";
+  if (screen === "home" || screen === "season" || screen === "reflection" || screen === "game" || screen === "settings") return "home";
   if (screen === "search") return "search";
   return "library";
 }
@@ -73,7 +73,7 @@ function upOf(place: Place): { view: View; detail: ViewOptions["detail"] } | nul
     const parent = place.game ? parentOf(place.game) : null;
     return parent ? { view: "game", detail: { game: parent } } : null;
   }
-  if (place.screen === "settings") return { view: "home", detail: {} };
+  if (place.screen === "settings" || place.screen === "season") return { view: "home", detail: {} };
   // アーティストのページから開いたアルバムは、そのアーティストのページへ。アルバムの一覧から開いたアルバムは、一覧へ
   if (place.album) return { view: place.screen, detail: { artist: place.artist, artistAlbumOnly: place.artistAlbumOnly, genre: place.genre } };
   if (place.artist) return { view: place.screen, detail: { genre: place.genre } };

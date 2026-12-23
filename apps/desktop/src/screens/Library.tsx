@@ -467,6 +467,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
   const playlist = playlists.find((p) => p.id === playlistId) ?? null;
+  const seasonPage = source === "season"; // 季節の曲のページ
+  const discoveryAvailable = source === "home" || seasonPage || playlist?.scope === "personal";
+  // おすすめ・季節の曲・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
+  const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter((track) => playable(track) && !marks.dislike.has(track.id)) : [],
+    [discoveryAvailable, tracks, playable, marks.dislike]);
+  // 季節・行事の曲（ホームのカードと、専用のページ）。今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。
+  // 同じ日は同じ並び、日が変わると並びが変わる
+  const seasonal = useMemo(() => source === "home" || seasonPage ? seasonalPick(playableForDiscovery, new Date(), todayKey(), seasonPins) : null,
+    [source, seasonPage, playableForDiscovery, seasonPins]);
+
   const scopeAvailable = !IS_PWA && !!baseUrl && (source === "songs" || source === "artists" || source === "albums" || source === "genres");
   const deviceOnly = scopeAvailable && libraryScope === "device";
   // 曲が絞り込まれている範囲を離れたら、その一覧に対する確認を閉じる。
@@ -476,9 +486,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   const visible: Track[] = useMemo(() => {
     const order = pendingReorder && pendingReorder.playlistId === playlist?.id ? pendingReorder.ids : playlist?.track_ids;
-    const list = order ? playlistTracks(tracks, order) : source.startsWith("pl:") ? [] : tracks;
+    const list = order ? playlistTracks(tracks, order) : seasonPage ? seasonal?.tracks ?? [] : source.startsWith("pl:") ? [] : tracks;
     return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && (!dislikeOnly || marks.dislike.has(track.id)) && (!starMin || (stars.get(track.id) ?? 0) >= starMin));
-  }, [tracks, playlist, pendingReorder, source, search, deviceOnly, localPaths, dislikeOnly, marks.dislike, starMin, stars]);
+  }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, search, deviceOnly, localPaths, dislikeOnly, marks.dislike, starMin, stars]);
   const albums = useMemo(() => groupAlbums(visible), [visible]);
   // 表示する曲が０件になっても、開いているアルバムの名前とジャケットは残す。
   const album = useMemo(() => albumKey === null ? null
@@ -611,6 +621,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     [artOf, baseUrl, byId, listeningScope, localPaths],
   );
   const toQueue = useCallback((list: Track[]) => toItems(list.filter(playable)), [toItems, playable]);
+  // 一覧から流す並び。季節の曲のページから流すときは、ホームのカードと同じ印を付ける
+  const pageSeason = seasonPage ? seasonal?.season.id : undefined;
+  const toPageQueue = useCallback((list: Track[], season = pageSeason) => toQueue(list).map((item) => ({ ...item, season })), [toQueue, pageSeason]);
 
   // ゲームで出題に使う曲（ゲームを開いているときだけ作る。再生できる曲だけ）
   const gameTracks = useMemo<GameTrack[]>(() => source !== "game" ? [] : toQueue(tracks).map((q) => ({
@@ -662,7 +675,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       setNotice(t("lib.cantPlayHere"));
       return;
     }
-    player.requestQueue(toQueue(list), list.slice(0, i).filter(playable).length, undefined, allSongs && list === shown);
+    player.requestQueue(toPageQueue(list), list.slice(0, i).filter(playable).length, undefined, allSongs && list === shown);
   }
 
   function playFirst(list: Track[]) {
@@ -690,17 +703,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const openPastLists = () => setSource("reflection", { detail: { reflectionTab: "past" } });
   const currentList = playlists.find(({ id }) => id === MARK_LISTS.like);
   const currentTracks = useMemo(() => playlistTracks(tracks, currentList?.track_ids ?? []), [tracks, currentList]);
-  const discoveryAvailable = source === "home" || playlist?.scope === "personal";
-  // おすすめ・季節の曲・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
-  const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter((track) => playable(track) && !marks.dislike.has(track.id)) : [],
-    [discoveryAvailable, tracks, playable, marks.dislike]);
   const discovery = useMemo(() => source === "home" && listening.ready ? homeDiscovery(playableForDiscovery, listening.listens) : null,
     [source, playableForDiscovery, listening.ready, listening.listens]);
-  // 季節・行事の曲の棚。今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。
-  // 同じ日は同じ並び、日が変わると並びが変わる
-  const seasonal = useMemo(() => source === "home" ? seasonalPick(playableForDiscovery, new Date(), todayKey(), seasonPins) : null,
-    [source, playableForDiscovery, seasonPins]);
-
   // 季節の曲から 1 曲を外す。手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する。通知から元に戻せる
   function removeFromSeason(track: Track) {
     if (!seasonal) return;
@@ -895,12 +899,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   // まだキューが無ければ、下のプレーヤーからも今の一覧を再生できる。
   useEffect(() => {
-    if (!preview) player.setIdleQueue(isShell || source === "playlists" ? [] : toQueue(collectionTracks), allSongs);
-  }, [preview, player.setIdleQueue, source, toQueue, collectionTracks, allSongs]);
+    if (!preview) player.setIdleQueue(isShell || source === "playlists" ? [] : toPageQueue(collectionTracks), allSongs);
+  }, [preview, player.setIdleQueue, source, toPageQueue, collectionTracks, allSongs]);
 
   function playCollection(action: CollectionAction, list: Track[] = collectionTracks) {
     const fromAllSongs = allSongs && list === collectionTracks;
-    const items = toQueue(list);
+    const items = toPageQueue(list);
     if (items.length === 0) return;
     if (action === "shuffle") {
       const candidates = items.flatMap((item, index) => !fromAllSongs || !marks.dislike.has(item.id) ? [index] : []);
@@ -1913,6 +1917,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       }
       add({ kind: "item", label: t("lib.removeFromPlaylist"), icon: <CloseIcon />, dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => removeFromPlaylist(track.id) });
     }
+    if (seasonPage) add({ kind: "item", label: t("season.removeShort"), icon: <CloseIcon />, dopa: "remove", disabled: !canMark, onSelect: () => removeFromSeason(track) });
     add({ kind: "divider" });
     add({ kind: "item", label: t("lib.trackInfo"), icon: <InfoIcon />, onSelect: () => setInfo(track) });
     add({ kind: "item", label: t("season.menuAdd"), icon: <CalendarIcon />, disabled: !canMark, onSelect: () => setSeasonTrack(track) });
@@ -1985,6 +1990,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
       : { title: t("lib.noSongsHere"), body: "" };
     if (search) return { title: t("lib.notFound"), body: t("lib.noMatch", { search }) };
+    if (seasonPage) return { title: t("lib.noSongsYet"), body: "" };
     if (tracks.length === 0 && missing.length > 0) return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyMissing", { count: missing.length }) };
     if (!playlist && source.startsWith("pl:")) return { title: t("err.playlistNotFound"), body: t("lib.pickAnotherPlaylist") };
     if (playlist) return { title: t("lib.noSongsYet"), body: t(TOUCH ? "lib.noSongsYetTouch" : "lib.noSongsYetBody") };
@@ -2099,6 +2105,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     </div>
   );
   const headCover = playlist ? playlistCover(playlist.id, playlist.track_ids) : null; // 開いたプレイリストの見出しの絵
+  const seasonCover = seasonPage && seasonal ? playlistCover(seasonal.season.id, seasonal.tracks.map((track) => track.id)) : null; // 季節の曲のページの見出しの絵
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
   const cols = trackColumns(tableWidth);
@@ -2310,7 +2317,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // ダウンロード済みで絞っているとき、または一覧の曲がすべて端末にあるときは、ダウンロードの削除になる
   // （曲の行と同じく、チェックの印にポインターを乗せるとゴミ箱に変わる）。削除するのは、その一覧にあるダウンロードだけ。
   const bulkDownloadable = album !== null || (source === "artists" && artistKey !== null)
-    || (source === "genres" && genreKey !== null) || playlist !== null;
+    || (source === "genres" && genreKey !== null) || playlist !== null || seasonPage;
   function downloadAllCell() {
     if (!bulkDownloadable) return null;
     const ids = shownIds;
@@ -2568,6 +2575,32 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         </header>
       )}
 
+      {seasonPage && seasonal && (
+        <header className="lib-head lib-head-with-playback">
+          <button type="button" className="lib-back" aria-label={t("app.back")} title={t("app.back")} onClick={() => setSource("home")}>
+            <BackIcon />
+          </button>
+          <div
+            className={seasonCover?.stacked ? "lib-head-art pl stack" : "lib-head-art pl"}
+            aria-hidden="true"
+            draggable={!TOUCH && shownIds.length > 0}
+            onDragStart={(e) => startTrackDrag(e, shownIds, t(SEASON_TITLE[seasonal.season.id]))}
+            title={TOUCH ? undefined : t("lib.dragToAdd")}
+          >
+            {seasonCover?.node ?? <NoteIcon />}
+          </div>
+          <div className="lib-head-info">
+            <h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={t(SEASON_TITLE[seasonal.season.id])} /></h2>
+            <div className="lib-head-sub">
+              {t("common.songCount", { count: shown.length })}{shown.length > 0 && ` ・ ${formatTotal(shownSec)}`}
+            </div>
+          </div>
+          <div className="lib-head-actions">
+            {collectionPlayback}
+          </div>
+        </header>
+      )}
+
       {album && (
         <header className="lib-head lib-head-with-playback">
           <button type="button" className="lib-back" onClick={() => setAlbumKey(null)} aria-label={t("lib.backToAlbums")} title={t("lib.backToAlbums")}>
@@ -2701,9 +2734,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           seasonCurrent={!!seasonal && player.current?.season === seasonal.season.id}
           onToggle={player.toggle}
           onPlaySeason={(index) => {
-            if (seasonal) player.requestQueue(toQueue(seasonal.tracks).map((item) => ({ ...item, season: seasonal.season.id })), index);
+            if (seasonal) player.requestQueue(toPageQueue(seasonal.tracks, seasonal.season.id), index);
           }}
-          onRemoveFromSeason={removeFromSeason}
+          onOpenSeason={() => setSource("season")}
           likes={likesCard()}
           artOf={artOf}
           playable={playable}
@@ -3200,12 +3233,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           {!playlist && source.startsWith("pl:") && (
             <button type="button" className="btn" onClick={() => setSource("playlists", { replace: true })}>{t("lib.toPlaylistList")}</button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !searchPage && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !source.startsWith("pl:") && !deviceOnly && baseUrl && (
             <button type="button" className="btn primary" onClick={onOpenQiDrive}>
               {t("lib.openQiDrive")}
             </button>
           )}
-          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !search && !searchPage && !playlist && !deviceOnly && !baseUrl && !demo && (
+          {!dislikeOnly && !starMin && !noAlbumArtistMatches && !playlistIndex && !seasonPage && !search && !searchPage && !playlist && !deviceOnly && !baseUrl && !demo && (
             <button type="button" className="btn primary" onClick={onOpenDeviceSync}>{t("lib.importDeviceAudio")}</button>
           )}
         </div>
