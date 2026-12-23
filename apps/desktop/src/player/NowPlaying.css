@@ -155,7 +155,7 @@
 .now-info {
   min-width: 0;
   max-width: 460px;
-  max-height: 100%; /* 次に再生が長くても、画面の高さに収める（はみ出す分は、次に再生の一覧の中でスクロールする） */
+  height: 100%; /* 曲数や歌詞の長さが変わっても、曲名の位置を動かさない（長い分は、キューと歌詞の中でスクロールする） */
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -210,12 +210,14 @@
 .app:is(.mobile, .medium) .now-composer {
   justify-content: center;
 }
-.now-playlist {
+.now-actions {
+  display: flex;
+  gap: var(--space-2);
   margin-top: var(--space-3);
 }
-/* 次に再生（数曲だけ） */
+/* 次に再生 */
 .now-next {
-  margin-top: var(--space-8);
+  margin-top: var(--space-4);
   /* 残りの高さに収め、中の一覧だけをスクロールさせる */
   display: flex;
   flex-direction: column;
@@ -294,8 +296,9 @@
 .app.mobile .now-main,
 .app.medium .now-main {
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
+  overflow-y: auto; /* 横向きのスマホなど、背の低い画面で収まらない分は、スクロールで見られるようにする */
 }
 .app.mobile .now-art,
 .app.medium .now-art {
@@ -306,13 +309,10 @@
   align-items: center;
   flex: none;
   width: 100%;
+  height: auto;
 }
 .app:is(.mobile, .medium) .now-track-details .track-metadata-value {
   align-self: center;
-}
-.app.mobile .now-next,
-.app.medium .now-next {
-  display: none;
 }
 
 /* スマホの下の列の「プレイリストに追加」（＋だけ）。包みは並びに影響させない */

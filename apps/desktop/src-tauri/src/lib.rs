@@ -701,6 +701,24 @@ async fn mujica_rescan_track(base_url: String, id: String) -> Result<serde_json:
     mujica::rescan_track(&base_url, &id).await
 }
 
+// 曲の歌詞（Mujica API 経由）
+#[tauri::command]
+async fn mujica_track_lyrics(base_url: String, id: String) -> Result<serde_json::Value, String> {
+    mujica::track_lyrics(&base_url, &id).await
+}
+
+// 端末にある曲の歌詞を、ファイルのタグから読む。読めるのは、再生のために画面へ渡すことを許した場所だけ
+#[tauri::command]
+async fn local_lyrics(app: tauri::AppHandle, path: String) -> Result<Option<String>, String> {
+    let path = std::path::PathBuf::from(path);
+    if !app.asset_protocol_scope().is_allowed(&path) {
+        return Err("読み取りを許可されていない音声です".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || local::read_lyrics(&path))
+        .await
+        .map_err(|error| format!("歌詞の読み取りが中断されました: {error}"))?
+}
+
 // 参照切れの曲の移動先の候補（Mujica API 経由）
 #[tauri::command]
 async fn mujica_relink_candidates(base_url: String, id: String) -> Result<serde_json::Value, String> {
@@ -919,6 +937,8 @@ pub fn run() {
             mujica_kept_analysis,
             mujica_cover_for_palette,
             local_audio_for_analysis,
+            mujica_track_lyrics,
+            local_lyrics,
             mujica_cancel_downloads,
             mujica_reset_download_cancel,
             mujica_offline_files,

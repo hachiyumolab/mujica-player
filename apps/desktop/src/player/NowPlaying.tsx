@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import "./NowPlaying.css";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
-import { BackIcon, NoteIcon, PlusIcon } from "../icons";
+import { BackIcon, LyricsIcon, NoteIcon, PlusIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
 import { TrackMenu } from "../screens/TrackMenu";
@@ -17,6 +17,9 @@ import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { useEscape } from "../useEscape";
 import { addSample, closesSheet, SHEET_AXIS_PX, SHEET_EASE, SHEET_SETTLE_MS, type SheetSample } from "../sheetDrag";
+import type { Theme } from "../themes";
+import { LyricsCard, LyricsText, QueueOrLyrics } from "./Lyrics";
+import { useLyrics } from "./useLyrics";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
 import { StarRating } from "./StarRating";
@@ -46,6 +49,8 @@ type Props = {
   onOpenTrackDetail: OpenTrackDetail;
   edgeBack?: boolean; // 左端の払いで再生画面を閉じられるか
   mobile?: boolean; // スマホ幅か（操作ボタンをこの画面の中に出す）
+  wide?: boolean; // 広い幅か（曲の情報の下に、再生キューと歌詞を出す）
+  theme: Theme; // 歌詞を出している間、この画面だけを同じスキンの暗い色合いにする
 };
 
 // compact：スマホの下の列に並べる、＋だけのボタン（押すと同じメニュー）
@@ -113,7 +118,6 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
   const menu = useQueueMenu(notify);
   const swipeRemove = useQueueSwipeRemove();
   const scroll = useQueueScroll<HTMLOListElement>();
-  if (!upcoming.length && !played.length) return null;
 
   const row = ({ item, pos, id }: { item: QueueItem; pos: number; id: number }, waiting: boolean, now = false) => (
     <li key={id} className={waiting ? undefined : "now-next-played"} data-queue-now={now ? "" : undefined}
@@ -156,7 +160,7 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
   );
 }
 
-export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, edgeBack, playlistRequest, onPlaylistRequestHandled }: Props) {
+export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, wide, theme, edgeBack, playlistRequest, onPlaylistRequestHandled }: Props) {
   const p = usePlayer();
   const screenRef = useRef<HTMLElement>(null);
   const dragPreview = useRef<HTMLSpanElement>(null);
@@ -169,6 +173,14 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   };
   const swipe = usePlayerSwipe(screenRef, p, undefined, edgeBack);
   const { byId } = useLibrary();
+  const { lyrics, retry } = useLyrics(p.current);
+  const lyricsButton = useRef<HTMLButtonElement>(null);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const showsLyrics = lyricsOpen && !wide; // 広い画面では、再生キューとの切り替えで見せる
+  const closeLyrics = () => {
+    setLyricsOpen(false);
+    lyricsButton.current?.focus();
+  };
 
   // P でこの画面を開いたあとは、通常の追加ボタンと同じメニューを出す。
   useLayoutEffect(() => {
@@ -361,6 +373,17 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   const composer = byId.get(track.id)?.track.composer?.trim();
   const canDrag = canDragToPlaylist && !!catalogId;
   const swipeOffset = swipe ? swipe.ratio * (swipe.dir === "right" ? 32 : -32) : 0;
+  const dark = showsLyrics ? { "data-theme": theme, "data-tone": "dark" } : undefined;
+  const lyricsText = <LyricsText key={track.id} lyrics={lyrics} onRetry={retry} />; // 曲が替わったら、先頭から見せる
+  const playbackError = mobile && p.error && !p.reconnecting && <div className="now-playback-error" role="alert">{p.error}</div>;
+  const lyricsToggle = (
+    <button ref={lyricsButton} type="button" className={mobile ? `pl-btn pl-mode${showsLyrics ? " on" : ""}` : "btn"} aria-pressed={showsLyrics}
+      aria-label={t("lyrics.title")} title={t("lyrics.title")}
+      disabled={!showsLyrics && !!lyrics && !lyrics.text && !lyrics.failed} // 歌詞の無い曲
+      onClick={() => setLyricsOpen(!lyricsOpen)}>
+      <LyricsIcon />{!mobile && t("lyrics.title")}
+    </button>
+  );
 
   return (
     <section ref={screenRef} className="now" aria-label={t("now.label")} data-swiping={swipe ? "" : undefined}
@@ -370,6 +393,10 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
         // 強くぼかして薄く敷くだけなので、小さい版で足りる（大きい版を待たずに出せる）
         <div className="now-bg" style={{ "--now-art": `url("${smallArt}")` } as CSSProperties} aria-hidden="true" />
       )}
+
+      {/* 歌詞を出している間、画面全体を薄暗くする面。消すときも滑らかに戻るように、置いたまま濃さだけを変える */}
+      {!wide && <div className="lyrics-dim" data-on={showsLyrics || undefined} data-theme={theme} data-tone="dark"
+        style={{ "--now-art": smallArt ? `url("${smallArt}")` : "none" } as CSSProperties} aria-hidden="true" />}
 
       <button type="button" className="now-close" onClick={closeByButton} aria-label={t("player.closeNow")} title={t("now.closeHint")}>
         <BackIcon />
@@ -381,9 +408,15 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
         </div>
       )}
 
-      <div className="now-main">
+      <div className={showsLyrics ? "now-main with-lyrics" : "now-main"} {...dark}>
+        {showsLyrics && (
+          <LyricsCard track={track} onClose={closeLyrics}
+            trouble={mobile && p.reconnecting ? <p role="status">{t("player.reconnecting")}</p> : playbackError}>
+            {lyricsText}
+          </LyricsCard>
+        )}
         {/* スマホでは、曲の情報と操作を置いた残りの高さを、ジャケットの置き場所にする */}
-        <div className="now-art-slot">
+        {!showsLyrics && <div className="now-art-slot">
         <div className="now-art-stage">
           <DopagakiSpectrum />
           {canDrag && <span ref={dragPreview} className="now-drag-preview" aria-hidden="true">
@@ -407,13 +440,13 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
             {art ? <img key={art} src={art} alt="" draggable={false} /> : <NoteIcon />}
           </div>
         </div>
-        </div>
+        </div>}
         <div className="now-info">
-          <div className="now-track-details">
+          {!showsLyrics && <div className="now-track-details">
             <div className="now-kind" role={mobile && p.reconnecting ? "status" : undefined}>
               {p.reconnecting ? t("player.reconnecting") : t(p.isPlaying ? "now.playing" : "now.paused")}
             </div>
-            {mobile && p.error && !p.reconnecting && <div className="now-playback-error" role="alert">{p.error}</div>}
+            {playbackError}
             <h2 className="now-title">{track.title}</h2>
             <TrackArtistLinks text={track.artist} className="now-artist"
               onOpen={catalogId ? (name) => onOpenTrackDetail("artist", catalogId, name) : undefined} />
@@ -428,21 +461,25 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
             )}
             <TrackMarks trackId={track.id} className="now-marks" onNotice={notify} />
             <StarRating trackId={track.id} className="now-stars" onNotice={notify} />
-          </div>
+          </div>}
           {/* 曲送りで古い曲の追加メニューを閉じ、次の曲を誤って追加しない。
               スマホでは、キューなどと同じ下の列に＋だけで並べて、画面の高さに収める（縦にはみ出してスクロールさせない） */}
           {mobile && (
-            <NowControls notify={notify} extra={
+            <NowControls notify={notify} extra={<>
+              {lyricsToggle}
               <NowPlayingPlaylistButton key={track.id} compact trackId={track.id} notify={notify} trigger={playlistTrigger}
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
-            } />
+            </>} />
           )}
           {!mobile && (
-            <NowPlayingPlaylistButton key={track.id} trackId={track.id} notify={notify} trigger={playlistTrigger}
-              onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
+            <div className="now-actions">
+              <NowPlayingPlaylistButton key={track.id} trackId={track.id} notify={notify} trigger={playlistTrigger}
+                onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
+              {!wide && lyricsToggle}
+            </div>
           )}
 
-          <QueueList notify={notify} />
+          {wide && <QueueOrLyrics queue={<QueueList notify={notify} />} lyrics={lyricsText} />}
         </div>
         <OverlayScrollbar />
       </div>

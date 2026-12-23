@@ -25,6 +25,12 @@ export function serverAudioOf(src: string): ServerAudio | null {
   }
 }
 
+/** 音声の URL が、アプリ版（Tauri）で端末のファイルを指すときの、ファイルの場所 */
+export function localPathOf(src: string): string | null {
+  const match = /^(?:asset:\/\/localhost|https?:\/\/asset\.localhost)\/([^?#]+)$/.exec(src);
+  return match && decodeURIComponent(match[1]);
+}
+
 // ===== 書き出しと読み込み =====
 // 数の並びは、そのままの並び（リトルエンディアン）を Base64 にして小さく送る。
 

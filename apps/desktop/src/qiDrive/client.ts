@@ -162,6 +162,12 @@ export function rescanTrack(baseUrl: string, id: string): Promise<ApiTrack> {
   return invoke<ApiTrack>("mujica_rescan_track", { baseUrl, id });
 }
 
+// 曲の歌詞（音声ファイルのタグに入っているもの）。無い曲は text が null。
+export function fetchLyrics(baseUrl: string, id: string): Promise<{ text: string | null }> {
+  if (IS_PWA) return webRequest(`${trackPath(id)}/lyrics`);
+  return invoke("mujica_track_lyrics", { baseUrl, id });
+}
+
 // 参照切れの曲について、同じ名前の移動先の候補を探す。
 export function relinkCandidates(baseUrl: string, id: string): Promise<RelinkCandidates> {
   if (IS_PWA) return webRequest(`${trackPath(id)}/relink-candidates`, "GET", undefined, SLOW_TIMEOUT_MS);

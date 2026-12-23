@@ -317,6 +317,14 @@ export const QueueIcon = (p: IconProps) => (
   </Line>
 );
 
+// 歌詞（吹き出しと引用符）
+export const LyricsIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M5.5 4.5h13a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H12l-4.5 3.5V17h-2a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z" />
+    <path d="M10.2 8.7c-1.3.5-2 1.5-2 3.3h2.2v-1.9H8.9M15.8 8.7c-1.3.5-2 1.5-2 3.3H16v-1.9h-1.5" strokeWidth={1.5} />
+  </Line>
+);
+
 // キューの最後に追加（並んだ線と＋）
 export const QueueAddIcon = (p: IconProps) => (
   <Line {...p}>

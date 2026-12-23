@@ -1,0 +1,191 @@
+/* 再生画面の歌詞。色・余白・文字は index.css のトークンを使う（生の hex は書かない）。 */
+
+/* 本文。ここだけがスクロールする。上下の端は、文字が途中で切れて見えないように薄くする */
+.lyrics {
+  --lyrics-fade: var(--space-6);
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* 端まで来ても、後ろの画面に続けてスクロールを渡さない */
+  padding-block: var(--lyrics-fade);
+  text-align: start;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--lyrics-fade), #000 calc(100% - var(--lyrics-fade)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--lyrics-fade), #000 calc(100% - var(--lyrics-fade)), transparent);
+}
+.lyrics-text {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.9;
+  white-space: pre-wrap; /* 改行と空行を、タグに入っているとおりに見せる */
+  overflow-wrap: anywhere;
+}
+.lyrics-note {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.lyrics-note p {
+  margin: 0;
+}
+/* すぐに読み終わるときは、「読み込み中」を一瞬だけ見せない */
+.lyrics-loading {
+  animation: lyrics-in 0.2s 0.4s ease backwards;
+}
+@keyframes lyrics-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ===== 広い画面：再生キューとの切り替え ===== */
+.now-side {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-6);
+}
+.now-side > .seg {
+  align-self: flex-start;
+}
+
+/* ===== スマホと中くらいの幅：画面を薄暗くして、ジャケットの代わりに出す ===== */
+/* ジャケットをぼかして暗くした面。明るい色合いのときも、同じスキンの暗い色で敷く */
+.lyrics-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--bg);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.24s ease, visibility 0.24s;
+  pointer-events: none;
+}
+.lyrics-dim[data-on] {
+  opacity: 1;
+  visibility: visible;
+}
+.lyrics-dim::before {
+  content: "";
+  position: absolute;
+  inset: -80px;
+  background: var(--now-art) center / cover;
+  /* 明暗の差を縮めてから暗くする。真っ白なジャケットでも文字が読め（灰色の文字で 5 倍以上）、暗いジャケットの色も残る */
+  filter: blur(60px) contrast(0.6) brightness(0.3) saturate(2);
+}
+/* D.P.G.K. モード：薄暗くしても、後ろの演出を少しだけ残す */
+.app:has(> .dopa-space) .lyrics-dim[data-on] {
+  opacity: 0.86;
+}
+.now-main.with-lyrics {
+  color: var(--text);
+}
+.lyrics-card {
+  flex: 1 1 0;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 640px;
+  min-height: 140px;
+  animation: lyrics-in 0.24s ease;
+}
+.lyrics-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: start;
+}
+.lyrics-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--text-faint);
+}
+.lyrics-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lyrics-art svg {
+  width: 40%;
+  height: 40%;
+}
+.lyrics-track {
+  flex: 1;
+  min-width: 0;
+}
+.lyrics-track > * {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyrics-track h2 {
+  font-size: var(--text-md);
+}
+.lyrics-track p {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.lyrics-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.lyrics-close svg {
+  width: 22px;
+  height: 22px;
+}
+@media (hover: hover) {
+  .lyrics-close:hover {
+    background: var(--hover);
+  }
+}
+/* 歌詞の右上に「閉じる」があるので、再生画面を閉じるボタンは隠す（下へ払う操作は、そのまま使える） */
+.now:has(> .with-lyrics) .now-close {
+  display: none;
+}
+/* 歌詞の無い曲：ボタンを薄くする（ふだんの色が控えめなので、色の差だけでは見分けにくい） */
+.now-extras .pl-btn:disabled {
+  opacity: 0.4;
+}
+.now-actions .btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.app.mobile .now-main.with-lyrics {
+  padding-top: calc(var(--space-3) + env(safe-area-inset-top));
+}
+.app.medium .now-main.with-lyrics {
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-dim {
+    transition: none;
+  }
+  .lyrics-card,
+  .lyrics-loading {
+    animation: none;
+  }
+}

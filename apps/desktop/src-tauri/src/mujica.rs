@@ -316,6 +316,14 @@ pub async fn rescan_track(base: &str, id: &str) -> Result<Value, String> {
     read_json(response).await
 }
 
+/// 曲の歌詞を読む（`GET .../lyrics`）。応答は `{"text"}`。タグに歌詞が無い曲は null。
+pub async fn track_lyrics(base: &str, id: &str) -> Result<Value, String> {
+    let route = format!("/api/v1/library/tracks/{}/lyrics", checked_id(id)?);
+    let url = build_url(base, &route, &[])?;
+    let response = client(SHORT_TIMEOUT)?.get(url).send().await.map_err(transport_error)?;
+    read_json(response).await
+}
+
 /// 参照切れの曲について、移動先の候補を探す（`GET .../relink-candidates`）。
 pub async fn relink_candidates(base: &str, id: &str) -> Result<Value, String> {
     let route = format!("/api/v1/library/tracks/{}/relink-candidates", checked_id(id)?);
