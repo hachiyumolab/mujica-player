@@ -146,7 +146,6 @@ export function songSortLabel(sort: Sort): string {
 
 // ===== タイルの大きさ・表かタイルか（端末に覚えておく）=====
 
-export type TileKind = GridKind | "songs";
 export const TILE_MIN = 120;
 export const TILE_MAX = 280;
 export const TILE_DEFAULT = 160;

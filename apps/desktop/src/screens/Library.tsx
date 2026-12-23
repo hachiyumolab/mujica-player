@@ -27,7 +27,7 @@ import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View } from "../library/LibraryContext";
 import { watchListening } from "../listening/listeningStore";
 import { isPersonalList, MARK_LISTS } from "../listening/listeningData";
-import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, TrackMarks } from "../player/TrackMarks";
+import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, MarkButton, TrackMarks } from "../player/TrackMarks";
 import { StarRating, StarsView } from "../player/StarRating";
 import { createPortal } from "react-dom";
 import { silentWavBytes } from "./silentWav";
@@ -129,7 +129,6 @@ import {
   type GridKind,
   type GroupSort,
   type GroupSortKey,
-  type TileKind,
 } from "./gridView";
 import { DownloadPanel } from "./DownloadPanel";
 import { cancelRest, finishItem, newBatch, progressItem, startItem, type DownloadBatch } from "./downloadBatch";
@@ -148,8 +147,6 @@ import {
   EqIcon,
   HistoryIcon,
   InfoIcon,
-  StarIcon,
-  ThumbsDownIcon,
   MoreIcon,
   NoteIcon,
   PauseIcon,
@@ -162,6 +159,7 @@ import {
   QueueIcon,
   SearchIcon,
   SelectIcon,
+  FilterIcon,
   SortIcon,
   SavedOnDeviceIcon,
   StorageIcon,
@@ -277,7 +275,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const dislikeOnly = source === "songs" && !searchPage && dislikeFilter;
   // スターで見直すための絞り込み（starFilter 個以上のスターが付いた曲。0 は絞らない）。これも曲の一覧だけに適用する
   const starMin = source === "songs" && !searchPage ? starFilter : 0;
-  const [starMenu, setStarMenu] = useState<{ x: number; y: number } | null>(null);
+  const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false); // 表示中のプレイリストの名前を変更中か
   const [renameText, setRenameText] = useState(""); // 表示中のプレイリストの新しい名前
   const [confirmDelete, setConfirmDelete] = useState(false); // プレイリストの削除の確認の窓を開いているか
@@ -325,12 +323,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
   const [editing, setEditing] = useState<LibraryPlaylist | null>(null); // 編集の窓で開いているプレイリスト（開いた時点の内容）
   const [playlistMenu, setPlaylistMenu] = useState<{ x: number; y: number } | null>(null); // プレイリストの見出しの「…」のメニュー
-  // 一覧の見せ方（端末に覚えておく）：「曲」を表で見るかタイルで見るか、まとまりの並び順、ページごとのタイルの大きさ
-  // 表で見るかタイルで見るか（ページごと。「曲」ははじめは表、アルバム・アーティスト・ジャンルはタイル）
-  const [viewMode, setViewMode] = useState<Record<TileKind, "table" | "tiles">>(() => {
+  // 一覧の見せ方（端末に覚えておく）：まとまりの並び順、ページごとのタイルの大きさ
+  // 表で見るかタイルで見るか（ページごと。はじめはタイル。「曲」は表だけ）
+  const [viewMode, setViewMode] = useState<Record<GridKind, "table" | "tiles">>(() => {
     const isMode = (v: unknown): v is "table" | "tiles" => v === "table" || v === "tiles";
     return {
-      songs: readPref("songsView", "table", isMode),
       albums: readPref("mode.albums", "tiles", isMode),
       artists: readPref("mode.artists", "tiles", isMode),
       genres: readPref("mode.genres", "tiles", isMode),
@@ -345,19 +342,18 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     playlists: readPref("sort.playlists", firstGroupSort("playlists"), isGroupSortFor("playlists")),
   }));
   // スマホ幅のタイルの列数（ピンチで変えるまでは null＝画面の幅に合わせる）
-  const [tileCols, setTileCols] = useState<Record<TileKind, number | null>>(() => {
-    const read = (kind: TileKind) => readPref<number | null>(`cols.${kind}`, null, isTileCols);
-    return { albums: read("albums"), artists: read("artists"), genres: read("genres"), playlists: read("playlists"), songs: read("songs") };
+  const [tileCols, setTileCols] = useState<Record<GridKind, number | null>>(() => {
+    const read = (kind: GridKind) => readPref<number | null>(`cols.${kind}`, null, isTileCols);
+    return { albums: read("albums"), artists: read("artists"), genres: read("genres"), playlists: read("playlists") };
   });
-  const [tileSize, setTileSize] = useState<Record<TileKind, number>>(() => ({
+  const [tileSize, setTileSize] = useState<Record<GridKind, number>>(() => ({
     albums: readPref("tile.albums", TILE_DEFAULT, isTileSize),
     artists: readPref("tile.artists", TILE_DEFAULT, isTileSize),
     genres: readPref("tile.genres", TILE_DEFAULT, isTileSize),
     playlists: readPref("tile.playlists", TILE_DEFAULT, isTileSize),
-    songs: readPref("tile.songs", TILE_DEFAULT, isTileSize),
   }));
   // 表のときの、行の左のジャケットの大きさ（ページごと。曲の表ははじめ 32px、アルバムなどの表は 48px）
-  const [thumbSize, setThumbSize] = useState<Record<TileKind, number>>(() => ({
+  const [thumbSize, setThumbSize] = useState<Record<GridKind | "songs", number>>(() => ({
     songs: readPref("thumb.songs", 32, isThumbSize),
     albums: readPref("thumb.albums", 48, isThumbSize),
     artists: readPref("thumb.artists", 48, isThumbSize),
@@ -740,8 +736,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
   // 曲の行までスクロールし、少しのあいだ光らせる。行が無ければ何もしない（false を返す）
   function scrollToRow(id: string): boolean {
-    // 表の行、または「曲」のタイル表示のタイル
-    const row = rootRef.current?.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"], .lib-song-tile[data-id="${CSS.escape(id)}"]`);
+    const row = rootRef.current?.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"]`);
     if (!row) return false;
     // 近ければなめらかに、遠ければ（画面 2 つ分より先なら）一気に動かす（長い距離のなめらかなスクロールは待たされるため）
     const far = Math.abs(row.getBoundingClientRect().top - window.innerHeight / 2) > window.innerHeight * 2;
@@ -852,15 +847,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setCardMenu(null);
     setSelMenu(null);
     setSortMenu(null);
+    setFilterMenu(null);
     setPlaylistMenu(null);
     setPicker(null);
     setRelink(null);
   }, [pageKey]);
-  const songTiles = source === "songs" && viewMode.songs === "tiles";
   const groupTiles = groupKind !== null && viewMode[groupKind] === "tiles";
-  const tileKind: TileKind | null = groupTiles ? groupKind : songTiles ? "songs" : null;
-  // 表／タイルを切り替えられるページ
-  const viewKind: TileKind | null = groupKind ?? (source === "songs" ? "songs" : null);
+  const tileKind = groupTiles ? groupKind : null;
+  // 表のジャケットの大きさを変えられるページ
+  const thumbKind = groupKind ?? (source === "songs" ? "songs" : null);
 
   // まとまりの並べ替え（追加日は、まとまりの中でいちばん新しく追加された曲の日時）
   const addedOf = useCallback((ids: string[]) => ids.reduce((max, id) => {
@@ -964,8 +959,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     enabled: active && tileKind !== null,
     page: pageKey,
     rootRef,
-    getSelected: () => (songTiles ? [...selected] : [...selectedTiles]),
-    onSelect: (keys) => (songTiles ? setSelected(new Set(keys)) : selectTiles(keys)),
+    getSelected: () => [...selectedTiles],
+    onSelect: selectTiles,
     onClear: clearSelection,
   });
 
@@ -987,11 +982,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           setTileSize((cur) => ({ ...cur, [tileKind]: size }));
           writePref(`tile.${tileKind}`, size);
         } }
-      : viewKind !== null
-        ? { id: `thumb.${viewKind}`, label: t("lib.thumbSize"), size: thumbSize[viewKind], min: THUMB_MIN, max: THUMB_MAX,
+      : thumbKind !== null
+        ? { id: `thumb.${thumbKind}`, label: t("lib.thumbSize"), size: thumbSize[thumbKind], min: THUMB_MIN, max: THUMB_MAX,
           set: (size) => {
-            setThumbSize((cur) => ({ ...cur, [viewKind]: size }));
-            writePref(`thumb.${viewKind}`, size);
+            setThumbSize((cur) => ({ ...cur, [thumbKind]: size }));
+            writePref(`thumb.${thumbKind}`, size);
           } }
         : null;
 
@@ -2064,25 +2059,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const searchTools = (
     <div className="lib-topbar-tools">
       {scopeControl}
-      {source === "songs" && !searchPage && (
-        <button type="button" className={dislikeOnly ? "lib-filter-chip on" : "lib-filter-chip"}
-          aria-pressed={dislikeOnly} aria-label={t("mark.dislikeFilter")} title={t("mark.dislikeFilter")}
-          onClick={() => setDislikeFilter(!dislikeOnly)}>
-          <ThumbsDownIcon filled={dislikeOnly} />
-          <span className="lib-filter-label">{t("mark.dislikeShort")}</span>
-        </button>
-      )}
-      {source === "songs" && !searchPage && (
-        <button type="button" className={starMin ? "lib-filter-chip on" : "lib-filter-chip"}
-          aria-haspopup="menu" aria-expanded={!!starMenu} aria-label={t("stars.filter")} title={t("stars.filter")}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setStarMenu((cur) => (cur ? null : { x: r.left, y: r.bottom + 4 }));
-          }}>
-          <StarIcon filled={starMin > 0} />
-          <span className="lib-filter-label">{starMin ? starFilterLabel(starMin) : t("stars.name")}</span>
-        </button>
-      )}
       <form className="lib-search" role="search" onSubmit={(event) => {
         event.preventDefault();
         const term = searchInput.trim();
@@ -2106,6 +2082,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   );
   const headCover = playlist ? playlistCover(playlist.id, playlist.track_ids) : null; // 開いたプレイリストの見出しの絵
   const seasonCover = seasonPage && seasonal ? playlistCover(seasonal.season.id, seasonal.tracks.map((track) => track.id)) : null; // 季節の曲のページの見出しの絵
+  const rowMark = TOUCH && canMark; // 曲の行に、評価のボタンを置くか
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
   const cols = trackColumns(tableWidth);
@@ -2177,7 +2154,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         {cols.genre && headCell("genre", t("sort.genre"), "c-genre")}
         {cols.stars && headCell("stars", t("stars.name"), "c-stars")}
         {cols.time && headCell("time", t("sort.time"), "c-time")}
-        <th className="c-more" aria-label={t("lib.colActions")} />
+        <th className={rowMark ? "c-more with-mark" : "c-more"} aria-label={t("lib.colActions")} />
         {showDownloadColumn && <th className="c-download" scope="col" aria-label={t("lib.colSaved")}>{downloadAllCell()}</th>}
         {gripShown && <th className="c-grip" />}
       </tr>
@@ -2256,6 +2233,30 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       <SortIcon />
       <span className="lib-sort-label">{sortLabel}</span>
       <ChevronRightIcon className="lib-sort-chevron" />
+    </button>
+  );
+
+  // 「曲」の絞り込み（イマイチの曲だけ・スターの数）。並べ替えのすぐ左に置く。効いているときは色を付け、広い画面では中身も出す
+  const filterLabel = [dislikeOnly && t("mark.dislikeShort"), starMin > 0 && starFilterLabel(starMin)].filter(Boolean).join("・");
+  const clearFilter = () => {
+    setDislikeFilter(false);
+    setStarFilter(0);
+  };
+  const filterControl = source === "songs" && !searchPage && (
+    <button
+      type="button"
+      className={filterLabel ? "lib-sort lib-filter on" : "lib-sort lib-filter"}
+      aria-haspopup="menu"
+      aria-expanded={!!filterMenu}
+      aria-label={filterLabel ? `${t("lib.filter")} ${filterLabel}` : t("lib.filter")}
+      title={t("lib.filter")}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setFilterMenu((cur) => (cur ? null : { x: r.left, y: r.bottom + 4 }));
+      }}
+    >
+      <FilterIcon />
+      <span className="lib-sort-label">{filterLabel || t("lib.filter")}</span>
     </button>
   );
 
@@ -2466,7 +2467,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {t("lib.albumArtistsOnly")}
                   </button>
                 </div>
-              ) : !playlistIndex && !(searchPage && !search) && sortControl}
+              ) : !playlistIndex && !(searchPage && !search) && <>{filterControl}{sortControl}</>}
             </div>
             {!playlistIndex && !(searchPage && !search) && collectionPlayback}
             {searchInHead && <div className="lib-head-search">{searchTools}</div>}
@@ -2946,78 +2947,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             );
           })}
         </div>
-      ) : songTiles ? (
-        shown.length > 0 && (
-          // 「曲」のタイル表示。操作は表と同じ：クリックで選ぶ、ダブルクリック・Enter で再生、右クリックでメニュー、ドラッグでプレイリストへ
-          <div className="lib-albums lib-song-tiles" style={tileStyle}>
-            {shown.slice(0, rowLimit).map((t, i) => {
-              const playing = player.current?.id === t.id;
-              const isSelected = selected.has(t.id);
-              const marked = selecting || (isSelected && selected.size > 1); // 選択の印は、パソコンでは 2 曲以上を選んでいるときだけ出す
-              const art = artOf(t.id, t.hasCover);
-              return (
-                <div
-                  key={t.id}
-                  data-tile-key={t.id}
-                  data-id={t.id}
-                  aria-current={playing || undefined}
-                  tabIndex={0}
-                  draggable={!TOUCH}
-                  className={["lib-album", "lib-song-tile", playing && "playing", isSelected && "selected", !playable(t) && "missing", flashId === t.id && "flash"]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onDragStart={(e) => {
-                    const ids = isSelected ? selectedIds : [t.id];
-                    setDragIds(ids);
-                    e.dataTransfer.effectAllowed = "copyMove";
-                    e.dataTransfer.setData(TRACKS_MIME, JSON.stringify(ids));
-                    if (ids.length === 1) e.dataTransfer.setData(TRACKS_LABEL_MIME, t.title);
-                  }}
-                  onDragEnd={endDrag}
-                  onPointerDown={(e) => holdRow(e, t.id)}
-                  onClick={(e) => tapRow(e, t.id, i)}
-                  onDoubleClick={(e) => {
-                    if (!TOUCH && !e.metaKey && !e.ctrlKey && !e.shiftKey) playFrom(shown, i);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") playFrom(shown, i);
-                  }}
-                  onContextMenu={(e) => (TOUCH ? e.preventDefault() : openMenu(e, t.id))}
-                >
-                  <div className="lib-album-art">
-                    <div className="lib-album-cover">{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : <NoteIcon />}</div>
-                    {playing && (
-                      <span className="lib-song-current-mark">
-                        <EqIcon playing={player.isPlaying} />
-                      </span>
-                    )}
-                    {marked && <SelectionMark on={isSelected} />}
-                    {MARK_CHOICES.some((mark) => marks[mark].has(t.id)) && (
-                      <span className="tile-marks" aria-hidden="true">
-                        {MARK_CHOICES.map((mark) => {
-                          const Icon = MARK_ICONS[mark];
-                          return marks[mark].has(t.id) ? <Icon key={mark} filled className={`mark-${mark}-icon`} /> : null;
-                        })}
-                      </span>
-                    )}
-                    <div className="lib-card-actions">
-                      <button type="button" className="lib-album-play" data-dopa="play" aria-label={t.title && tr("lib.playNamed", { name: t.title })} title={tr("player.play")}
-                        onClick={(e) => playButton(e, t.id, i)}>
-                        {playing && player.isPlaying ? <PauseIcon /> : <PlayIcon />}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="lib-album-text">
-                    <MarqueeLabel text={t.title} className="lib-album-title" />
-                    <MarqueeLabel text={formatArtists(t.artist)} className="lib-album-sub" />
-                  </div>
-                </div>
-              );
-            })}
-            {/* まだ描いていないタイルがあるときの目印（見えてきたら続きを描く） */}
-            {rowLimit < shown.length && <div ref={setMoreEl} className="lib-more" aria-hidden="true" />}
-          </div>
-        )
       ) : (
         shown.length > 0 && (
           // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
@@ -3114,7 +3043,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                             {marked && !cols.num && <SelectionMark on={isSelected} />}
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
                             {playing && (!cols.num || marked) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
-                            {canMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
+                            {canMark && !rowMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
                             {unsentIds.has(t.id) && (
                               <span className="lib-unsent" title={tr("lib.unsentTitle")}>
                                 {tr("lib.unsentBadge")}
@@ -3131,7 +3060,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {cols.genre && <td className="c-genre"><MarqueeLabel text={formatGenres(t.genre)} className="cell-marquee" title={formatGenres(t.genre)} /></td>}
                     {cols.stars && <td className="c-stars"><StarsView count={stars.get(t.id) ?? 0} /></td>}
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
-                    <td className="c-more">
+                    <td className={rowMark ? "c-more with-mark" : "c-more"}>
+                      {/* 指の端末：付いている評価を出し、押すと外す。評価が無ければ「いいね」を付ける（ほかの評価は「…」から） */}
+                      {rowMark && <MarkButton mark={MARK_CHOICES.find((mark) => marks[mark].has(t.id)) ?? "like"} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />}
                       <button
                         type="button"
                         className="row-more"
@@ -3226,7 +3157,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           <div className="empty-icon">{search ? <SearchIcon /> : <NoteIcon />}</div>
           <h2>{emptyLibrary.title}</h2>
           {emptyLibrary.body && <p>{emptyLibrary.body}</p>}
-          {dislikeOnly || starMin ? <button type="button" className="btn" onClick={() => { setDislikeFilter(false); setStarFilter(0); }}>{t("lib.clearFilter")}</button>
+          {dislikeOnly || starMin ? <button type="button" className="btn" onClick={clearFilter}>{t("lib.clearFilter")}</button>
             : noAlbumArtistMatches ? <button type="button" className="btn" onClick={toggleAlbumArtists}>{t("lib.clearFilter")}</button>
             : deviceOnly && <button type="button" className="btn" onClick={() => setLibraryScope("all")}>{t("lib.showAllBtn")}</button>}
           {/* 開いていたプレイリストが無いとき（ほかの端末で消したなど）は、プレイリストの一覧へ */}
@@ -3428,11 +3359,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             : groupKind === "genres" ? t("lib.genresN", { count: sortedGenres.length })
             : groupKind === "playlists" ? t("lib.playlistsN", { count: sortedPlaylists.length })
             : `${t("common.songCount", { count: shown.length })} ・ ${formatTotal(shownSec)}`) + (loading ? t("lib.loadingSuffix") : "")}
-          mode={viewKind === null ? null : viewMode[viewKind]}
+          mode={groupKind === null ? null : viewMode[groupKind]}
           onMode={(mode) => {
-            if (viewKind === null) return;
-            setViewMode((cur) => ({ ...cur, [viewKind]: mode }));
-            writePref(viewKind === "songs" ? "songsView" : `mode.${viewKind}`, mode);
+            if (groupKind === null) return;
+            setViewMode((cur) => ({ ...cur, [groupKind]: mode }));
+            writePref(`mode.${groupKind}`, mode);
           }}
           size={zoom?.size ?? null}
           min={zoom?.min ?? TILE_MIN}
@@ -3576,15 +3507,20 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           }}
         />
       )}
-      {starMenu && (
+      {filterMenu && (
         <TrackMenu
-          x={starMenu.x}
-          y={starMenu.y}
+          x={filterMenu.x}
+          y={filterMenu.y}
           anchor
-          onClose={() => setStarMenu(null)}
-          // 選んでいる項目をもう一度選ぶと、絞り込みを解除する
-          entries={STAR_FILTERS.map((min): MenuEntry => ({ kind: "item", label: starFilterLabel(min), checked: starFilter === min,
-            onSelect: () => setStarFilter(starFilter === min ? 0 : min) }))}
+          onClose={() => setFilterMenu(null)}
+          // 選んでいる項目をもう一度選ぶと、その絞り込みを解除する
+          entries={[
+            { kind: "item", label: t("mark.dislikeFilter"), checked: dislikeFilter, onSelect: () => setDislikeFilter(!dislikeFilter) },
+            { kind: "divider" },
+            ...STAR_FILTERS.map((min): MenuEntry => ({ kind: "item", label: starFilterLabel(min), checked: starFilter === min,
+              onSelect: () => setStarFilter(starFilter === min ? 0 : min) })),
+            ...(filterLabel ? [{ kind: "divider" }, { kind: "item", label: t("lib.clearFilter"), onSelect: clearFilter }] satisfies MenuEntry[] : []),
+          ]}
         />
       )}
       {sortMenu && (
