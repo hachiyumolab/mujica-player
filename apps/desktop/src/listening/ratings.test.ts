@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyProfile, normalizeProfile, ratedLists, withMark, type ListeningProfile, type TrackMemory } from "./listeningData";
+import { emptyProfile, leavesList, normalizeProfile, ratedLists, withMark, type ListeningProfile, type TrackMemory } from "./listeningData";
 import { applyRemote, detectChanges, emptySyncState, pendingChanges, recordRatingChanges } from "./syncData";
 
 const song: TrackMemory = { id: "a", contentHash: "h", title: "曲", artist: "歌手", album: "アルバム" };
@@ -51,4 +51,13 @@ test("イマイチの操作を、いいねと旧IDにも記録し、お気に入
   assert.ok(removes.every(({ value, at }) => value === null && at === 124));
   const hearted = recordRatingChanges(emptySyncState(), [{ memories: [song], mark: "star", on: true }], 200);
   assert.deepEqual(Object.keys(hearted.entries), ["star\nhash:h", "star\nid:a"]);
+});
+
+test("押すと一覧から曲が消える印を見分ける", () => {
+  assert.equal(leavesList("like", ["like"]), true);
+  assert.equal(leavesList("dislike", ["like"]), true); // イマイチを付けると、いいねが外れる
+  assert.equal(leavesList("star", ["like"]), false);
+  assert.equal(leavesList("star", ["star"]), true);
+  assert.equal(leavesList("like", ["star"]), false);
+  assert.equal(leavesList("like", []), false);
 });

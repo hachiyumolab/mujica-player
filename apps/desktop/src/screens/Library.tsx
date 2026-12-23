@@ -26,7 +26,7 @@ import {
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary, startTrackDrag, TRACKS_LABEL_MIME, TRACKS_MIME, type View } from "../library/LibraryContext";
 import { watchListening } from "../listening/listeningStore";
-import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
+import { isPersonalList, leavesList, MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS, MARK_LABELS, MarkButton, TrackMarks } from "../player/TrackMarks";
 import { StarRating, StarsView } from "../player/StarRating";
 import { createPortal } from "react-dom";
@@ -185,8 +185,8 @@ const RECENT_SEARCH_MAX = 8; // 「最近の検索」に残す数
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
 const ROW_STEP = 300; // 曲の表を一度に描く行数（数千曲でも重くならないよう、スクロールに合わせて足していく）
 
-// スターの絞り込みの選択肢（スターが何個以上の曲か）。1 は「スターが付いている曲」
-const ROW_MARKS_PX = 76; // 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）
+// 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）。添え字は、出す評価の数
+const ROW_MARKS_PX = [0, 40, 76];
 const NO_MARKS: TrackMark[] = []; // 評価で絞り込まないとき（毎回同じものを渡し、一覧を作り直さない）
 
 // プレイリストのページの、下の段（自分で作ったプレイリスト）の見出し
@@ -2083,10 +2083,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   );
   const headCover = playlist ? playlistCover(playlist.id, playlist.track_ids) : null; // 開いたプレイリストの見出しの絵
   const seasonCover = seasonPage && seasonal ? playlistCover(seasonal.season.id, seasonal.tracks.map((track) => track.id)) : null; // 季節の曲のページの見出しの絵
-  const rowMark = TOUCH && canMark; // 曲の行に、評価のボタンを置くか
+  // 曲の行に出す評価。押すとこの一覧から曲が消えるものは出さない（押し間違いで、確認も無く外れるため。外すのは「…」のメニューから）
+  const listedMarks = playlist ? MARK_CHOICES.filter((mark) => MARK_LISTS[mark] === playlist.id) : onlyMarks;
+  const rowMarks = canMark ? MARK_CHOICES.filter((mark) => !leavesList(mark, listedMarks)) : NO_MARKS;
+  // 指の端末では、行の右端に置く（いいねとイマイチは 1 つの枠）
+  const touchMarks = TOUCH ? rowMarks.filter((mark) => mark !== "dislike") : NO_MARKS;
+  const moreClass = ["c-more", "c-more with-mark one", "c-more with-mark"][touchMarks.length];
   const showDownloadColumn = supportsDownloads && (!!baseUrl || localPaths.size > 0);
   // 曲の表で出す補助列（表の実際の幅から決める。曲名はいつも出す）
-  const cols = trackColumns(tableWidth, rowMark ? ROW_MARKS_PX : 0);
+  const cols = trackColumns(tableWidth, ROW_MARKS_PX[touchMarks.length]);
   // ホームの「いいね」のカード
   const likesCard = () => (
     <MyBoomCard
@@ -2155,7 +2160,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         {cols.genre && headCell("genre", t("sort.genre"), "c-genre")}
         {cols.stars && headCell("stars", t("stars.name"), "c-stars")}
         {cols.time && headCell("time", t("sort.time"), "c-time")}
-        <th className={rowMark ? "c-more with-mark" : "c-more"} aria-label={t("lib.colActions")} />
+        <th className={moreClass} aria-label={t("lib.colActions")} />
         {showDownloadColumn && <th className="c-download" scope="col" aria-label={t("lib.colSaved")}>{downloadAllCell()}</th>}
         {gripShown && <th className="c-grip" />}
       </tr>
@@ -3044,7 +3049,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                             {marked && !cols.num && <SelectionMark on={isSelected} />}
                             <MarqueeLabel text={t.title} className="title-text" title={t.title} />
                             {playing && (!cols.num || marked) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
-                            {canMark && !rowMark && byId.has(t.id) && <TrackMarks trackId={t.id} className="row-marks" onNotice={setNotice} />}
+                            {!TOUCH && rowMarks.length > 0 && byId.has(t.id) && <TrackMarks trackId={t.id} choices={rowMarks} className="row-marks" onNotice={setNotice} />}
                             {unsentIds.has(t.id) && (
                               <span className="lib-unsent" title={tr("lib.unsentTitle")}>
                                 {tr("lib.unsentBadge")}
@@ -3061,9 +3066,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {cols.genre && <td className="c-genre"><MarqueeLabel text={formatGenres(t.genre)} className="cell-marquee" title={formatGenres(t.genre)} /></td>}
                     {cols.stars && <td className="c-stars"><StarsView count={stars.get(t.id) ?? 0} /></td>}
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
-                    <td className={rowMark ? "c-more with-mark" : "c-more"}>
-                      {/* 指の端末：付いている評価を出し、押すと外す。評価が無ければ「いいね」を付ける（ほかの評価は「…」から） */}
-                      {rowMark && ([marks.dislike.has(t.id) ? "dislike" : "like", "star"] as const).map((mark) => <MarkButton key={mark === "star" ? "heart" : "thumb"} mark={mark} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />)}
+                    <td className={moreClass}>
+                      {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
+                      {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(t.id) ? "dislike" : mark} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />)}
                       <button
                         type="button"
                         className="row-more"
