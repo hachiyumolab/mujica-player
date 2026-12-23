@@ -131,13 +131,20 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 |---|---|
 | 曲の表 | `TrackTable.tsx`、描く行数は `useRowLimit.ts` |
 | アルバムなどのタイルと表 | `CollectionTiles.tsx`、`GroupTable.tsx`・`groupTableModel.tsx` |
-| 開いたページの見出し | `DetailHead.tsx` |
+| 開いたページの見出し | `DetailHead.tsx`、プレイリストは `PlaylistHead.tsx`（名前の変更・削除も） |
+| ジャケットの選び方 | `useCovers.tsx` |
 | 並び順と絞り込みのボタン | `ListControls.tsx`、`FilterPanel.tsx` |
 | 一覧の見せ方の記憶と、大きさの変更 | `useGridPrefs.ts`、`useGridZoom.ts` |
 | 選択と、選択中の帯 | `useSelection.ts`、`SelectionBar.tsx`、`PlaylistPicker.tsx` |
 | ダウンロードとアップロード | `useLibraryDownloads.ts`、`DownloadCells.tsx`、`LibraryDownloads.tsx` |
+| 再生とキューへの追加 | `useLibraryPlayback.ts` |
+| 曲とまとまりの「…」のメニュー | `LibraryMenus.tsx` |
+| キー操作（/・⌘F・⌘A・Delete） | `useLibraryKeys.ts` |
 | プレイリストや曲の登録の書き換え | `useLibraryEdits.ts` |
+| ホーム | `LibraryHome.tsx`、カードと棚は `Home.tsx` |
+| 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts` |
 | 検索ページの最初の画面 | `SearchStart.tsx` |
+| 一覧が空のときの案内 | `LibraryEmpty.tsx` |
 | 起動したときに、前のキューを戻す | `useResumeQueue.ts` |
 
 - 見ている一覧（曲・アルバム・アーティスト・ジャンル・プレイリスト）はサイドバーで選ぶ。アルバム・アーティスト・ジャンルはタイルの一覧から選ぶと、その曲だけの表と見出し（曲数・合計時間・再生）になる。
