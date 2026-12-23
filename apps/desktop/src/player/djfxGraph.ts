@@ -20,6 +20,31 @@ let decks: HTMLAudioElement[] = [];
 let graph: Graph | null = null;
 let building = false;
 let wanted = false;
+let unavailable = false; // 接続した再生器は元の出力へ戻せないため、故障した組は再使用しない
+const failedListeners = new Set<() => void>();
+
+/** 音声処理を続けられないとき、現在の曲を通常の再生器へ引き継ぐ。 */
+export function onFxUnavailable(listener: () => void): () => void {
+  failedListeners.add(listener);
+  return () => failedListeners.delete(listener);
+}
+
+export function fxUnavailable(deck: HTMLAudioElement): boolean {
+  return unavailable && decks.includes(deck);
+}
+
+/** 音声処理の停止中は、再生器の時計が進んでも、音が出たとはみなさない。 */
+export function fxOutputReady(deck: HTMLAudioElement): boolean {
+  return !fxUnavailable(deck) && (!graph || !decks.includes(deck) || graph.context.state === "running");
+}
+
+function disableGraph(pair: HTMLAudioElement[], context: AudioContext): void {
+  if (decks !== pair || unavailable) return;
+  unavailable = true;
+  graph = null;
+  void context.close().catch(() => {});
+  failedListeners.forEach((listener) => listener());
+}
 const levels = new WeakMap<HTMLAudioElement, number>(); // 最後に決めた音量（通したあとは、再生器の volume は 1 のまま）
 const corsLoad = new WeakMap<HTMLAudioElement, boolean>(); // 今読み込んでいる音を、CORS で読んでいるか
 // サーバーごとの、CORS で読めるか。確かめは自動で、「読めない」も一定の時間がたてば自動で確かめ直す（djfxCors.ts）
@@ -49,7 +74,7 @@ export function prepareSource(deck: HTMLAudioElement, src: string): void {
 
 /** 音を読み込む前に、DJ の技専用の再生器へ渡せるかを決める。CORS の確認中は通常再生する。 */
 export function canUseFxSource(src: string): boolean {
-  return wanted && corsCapable(src) === true;
+  return wanted && !unavailable && corsCapable(src) === true;
 }
 
 /** DJ の技専用の再生器を登録する */
@@ -60,7 +85,9 @@ export function registerDecks(first: HTMLAudioElement, second: HTMLAudioElement)
     graph = null;
   }
   decks = [first, second];
-  for (const deck of decks) {
+  unavailable = false;
+  const pair = decks;
+  for (const deck of pair) {
     deck.addEventListener("loadstart", () => {
       const src = deck.getAttribute("src") ?? "";
       const crossOrigin = deck.crossOrigin === "anonymous";
@@ -69,7 +96,8 @@ export function registerDecks(first: HTMLAudioElement, second: HTMLAudioElement)
     });
     // 作業場所が止まっていたら、再生のたびに動かし直す（OS の音の都合で止まることがある）
     deck.addEventListener("play", () => {
-      if (graph && graph.context.state !== "running") void graph.context.resume().catch(() => {});
+      if (decks !== pair) return;
+      if (graph && graph.context.state !== "running") resumeGraph(pair, graph.context);
       void route();
     });
   }
@@ -90,7 +118,7 @@ export function wantFx(on: boolean): void {
 
 // 2 つの再生器を作業場所に通す。通してよい条件がそろうまでは、何もしない
 async function route(): Promise<void> {
-  if (graph || building || !wanted || decks.length !== 2) return;
+  if (graph || building || unavailable || !wanted || decks.length !== 2) return;
   if (typeof AudioContext === "undefined" || typeof AudioWorkletNode === "undefined") return;
   // どちらの再生器も、空か、CORS で読んだ音を持っていること
   const pair = decks;
@@ -98,6 +126,7 @@ async function route(): Promise<void> {
   if (!sourcesReady()) return;
   building = true;
   let context: AudioContext | undefined;
+  let connected = false;
   try {
     const fxContext = new AudioContext({ latencyHint: "playback" });
     context = fxContext;
@@ -109,28 +138,44 @@ async function route(): Promise<void> {
     // 操作のきっかけが無いと、動かす（resume）の返事がずっと来ないことがある。少し待って、だめなら次の再生のときにやり直す
     if (context.state !== "running") await Promise.race([resumed, wait(RESUME_WAIT_MS)]);
     // 動いていない作業場所に通すと、音が出なくなる。動かせなければ、通さず次の機会に
-    if (context.state !== "running" || !wanted || decks !== pair || !sourcesReady()) return;
+    if (context.state !== "running" || unavailable || !wanted || decks !== pair || !sourcesReady()) return;
     const node = new AudioWorkletNode(context, "mujica-djfx", { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] });
     node.port.onmessage = (event: MessageEvent<FxReport>) => noteReport(event.data);
     node.connect(context.destination);
     pair.forEach((deck, index) => {
       const level = levels.get(deck) ?? deck.volume;
       node.port.postMessage({ type: "volume", deck: index, value: level } satisfies FxCommand);
-      fxContext.createMediaElementSource(deck).connect(node, 0, index);
+      const source = fxContext.createMediaElementSource(deck);
+      connected = true;
+      source.connect(node, 0, index);
       deck.volume = 1;
     });
     graph = { context, node };
+    node.addEventListener("processorerror", () => {
+      if (graph?.context === fxContext) disableGraph(pair, fxContext);
+    });
     fxContext.addEventListener("statechange", () => {
       if (graph?.context === fxContext && fxContext.state !== "running" && pair.some((deck) => !deck.paused)) {
-        void fxContext.resume().catch(() => {});
+        resumeGraph(pair, fxContext);
       }
     });
   } catch {
-    // 作業場所が作れない環境では、今までどおり再生器だけで鳴らす
+    // 接続の途中で失敗した再生器は、直接出力には戻せない。
+    if (connected && context) disableGraph(pair, context);
   } finally {
     if (context && graph?.context !== context) void context.close().catch(() => {});
     building = false;
   }
+}
+
+// 再生中の作業場所が停止したら、再開の結果を待つ。答えが返らない場合も
+// 再生器だけが進み続けるため、通常再生に引き継ぐまでの上限を設ける。
+function resumeGraph(pair: HTMLAudioElement[], context: AudioContext): void {
+  if (context.state === "closed") { disableGraph(pair, context); return; }
+  const resume = context.resume().catch(() => {});
+  void Promise.race([resume, wait(RESUME_WAIT_MS)]).then(() => {
+    if (graph?.context === context && context.state !== "running") disableGraph(pair, context);
+  });
 }
 
 function send(command: FxCommand): void {
@@ -168,7 +213,7 @@ export function deckLevel(deck: HTMLAudioElement): number {
 export function startFx(timeline: FxTimeline, from: HTMLAudioElement, to: HTMLAudioElement, switchIn: number): boolean {
   const f = decks.indexOf(from);
   const t = decks.indexOf(to);
-  if (!graph || f < 0 || t < 0 || f === t) return false;
+  if (!graph || graph.context.state !== "running" || f < 0 || t < 0 || f === t) return false;
   const { context } = graph;
   const switchFrame = Math.round((context.currentTime + switchIn + latency) * context.sampleRate);
   send({ type: "start", timeline, from: f, to: t, switchFrame });

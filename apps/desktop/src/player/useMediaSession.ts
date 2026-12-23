@@ -20,11 +20,12 @@ type Props = {
   audio: RefObject<HTMLAudioElement | null>;
   current: QueueItem | null;
   playing: boolean;
+  position: () => number;
   hasNext: boolean;
   handlers: Handlers;
 };
 
-export function useMediaSession({ audio, current, playing, hasNext, handlers }: Props) {
+export function useMediaSession({ audio, current, playing, position, hasNext, handlers }: Props) {
   // 操作の関数は描画のたびに変わるので、最新を ref に持っておく（登録し直さずに済むように）
   const latest = useRef(handlers);
   useLayoutEffect(() => {
@@ -112,12 +113,13 @@ export function useMediaSession({ audio, current, playing, hasNext, handlers }: 
 
   // 再生位置を OS に知らせる。OS はその後の位置を自分で進めるので、
   // 長さ・シーク・再生状態が変わったときだけ合わせ直せばよい
+  const element = audio.current;
   useEffect(() => {
     const session = navigator.mediaSession;
-    const element = audio.current;
     if (!session?.setPositionState || !element || !current) return;
     const sync = () => {
-      const { duration, currentTime, playbackRate } = element;
+      const { duration, playbackRate } = element;
+      const currentTime = position();
       if (Number.isFinite(duration) && duration > 0 && Number.isFinite(currentTime) && playbackRate > 0) {
         session.setPositionState({ duration, position: Math.max(0, Math.min(currentTime, duration)), playbackRate });
       } else {
@@ -135,5 +137,5 @@ export function useMediaSession({ audio, current, playing, hasNext, handlers }: 
         // 位置の消去に対応していない WebView もある
       }
     };
-  }, [audio, current]);
+  }, [element, current, playing, position]);
 }

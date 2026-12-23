@@ -4,7 +4,7 @@ import type { QueueItem } from "./PlayerContext";
 import type { PlaybackPreferences } from "./playbackPreferences";
 import { SEEK_FADE_MIN, cachedProfile, crossfadeVolumes, fadeAfterSeek, leadChanged, loadAudioProfile, normalizedVolume, onProfileRetry, planCrossfade, type AudioProfile } from "./audioProfile";
 import { MIN_CONFIDENCE, planRemix, type RemixPlan, type RemixSide } from "./remix";
-import { cancelFx, deckLevel, fxReady, prepareSource, registerDecks, setDeckVolume, startFx, wantFx } from "./djfxGraph";
+import { cancelFx, deckLevel, fxReady, fxUnavailable, prepareSource, registerDecks, setDeckVolume, startFx, wantFx } from "./djfxGraph";
 import type { Technique } from "./djfxEngine";
 import { isSavingStream } from "../library/savingStream";
 import { reducedMotion } from "../device";
@@ -123,7 +123,12 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
 
   const preloadPrepared = useCallback(() => {
     const candidate = prepared.current;
-    if (!candidate || mix.current || candidate.deck) return;
+    if (!candidate || mix.current) return;
+    if (candidate.deck && fxUnavailable(candidate.deck)) {
+      releaseAudio(candidate.deck, candidate.src);
+      candidate.deck = null;
+    }
+    if (candidate.deck) return;
     const deck = chooseDeck(candidate.src, active.current);
     if (!deck) return;
     releaseAudio(deck, candidate.src);
@@ -270,6 +275,13 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
     levels: () => { from: number; to: number; fromPeak: number; toPeak: number }, beforeTick?: (elapsed: number) => void) => {
     const begin = performance.now();
     job.timer = window.setInterval(() => {
+      // 曲の途中で通信が止まったら、聞こえる音を残してつなぎを終了する。
+      // 壁時計だけで音量を下げ続け、まだ鳴っていない曲へ移らないようにする。
+      if (job.to.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
+          (!job.from.ended && job.from.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+        resetMix();
+        return;
+      }
       const elapsed = (performance.now() - begin) / 1000;
       beforeTick?.(elapsed);
       const progress = Math.min(1, elapsed / seconds);
@@ -294,7 +306,7 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
     const delay = Math.max(0, ((remix.fromAt - from.currentTime) / (from.playbackRate || 1)) * 1000);
     job.wait = window.setTimeout(() => {
       if (mix.current !== job) return;
-      if (!latest.current.transition || from.paused || from.seeking) {
+      if (!latest.current.transition || from.paused || from.seeking || from.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
         resetMix(); // 止めた・動かしたときは、つながない（再開すれば、オートミックスでつなぐ）
         return;
       }
@@ -345,7 +357,7 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
       if (mix.current !== job) return;
       const switchIn = (plan.fromAt - from.currentTime) / rate;
       // 止めた・動かした・遅れすぎた（裏に回って時計が間引かれたなど）ときは、技を掛けずにオートミックスでつなぐ
-      if (!latest.current.transition || from.paused || from.seeking || switchIn + first < 0.02 ||
+      if (!latest.current.transition || from.paused || from.seeking || from.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || switchIn + first < 0.02 ||
           !startFx(tl, from, to, switchIn)) {
         if (fxPlan.current) fxPlan.current.plan = null;
         job.fx = false;
@@ -401,6 +413,7 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
     promote: (deck: HTMLAudioElement, src: string) => boolean): boolean => {
     const from = active.current;
     const candidate = prepared.current;
+    if (candidate?.deck && fxUnavailable(candidate.deck)) preloadPrepared();
     const to = candidate?.deck;
     if (!latest.current.transition || mix.current || !from || from.paused || from.seeking || !to ||
         candidate.item !== item || to.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return false;
@@ -472,7 +485,7 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
       resetMix();
     });
     return true;
-  }, [active, rampVolumes, resetMix, startFxMix, startRemix, takeOver, volumeFor]);
+  }, [active, preloadPrepared, rampVolumes, resetMix, startFxMix, startRemix, takeOver, volumeFor]);
 
   // 手で「次の曲」へ進む：画面はすぐ次の曲にし、音は前の曲を下げながら次の曲を上げる。
   // 次の曲の先読みがまだでも、読み込めるまで前の曲を鳴らしておき、鳴り始めてから重ねる。
@@ -484,7 +497,7 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
     const from = active.current;
     if (!from || from.paused || !from.getAttribute("src")) return false;
     const candidate = prepared.current;
-    const ready = candidate?.item === item && candidate.deck && candidate.deck !== from &&
+    const ready = candidate?.item === item && candidate.deck && candidate.deck !== from && !fxUnavailable(candidate.deck) &&
       candidate.deck.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
       ? candidate : null;
     const src = ready?.src ?? item.src();
@@ -606,5 +619,5 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
     setDeckVolume(deck, volumeFor(src));
   }, [volumeFor]);
 
-  return { startCrossfade, startSkip, resetMix, setTrackVolume, noteSeek, mixPending, finishMix };
+  return { startCrossfade, startSkip, resetMix, setTrackVolume, noteSeek, mixPending, finishMix, updateVolume };
 }
