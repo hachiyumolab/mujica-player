@@ -1227,6 +1227,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 選んだ曲（表の並びの順）
   const selectedIds = useMemo(() => shownIds.filter((id) => selected.has(id)), [shownIds, selected]);
 
+  // 選び始めるとパネルの分だけ一覧が低くなるので、長押しで選んだものが隠れたら、見える所まで送る
+  useEffect(() => {
+    if (selecting) rootRef.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }, [selecting]);
+
   function clearSelection() {
     setSelected(new Set());
     setSelectedTiles(new Set());
@@ -2453,10 +2458,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 検索欄は、上部のバーの右に置く（ライブラリを見ているときだけ）。スマホは、一覧の見出しの中に置く */}
       {visiblePage && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
 
-      {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる */}
-      {TOUCH && visiblePage && selectSlot && !selecting && !isShell && !(searchPage && !search)
+      {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる。選んでいるあいだは、同じ場所で終えられる */}
+      {TOUCH && visiblePage && selectSlot && !isShell && !(searchPage && !search)
         && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && createPortal(
-        <button type="button" className="select-start" onClick={() => setSelecting(true)}>{t("lib.select")}</button>,
+        <button type="button" className="select-start" onClick={selecting ? clearSelection : () => setSelecting(true)}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>,
         selectSlot,
       )}
 
@@ -2961,7 +2966,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
           <div className="lib-table-frame" ref={setTableFrame}>
           {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-          <table key={[...Object.values(cols), gripShown].join()} ref={trackHeadClip} className="lib-table lib-track-table" style={trackTableStyle}>
+          <table key={[...Object.values(cols), gripShown].join()} ref={trackHeadClip} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={trackTableStyle}>
             {browseTitle && colHead
               // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
               ? createPortal(
@@ -3071,7 +3076,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
                     <td className={moreClass}>
                       {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
-                      {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(t.id) ? "dislike" : mark} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />)}
+                      {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(t.id) ? "dislike" : mark} trackId={t.id} className="row-mark" onNotice={setNotice} />)}
                       <button
                         type="button"
                         className="row-more"
@@ -3247,16 +3252,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           setSelMenu((cur) => (cur?.kind === kind ? null : { kind, x: r.left, y: r.top - 6 }));
         };
         const selectedCount = groupKind !== null ? selectedTiles.size : selectedIds.length;
+        const countLabel = groupKind !== null ? selectedTilesLabel(groupKind, selectedCount) : t("select.songs", { count: selectedCount });
         const bar = (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
             <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
-              <CloseIcon />
+              {tabSlot ? t("lib.clearSelection") : <CloseIcon />}
             </button>
-            {/* スマホは幅が狭いので、選んだ印と同じ色の数字だけにする */}
-            <span className="selbar-count" role="img" title={t("common.songCount", { count: selectedIds.length })}
-              aria-label={groupKind !== null ? selectedTilesLabel(groupKind, selectedCount) : t("select.songs", { count: selectedCount })}>
-              {tabSlot ? selectedCount : t("select.count", { count: selectedCount })}
-            </span>
+            <span className="selbar-count" title={t("common.songCount", { count: selectedIds.length })}>{countLabel}</span>
             <div className="selbar-actions">
               <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} disabled={!selectedIds.length} onClick={openAbove("queue")}>
                 <QueueIcon /><span>{t("lib.queueShort")}</span>
@@ -3316,7 +3318,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             )}
           </div>
         );
-        // スマホは、下のタブと同じ場所・同じ高さで入れ替える（一覧を隠さず、画面も動かない）
+        // スマホは、下のタブの場所に、タブより高いパネルを出す（ミニプレーヤーはその分だけ上がる。一覧は隠さない）
         return tabSlot ? visiblePage && createPortal(bar, tabSlot) : bar;
       })()}
       {picker && (

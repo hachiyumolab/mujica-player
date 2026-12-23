@@ -580,7 +580,7 @@
   :root[data-pwa] .row-art:not(:disabled) .art-play {
     display: block;
   }
-  :root[data-pwa] .row-art:not(:disabled) > svg:not(.art-play) {
+  :root[data-pwa] .lib-track-table:not(.selecting) .row-art:not(:disabled) > svg:not(.art-play) {
     visibility: hidden;
   }
 }
@@ -1052,7 +1052,7 @@
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  background: var(--selbar-bg, var(--surface-raised));
   box-shadow: var(--shadow-md);
   animation: toast-in 0.16s ease;
 }
@@ -1676,36 +1676,57 @@
   }
 }
 
-/* スマホの選択中の帯：下のタブと同じ場所・同じ高さで入れ替える。操作は、タブと同じく上に印・下に名前 */
+/* スマホの選択中のパネル：下のタブの場所に、選んだ行と同じ色を敷いた 2 段のパネルを出す。
+   上の段に件数と「選択を解除」、下の段に操作（上に印・下に名前）。タブと見間違えないよう、色・形・高さを変える */
 .tabbar:has(.selbar) > .tab {
   visibility: hidden;
 }
+.app.mobile:has(.tabbar .selbar) {
+  --tab-h: 112px;
+}
+.tabbar:has(.selbar) {
+  border-top-color: transparent;
+}
 .tabbar .selbar {
+  --selbar-bg: color-mix(in srgb, var(--accent) 20%, var(--surface-raised));
   position: absolute;
-  inset: 0;
+  inset: 0 calc(var(--mini-gap) + env(safe-area-inset-right)) var(--mini-gap) calc(var(--mini-gap) + env(safe-area-inset-left));
+  display: grid;
+  grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr) auto;
+  align-items: stretch;
   align-self: stretch;
   max-width: none;
   padding: 0 var(--space-1);
-  border: 0;
-  border-radius: 0;
-  background: var(--bg);
-  box-shadow: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
-/* 件数：選んだ印のチェックと同じ色の丸に、数字だけ */
 .tabbar .selbar-count {
-  min-width: 24px;
-  margin-inline: 0 var(--space-1);
-  padding: 0 7px;
+  grid-area: 1 / 1;
+  align-self: center;
+  margin-inline: var(--space-3) var(--space-2);
+  overflow: hidden;
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+.tabbar .selbar-clear {
+  grid-area: 1 / 2;
+  padding-inline: var(--space-3);
+  border: 6px solid transparent; /* 見た目は小さく、押せる範囲は 44px のまま */
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--text-on-accent-button);
-  font-weight: 700;
-  line-height: 24px;
-  text-align: center;
+  background: color-mix(in srgb, var(--text) 14%, transparent) padding-box;
+  color: var(--text);
+  font-weight: 600;
 }
 .tabbar .selbar-actions {
-  flex: 1;
-  align-self: stretch;
+  grid-area: 2 / 1 / 3 / 3;
+  align-items: stretch;
+}
+.tabbar .selbar-actions:has(+ .selbar-more) {
+  margin-inline-end: 44px; /* 「…」の場所 */
+}
+.tabbar .selbar-more {
+  grid-area: 2 / 2;
+  justify-self: end;
+  height: 100%;
 }
 .tabbar .selbar-actions .selbar-btn {
   flex: 1 1 0;
@@ -1714,7 +1735,7 @@
   min-width: 0;
   height: 100%;
   padding: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 .tabbar .selbar-actions .selbar-btn span {
@@ -1722,9 +1743,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tabbar .selbar :is(.selbar-clear, .selbar-btn) svg {
+.tabbar .selbar .selbar-btn svg {
   width: 22px;
   height: 22px;
+}
+/* 選んでいるあいだは、再生中の行に色を敷かない（選んだ行と見分けがつかなくなる。再生中は文字の色と印で分かる） */
+.lib-track-table.selecting tbody tr.playing:not(.selected) td {
+  background: transparent;
+}
+/* 選んでいるあいだは、1 曲ずつの操作を隠す（操作は、まとめてパネルでする）。幅は変えず、行を動かさない */
+.lib-track-table.selecting :is(.c-more > *, .art-play) {
+  visibility: hidden;
 }
 /* スマホの見出しのボタンは、まとまりの枠を外して 1 つの並びにする（段が散らばらないように） */
 .app.mobile .lib-head-actions .lib-collection-playback {

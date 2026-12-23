@@ -356,7 +356,6 @@ export const ru: Messages = {
   "dir.desc": "По убыванию",
   "dir.ascHint": " (А→Я)",
   "dir.descHint": " (Я→А)",
-  "select.count": "Выбрано: {count}",
   "select.albums": { one: "Выбран {count} альбом", few: "Выбрано {count} альбома", many: "Выбрано {count} альбомов", other: "Выбрано {count} альбома" },
   "select.artists": { one: "Выбран {count} исполнитель", few: "Выбрано {count} исполнителя", many: "Выбрано {count} исполнителей", other: "Выбрано {count} исполнителя" },
   "select.genres": { one: "Выбран {count} жанр", few: "Выбрано {count} жанра", many: "Выбрано {count} жанров", other: "Выбрано {count} жанра" },

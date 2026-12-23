@@ -191,9 +191,13 @@
   white-space: nowrap;
 }
 .tab-head-title {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap; /* 右のボタンの文字が長くなっても、折り返して見出しの高さを変えない */
 }
 /* タブの中の切り替え。入りきらないときは横に払って送る（画面の端まで流す） */
 .tab-chips {

@@ -341,7 +341,6 @@ export const zhHant: Messages = {
   "dir.desc": "遞減",
   "dir.ascHint": "（A→Z）",
   "dir.descHint": "（Z→A）",
-  "select.count": "已選取 {count} 項",
   "select.albums": "已選取 {count} 張專輯",
   "select.artists": "已選取 {count} 位藝人",
   "select.genres": "已選取 {count} 個類型",

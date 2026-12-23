@@ -341,7 +341,6 @@ export const zhHans: Messages = {
   "dir.desc": "降序",
   "dir.ascHint": "（A→Z）",
   "dir.descHint": "（Z→A）",
-  "select.count": "已选择 {count} 项",
   "select.albums": "已选择 {count} 张专辑",
   "select.artists": "已选择 {count} 位艺人",
   "select.genres": "已选择 {count} 个风格",

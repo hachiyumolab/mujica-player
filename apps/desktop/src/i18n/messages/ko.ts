@@ -341,7 +341,6 @@ export const ko: Messages = {
   "dir.desc": "내림차순",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
-  "select.count": "{count}개 선택됨",
   "select.albums": "앨범 {count}개 선택됨",
   "select.artists": "아티스트 {count}명 선택됨",
   "select.genres": "장르 {count}개 선택됨",

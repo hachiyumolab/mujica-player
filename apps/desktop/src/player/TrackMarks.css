@@ -123,9 +123,6 @@ tr:hover .row-marks .mark,
   width: 20px;
   height: 20px;
 }
-.row-mark.resting {
-  pointer-events: none; /* 選んでいるあいだは、押したら行を選ぶ */
-}
 .row-mark:not(.on) {
   color: var(--text-faint);
 }

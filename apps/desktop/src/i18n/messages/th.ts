@@ -341,7 +341,6 @@ export const th: Messages = {
   "dir.desc": "มากไปน้อย",
   "dir.ascHint": " (A→Z)",
   "dir.descHint": " (Z→A)",
-  "select.count": "เลือก {count} รายการ",
   "select.albums": "เลือกอัลบั้ม {count} รายการ",
   "select.artists": "เลือกศิลปิน {count} คน",
   "select.genres": "เลือกแนวเพลง {count} รายการ",

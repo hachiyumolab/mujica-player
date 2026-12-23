@@ -392,7 +392,7 @@
   backdrop-filter: blur(14px);
 }
 .app.mobile[data-dpgk="on"] :is(.selbar, .now-close) {
-  background: color-mix(in srgb, var(--surface-raised) 95%, transparent);
+  background: color-mix(in srgb, var(--selbar-bg, var(--surface-raised)) 95%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }

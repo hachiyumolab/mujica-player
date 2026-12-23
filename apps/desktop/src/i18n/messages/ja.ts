@@ -351,7 +351,6 @@ export const ja = {
   "dir.desc": "降順",
   "dir.ascHint": "（A→Z）",
   "dir.descHint": "（Z→A）",
-  "select.count": "{count} 件を選択中",
   "select.albums": "{count} 枚のアルバムを選択中",
   "select.artists": "{count} 組のアーティストを選択中",
   "select.genres": "{count} つのジャンルを選択中",

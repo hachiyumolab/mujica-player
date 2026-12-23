@@ -1831,6 +1831,10 @@ a.track-metadata-link:hover {
   .app.mobile .selbar {
     animation: sheet-up 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
   }
+  /* 選択中のパネルの分だけ、ミニプレーヤーも一緒に上がる */
+  .app.mobile:has(.tabbar .selbar) > .player {
+    animation: player-lift 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
   .menu-scrim,
   .menu-lit {
     animation: fade-in 0.2s ease;
@@ -1853,6 +1857,11 @@ a.track-metadata-link:hover {
   }
 }
 /* transform は指で動かすときに使うので、translate で動かす */
+@keyframes player-lift {
+  from {
+    translate: 0 64px;
+  }
+}
 @keyframes sheet-up {
   from {
     translate: 0 calc(100% + var(--space-4));
