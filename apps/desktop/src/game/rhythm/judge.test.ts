@@ -72,3 +72,51 @@ test("曲線はすべての点を通る", () => {
 test("ランクの境目", () => {
   assert.deepEqual([950_000, 949_999, 800_000, 700_000, 699_999].map(rankOf), ["S", "A", "B", "C", "D"]);
 });
+
+// 帯の途中に別のノーツがあっても、まだ来ていない点の MISS でコンボを切らない。
+test("スライドの始まりを外した場合、残りの点は到達した時刻で判定する", () => {
+  const play = createPlay([
+    { k: "slide", p: [[2000, 0], [3000, 1], [4000, 2]] },
+    { k: "tap", p: [[2500, 4]] },
+  ]);
+  assert.deepEqual(play.tick(2.2, none).map((hit) => hit.judge), ["MISS"]);
+  play.press(2.5, 4, 1);
+  assert.equal(play.state.combo, 1);
+  assert.deepEqual(play.tick(3, none).map((hit) => hit.judge), ["MISS"]);
+  assert.equal(play.state.combo, 0);
+  assert.deepEqual(play.tick(4.2, none).map((hit) => hit.judge), ["MISS"]);
+  assert.equal(play.result().counts.MISS, 3);
+});
+
+test("スライドの途中は中心から1レーン以内、最後は同じレーンで離す", () => {
+  const play = createPlay([{ k: "slide", p: [[2000, 0], [2500, 2], [3000, 3]] }]);
+  play.press(2, 0, 1);
+  assert.equal(play.tick(2.5, new Map([[1, 3.6]]))[0].judge, "MISS");
+  assert.equal(play.release(3, 4.1, 1)[0].judge, "MISS");
+});
+
+test("途中の点を外してもスライドが続き、最後の判定を受けられる", () => {
+  const play = createPlay([{ k: "slide", p: [[2000, 0], [2500, 2], [3000, 3]] }]);
+  play.press(2, 0, 1);
+  assert.equal(play.tick(2.5, new Map([[1, 5.5]]))[0].judge, "MISS");
+  assert.equal(play.release(3, 3.5, 1)[0].judge, "PERFECT");
+  assert.equal(play.result().counts.PERFECT, 2);
+});
+
+test("スライドは押したキーを移動先のキーに押し替えられる", () => {
+  const play = createPlay([{ k: "slide", p: [[2000, 0], [2500, 2], [3000, 3]] }]);
+  play.press(2, 0, -1);
+  play.moveKey(2.45, 2, -3);
+  assert.equal(play.release(2.46, 0.5, -1).length, 0);
+  assert.equal(play.tick(2.5, new Map([[-3, 2.5]]))[0].judge, "PERFECT");
+  play.moveKey(2.95, 3, -4);
+  assert.equal(play.release(3, 3.5, -4)[0].judge, "PERFECT");
+  assert.equal(play.result().score, 1_000_000);
+});
+
+test("指の入力が取り消された場合、正しい時刻でもロングは失敗する", () => {
+  const play = createPlay([{ k: "hold", p: [[2000, 0], [3000, 0]] }]);
+  play.press(2, 0, 1);
+  assert.equal(play.cancel(1)[0].judge, "MISS");
+  assert.equal(play.tick(4, none).length, 0);
+});

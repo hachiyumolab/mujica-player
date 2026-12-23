@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addToBoard, clearRecords, loadEpoch, saveEpoch, BOARD_KEY, BOARD_SIZE, loadBoard, loadRecords, mergeRecords, parseRecords, recordKey, recordsToSend, saveIfBest, RECORDS_KEY } from "./gameRecords";
 import type { RunResult } from "./quizCore";
+import { rhythmBest, saveRhythmResult } from "./rhythm/records";
 
 // テスト用の、メモリの中だけの localStorage（Node には無い）
 const store = new Map<string, string>();
@@ -187,4 +188,32 @@ test("リセットの世代：接続先ごとに覚える。壊れた保存は�
   assert.equal(loadEpoch("server:a"), undefined);
   saveEpoch("server:a", "x4"); // 壊れていても、書き直せる
   assert.equal(loadEpoch("server:a"), "x4");
+});
+
+
+test("リズムゲーム：0点でも完走したら記録し、難易度と譜面のバージョンごとに自己ベストを持つ", () => {
+  store.clear();
+  const score = { score: 0, maxCombo: 0, counts: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 20 }, allPerfect: false, fullCombo: false };
+  assert.equal(saveRhythmResult("rhythm-test", "track", "EASY", 1, score, 60), true);
+  assert.equal(rhythmBest("rhythm-test", "track", "EASY", 1), 0);
+  assert.equal(saveRhythmResult("rhythm-test", "track", "EASY", 1, { ...score, score: 500_000 }, 60), true);
+  assert.equal(saveRhythmResult("rhythm-test", "track", "EASY", 1, { ...score, score: 400_000 }, 60), false);
+  assert.equal(rhythmBest("rhythm-test", "track", "NORMAL", 1), null);
+  assert.equal(saveRhythmResult("rhythm-test", "track", "EASY", 2, { ...score, score: 100_000 }, 60), true);
+  assert.equal(rhythmBest("rhythm-test", "track", "EASY"), 100_000);
+  assert.equal(rhythmBest("rhythm-test", "track", "EASY", 1), 500_000);
+});
+
+test("リズムゲームの同期：同じスコアなら先に遊んだ回が上位になり、自己ベストと重複しない", () => {
+  store.clear();
+  const board = ["rhythm", "HARD", "track:1"].join("\u0001");
+  const key = ["rhythm-test", board].join("\u0001");
+  const result = { rule: "rhythm" as const, correct: 950_000, answered: 1_000_000, planned: 100, totalSec: 80, cleared: false };
+  addToBoard(key, result, 1000);
+  assert.equal(saveIfBest(key, result, 1000), true);
+  const sent = recordsToSend("rhythm-test");
+  assert.equal(sent.length, 1);
+  assert.equal(mergeRecords("rhythm-test", [...sent, { ...sent[0], at: 2000, cleared: true }, { ...sent[0], at: 3000, correct: 960_000 }]), true);
+  assert.deepEqual(loadBoard(key).map((row) => row.at), [3000, 1000, 2000]);
+  assert.equal(rhythmBest("rhythm-test", "track", "HARD"), 960_000);
 });

@@ -14,6 +14,7 @@ test("1 つ上のページ：難易度 → 形式 → （検定ならアーテ�
   assert.deepEqual(parentOf({ name: "form", artist: "A" }), { name: "artists" });
   assert.deepEqual(parentOf({ name: "form", artist: null }), { name: "home" });
   assert.deepEqual(parentOf({ name: "artists" }), { name: "home" });
+  assert.deepEqual(parentOf({ name: "rhythm" }), { name: "home" });
   assert.equal(parentOf({ name: "home" }), null);
 });
 

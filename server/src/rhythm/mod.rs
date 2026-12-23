@@ -5,7 +5,7 @@ mod chart;
 
 use axum::{extract::{Path, State}, http::{header, StatusCode}, response::IntoResponse, routing::get, Json, Router};
 use rusqlite::{params, Connection, OptionalExtension};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::{analysis, api::AppState, database, error::ApiError};
 
@@ -105,9 +105,17 @@ fn make(state: &AppState, id: &str) -> Result<String, ApiError> {
 
 async fn read_chart(State(state): State<AppState>, Path(id): Path<String>) -> Result<impl IntoResponse, ApiError> {
     // 譜面は 1 曲ずつ作る。同じ曲を同時に頼まれても、あとの要求は保存された譜面を受け取る
-    static TURN: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
-    let _turn = TURN.get_or_init(Default::default).lock().await;
-    let data = tokio::task::spawn_blocking(move || make(&state, &id))
+    static TURN: OnceLock<Arc<tokio::sync::Mutex<()>>> = OnceLock::new();
+    let turn = TURN.get_or_init(Default::default).clone().lock_owned().await;
+    // 通信が切れても作成処理が終わるまで順番を譲らない。
+    let data = tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        let result = make(&state, &id);
+        if let Ok(mut now) = PROGRESS.lock() {
+            *now = None;
+        }
+        result
+    })
         .await
         .map_err(|e| ApiError::internal(format!("譜面の作成が中断されました: {e}")))??;
     Ok(([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "private, no-cache")], data))

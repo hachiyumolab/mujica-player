@@ -9,7 +9,7 @@
 | [機能詳細](features.md) | 各機能の仕様とデータの保存先 |
 | [エフェクト一覧](effects.md) | AutoMix、Dpgk-Remix、D.P.G.K.モード、テーマ |
 | [Muj¡c@ の特長](highlights.md) | 力を入れて作ったところの紹介 |
-| [ゲームの解説](game-guide.md) | クイズと検定のルール、採点 |
+| [ゲームの解説](game-guide.md) | クイズ、検定、リズムゲームのルールと採点 |
 | [インストーラー](installer.md) | インストールとリリース手順 |
 
 ## 仕様・設計

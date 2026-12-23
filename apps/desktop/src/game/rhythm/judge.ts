@@ -36,12 +36,13 @@ export type Note = {
   pts: [number, number][]; // （秒, レーン）
   next: number; // 次に判定する点の番号（pts.length なら終わり）
   pointer: number | null; // 押し続けている指
+  broken: boolean; // 押し始めを外したか、途中で離した帯
 };
 
 export type Hit = { judge: Judgement; lane: number; kind: Kind; relay: boolean };
 
 export function createPlay(chart: ChartNote[]) {
-  const notes: Note[] = chart.map((n) => ({ k: n.k, pts: n.p.map(([ms, lane]) => [ms / 1000, lane] as [number, number]), next: 0, pointer: null }));
+  const notes: Note[] = chart.map((n) => ({ k: n.k, pts: n.p.map(([ms, lane]) => [ms / 1000, lane] as [number, number]), next: 0, pointer: null, broken: false }));
   const total = notes.reduce((sum, n) => sum + n.pts.length, 0);
   const full = comboSum(total);
   const state = { notes, combo: 0, maxCombo: 0, weight: 0, comboPoints: 0, counts: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 } };
@@ -58,10 +59,11 @@ export function createPlay(chart: ChartNote[]) {
     out.push({ judge, lane: note.pts[index][1], kind: note.k, relay: note.k === "slide" && index > 0 && index < note.pts.length - 1 });
   }
 
-  // 残りの点を、すべて MISS にする
+  // 未来の点まで先に採点すると、間にある別のノーツのコンボが変わってしまう。
   function drop(note: Note) {
     note.pointer = null;
-    while (note.next < note.pts.length) score("MISS", note, note.next++);
+    note.broken = true;
+    score("MISS", note, note.next++);
   }
 
   const flush = () => {
@@ -89,6 +91,12 @@ export function createPlay(chart: ChartNote[]) {
       }
       return flush();
     },
+    /** スライドのキーを押し替える。移動先のキーは、通常のノーツに使っていない場合だけ渡す。 */
+    moveKey(t: number, lane: number, pointer: number) {
+      const slide = notes.find((note) => note.k === "slide" && note.pointer !== null && note.pointer < 0 &&
+        Math.abs(laneAt(note.pts, t) - lane) <= 1);
+      if (slide) slide.pointer = pointer;
+    },
     /** 指を離した。x はレーンの単位の横の位置（0〜6） */
     release(t: number, x: number, pointer: number): Hit[] {
       for (const note of notes) {
@@ -96,7 +104,7 @@ export function createPlay(chart: ChartNote[]) {
         const last = note.pts.length - 1;
         const end = note.pts[last];
         // 途中のノーツを残して離したら、残りは外れ。終わりは、スライドならレーンも合わせる
-        if (note.next < last || (note.k === "slide" && Math.abs(x - (end[1] + 0.5)) > 1)) {
+        if (note.next < last || (note.k === "slide" && Math.floor(x) !== end[1])) {
           drop(note);
         } else if (note.next === last) {
           score(grade(t - end[0], RELEASE), note, last);
@@ -106,24 +114,38 @@ export function createPlay(chart: ChartNote[]) {
       }
       return flush();
     },
+    /** 入力が OS に取り消された場合は、離した時刻の判定を成功させない。 */
+    cancel(pointer: number) {
+      for (const note of notes) {
+        if (note.pointer === pointer) drop(note);
+      }
+      return flush();
+    },
     /** 時間を進める。pointers は、指ごとの今の横の位置（レーンの単位） */
     tick(t: number, pointers: Map<number, number>): Hit[] {
       while (first < notes.length && notes[first].next >= notes[first].pts.length) first += 1;
+      const pending: { note: Note; index: number; due: number }[] = [];
       for (let i = first; i < notes.length; i += 1) {
         const note = notes[i];
         if (note.pts[0][0] > t) break;
         const last = note.pts.length - 1;
-        if (note.next === 0) {
-          if (t > note.pts[0][0] + PRESS[2]) drop(note);
+        // 同じフレームで複数の点を通過しても、曲の時刻順に採点する。
+        for (let index = note.next; index <= last; index += 1) {
+          const due = note.pts[index][0] + (index === 0 ? PRESS[2] : index === last ? RELEASE[2] : 0);
+          if (index === 0 || index === last ? t <= due : t < due) break;
+          pending.push({ note, index, due });
+        }
+      }
+      pending.sort((a, b) => a.due - b.due);
+      for (const { note, index } of pending) {
+        if (index === 0 || index === note.pts.length - 1) {
+          drop(note);
           continue;
         }
-        while (note.next < last && t >= note.pts[note.next][0]) {
-          const x = note.pointer === null ? undefined : pointers.get(note.pointer);
-          const on = x !== undefined && Math.abs(x - (note.pts[note.next][1] + 0.5)) <= 1.5;
-          score(on ? "PERFECT" : "MISS", note, note.next);
-          note.next += 1;
-        }
-        if (note.next === last && t > note.pts[last][0] + RELEASE[2]) drop(note);
+        const x = note.pointer === null ? undefined : pointers.get(note.pointer);
+        const on = x !== undefined && Math.abs(x - (laneAt(note.pts, note.pts[index][0]) + 0.5)) <= 1;
+        score(on ? "PERFECT" : "MISS", note, index);
+        note.next += 1;
       }
       return flush();
     },

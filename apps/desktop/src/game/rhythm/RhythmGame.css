@@ -1,0 +1,300 @@
+/* 描画側では一部の色を数値に変換するため、キャンバス用の色は #RRGGBB で定義する。 */
+:root {
+  --rg-backdrop: #14172a;
+  --rg-white: #f8f9ff;
+  --rg-sub: #bec7df;
+  --rg-tap-face: #f6f6ff;
+  --rg-tap-rim: #a9a8fc;
+  --rg-tap-side: #7474c0;
+  --rg-tap-glow: #c4c8ff;
+  --rg-tap-band: #a9a8fc;
+  --rg-hold-face: #fffbee;
+  --rg-hold-rim: #eac878;
+  --rg-hold-side: #9f8243;
+  --rg-hold-glow: #ffe8a9;
+  --rg-hold-band: #f0cc78;
+  --rg-slide-face: #effff8;
+  --rg-slide-rim: #8cddad;
+  --rg-slide-side: #478c72;
+  --rg-slide-glow: #abf4cc;
+  --rg-slide-band: #8cddad;
+  --rg-perfect-from: #dacbff;
+  --rg-perfect-to: #a5e8ff;
+  --rg-great-from: #fce1ae;
+  --rg-great-to: #ffd09a;
+  --rg-good-from: #c3edd3;
+  --rg-good-to: #99dfc0;
+  --rg-miss: #efb2bd;
+  --rg-orb-from: #a5aafa;
+  --rg-orb-to: #6d85cf;
+  --rg-combo-from: #f1d7ff;
+  --rg-combo-mid: #f8f9ff;
+  --rg-combo-to: #9bc8f4;
+  --rg-word-shadow: #08081e;
+  --rg-art-shade: #000000;
+  --rg-depth: #03030a;
+  --rg-board-far: #03030b;
+  --rg-board-mid: #04050e;
+  --rg-board-near: #050612;
+  --rg-panel: #202334;
+  --rg-panel-border: #566078;
+  --rg-shade: rgb(9 11 20 / 72%);
+}
+:root[data-theme="latte"] { --rg-backdrop: #271c19; --rg-orb-from: #efc7a6; --rg-orb-to: #a76e53; --rg-tap-glow: #f5cfac; }
+:root[data-theme="terminal"] { --rg-backdrop: #10291e; --rg-orb-from: #b5e7ba; --rg-orb-to: #51a86c; --rg-tap-glow: #c0f5c6; }
+:root[data-theme="ocean"] { --rg-backdrop: #102637; --rg-orb-from: #a0e9ea; --rg-orb-to: #598ad7; --rg-tap-glow: #a3e9f4; }
+:root[data-theme="forest"] { --rg-backdrop: #202b1c; --rg-orb-from: #c0df8a; --rg-orb-to: #809d52; --rg-tap-glow: #e9e7a7; }
+:root[data-theme="nebula"] { --rg-backdrop: #21162e; --rg-orb-from: #e3a8f5; --rg-orb-to: #7c6bda; --rg-tap-glow: #e5c0fc; }
+
+.rhythm-picker .game-sub,
+.rhythm-setup .game-sub {
+  margin: 0;
+  text-align: center;
+  white-space: normal;
+}
+.rhythm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.rhythm-tools .game-search { flex-basis: 100%; }
+.rhythm-tools select {
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+.rhythm-list { min-width: 0; }
+.rhythm-list-label,
+.rhythm-track-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, auto);
+  gap: var(--space-3);
+  align-items: center;
+  text-align: start;
+  padding: var(--space-2) var(--space-3);
+}
+.rhythm-list-label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--border);
+}
+.rhythm-list-label > :last-child { text-align: end; }
+.rhythm-track-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.rhythm-track-row:hover { background: var(--hover); }
+.rhythm-track-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.rhythm-cover {
+  display: grid;
+  flex: 0 0 44px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-faint);
+  overflow: hidden;
+}
+.rhythm-cover img { width: 100%; height: 100%; object-fit: cover; }
+.rhythm-track-name { display: grid; gap: var(--space-1); min-width: 0; }
+.rhythm-track-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rhythm-track-name > span { color: var(--text-muted); font-size: var(--text-sm); }
+.rhythm-track-best { font-variant-numeric: tabular-nums; text-align: end; color: var(--accent); }
+
+.rhythm-setup, .rhythm-result, .rhythm-calibration { max-width: 880px; }
+.rhythm-track-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.rhythm-track-heading .rhythm-cover { flex-basis: 72px; }
+.rhythm-track-heading > div { min-width: 0; }
+.rhythm-track-heading h3, .rhythm-track-heading p { margin: 0; overflow-wrap: anywhere; }
+.rhythm-track-heading p { color: var(--text-muted); margin-top: var(--space-1); }
+.rhythm-levels [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rhythm-setting { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+.rhythm-setting input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.rhythm-setting output { font-variant-numeric: tabular-nums; }
+.rhythm-setting, .rhythm-adjustment { width: min(100%, 440px); margin-inline: auto; }
+.rhythm-progress { display: grid; justify-items: center; gap: var(--space-2); }
+.rhythm-progress progress, .rhythm-modal progress, .rhythm-calibration progress { width: min(100%, 360px); accent-color: var(--accent); }
+.rhythm-progress span:last-child { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.rhythm-setup .game-notice { text-align: center; overflow-wrap: anywhere; }
+.rhythm-setup .game-notice > button { display: block; margin: var(--space-3) auto 0; }
+
+.rhythm-result { align-items: center; text-align: center; }
+.rhythm-result h3 { margin: 0; overflow-wrap: anywhere; }
+.rhythm-result .game-sub { white-space: normal; }
+.rhythm-rank {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 48px;
+  font-weight: 800;
+}
+.rhythm-rank[data-rank="S"], .rhythm-rank[data-rank="A"] { background: linear-gradient(140deg, var(--medal-gold-1), var(--medal-gold-2), var(--medal-gold-3)); color: var(--medal-ink); }
+.rhythm-rank[data-rank="B"] { background: linear-gradient(140deg, var(--medal-silver-1), var(--medal-silver-2), var(--medal-silver-3)); color: var(--medal-ink); }
+.rhythm-rank[data-rank="C"] { background: linear-gradient(140deg, var(--medal-bronze-1), var(--medal-bronze-2), var(--medal-bronze-3)); color: var(--medal-ink); }
+.rhythm-score { font-size: clamp(32px, 6vw, 56px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.rhythm-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 480px); gap: var(--space-2); }
+.rhythm-counts > div { display: grid; gap: var(--space-1); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-2) var(--space-1); }
+.rhythm-counts span { font-size: var(--text-xs); color: var(--text-muted); }
+.rhythm-counts strong { font-variant-numeric: tabular-nums; }
+.rhythm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+.rhythm-board { width: min(100%, 560px); margin-inline: auto; text-align: start; }
+.rhythm-board .game-board-list { margin-top: var(--space-2); }
+.rhythm-board .game-board-list li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.rhythm-board .game-board-date { display: inline; }
+
+.rhythm-calibration { align-items: center; text-align: center; }
+.rhythm-calibration > p { margin: 0; }
+.rhythm-calibration-pad {
+  width: min(100%, 440px);
+  min-height: 150px;
+  padding: var(--space-4);
+  display: grid;
+  place-content: center;
+  gap: var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+}
+.rhythm-calibration-pad:disabled { cursor: default; background: var(--field); }
+.rhythm-calibration-pad:not(:disabled):active { background: var(--accent-soft); }
+.rhythm-calibration-pad > strong { font-size: var(--text-2xl); }
+.rhythm-adjustment { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
+.rhythm-adjustment button { min-width: 48px; }
+.rhythm-adjustment output { min-width: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ゲーム画面は OS の向きに従わず横向き。回した場合も stage の CSS 寸法が描画と入力の基準になる。 */
+.rhythm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--rg-backdrop);
+  color: var(--rg-white);
+  overscroll-behavior: none;
+  touch-action: none;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rhythm-stage {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  touch-action: none;
+}
+@media (orientation: portrait) {
+  .rhythm-stage {
+    inset: auto;
+    top: calc(50% + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+    left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    width: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(100dvw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
+.rhythm-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.rhythm-pause {
+  position: absolute;
+  inset: var(--space-3) var(--space-3) auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--rg-white);
+  background: var(--rg-shade);
+  border: 1px solid var(--rg-panel-border);
+  cursor: pointer;
+}
+.rhythm-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--rg-white);
+  font-size: clamp(44px, 12vmin, 100px);
+  font-weight: 800;
+  text-shadow: 0 2px 6px var(--rg-backdrop);
+  pointer-events: none;
+}
+.rhythm-shade { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-4); background: var(--rg-shade); }
+.rhythm-modal {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  color: var(--rg-white);
+  background: var(--rg-panel);
+  border: 1px solid var(--rg-panel-border);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rhythm-modal h2, .rhythm-modal p { margin: 0; font-size: var(--text-lg); }
+.rhythm-modal progress { align-self: center; accent-color: var(--rg-tap-glow); }
+.rhythm-modal .btn { background: var(--rg-backdrop); border-color: var(--rg-panel-border); color: var(--rg-white); }
+.rhythm-modal .btn.primary { background: var(--rg-tap-glow); border-color: var(--rg-tap-glow); color: var(--rg-backdrop); }
+/* 横向きの短い画面でも、開始と結果の操作を一画面で確認できる配置。 */
+.rhythm-result-summary,
+.rhythm-result-details {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  width: 100%;
+}
+.rhythm-result-details p { margin: 0; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-section.rhythm-setup, .game-section.rhythm-result { gap: var(--space-2); }
+  .rhythm-setup .rhythm-track-heading .rhythm-cover { flex-basis: 44px; }
+  .rhythm-setup .game-setup-label { margin-block: 0; }
+  .rhythm-setup .game-level { padding: var(--space-2); min-height: 0; }
+  .rhythm-setup .rhythm-landscape-hint { display: none; }
+  .rhythm-setup-actions { align-items: center; }
+  .game-section.rhythm-result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .rhythm-result > :is(.game-section-head, .rhythm-board) { grid-column: 1 / -1; }
+  .rhythm-result-summary, .rhythm-result-details { gap: var(--space-2); }
+  .rhythm-result .rhythm-rank { width: 60px; font-size: 36px; }
+  .rhythm-result .rhythm-score { font-size: var(--text-2xl); }
+  .app.rhythm-entry .main { --content-pad-top: var(--space-2); --content-pad-bottom: var(--space-2); }
+}
+@container game (min-width: 500px) {
+  @media (orientation: landscape) and (max-height: 500px) {
+    .rhythm-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+}

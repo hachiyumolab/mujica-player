@@ -355,8 +355,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const gameTracks = useMemo<GameTrack[]>(() => source !== "game" ? [] : toQueue(tracks).map((q) => ({
     id: q.id, title: q.title, artist: q.artist, artists: artistNames(q.artist), album: q.album, genre: q.listening?.track.genre ?? "",
     durationSec: q.durationSec, art: q.art, src: q.src,
+    serverId: byId.get(q.id)?.server?.id ?? null,
     heardAt: q.listening ? lastHeard.get(trackKey(q.listening.track)) : undefined, // アーティスト検定の「最近聴いた順」に使う
-  })), [source, toQueue, tracks, lastHeard]);
+  })), [source, toQueue, tracks, lastHeard, byId]);
 
   useResumeQueue({ preview, tracks, playable, supportsDownloads, toItems, coverOf: covers.coverOf });
 
@@ -646,7 +647,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const shownSec = shown.reduce((sum, t) => sum + t.durationSec, 0);
 
   if (source === "game") {
-    return <Game preview={preview} tracks={gameTracks} scope={listeningScope} headSlot={visiblePage ? headSlot : null} loading={loading}
+    return <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
       page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} />;
   }
 

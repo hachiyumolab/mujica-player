@@ -26,6 +26,14 @@
             </intent-filter>
         </activity>
 
+        <!-- リズムゲームは PWA の画面を横向きの WebView で開く -->
+        <activity
+            android:name=".RhythmGameActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".PlaybackService"
             android:exported="false"
