@@ -262,6 +262,12 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     setReconnecting(false);
   }, []);
 
+  // 止めた：このあと通信エラーから立て直しても、鳴らさない
+  const giveUpPlayback = useCallback(() => {
+    wantsPlayback.current = false;
+    if (recoverRef.current) recoverRef.current.resume = false; // 読み込み直しは続けるが、直っても鳴らさない
+  }, []);
+
   const selectTrack = useCallback((p: number, item: QueueItem, src: string, position: number, duration: number) => {
     attemptRef.current = null;
     cancelRecover();
@@ -531,13 +537,12 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   // 再生／一時停止。何も読み込んでいなければ、画面が渡した並びの先頭から流す
   // （シャッフルがオンなら、どの曲から始まるかもばらばらにする）
   const pause = useCallback(() => {
-    wantsPlayback.current = false;
-    if (recoverRef.current) recoverRef.current.resume = false; // 読み込み直しは続けるが、直っても鳴らさない
+    giveUpPlayback();
     resetMix(); // 曲のつなぎの途中なら、取りやめてから止める
     cancelFx(); // つなぎ終えたあとに残っている効果音も止める（止めたのに「ドン」やこだまが鳴り続けない）
     audioRef.current?.pause();
     setIsPlaying(false); // 次の曲を鳴らす前に止めたときは「停止」の出来事が来ないので、ここでも表示を合わせる
-  }, [resetMix]);
+  }, [giveUpPlayback, resetMix]);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
@@ -983,6 +988,9 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       if (e.currentTarget !== audioRef.current || !e.currentTarget.paused) return;
       if (e.currentTarget.ended && mixPending()) return; // 曲の終わりの「停止」。重ねている次の曲は止めない（onEnded で引き継ぐ）
       resetMix();
+      // システムが止めた（イヤホンが外れたなど）ときも、一時停止と同じに扱う。あとで勝手に、スピーカーから鳴り出さないように。
+      // shortcut: 音源のエラーのあとは、ブラウザが自分で止めるものと見分けられないので除く。見分ける手段ができたら含める
+      if (!e.currentTarget.ended && !e.currentTarget.error) giveUpPlayback();
       if (!e.currentTarget.ended) setIsPlaying(false); // 曲の終わりでは、次へ進むか止まるかを onEnded が決める
       stopSampling();
     },
