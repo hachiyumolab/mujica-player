@@ -59,7 +59,6 @@ import {
   type SortKey,
   type Track,
   formatArtists,
-  keepAddedElsewhere,
 } from "./libraryData";
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
@@ -79,7 +78,7 @@ import { ServerUnreachable } from "./ServerUnreachable";
 import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
-import { PlaylistEditor } from "./PlaylistEditor";
+import { SongAdder } from "./SongAdder";
 import { MyBoomCard } from "./MyBoomCard";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
@@ -322,7 +321,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [selecting, setSelecting] = useState(false); // 指の端末で、押すと選ぶ・外す状態か（「選択」を押してから、× や「戻る」で終えるまで）
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
-  const [editing, setEditing] = useState<LibraryPlaylist | null>(null); // 編集の窓で開いているプレイリスト（開いた時点の内容）
+  const [addingTo, setAddingTo] = useState<string | null>(null); // 「曲を追加」の画面を開いているプレイリストの ID
   const [playlistMenu, setPlaylistMenu] = useState<{ x: number; y: number } | null>(null); // プレイリストの見出しの「…」のメニュー
   // 一覧の見せ方（端末に覚えておく）：まとまりの並び順、ページごとのタイルの大きさ
   // 表で見るかタイルで見るか（ページごと。はじめはタイル。「曲」は表だけ）
@@ -1228,6 +1227,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 選んだ曲（表の並びの順）
   const selectedIds = useMemo(() => shownIds.filter((id) => selected.has(id)), [shownIds, selected]);
 
+  // 選び始めるとパネルの分だけ一覧が低くなるので、長押しで選んだものが隠れたら、見える所まで送る
+  useEffect(() => {
+    if (selecting) rootRef.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }, [selecting]);
+
   function clearSelection() {
     setSelected(new Set());
     setSelectedTiles(new Set());
@@ -1981,6 +1985,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (searchPage && !search) return { title: t("lib.searchPlaceholder"), body: "" };
     if (playlistIndex) return { title: playlistSearch ? t("err.playlistNotFound") : t("lib.noPlaylists"), body: "" };
     if (filtering) return { title: t("lib.notFound"), body: "" };
+    if (emptyPlaylist) return { title: t("lib.noSongsYet"), body: "" };
     if (noAlbumArtistMatches) return { title: t("lib.noAlbumArtists"), body: t("lib.noAlbumArtistsBody") };
     if (deviceOnly) return search
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
@@ -1989,7 +1994,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (seasonPage) return { title: t("lib.noSongsYet"), body: "" };
     if (tracks.length === 0 && missing.length > 0) return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyMissing", { count: missing.length }) };
     if (!playlist && source.startsWith("pl:")) return { title: t("err.playlistNotFound"), body: t("lib.pickAnotherPlaylist") };
-    if (playlist) return { title: t("lib.noSongsYet"), body: t(TOUCH ? "lib.noSongsYetTouch" : "lib.noSongsYetBody") };
+    if (playlist) return { title: t("lib.noSongsYet"), body: "" };
     if (!baseUrl && !demo)
       return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyDevice") };
     return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyServer") };
@@ -2032,6 +2037,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       canPlay={playableCount > 0} canShuffle={allSongs ? shuffleCount > 0 : shuffleCount > 1} onAction={playCollection} />
   );
   const noAlbumArtistMatches = gridKind === "artists" && albumArtistsOnly && visible.length > 0 && artists.length === 0;
+  const emptyPlaylist = !!playlist && playlist.track_ids.length === 0 && !search;
   const emptyLibrary = emptyText();
 
   function toggleAlbumArtists() {
@@ -2452,10 +2458,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 検索欄は、上部のバーの右に置く（ライブラリを見ているときだけ）。スマホは、一覧の見出しの中に置く */}
       {visiblePage && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
 
-      {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる */}
-      {TOUCH && visiblePage && selectSlot && !selecting && !isShell && !(searchPage && !search)
+      {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる。選んでいるあいだは、同じ場所で終えられる */}
+      {TOUCH && visiblePage && selectSlot && !isShell && !(searchPage && !search)
         && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && createPortal(
-        <button type="button" className="select-start" onClick={() => setSelecting(true)}>{t("lib.select")}</button>,
+        <button type="button" className="select-start" onClick={selecting ? clearSelection : () => setSelecting(true)}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>,
         selectSlot,
       )}
 
@@ -2554,10 +2560,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           </div>
           {/* 名前の変更・削除などは、再生やダウンロードと分けて「…」にしまう */}
           <div className="lib-head-actions">
-            {collectionPlayback}
-            {playlistDownloadControl()}
-            {playlist.writable && (
-              <button type="button" className="btn" disabled={busy || loading} onClick={() => setEditing(playlist)}>{t("pledit.open")}</button>
+            {/* 曲が無いあいだは、押せないボタンを並べない（曲の追加は、下の空の画面に出す） */}
+            {!emptyPlaylist && collectionPlayback}
+            {!emptyPlaylist && playlistDownloadControl()}
+            {!emptyPlaylist && playlist.writable && (
+              <button type="button" className="btn lib-head-more" disabled={busy || loading} aria-label={t("pladd.add")} title={t("pladd.add")}
+                onClick={() => setAddingTo(playlist.id)}><PlusIcon /></button>
             )}
             {mixable && (
               <button type="button" className="btn" onClick={playMixed}>{t("lib.playMixed")}</button>
@@ -2958,7 +2966,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
           <div className="lib-table-frame" ref={setTableFrame}>
           {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-          <table key={[...Object.values(cols), gripShown].join()} ref={trackHeadClip} className="lib-table lib-track-table" style={trackTableStyle}>
+          <table key={[...Object.values(cols), gripShown].join()} ref={trackHeadClip} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={trackTableStyle}>
             {browseTitle && colHead
               // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
               ? createPortal(
@@ -3068,7 +3076,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
                     {cols.time && <td className="c-time">{formatTime(t.durationSec)}</td>}
                     <td className={moreClass}>
                       {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
-                      {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(t.id) ? "dislike" : mark} trackId={t.id} className={selecting ? "row-mark resting" : "row-mark"} onNotice={setNotice} />)}
+                      {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(t.id) ? "dislike" : mark} trackId={t.id} className="row-mark" onNotice={setNotice} />)}
                       <button
                         type="button"
                         className="row-more"
@@ -3165,6 +3173,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           {emptyLibrary.body && <p>{emptyLibrary.body}</p>}
           {filtering ? <button type="button" className="btn" onClick={clearFilter}>{t("lib.clearFilter")}</button>
             : noAlbumArtistMatches ? <button type="button" className="btn" onClick={toggleAlbumArtists}>{t("lib.clearFilter")}</button>
+            : emptyPlaylist ? playlist.writable && (
+              <button type="button" className="btn primary" disabled={busy || loading} onClick={() => setAddingTo(playlist.id)}>
+                <PlusIcon />{t("pladd.add")}
+              </button>
+            )
             : deviceOnly && <button type="button" className="btn" onClick={() => setLibraryScope("all")}>{t("lib.showAllBtn")}</button>}
           {/* 開いていたプレイリストが無いとき（ほかの端末で消したなど）は、プレイリストの一覧へ */}
           {!playlist && source.startsWith("pl:") && (
@@ -3239,16 +3252,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           setSelMenu((cur) => (cur?.kind === kind ? null : { kind, x: r.left, y: r.top - 6 }));
         };
         const selectedCount = groupKind !== null ? selectedTiles.size : selectedIds.length;
+        const countLabel = groupKind !== null ? selectedTilesLabel(groupKind, selectedCount) : t("select.songs", { count: selectedCount });
         const bar = (
           <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
             <button type="button" className="selbar-clear" onClick={clearSelection} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
-              <CloseIcon />
+              {tabSlot ? t("lib.clearSelection") : <CloseIcon />}
             </button>
-            {/* スマホは幅が狭いので、選んだ印と同じ色の数字だけにする */}
-            <span className="selbar-count" role="img" title={t("common.songCount", { count: selectedIds.length })}
-              aria-label={groupKind !== null ? selectedTilesLabel(groupKind, selectedCount) : t("select.songs", { count: selectedCount })}>
-              {tabSlot ? selectedCount : t("select.count", { count: selectedCount })}
-            </span>
+            <span className="selbar-count" title={t("common.songCount", { count: selectedIds.length })}>{countLabel}</span>
             <div className="selbar-actions">
               <button type="button" className="selbar-btn" aria-haspopup="menu" aria-expanded={selMenu?.kind === "queue"} disabled={!selectedIds.length} onClick={openAbove("queue")}>
                 <QueueIcon /><span>{t("lib.queueShort")}</span>
@@ -3308,7 +3318,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             )}
           </div>
         );
-        // スマホは、下のタブと同じ場所・同じ高さで入れ替える（一覧を隠さず、画面も動かない）
+        // スマホは、下のタブの場所に、タブより高いパネルを出す（ミニプレーヤーはその分だけ上がる。一覧は隠さない）
         return tabSlot ? visiblePage && createPortal(bar, tabSlot) : bar;
       })()}
       {picker && (
@@ -3430,21 +3440,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {menu && menuTrack && <TrackMenu x={menu.x} y={menu.y} pressed={menu.pressed} entries={menuEntries(menuTrack)} onClose={closeMenu} />}
-      {active && editing && playlist?.id === editing.id && (
-        <PlaylistEditor
-          name={editing.name}
-          trackIds={editing.track_ids}
+      {active && playlist && addingTo === playlist.id && (
+        <SongAdder
+          trackIds={playlist.track_ids}
           tracks={tracks}
           art={(track) => {
             const src = artOf(track.id, track.hasCover);
             return src ? coverAt(src, 160) : null;
           }}
-          onSave={(ids) => {
-            // 開いているあいだにほかの所で足された曲は、消さずに残す（今の中身と比べる）
-            const latest = playlists.find((p) => p.id === editing.id) ?? editing;
-            return saveTracks(latest, keepAddedElsewhere(editing.track_ids, latest.track_ids, ids), t("pledit.saved", { name: editing.name }));
-          }}
-          onClose={() => setEditing(null)}
+          onAdd={async (ids) => (await addManyTo(playlist, ids)) > 0}
+          onClose={() => setAddingTo(null)}
         />
       )}
 

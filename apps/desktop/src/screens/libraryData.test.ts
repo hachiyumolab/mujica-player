@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  keepAddedElsewhere,
   toTrack,
   audioUrl,
   playlistTracks,
@@ -516,15 +515,6 @@ test("ふだんのアーティストの一覧には、アルバムアーティ�
   assert.deepEqual(artistNamesOf(base, true), ["雨上がり"]);
   assert.deepEqual(artistNamesOf({ ...base, taggedAlbumArtist: "Various Artists" }, false), ["まふ", "そら"]);
   assert.deepEqual(artistNamesOf({ ...base, taggedAlbumArtist: "まふ" }, false), ["まふ", "そら"]);
-});
-
-test("編集の窓の保存：開いているあいだにほかで足された曲は、末尾に残す", () => {
-  // 開いた時点 a b c、ほかの端末で d が足された。窓では b を外し、c を先頭へ
-  assert.deepEqual(keepAddedElsewhere(["a", "b", "c"], ["a", "b", "c", "d"], ["c", "a"]), ["c", "a", "d"]);
-  // ほかで何も足されていなければ、窓の並びのまま
-  assert.deepEqual(keepAddedElsewhere(["a", "b"], ["a", "b"], ["b"]), ["b"]);
-  // 窓で外した曲は、今の中身に残っていても戻さない
-  assert.deepEqual(keepAddedElsewhere(["a", "b"], ["a", "b", "x"], ["a"]), ["a", "x"]);
 });
 
 test("⌘・Ctrl・Shift のクリックで選ぶ：1 つずつ、起点から続けて、両方で範囲を足す", () => {
