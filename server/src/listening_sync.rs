@@ -1,7 +1,7 @@
 // 端末の間で、曲の印・過去のリスト・再生の記録を合わせる。
 // (種類, キー) ごとの最新の値を持つ。値が null のものは「外した」という記録。
 // 端末は、自分の変更を送り、前回の続き（since）より後の変更を受け取る。
-use crate::{api::AppState, database, error::ApiError};
+use crate::{api::AppState, backup::now_ms, database, error::ApiError};
 use axum::{extract::State, routing::post, Json, Router};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,11 @@ fn find(connection: &Connection, kind: &str, key: &str) -> rusqlite::Result<Opti
         .optional()
 }
 
+// 比べる相手にする、今の値。未来の時刻で保存済みの記録は、これから届く操作に負けるようにする
+fn find_current(connection: &Connection, kind: &str, key: &str, now: i64) -> rusqlite::Result<Option<Record>> {
+    Ok(find(connection, kind, key)?.map(|record| Record { at: if record.at > now { now - 1 } else { record.at }, ..record }))
+}
+
 fn read_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<Record> {
     let value: Option<String> = row.get(2)?;
     Ok(Record {
@@ -119,11 +124,11 @@ fn opposite(kind: &str) -> Option<&'static str> {
 
 // いいねかイマイチを付けたとき、同じ曲の反対の印を外す。競合したら新しい操作が勝ち、同時刻なら先に受理した操作を残す。
 // 同期前の記録（at = 0）には手を加えない。
-fn mark_records(connection: &Connection, next: Record, exclusive: bool, kept: &mut Vec<(String, String)>) -> Result<Vec<Record>, ApiError> {
+fn mark_records(connection: &Connection, next: Record, exclusive: bool, now: i64, kept: &mut Vec<(String, String)>) -> Result<Vec<Record>, ApiError> {
     let Some(other) = opposite(&next.kind).filter(|_| next.at > 0 && next.value.is_some()) else {
         return Ok(vec![next]);
     };
-    let current = find(connection, other, &next.key).map_err(failed)?;
+    let current = find_current(connection, other, &next.key, now).map_err(failed)?;
     let active = current.as_ref().filter(|record| record.value.is_some());
     // イマイチを知らない旧端末からの操作では、付いている印だけを外す
     if !exclusive && active.is_none() {
@@ -149,11 +154,12 @@ pub fn validate_records(records: &[Record]) -> Result<(), ApiError> {
 }
 
 // バックアップから、記録をまとめて戻す。ふだんの同期と同じ「新しい操作が勝つ」やり方で足し合わせるので、
-// 今ある記録を消さず、同じバックアップを何度戻しても同じ結果になる。通し番号は新しく付くので、端末は次の同期で受け取る
-pub fn restore_records(connection: &mut Connection, records: Vec<Record>) -> Result<usize, ApiError> {
+// 今ある記録を消さず、同じバックアップを何度戻しても同じ結果になる。通し番号は新しく付くので、端末は次の同期で受け取る。
+// 途中で失敗したら全部取り消せるように、呼び出し側のトランザクションの中で使う
+pub fn restore_records(connection: &Connection, records: Vec<Record>) -> Result<usize, ApiError> {
     let total = records.len();
     for chunk in records.chunks(MAX_CHANGES) {
-        exchange_records(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec(), accepts: Vec::new() }, false)?;
+        apply(connection, SyncRequest { since: i64::MAX, changes: chunk.to_vec(), accepts: Vec::new() }, false)?;
     }
     Ok(total)
 }
@@ -168,17 +174,20 @@ pub fn all_records(connection: &Connection) -> Result<Vec<Record>, ApiError> {
 }
 
 pub fn exchange(connection: &mut Connection, request: SyncRequest) -> Result<SyncResponse, ApiError> {
-    exchange_records(connection, request, true)
+    // 通し番号が重ならないように、書き込みの権利を先に取る
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+    let response = apply(&transaction, request, true)?;
+    transaction.commit().map_err(failed)?;
+    Ok(response)
 }
 
 // 復元では既に保存されていた記録を時刻で足し合わせるだけで、新たな印の付け外しとして解釈しない。
-fn exchange_records(connection: &mut Connection, request: SyncRequest, reconcile_marks: bool) -> Result<SyncResponse, ApiError> {
+fn apply(transaction: &Connection, request: SyncRequest, reconcile_marks: bool) -> Result<SyncResponse, ApiError> {
     if request.since < 0 || request.changes.len() > MAX_CHANGES {
         return Err(ApiError::bad_request("invalid_sync", "同期の指定が正しくありません"));
     }
     validate_records(&request.changes)?;
-    // 通し番号が重ならないように、書き込みの権利を先に取る
-    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+    let now = now_ms();
     let mut seq: i64 = transaction
         .query_row("SELECT COALESCE(MAX(seq), 0) FROM listening_sync", [], |row| row.get(0))
         .map_err(failed)?;
@@ -189,9 +198,12 @@ fn exchange_records(connection: &mut Connection, request: SyncRequest, reconcile
         if reconcile_marks && !exclusive && dislike_record(change) {
             continue;
         }
-        let current = find(&transaction, &change.kind, &change.key).map_err(failed)?;
+        // 時計が進んだ端末の操作は、受け付けた時刻のものとして扱う（ずっと優先されないように）
+        let clamped = Record { at: if reconcile_marks { change.at.min(now) } else { change.at }, ..change.clone() };
+        let change = &clamped;
+        let current = find_current(transaction, &change.kind, &change.key, now).map_err(failed)?;
         let records = match merged(current.as_ref(), change) {
-            Some(next) if reconcile_marks => mark_records(&transaction, next, exclusive, &mut kept)?,
+            Some(next) if reconcile_marks => mark_records(transaction, next, exclusive, now, &mut kept)?,
             Some(next) => vec![next],
             None => Vec::new(),
         };
@@ -228,11 +240,10 @@ fn exchange_records(connection: &mut Connection, request: SyncRequest, reconcile
         if changes.iter().any(|c| c.kind == kind && c.key == key) {
             continue;
         }
-        if let Some(record) = find(&transaction, &kind, &key).map_err(failed)?.filter(|record| visible(record, &request.accepts)) {
+        if let Some(record) = find(transaction, &kind, &key).map_err(failed)?.filter(|record| visible(record, &request.accepts)) {
             changes.push(record);
         }
     }
-    transaction.commit().map_err(failed)?;
     Ok(SyncResponse { seq: if more { last.unwrap_or(seq) } else { seq }, more, changes })
 }
 
@@ -259,6 +270,19 @@ mod tests {
 
     fn send_new(connection: &mut Connection, since: i64, changes: Vec<Record>) -> SyncResponse {
         exchange(connection, SyncRequest { since, changes, accepts: vec!["dislike".into()] }).unwrap()
+    }
+
+    #[test]
+    fn 時計が進んだ端末の操作も_あとの操作で上書きできる() {
+        let (_dir, mut c) = db();
+        let future = now_ms() + 86_400_000;
+        send(&mut c, 0, vec![record("star", "id:a", Some(json!({"id": "a"})), future)]);
+        assert!(find(&c, "star", "id:a").unwrap().unwrap().at <= now_ms());
+        // 前のバージョンのサーバーが、未来の時刻のまま保存していた記録
+        restore_records(&c, vec![record("like", "id:b", Some(json!({"id": "b"})), future)]).unwrap();
+        assert_eq!(find(&c, "like", "id:b").unwrap().unwrap().at, future);
+        send_new(&mut c, 0, vec![record("dislike", "id:b", Some(json!({"id": "b"})), now_ms())]);
+        assert_eq!(active(&c).iter().map(|r| r.kind.as_str()).collect::<Vec<_>>(), ["star", "dislike"]);
     }
 
     #[test]

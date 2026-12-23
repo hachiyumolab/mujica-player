@@ -165,7 +165,7 @@ fn all_track_refs(connection: &Connection) -> Result<HashMap<String, TrackRef>, 
     rows.collect::<rusqlite::Result<HashMap<_, _>>>().map_err(failed)
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
@@ -493,15 +493,15 @@ pub fn restore(connection: &mut Connection, backup: &Backup, dry_run: bool) -> R
     listening_sync::validate_records(&backup.listening)?;
     game_sync::validate(&backup.games)?;
 
+    // すべてを 1 つのトランザクションで戻す。途中で失敗したときも、dry_run のときも、コミットせずに捨てる
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+
     // 端末で同期している記録は、曲の ID を使わない（指紋がキー）ので、そのまま戻す。新しい操作が勝つ
     if !dry_run {
-        listening_sync::restore_records(connection, backup.listening.clone())?;
+        listening_sync::restore_records(&transaction, backup.listening.clone())?;
         // ゲームの記録は足し合わせるだけ（同じ記録は増えない）
-        game_sync::add(connection, &backup.games)?;
+        game_sync::insert(&transaction, &backup.games)?;
     }
-
-    // dry_run のときは、コミットせずに捨てる（書き込みは、すべて取り消される）
-    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
 
     let mut existing = existing_playlists(&transaction)?;
     let mut names: HashSet<String> = existing.iter().map(|e| e.name.clone()).collect();
@@ -1028,6 +1028,23 @@ mod tests {
 
     fn exported(s: &Setup) -> Vec<u8> {
         serde_json::to_vec(&export(&s.connection).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn 復元が途中で失敗したら_何も変わらない() {
+        let mut backup = parse(&exported(&original())).unwrap();
+        backup.games = serde_json::from_value(json!([{"board": "x", "at": 1, "correct": 1, "answered": 1, "planned": 1, "total_sec": 1.0, "cleared": true}])).unwrap();
+        let mut target = setup();
+        track(&target.connection, "a", "01.flac", Some("ha"), "Intro", 180_000);
+        // 最後に書く再生履歴だけを失敗させる
+        target.connection.execute_batch("CREATE TRIGGER broken BEFORE INSERT ON playback_history BEGIN SELECT RAISE(ABORT, 'broken'); END").unwrap();
+        assert!(restore(&mut target.connection, &backup, false).is_err());
+        for table in ["listening_sync", "game_records", "playlists", "playlist_entries"] {
+            let count: i64 = target.connection.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+            assert_eq!(count, 0, "{table}");
+        }
+        target.connection.execute_batch("DROP TRIGGER broken").unwrap();
+        assert!(restore(&mut target.connection, &backup, false).is_ok());
     }
 
     #[test]

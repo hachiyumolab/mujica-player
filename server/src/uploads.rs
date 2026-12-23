@@ -4,9 +4,11 @@
 
 use axum::body::Body;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
+use futures_util::StreamExt;
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
 use crate::api::{import_source_path, normalize_source_path, AppState};
 use crate::database;
@@ -15,6 +17,33 @@ use crate::models::Track;
 
 // 1 回のアップロードの上限（これを超える音声は受け付けない）
 const MAX_UPLOAD_BYTES: usize = 512 * 1024 * 1024;
+const MIB: usize = 1024 * 1024;
+// 同時に受け取る音声の合計の上限（MiB）。音声はメモリに読み込むので、超える分は順番を待つ
+static UPLOAD_MEMORY: Semaphore = Semaphore::const_new(1024);
+// 通信が切れた端末が順番をふさぎ続けないように、これだけ何も届かなければ打ち切る
+const UPLOAD_IDLE: std::time::Duration = std::time::Duration::from_secs(60);
+
+// この音声のために空けておくメモリ（MiB）。大きさが分からなければ上限いっぱいとみなす
+fn memory_needed(headers: &HeaderMap) -> u32 {
+    let length = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok());
+    length.unwrap_or(MAX_UPLOAD_BYTES).min(MAX_UPLOAD_BYTES).div_ceil(MIB).max(1) as u32
+}
+
+async fn receive(body: Body, limit: usize, idle: std::time::Duration) -> Result<Vec<u8>, ApiError> {
+    let mut stream = body.into_data_stream();
+    let mut bytes = Vec::new();
+    loop {
+        let next = tokio::time::timeout(idle, stream.next()).await.map_err(|_| {
+            ApiError::new(StatusCode::REQUEST_TIMEOUT, "upload_stalled", "音声の受信が途中で止まりました")
+        })?;
+        let Some(chunk) = next else { return Ok(bytes) };
+        let chunk = chunk.map_err(|e| ApiError::bad_request("upload_unreadable", format!("音声を受け取れません: {e}")))?;
+        if bytes.len() + chunk.len() > limit {
+            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "upload_too_large", "音声が大きすぎます（上限は 512 MiB です）"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+}
 
 #[derive(Deserialize)]
 pub(crate) struct UploadQuery {
@@ -146,14 +175,17 @@ fn organized_folder(db: &std::path::Path, base: &str, name: &str, bytes: &[u8]) 
 pub(crate) async fn upload_track(
     State(state): State<AppState>,
     Query(query): Query<UploadQuery>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<(StatusCode, Json<Track>), ApiError> {
     let (folder, name) = checked_destination(&query.folder, &query.name)?;
 
     // 先に中身を読み、同じ内容（ハッシュ）の曲がもうあれば、保存せずにその曲を返す（同じ曲を二つ作らない）
-    let bytes = axum::body::to_bytes(body, MAX_UPLOAD_BYTES)
+    let _memory = UPLOAD_MEMORY
+        .acquire_many(memory_needed(&headers))
         .await
-        .map_err(|e| ApiError::bad_request("upload_unreadable", format!("音声を受け取れません: {e}")))?;
+        .map_err(|e| ApiError::internal(format!("アップロードを受け付けられません: {e}")))?;
+    let bytes = receive(body, MAX_UPLOAD_BYTES, UPLOAD_IDLE).await?;
     let content_hash = {
         use sha2::Digest;
         let mut hasher = sha2::Sha256::new();
@@ -198,6 +230,24 @@ pub(crate) async fn upload_track(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn receiving_stops_when_stalled_or_too_large() {
+        let idle = std::time::Duration::from_millis(20);
+        assert_eq!(receive(Body::from("abc"), 3, idle).await.unwrap(), b"abc");
+        assert_eq!(receive(Body::from("abcd"), 3, idle).await.unwrap_err().code(), "upload_too_large");
+        let stalled = Body::from_stream(futures_util::stream::pending::<Result<Vec<u8>, std::io::Error>>());
+        assert_eq!(receive(stalled, 3, idle).await.unwrap_err().code(), "upload_stalled");
+    }
+
+    #[test]
+    fn upload_memory_follows_the_declared_length() {
+        let with = |value: &str| HeaderMap::from_iter([(header::CONTENT_LENGTH, value.parse().unwrap())]);
+        assert_eq!(memory_needed(&with("0")), 1);
+        assert_eq!(memory_needed(&with("1048577")), 2);
+        assert_eq!(memory_needed(&with("99999999999")), 512);
+        assert_eq!(memory_needed(&HeaderMap::new()), 512);
+    }
 
     #[test]
     fn destination_accepts_root_and_nested_folders() {
@@ -273,6 +323,7 @@ pub(crate) mod tests {
         let (status, Json(track)) = upload_track(
             State(state),
             Query(UploadQuery { folder: "音楽/夏".into(), name: "無音.wav".into() }),
+            HeaderMap::new(),
             Body::from(wav.clone()),
         )
         .await
@@ -294,13 +345,13 @@ pub(crate) mod tests {
         let wav = silent_wav(1);
         let query = |name: &str| UploadQuery { folder: "音楽".into(), name: name.into() };
 
-        let (first_status, Json(first)) = upload_track(State(state.clone()), Query(query("無音.wav")), Body::from(wav.clone()))
+        let (first_status, Json(first)) = upload_track(State(state.clone()), Query(query("無音.wav")), HeaderMap::new(), Body::from(wav.clone()))
             .await
             .unwrap();
         assert_eq!(first_status, StatusCode::CREATED);
 
         // 同じ中身をもう一度送ると（名前が違っても）、保存せず既存の曲を 200 で返す
-        let (second_status, Json(second)) = upload_track(State(state), Query(query("別名.wav")), Body::from(wav))
+        let (second_status, Json(second)) = upload_track(State(state), Query(query("別名.wav")), HeaderMap::new(), Body::from(wav))
             .await
             .unwrap();
         assert_eq!(second_status, StatusCode::OK);
@@ -317,6 +368,7 @@ pub(crate) mod tests {
         let (status, Json(track)) = upload_track(
             State(state),
             Query(UploadQuery { folder: "音楽".into(), name: "無音.wav".into() }),
+            HeaderMap::new(),
             Body::from(silent_wav(1)),
         )
         .await
@@ -334,6 +386,7 @@ pub(crate) mod tests {
         let result = upload_track(
             State(state),
             Query(UploadQuery { folder: String::new(), name: "memo.wav".into() }),
+            HeaderMap::new(),
             Body::from("not audio"),
         )
         .await;
@@ -363,6 +416,7 @@ pub(crate) mod tests {
         let (_, Json(track)) = upload_track(
             State(state),
             Query(UploadQuery { folder: String::new(), name: "無音.wav".into() }),
+            HeaderMap::new(),
             Body::from(silent_wav(1)),
         )
         .await
@@ -380,6 +434,7 @@ pub(crate) mod tests {
             let (_, Json(track)) = upload_track(
                 State(state.clone()),
                 Query(UploadQuery { folder: folder.into(), name: format!("{seconds}.wav") }),
+                HeaderMap::new(),
                 Body::from(silent_wav(seconds)),
             )
             .await
@@ -396,6 +451,7 @@ pub(crate) mod tests {
         let (_, Json(track)) = upload_track(
             State(state.clone()),
             Query(UploadQuery { folder: "昔の整理/夏".into(), name: "1.wav".into() }),
+            HeaderMap::new(),
             Body::from(silent_wav(1)),
         )
         .await
