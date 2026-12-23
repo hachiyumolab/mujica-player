@@ -172,16 +172,6 @@ export function clickSelection<T>(order: T[], selected: ReadonlySet<T>, anchor: 
   return next;
 }
 
-// 曲 ID を末尾に足した並びを返す。すでに入っていれば null（重複させない）。
-export function appendTrackId(trackIds: string[], id: string): string[] | null {
-  return trackIds.includes(id) ? null : [...trackIds, id];
-}
-
-// 曲 ID を外した並びを返す。入っていなければ null。
-export function withoutTrackId(trackIds: string[], id: string): string[] | null {
-  return trackIds.includes(id) ? trackIds.filter((t) => t !== id) : null;
-}
-
 // 曲を 1 つ上（-1）か下（+1）に動かした並びを返す。端で動かせない・曲が無いときは null。
 export function moveTrackId(trackIds: string[], id: string, dir: -1 | 1): string[] | null {
   const from = trackIds.indexOf(id);

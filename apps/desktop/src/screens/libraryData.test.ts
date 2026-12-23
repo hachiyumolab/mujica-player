@@ -6,12 +6,10 @@ import {
   audioUrl,
   playlistTracks,
   fetchAllTracks,
-  appendTrackId,
   appendTrackIds,
   withoutTrackIds,
   rangeIds,
   clickSelection,
-  withoutTrackId,
   moveTrackId,
   moveTrackIdsTo,
   playlistNameError,
@@ -126,13 +124,13 @@ test("プレイリスト名：空や 200 文字超は理由を返し、正しけ
 });
 
 test("プレイリストの編集：末尾に足すが、入っている曲は足さない（null）", () => {
-  assert.deepEqual(appendTrackId(["1", "2"], "3"), ["1", "2", "3"]);
-  assert.equal(appendTrackId(["1", "2"], "2"), null);
+  assert.deepEqual(appendTrackIds(["1", "2"], ["3"]), ["1", "2", "3"]);
+  assert.equal(appendTrackIds(["1", "2"], ["2"]), null);
 });
 
 test("プレイリストの編集：曲を外す。入っていなければ null", () => {
-  assert.deepEqual(withoutTrackId(["1", "2", "3"], "2"), ["1", "3"]);
-  assert.equal(withoutTrackId(["1"], "9"), null);
+  assert.deepEqual(withoutTrackIds(["1", "2", "3"], ["2"]), ["1", "3"]);
+  assert.equal(withoutTrackIds(["1"], ["9"]), null);
 });
 
 test("プレイリスト：並び順どおりに取り出し、読み込んでいない id は飛ばす", () => {

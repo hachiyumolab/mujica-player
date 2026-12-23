@@ -15,7 +15,7 @@ const TABS: { tab: MobileTab; label: MessageKey; icon: ReactNode }[] = [
 ];
 
 type Props = {
-  slot: Ref<HTMLElement>; // 一覧で複数を選んでいる間、タブの場所に、選んだものの操作を重ねて出す（Library.tsx）
+  slot: Ref<HTMLElement>; // 一覧で複数を選んでいる間、タブの場所に、選んだものの操作を重ねて出す（SelectionBar.tsx）
   current: MobileTab;
   onTab: (tab: MobileTab) => void;
 };

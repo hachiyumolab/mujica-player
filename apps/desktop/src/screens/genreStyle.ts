@@ -1,5 +1,6 @@
 // ジャンルのタイルの色。ジャンルごとに「色相」（0〜360 の色の向き）だけを決め、明るさと鮮やかさは全ジャンルで同じにする
 // （index.css の --genre-* のトークン）。色相だけが違うので、並べても虹のようにうるさくならず、白い文字がどの色でも読める。
+import { t } from "../i18n";
 
 // よく知っているジャンルに割り当てる色相。名前は、大文字小文字・記号・空白を除いた形で引く。
 // 数の多い JPop・Anime・Soundtrack・Pop・Rock・Electronic・VOCALOID が、並んだときに見分けやすいよう、色相を離してある
@@ -56,6 +57,9 @@ export function sharesGenre(a: string, b: string): boolean {
   const names = genreNames(b);
   return genreNames(a).some((name) => names.includes(name));
 }
+
+// 1 つのジャンルの表示名（ジャンルの無い曲をまとめた項目は「ジャンルなし」）
+export const genreName = (genre: string) => genre || t("lib.noGenre");
 
 // 画面に出すジャンル。タグの区切り（「; 」）を、読みやすい「、」に変える
 export function formatGenres(value: string): string {

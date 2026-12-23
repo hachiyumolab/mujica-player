@@ -40,7 +40,7 @@ type Props = {
   thumbSize: number; // 左のジャケットの大きさ（px。下のスライダーで変える）
   sort: GroupSort;
   onSort: (key: GroupSortKey) => void;
-  selected: Set<string>;
+  selected: ReadonlySet<string>;
   mark: (key: string) => ReactNode; // ジャケットに重ねる、選んだ印
   onRowClick: (e: MouseEvent, key: string) => void;
   picking: boolean; // 指の端末：選んでいる間か（押すと追加・解除）
