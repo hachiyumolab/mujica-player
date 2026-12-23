@@ -247,7 +247,7 @@ pub(crate) mod tests {
     }
 
     // 試験用の音楽フォルダとカタログ
-    fn workspace() -> (tempfile::TempDir, std::path::PathBuf, AppState) {
+    pub(crate) fn workspace() -> (tempfile::TempDir, std::path::PathBuf, AppState) {
         let dir = tempfile::tempdir().unwrap();
         let music = dir.path().join("music");
         std::fs::create_dir_all(&music).unwrap();

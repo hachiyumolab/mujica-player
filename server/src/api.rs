@@ -46,6 +46,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/v1/library/tracks/{id}/audio", get(stream_track))
         .route("/api/v1/library/tracks/{id}/cover", get(crate::covers::track_cover))
+        .route("/api/v1/library/tracks/{id}/lyrics", get(crate::lyrics::track_lyrics))
         .route("/api/v1/library/upload", put(crate::uploads::upload_track))
         .route("/api/v1/library/tracks/by-hash", get(tracks_by_hash))
         .route("/api/v1/library/maintenance/hashes", post(backfill_hashes))
@@ -248,7 +249,7 @@ async fn get_track(
     Ok(Json(load_track(&state, id).await?))
 }
 
-async fn load_track(state: &AppState, id: String) -> Result<Track, ApiError> {
+pub(crate) async fn load_track(state: &AppState, id: String) -> Result<Track, ApiError> {
     let path = state.database_path.clone();
     tokio::task::spawn_blocking(move || database::get(&path, &id))
         .await
