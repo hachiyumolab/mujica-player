@@ -601,7 +601,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     ],
     right: [{
       label: t("now.addToPlaylist"),
-      run: (at) => setPicker({ ...at, ids: list.map((track) => track.id), anchor: false }),
+      run: (at) => setPicker({ ...at, ids: list.map((track) => track.id) }),
     }],
   });
 
@@ -1055,7 +1055,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <SelectionBar ids={selectedIds} tabSlot={tabSlot} busy={busy} downloads={downloads} notify={setNotice}
           label={groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}
           onClear={clearSelection} onQueue={queueSelected} removals={selectionRemovals()}
-          onPick={(at) => setPicker((cur) => (cur ? null : { ...at, ids: selectedIds, anchor: true }))} />
+          onPick={(at) => setPicker((cur) => (cur ? null : { ...at, ids: selectedIds }))} />
       )}
       {picker && (
         <PlaylistPicker at={picker} currentId={playlist?.id ?? null} unsentIds={unsentIds} busy={busy || loading} onClose={() => setPicker(null)}
@@ -1120,7 +1120,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
 
       {menu && menuTrack && (
         <SongMenu at={menu} track={menuTrack} playlist={playlist} byGrip={gripShown} playable={playable(menuTrack)} toQueue={toQueue} downloads={downloads} edits={edits} notify={setNotice}
-          onSelect={() => selection.startWith(menuTrack.id)} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: [menuTrack.id], anchor: false })}
+          onSelect={() => selection.startWith(menuTrack.id)} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: [menuTrack.id] })}
           onInfo={() => setInfo(menuTrack)} onAddSeason={() => setSeasonTrack(menuTrack)} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
           onRelink={() => findCandidates(menuTrack)} onUnregister={() => setConfirmRemove(menuTrack)} onClose={closeMenu} />
       )}

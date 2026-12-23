@@ -11,7 +11,7 @@ export function CollectionPlayback({ canPlay, canShuffle, onAction }: {
   onAction: (action: CollectionAction) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
   const closeMenu = useCallback(() => {
     setMenu(null);
     if (document.activeElement?.closest('[role="menu"]')) trigger.current?.focus();
@@ -33,14 +33,13 @@ export function CollectionPlayback({ canPlay, canShuffle, onAction }: {
         aria-haspopup="menu"
         aria-expanded={!!menu && canPlay}
         disabled={!canPlay}
-        onMouseDown={(event) => { if (menu) event.stopPropagation(); }}
         onClick={(event) => {
           if (menu) {
             closeMenu();
             return;
           }
           const bounds = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+          setMenu({ x: bounds.left, y: bounds.bottom + 4, opener: event.currentTarget });
         }}
       >
         <QueueIcon />{t("lib.queueShort")}<ChevronRightIcon className="lib-queue-chevron" />

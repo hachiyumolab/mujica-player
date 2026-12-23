@@ -5,7 +5,7 @@ import { useLibrary } from "../library/LibraryContext";
 import { isPersonalList } from "../listening/listeningData";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 
-export type PickerTarget = { x: number; y: number; ids: string[]; anchor: boolean }; // anchor：選択中の帯のボタンから開いたか
+export type PickerTarget = { x: number; y: number; ids: string[]; opener?: HTMLElement }; // opener：選択中の帯から開いたときの、そのボタン
 
 export function PlaylistPicker({ at, currentId, unsentIds, busy, onNew, onAdd, onClose }: {
   at: PickerTarget;
@@ -17,10 +17,10 @@ export function PlaylistPicker({ at, currentId, unsentIds, busy, onNew, onAdd, o
   onClose: () => void;
 }) {
   const { playlists } = useLibrary();
-  const { ids, anchor } = at;
+  const { ids, opener } = at;
   const needsUpload = ids.some((id) => unsentIds.has(id));
   return (
-    <TrackMenu x={at.x} y={at.y} above={anchor} anchor={anchor} cascade={!anchor} onClose={onClose}
+    <TrackMenu x={at.x} y={at.y} above={!!opener} anchor={!!opener} opener={opener} cascade={!opener} onClose={onClose}
       entries={[
         { kind: "heading", label: t("lib.addSelectedTo", { count: ids.length }) },
         { kind: "item", label: t("now.newPlaylistMenu"), disabled: busy, onSelect: onNew },

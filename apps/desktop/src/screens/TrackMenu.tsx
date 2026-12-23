@@ -26,6 +26,9 @@ type Props = {
   // 画面に見えているボタンから開くメニューか。スマホでも下のシートにせず、ボタンのすぐそばに開く
   // （押した場所から目を動かさずに選べるように）
   anchor?: boolean;
+  // このメニューを開いたボタン。もう一度押すとボタンが閉じるので、外側を押したことにはしない
+  // （先に閉じてしまうと、続けて届くクリックで、また開く）
+  opener?: HTMLElement;
   // 長押しで開いたとき、押したもの（カードや行）。そのすぐ隣に開き、押したものだけを明るく残す。
   // 下のシートにすると、画面の下のほうを押したときに、押したものがシートに隠れる
   pressed?: HTMLElement;
@@ -64,7 +67,7 @@ function placeByPressed(el: HTMLElement, width: number, height: number): CSSProp
     transformOrigin: bottom === undefined ? "top" : "bottom" };
 }
 
-export function TrackMenu({ x, y, above = false, anchor = false, pressed, panel, cascade = false, entries, onClose }: Props) {
+export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed, panel, cascade = false, entries, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<CSSProperties>({ left: x, top: y });
   const [lit, setLit] = useState<CSSProperties>();
@@ -97,7 +100,8 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, panel,
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       // 背景の薄い膜は、指を離したとき（click）に閉じる。下の画面に操作が抜けないように
-      if (!ref.current?.contains(e.target as Node) && e.target !== scrimRef.current) onClose();
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !opener?.contains(target) && target !== scrimRef.current) onClose();
     };
     const onScroll = (e: Event) => {
       // プレイリストが多いときは、メニューの中を最後までスクロールできるようにする。
@@ -111,7 +115,7 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, panel,
       window.removeEventListener("resize", onClose);
       document.removeEventListener(scrollEvent, onScroll, true);
     };
-  }, [onClose, scrollEvent]);
+  }, [onClose, scrollEvent, opener]);
 
   // 開いたら最初の項目にフォーカスを移す（キーボードでも操作できるように）
   useEffect(() => {

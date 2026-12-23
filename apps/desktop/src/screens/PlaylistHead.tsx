@@ -31,7 +31,7 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
   const { busy } = edits;
   const [name, setName] = useState<string | null>(null); // 変更中の名前（変更していないときは null）
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
 
   const entries: MenuEntry[] = [];
   // 前の「新しいリストに切り替える」で残した過去の選曲は、振り返りで見られる
@@ -84,12 +84,13 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
         {entries.length > 0 && (
           <button type="button" className="btn lib-head-more" aria-haspopup="menu" aria-expanded={!!menu} aria-label={t("lib.playlistActions")} title={t("lib.playlistActions")}
             onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setMenu((cur) => (cur ? null : { x: r.right - 220, y: r.bottom + 4 }));
+              const opener = e.currentTarget;
+              const r = opener.getBoundingClientRect();
+              setMenu((cur) => (cur ? null : { x: r.right - 220, y: r.bottom + 4, opener }));
             }}><MoreIcon /></button>
         )}
       </DetailHead>
-      {menu && <TrackMenu x={menu.x} y={menu.y} anchor entries={entries} onClose={() => setMenu(null)} />}
+      {menu && <TrackMenu {...menu} anchor entries={entries} onClose={() => setMenu(null)} />}
       {confirmDelete && (
         <ConfirmDialog
           title={t("sidebar.deleteConfirm", { name: playlist.name })}

@@ -58,7 +58,7 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
 }) {
   const { byId, loading } = useLibrary();
   const playlistEntries = usePlaylistEntries(notify);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
   const entry = byId.get(trackId);
   const id = entry?.track.id ?? trackId;
   const closeMenu = useCallback(() => {
@@ -77,14 +77,13 @@ function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact 
         aria-haspopup="menu"
         aria-expanded={!!menu}
         disabled={!entry || loading}
-        onMouseDown={(event) => { if (menu) event.stopPropagation(); }}
         onClick={(event) => {
           if (menu) {
             closeMenu();
             return;
           }
           const bounds = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+          setMenu({ x: bounds.left, y: bounds.bottom + 4, opener: event.currentTarget });
         }}
       >
         <PlusIcon />{!compact && t("now.addToPlaylist")}
