@@ -29,6 +29,7 @@ type Props = {
   // 長押しで開いたとき、押したもの（カードや行）。そのすぐ隣に開き、押したものだけを明るく残す。
   // 下のシートにすると、画面の下のほうを押したときに、押したものがシートに隠れる
   pressed?: HTMLElement;
+  panel?: string; // 項目を並べたメニューではなく、開いたまま続けて操作するパネルのとき、その名前（読み上げに使う）
   cascade?: boolean; // D.P.G.K.モードで、開いたときに、項目へ上から順に光を走らせるか（行を払って開いたとき）
   entries: MenuEntry[];
   onClose: () => void;
@@ -63,7 +64,7 @@ function placeByPressed(el: HTMLElement, width: number, height: number): CSSProp
     transformOrigin: bottom === undefined ? "top" : "bottom" };
 }
 
-export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascade = false, entries, onClose }: Props) {
+export function TrackMenu({ x, y, above = false, anchor = false, pressed, panel, cascade = false, entries, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<CSSProperties>({ left: x, top: y });
   const [lit, setLit] = useState<CSSProperties>();
@@ -90,7 +91,9 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
   }, [x, y, above, pressed, entries]);
 
   useEscape(onClose);
-  // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）
+  // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）。
+  // パネルは、操作すると後ろの一覧が縮んでスクロール位置が変わることがあるので、利用者のホイール操作だけで閉じる
+  const scrollEvent = panel ? "wheel" : "scroll";
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       // 背景の薄い膜は、指を離したとき（click）に閉じる。下の画面に操作が抜けないように
@@ -98,17 +101,17 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
     };
     const onScroll = (e: Event) => {
       // プレイリストが多いときは、メニューの中を最後までスクロールできるようにする。
-      if (e.target !== ref.current) onClose();
+      if (!ref.current?.contains(e.target as Node)) onClose();
     };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("resize", onClose);
-    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener(scrollEvent, onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("resize", onClose);
-      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener(scrollEvent, onScroll, true);
     };
-  }, [onClose]);
+  }, [onClose, scrollEvent]);
 
   // 開いたら最初の項目にフォーカスを移す（キーボードでも操作できるように）
   useEffect(() => {
@@ -132,8 +135,8 @@ export function TrackMenu({ x, y, above = false, anchor = false, pressed, cascad
     <div
       ref={ref}
       className={`${sheet ? "menu sheet" : TOUCH ? "menu touch" : "menu"}${pressed ? " by-pressed" : ""}${cascade ? " cascade" : ""}`}
-      role="menu"
-      aria-label={title}
+      role={panel ? "dialog" : "menu"}
+      aria-label={panel ?? title}
       style={sheet ? undefined : pos}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
