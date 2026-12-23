@@ -1,0 +1,305 @@
+// 曲の表。「曲」の一覧と、プレイリスト・アルバム・アーティスト・ジャンル・季節の曲のページで共通。
+// 行のクリック・長押し・払う・ドラッグの受け取りと、列の出し方はここで決め、何をするかは呼ぶ側（Library.tsx）が渡す
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { t } from "../i18n";
+import { TOUCH } from "../device";
+import { startDragReorder } from "../dragReorder";
+import { MarqueeLabel } from "../MarqueeLabel";
+import { ChevronRightIcon, EqIcon, MoreIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
+import { TRACKS_LABEL_MIME, TRACKS_MIME, useLibrary } from "../library/LibraryContext";
+import { leavesList, type TrackMark } from "../listening/listeningData";
+import type { Notify } from "../NoticeToast";
+import { usePlayer } from "../player/PlayerContext";
+import { QueueGrip } from "../player/QueueGrip";
+import { StarsView } from "../player/StarRating";
+import { MARK_CHOICES, MarkButton, TrackMarks } from "../player/TrackMarks";
+import { useQueueSort } from "../player/useQueueSort";
+import { DownloadAllCell, DownloadCell } from "./DownloadCells";
+import { formatGenres } from "./genreStyle";
+import { trackColumns } from "./gridView";
+import { coverAt, formatArtists, nextSort, type Sort, type SortKey, type Track } from "./libraryData";
+import { formatTime } from "./playback";
+import { SelectionMark } from "./SelectionMark";
+import { useStickyHeadClip } from "./stickyHeadClip";
+import type { LibraryDownloads } from "./useLibraryDownloads";
+import { useLongPress, type HoldPoint } from "./useLongPress";
+import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
+
+// 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）。添え字は、出す評価の数
+const ROW_MARKS_PX = [0, 40, 76];
+const NO_MARKS: TrackMark[] = [];
+
+type Props = {
+  tracks: Track[];
+  rowLimit: number; // 描く行数。残りは、下端の目印が見えてきたら足す
+  onMoreEl: (el: HTMLElement | null) => void;
+  // 見た目
+  frameRef: (el: HTMLDivElement | null) => void; // 表の実際の幅を測る枠
+  width: number; // その幅
+  thumbSize?: number; // 行の左のジャケットの大きさ（「曲」の一覧だけ変えられる）
+  inAlbum: boolean; // アルバムのページか。見出しに同じジャケットと名前が出ているので、行には出さない
+  composedFrom: number | null; // アーティストのページで、ここから先が作曲した曲
+  headInto: HTMLElement | null; // 列見出しを、スクロールする本文の外に描くときの置き場所
+  sort?: { value: Sort; set: (next: (cur: Sort) => Sort) => void }; // 列見出しで並べ替えられるとき
+  listedMarks: TrackMark[]; // この一覧の条件になっている評価。押すと曲が一覧から消えるので、行には出さない
+  flashId: string | null; // 場所を見せるために光らせる曲
+  menuId: string | null; // メニューを開いている曲
+  // 曲
+  artOf: (id: string, hasCover: boolean) => string | null;
+  playable: (track: Track) => boolean;
+  onPlay: (index: number) => void;
+  onMenu: (e: MouseEvent, id: string) => void;
+  swipeActions: (tracks: Track[]) => RowSwipeActions;
+  notify: Notify;
+  // 選択
+  selected: ReadonlySet<string>;
+  selectedIds: string[]; // 選んだ曲（表の並びの順）
+  selecting: boolean; // 指の端末で、押すと選ぶ・外す状態か
+  onRowClick: (e: MouseEvent, id: string) => void;
+  onToggle: (id: string) => void;
+  onHold: (at: HoldPoint, id: string) => void;
+  // 動かす
+  active: boolean; // 操作できるか（隠れたら、途中の並べ替えをやめる）
+  locked: boolean; // 読み込みや保存の途中（並べ替えを始めない）
+  draggable: boolean;
+  onDragging: (dragging: boolean) => void;
+  orderable: boolean; // 行の間に落とすと並べ替えられるか
+  onReorder: (ids: string[], target: string, after: boolean) => void;
+  // 端末への保存
+  downloads: LibraryDownloads;
+  bulkDownload: boolean; // 列見出しから、まとめて保存できるページか
+  deviceOnly: boolean;
+};
+
+export function TrackTable({
+  tracks, rowLimit, onMoreEl, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, swipeActions, notify,
+  selected, selectedIds, selecting, onRowClick, onToggle, onHold, active, locked, draggable, onDragging, orderable, onReorder, downloads, bulkDownload, deviceOnly,
+}: Props) {
+  const player = usePlayer();
+  const { byId, canMark, marks, stars } = useLibrary();
+  const currentId = player.current?.id;
+  const playingId = currentId ? byId.get(currentId)?.track.id ?? currentId : null;
+  const longPress = useLongPress();
+  const rowSwipe = useRowSwipe();
+  const headClip = useStickyHeadClip(); // 列見出しが本文の中で上に止まるとき、見出しの下に入った行を切り取る
+  const { showColumn: showDownload, unsentIds } = downloads;
+
+  const rowMarks = canMark ? MARK_CHOICES.filter((mark) => !leavesList(mark, listedMarks)) : NO_MARKS;
+  // 指の端末では、行の右端に置く（いいねとイマイチは 1 つの枠）
+  const touchMarks = TOUCH ? rowMarks.filter((mark) => mark !== "dislike") : NO_MARKS;
+  const moreClass = ["c-more", "c-more with-mark one", "c-more with-mark"][touchMarks.length];
+  // 補助列は、表の実際の幅から決める。曲名はいつも出す
+  const cols = trackColumns(width, ROW_MARKS_PX[touchMarks.length]);
+  const showAlbum = !inAlbum && cols.album;
+  // 列の数。曲名と「…」の 2 列はいつもある
+  const columnCount = (withGrip: boolean) => 2 + [cols.num, cols.artist, showAlbum, cols.genre, cols.stars, cols.time, showDownload, withGrip].filter(Boolean).length;
+  const tableStyle = thumbSize === undefined ? undefined : ({ "--thumb": `${thumbSize}px` } as CSSProperties);
+
+  // ===== 並べ替え =====
+  // 指の端末は、行の右端の ≡ で動かす。パソコンは、サイドバーへ運ぶ操作と兼ねるので、ブラウザのドラッグで動かす
+  const gripShown = orderable && TOUCH;
+  const rows = tracks.slice(0, rowLimit);
+  const grip = useQueueSort(gripShown ? rows.map((track, i) => ({ id: i, item: track.id })) : [],
+    (moved, target, after) => onReorder(moved.map((i) => tracks[i].id), tracks[target].id, after), selected);
+  const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
+  const stopReorder = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopReorder.current?.(), [active]);
+  function drag(ids: string[]) {
+    setDragIds(ids);
+    onDragging(ids.length > 0);
+  }
+
+  function tapRow(e: MouseEvent, id: string, i: number) {
+    if (!TOUCH) {
+      onRowClick(e, id);
+      return;
+    }
+    if (longPress.consumed() || rowSwipe.consumed()) return;
+    if (selecting) onToggle(id);
+    else if ((e.target as HTMLElement).closest("button, a, input")) return;
+    else if (playingId !== id) onPlay(i);
+    else if (!player.isPlaying) player.toggle();
+  }
+
+  // 行頭の再生ボタン：再生中の曲なら一時停止／再開、そうでなければその曲から流す
+  function playButton(e: MouseEvent, id: string, i: number) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || selecting) return; // 修飾キー付きと、指で選んでいるあいだは、行の選択として扱う（行のクリックへ渡す）
+    e.stopPropagation();
+    if (playingId === id) player.toggle();
+    else onPlay(i);
+  }
+
+  // 列見出しのセル。並べ替えられる一覧では、押すと並べ替える（昇順 → 降順 → 元の並び）
+  function headCell(key: SortKey, label: string, className: string) {
+    if (!sort) return <th className={className}>{label}</th>;
+    const on = sort.value?.key === key ? sort.value.dir : null;
+    return (
+      <th className={className} aria-sort={on === "asc" ? "ascending" : on === "desc" ? "descending" : "none"}>
+        <button type="button" className={on ? "th-sort on" : "th-sort"} onClick={() => sort.set((cur) => nextSort(cur, key))}>
+          {label}
+          {on && <ChevronRightIcon className={on === "asc" ? "sort-ind up" : "sort-ind down"} />}
+        </button>
+      </th>
+    );
+  }
+  const head = (
+    <thead>
+      <tr>
+        {cols.num && <th className="c-num">#</th>}
+        {headCell("title", t("sort.title"), "c-title")}
+        {cols.artist && headCell("artist", t("sort.artist"), "c-artist")}
+        {showAlbum && headCell("album", t("sort.album"), "c-album")}
+        {cols.genre && headCell("genre", t("sort.genre"), "c-genre")}
+        {cols.stars && headCell("stars", t("stars.name"), "c-stars")}
+        {cols.time && headCell("time", t("sort.time"), "c-time")}
+        <th className={moreClass} aria-label={t("lib.colActions")} />
+        {showDownload && <th className="c-download" scope="col" aria-label={t("lib.colSaved")}>
+          {bulkDownload && <DownloadAllCell ids={tracks.map((track) => track.id)} deviceOnly={deviceOnly} downloads={downloads} />}
+        </th>}
+        {gripShown && <th className="c-grip" />}
+      </tr>
+    </thead>
+  );
+
+  return (
+    // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
+    <div className="lib-table-frame" ref={frameRef}>
+      {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
+      <table key={[...Object.values(cols), gripShown].join()} ref={headClip} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={tableStyle}>
+        {headInto
+          // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
+          ? createPortal(
+            <div className="lib-table-frame lib-table-head" style={{ width }}>
+              <table className="lib-table lib-track-table" style={tableStyle}>{head}</table>
+            </div>,
+            headInto,
+          )
+          : head}
+        <tbody>
+          {rows.map((track, i) => {
+            const playing = currentId === track.id;
+            const sounding = playing && player.isPlaying;
+            const isSelected = selected.has(track.id);
+            const marked = selecting || (isSelected && selected.size > 1); // 選択の印は、パソコンでは 2 曲以上を選んでいるときだけ出す
+            const art = inAlbum ? null : artOf(track.id, track.hasCover);
+            const artist = formatArtists(track.artist);
+            const genre = formatGenres(track.genre);
+            return (
+              <Fragment key={track.id}>
+                {/* アーティストのページ：ここから先は、その人が作曲した曲 */}
+                {i === composedFrom && (
+                  <tr className="lib-section-row">
+                    <td colSpan={columnCount(false)}>{t("lib.composedSection")}</td>
+                  </tr>
+                )}
+                <tr
+                  data-id={track.id}
+                  aria-current={playing || undefined}
+                  tabIndex={0}
+                  draggable={draggable}
+                  data-reorder-id={orderable ? track.id : undefined}
+                  {...(gripShown ? grip.rowProps(i) : undefined)}
+                  className={[
+                    playing && "playing",
+                    menuId === track.id && "menu-open",
+                    !playable(track) && "missing",
+                    flashId === track.id && "flash",
+                    dragIds.includes(track.id) && "dragging",
+                    isSelected && "selected",
+                  ].filter(Boolean).join(" ")}
+                  onDragStart={(e) => {
+                    // 選んだ曲をつかんだら、選んだ曲をまとめて動かす
+                    const ids = isSelected ? selectedIds : [track.id];
+                    drag(ids);
+                    e.dataTransfer.effectAllowed = "copyMove";
+                    // サイドバーのプレイリストに落とすと追加できるよう、曲の ID も運ぶ
+                    e.dataTransfer.setData(TRACKS_MIME, JSON.stringify(ids));
+                    if (ids.length === 1) e.dataTransfer.setData(TRACKS_LABEL_MIME, track.title); // 何も無いところに落とすと、曲名のプレイリストができる
+                    const scroller = orderable && !locked && e.currentTarget.closest<HTMLElement>(".content");
+                    if (!scroller) return;
+                    stopReorder.current?.();
+                    stopReorder.current = startDragReorder(e.currentTarget, scroller, e, new Set(ids), (target, after) => onReorder(ids, target, after));
+                  }}
+                  onDragEnd={() => {
+                    drag([]);
+                    stopReorder.current?.();
+                    stopReorder.current = null;
+                  }}
+                  data-row-swipe={TOUCH && !selecting ? "" : undefined}
+                  onPointerDown={(e) => {
+                    longPress.start(e, (at) => onHold(at, track.id));
+                    if (TOUCH && !selecting) rowSwipe.start(e, swipeActions([track]));
+                  }}
+                  onClick={(e) => tapRow(e, track.id, i)}
+                  onDoubleClick={(e) => {
+                    if (!TOUCH && !e.metaKey && !e.ctrlKey && !e.shiftKey) onPlay(i);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === e.currentTarget) onPlay(i);
+                  }}
+                  onContextMenu={(e) => (TOUCH ? e.preventDefault() : onMenu(e, track.id))}
+                >
+                  {cols.num && (
+                    <td className="c-num">
+                      {marked ? <SelectionMark on={isSelected} />
+                        : playing ? <EqIcon playing={player.isPlaying} className="lib-eq" /> : <span className="num">{i + 1}</span>}
+                    </td>
+                  )}
+                  <td className="c-title">
+                    <div className="title-cell">
+                      {/* 小さなジャケット。無い曲・端末の曲は ♪ の枠で、高さと操作をそろえる。
+                          ホバーで ▶ が重なり、押すと再生（再生中の曲なら一時停止）。どの一覧でも同じ場所・同じ操作にする */}
+                      {!inAlbum && (
+                        <button type="button" className="row-art" disabled={!playable(track)}
+                          data-dopa={sounding ? "pause" : "play"} aria-label={`${t(sounding ? "player.pause" : "player.play")} ${track.title}`}
+                          onClick={(e) => playButton(e, track.id, i)} onDoubleClick={(e) => e.stopPropagation()}>
+                          {art ? <img src={coverAt(art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
+                          {sounding ? <PauseIcon className="art-play" /> : <PlayIcon className="art-play" />}
+                        </button>
+                      )}
+                      <div className="title-body">
+                        <div className="title-line">
+                          {/* 切れている文字は、乗せたセルだけ横に流して読めるようにする（表では、いつも流すと探すのをじゃまするため） */}
+                          {/* 番号の列が無い幅では、選択の印は曲名の左に出す */}
+                          {marked && !cols.num && <SelectionMark on={isSelected} />}
+                          <MarqueeLabel text={track.title} className="title-text" title={track.title} />
+                          {playing && (!cols.num || marked) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
+                          {!TOUCH && rowMarks.length > 0 && byId.has(track.id) && <TrackMarks trackId={track.id} choices={rowMarks} className="row-marks" onNotice={notify} />}
+                          {unsentIds.has(track.id) && <span className="lib-unsent" title={t("lib.unsentTitle")}>{t("lib.unsentBadge")}</span>}
+                        </div>
+                        {/* 狭い幅では、アーティストを曲名の下にまとめて出す */}
+                        <MarqueeLabel text={artist} className="title-sub" />
+                      </div>
+                    </div>
+                  </td>
+                  {cols.artist && <td className="c-artist"><MarqueeLabel text={artist} className="cell-marquee" title={artist} /></td>}
+                  {showAlbum && <td className="c-album"><MarqueeLabel text={track.album} className="cell-marquee" title={track.album} /></td>}
+                  {cols.genre && <td className="c-genre"><MarqueeLabel text={genre} className="cell-marquee" title={genre} /></td>}
+                  {cols.stars && <td className="c-stars"><StarsView count={stars.get(track.id) ?? 0} /></td>}
+                  {cols.time && <td className="c-time">{formatTime(track.durationSec)}</td>}
+                  <td className={moreClass}>
+                    {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
+                    {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(track.id) ? "dislike" : mark} trackId={track.id} className="row-mark" onNotice={notify} />)}
+                    <button type="button" className="row-more" aria-label={t("lib.trackActions", { name: track.title })} title={t("lib.colActions")} onClick={(e) => onMenu(e, track.id)}>
+                      <MoreIcon />
+                    </button>
+                  </td>
+                  {showDownload && <td className="c-download"><DownloadCell track={track} downloads={downloads} onMenu={onMenu} /></td>}
+                  {gripShown && <td className="c-grip"><QueueGrip id={i} title={track.title} sort={grip} /></td>}
+                </tr>
+              </Fragment>
+            );
+          })}
+          {/* まだ描いていない行があるときの目印（見えてきたら続きを描く） */}
+          {rowLimit < tracks.length && (
+            <tr ref={onMoreEl} className="lib-more" aria-hidden="true">
+              {/* 列の数とちょうど同じにする（多いと見えない列ができて、余った幅をその列が取ってしまう） */}
+              <td colSpan={columnCount(gripShown)} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}

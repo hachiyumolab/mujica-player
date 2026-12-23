@@ -1,0 +1,108 @@
+// 開いたプレイリストの見出し。再生・ダウンロード・曲の追加のボタンと、「…」のメニュー（名前の変更・削除）
+import { useState, type ReactNode } from "react";
+import { t } from "../i18n";
+import { MoreIcon, NoteIcon, PlusIcon } from "../icons";
+import type { LibraryPlaylist } from "../library/catalog";
+import { useLibrary } from "../library/LibraryContext";
+import { MarqueeLabel } from "../MarqueeLabel";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { DetailHead } from "./DetailHead";
+import { PlaylistDownloadButton } from "./DownloadCells";
+import { TrackMenu, type MenuEntry } from "./TrackMenu";
+import type { useLibraryEdits } from "./useLibraryEdits";
+import type { LibraryDownloads } from "./useLibraryDownloads";
+
+export function PlaylistHead({ playlist, cover, trackIds, length, empty, playback, downloads, edits, onBack, onAddSongs, onMix, onPast, onDeleted }: {
+  playlist: LibraryPlaylist;
+  cover: { stacked: boolean; node: ReactNode } | null;
+  trackIds: string[]; // 表に出している曲（絵をドラッグして運ぶ）
+  length: string; // 曲数と合計時間
+  empty: boolean; // 曲が無いか（押せないボタンを並べない。曲の追加は、下の空の画面に出す）
+  playback: ReactNode; // 再生・シャッフル・キューのボタン
+  downloads: LibraryDownloads;
+  edits: ReturnType<typeof useLibraryEdits>;
+  onBack: () => void;
+  onAddSongs: () => void;
+  onMix: (() => void) | null; // おすすめを混ぜて流す。混ぜる曲が無ければ null
+  onPast: () => void; // 前の選曲を、振り返りで見る
+  onDeleted: () => void;
+}) {
+  const { loading, listening } = useLibrary();
+  const { busy } = edits;
+  const [name, setName] = useState<string | null>(null); // 変更中の名前（変更していないときは null）
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const entries: MenuEntry[] = [];
+  // 前の「新しいリストに切り替える」で残した過去の選曲は、振り返りで見られる
+  if (playlist.id === "personal-current" && listening.profile.past.length) entries.push({ kind: "item", label: t("lib.viewPast"), onSelect: onPast });
+  if (playlist.connected) {
+    if (entries.length) entries.push({ kind: "divider" });
+    entries.push(
+      { kind: "item", label: t("sidebar.rename"), disabled: busy || name !== null, onSelect: () => setName(playlist.name) },
+      { kind: "item", label: t("lib.deletePlaylistMenu"), danger: true, dopa: "remove", disabled: busy, onSelect: () => setConfirmDelete(true) },
+    );
+  }
+
+  return (
+    <>
+      <DetailHead className={playlist.scope === "personal" ? "personal-list-head" : undefined} backLabel={t("lib.backToPlaylists")} onBack={onBack}
+        artClass={cover?.stacked ? "pl stack" : "pl"} art={cover?.node ?? <NoteIcon />} trackIds={trackIds} dragLabel={playlist.name}
+        kind={t("nav.playlists")}
+        title={name === null ? <h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={playlist.name} /></h2> : (
+          <form
+            className="lib-rename"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void edits.rename(playlist, name).then((ok) => { if (ok) setName(null); });
+            }}
+          >
+            <input
+              autoFocus
+              aria-label={t("sidebar.renameField")}
+              maxLength={200}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                e.preventDefault(); // 名前の変更だけをやめる（選択などは外さない）
+                setName(null);
+              }}
+            />
+            <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{t("lib.save")}</button>
+            <button type="button" className="btn" onClick={() => setName(null)}>{t("lib.stop")}</button>
+          </form>
+        )}
+        sub={<>{length}{playlist.pending && t("lib.pendingSend")}</>}>
+        {!empty && playback}
+        {!empty && downloads.showColumn && <PlaylistDownloadButton ids={playlist.track_ids} downloads={downloads} />}
+        {!empty && playlist.writable && (
+          <button type="button" className="btn lib-head-more" disabled={busy || loading} aria-label={t("pladd.add")} title={t("pladd.add")} onClick={onAddSongs}><PlusIcon /></button>
+        )}
+        {onMix && <button type="button" className="btn" onClick={onMix}>{t("lib.playMixed")}</button>}
+        {/* 名前の変更・削除などは、再生やダウンロードと分けて「…」にしまう */}
+        {entries.length > 0 && (
+          <button type="button" className="btn lib-head-more" aria-haspopup="menu" aria-expanded={!!menu} aria-label={t("lib.playlistActions")} title={t("lib.playlistActions")}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMenu((cur) => (cur ? null : { x: r.right - 220, y: r.bottom + 4 }));
+            }}><MoreIcon /></button>
+        )}
+      </DetailHead>
+      {menu && <TrackMenu x={menu.x} y={menu.y} anchor entries={entries} onClose={() => setMenu(null)} />}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={t("sidebar.deleteConfirm", { name: playlist.name })}
+          message={t("sidebar.deleteConfirmMessage")}
+          confirmLabel={t("common.delete")}
+          dopa="remove"
+          onConfirm={() => {
+            setConfirmDelete(false);
+            void edits.deleteOpen(playlist).then((ok) => { if (ok) onDeleted(); });
+          }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
+    </>
+  );
+}

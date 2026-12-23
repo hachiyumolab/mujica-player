@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 452" font-family="'Hiragino Sans','Noto Sans CJK JP',sans-serif" font-size="14">
+<rect width="760" height="452" rx="12" fill="#ffffff"/>
+<text x="40" y="36" font-size="16" font-weight="700" fill="#1a1a1a">分割前：1 つのファイルに 3,579 行</text>
+<rect x="40.0" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="69.7" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="74.6" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="83.3" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="96.5" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="100.8" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="107.1" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="118.0" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="121.9" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="128.1" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="137.1" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="146.1" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="175.9" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="180.7" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="189.4" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="202.6" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="206.9" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="213.3" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="224.2" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="228.0" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="234.3" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="240.6" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="249.6" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="279.3" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="284.1" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="292.9" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="306.0" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="310.4" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="316.7" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="327.6" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="331.4" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="335.3" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="341.6" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="350.5" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="380.3" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="385.1" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="393.8" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="407.0" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="411.4" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="417.7" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="428.6" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="439.5" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="443.3" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="449.6" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="458.6" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="488.3" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="493.1" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="501.9" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="515.1" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="519.4" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="525.7" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="532.0" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="542.9" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="546.8" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="553.1" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="562.0" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="591.8" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="596.6" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="605.3" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<rect x="618.5" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="622.9" y="50" width="4.7" height="30" fill="#b91c1c"/>
+<rect x="627.2" y="50" width="6.7" height="30" fill="#be185d"/>
+<rect x="633.5" y="50" width="11.3" height="30" fill="#12804f"/>
+<rect x="644.4" y="50" width="4.2" height="30" fill="#4d7c0f"/>
+<rect x="648.2" y="50" width="6.7" height="30" fill="#0e7490"/>
+<rect x="654.5" y="50" width="9.4" height="30" fill="#b45309"/>
+<rect x="663.5" y="50" width="30.1" height="30" fill="#6b7280"/>
+<rect x="693.3" y="50" width="5.2" height="30" fill="#a16207"/>
+<rect x="698.1" y="50" width="9.1" height="30" fill="#7c3aed"/>
+<rect x="706.8" y="50" width="13.6" height="30" fill="#2f7fd1"/>
+<text x="40" y="100" font-size="12" fill="#555">色は仕事の種類（並びはイメージ）。同じ仕事のコードが、離れた場所に散らばっていた</text>
+<text x="40" y="142" font-size="16" font-weight="700" fill="#1a1a1a">分割後：仕事ごとのファイル（棒の長さは行数）</text>
+<text x="40" y="174" fill="#1a1a1a">Library.tsx</text>
+<rect x="156" y="158" width="225.5" height="22" rx="3" fill="#6b7280"/>
+<text x="391.5" y="174" fill="#444" font-size="13">1,187 行　どの一覧を出すかの判断と、部品のつなぎ</text>
+<text x="40" y="202" fill="#1a1a1a">ダウンロード</text>
+<rect x="156" y="186" width="99.9" height="22" rx="3" fill="#2f7fd1"/>
+<text x="265.9" y="202" fill="#444" font-size="13">526 行　保存・削除・進み具合</text>
+<text x="40" y="230" fill="#1a1a1a">まとまりの一覧</text>
+<rect x="156" y="214" width="82.6" height="22" rx="3" fill="#12804f"/>
+<text x="248.6" y="230" fill="#444" font-size="13">435 行　アルバムなどのタイルと表</text>
+<text x="40" y="258" fill="#1a1a1a">各ページの中身</text>
+<rect x="156" y="242" width="68.2" height="22" rx="3" fill="#b45309"/>
+<text x="234.2" y="258" fill="#444" font-size="13">359 行　ホーム・検索・季節の曲・空のときの案内</text>
+<text x="40" y="286" fill="#1a1a1a">曲の表</text>
+<rect x="156" y="270" width="66.3" height="22" rx="3" fill="#7c3aed"/>
+<text x="232.3" y="286" fill="#444" font-size="13">349 行　行・並べ替え・スワイプ</text>
+<text x="40" y="314" fill="#1a1a1a">選択</text>
+<rect x="156" y="298" width="47.9" height="22" rx="3" fill="#be185d"/>
+<text x="213.9" y="314" fill="#444" font-size="13">252 行　選んだ曲と、選択中の帯</text>
+<text x="40" y="342" fill="#1a1a1a">見出し</text>
+<rect x="156" y="326" width="47.7" height="22" rx="3" fill="#0e7490"/>
+<text x="213.7" y="342" fill="#444" font-size="13">251 行　名前・並び順・絞り込み</text>
+<text x="40" y="370" fill="#1a1a1a">メニューとキー</text>
+<rect x="156" y="354" width="36.5" height="22" rx="3" fill="#a16207"/>
+<text x="202.5" y="370" fill="#444" font-size="13">192 行　曲の「…」、⌘A など</text>
+<text x="40" y="398" fill="#1a1a1a">再生</text>
+<rect x="156" y="382" width="32.9" height="22" rx="3" fill="#b91c1c"/>
+<text x="198.9" y="398" fill="#444" font-size="13">173 行　キューに入れて流す</text>
+<text x="40" y="426" fill="#1a1a1a">書き換え</text>
+<rect x="156" y="410" width="29.1" height="22" rx="3" fill="#4d7c0f"/>
+<text x="195.1" y="426" fill="#444" font-size="13">153 行　プレイリストの保存・削除</text>
+</svg>
