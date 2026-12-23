@@ -20,12 +20,12 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
   downloads: LibraryDownloads;
   onClear: () => void;
   onQueue: (next: boolean) => void;
-  onPick: (at: { x: number; y: number }) => void; // 足すプレイリストの選択肢を開く・閉じる
+  onPick: (at: { x: number; y: number; opener: HTMLElement }) => void; // 足すプレイリストの選択肢を開く・閉じる
   removals: MenuEntry[]; // 「…」に足す、外す・削除の操作
   notify: Notify;
 }) {
   const { byId, canMark, setMark } = useLibrary();
-  const [menu, setMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number; opener: HTMLElement } | null>(null);
   const toDownload = ids.filter((id) => downloads.downloadSources.has(id)).length;
 
   const downloaded = ids.filter((id) => downloads.downloadedIds.get(id)?.length).length;
@@ -50,8 +50,9 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
 
   // ボタンの上にメニューを開く（帯は画面の下にあるため）
   const above = (e: MouseEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: r.left, y: r.top - 6 };
+    const opener = e.currentTarget;
+    const r = opener.getBoundingClientRect();
+    return { x: r.left, y: r.top - 6, opener };
   };
   const toggleMenu = (kind: "queue" | "rate" | "more") => (e: MouseEvent<HTMLButtonElement>) => {
     const at = above(e);
@@ -102,7 +103,7 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
           <MoreIcon />
         </button>
       )}
-      {menu && <TrackMenu x={menu.x} y={menu.y} above anchor onClose={() => setMenu(null)} entries={entries(menu.kind)} />}
+      {menu && <TrackMenu x={menu.x} y={menu.y} opener={menu.opener} above anchor onClose={() => setMenu(null)} entries={entries(menu.kind)} />}
     </div>
   );
   return tabSlot ? createPortal(bar, tabSlot) : bar;

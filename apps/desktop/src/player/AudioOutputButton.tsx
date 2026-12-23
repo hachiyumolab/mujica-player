@@ -19,7 +19,7 @@ const SELECTABLE = outputSelectable();
 
 export function AudioOutputButton({ className }: { className?: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
   const [outputs, setOutputs] = useState<AudioOutput[]>([]);
   const [, setRevision] = useState(0);
 
@@ -94,15 +94,15 @@ export function AudioOutputButton({ className }: { className?: string }) {
         aria-expanded={!!menu}
         aria-label={t("output.current", { name: currentName })}
         title={t("output.current", { name: currentName })}
-        onMouseDown={(event) => { if (menu) event.stopPropagation(); }}
         onClick={async (event) => {
           if (menu) {
             closeMenu();
             return;
           }
-          const bounds = event.currentTarget.getBoundingClientRect();
+          const opener = event.currentTarget;
+          const bounds = opener.getBoundingClientRect();
           await refresh();
-          setMenu({ x: bounds.left, y: bounds.top - 4 });
+          setMenu({ x: bounds.left, y: bounds.top - 4, opener });
         }}
       >
         <OutputIcon />

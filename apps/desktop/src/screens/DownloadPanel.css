@@ -15,6 +15,11 @@
   box-shadow: var(--shadow-md);
   overflow: hidden;
 }
+/* 曲を選んでいる間は、選択中の帯の上に出す（帯の右端の「…」が隠れないように）。
+   帯は、本文の下余白のさらに 16px 上にある。62px は、帯の高さ（指の端末で 54px）とすき間 */
+.app:has(.main .selbar) .dl-panel {
+  bottom: calc(var(--player-h) + var(--statusbar-h) + var(--content-pad-bottom) + var(--space-4) * 2 + 62px);
+}
 
 .dl-head {
   display: flex;

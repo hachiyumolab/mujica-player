@@ -11,10 +11,11 @@ import type { StarFilter } from "./useBrowseState";
 
 // ボタンの左下に開くメニューの位置。開いているときに押すと閉じる
 function useMenuBelow() {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
   const toggle = (e: MouseEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setAt((cur) => (cur ? null : { x: r.left, y: r.bottom + 4 }));
+    const opener = e.currentTarget;
+    const r = opener.getBoundingClientRect();
+    setAt((cur) => (cur ? null : { x: r.left, y: r.bottom + 4, opener }));
   };
   return { at, toggle, close: () => setAt(null) };
 }
