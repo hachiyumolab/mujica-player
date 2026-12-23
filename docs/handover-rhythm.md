@@ -35,7 +35,7 @@ PWA と Android で、リズムゲームを遊べるようにする。要件 15 
 
 - 入口：`game/gamePage.ts` に `{ name: "rhythm" }` を足し（親はゲームのホーム）、`screens/Game.tsx` のホームにカードを置く。
 - 曲：`screens/Library.tsx` の `gameTracks` に `serverId: byId.get(q.id)?.server?.id ?? null` を足す。遊べるのは、サーバーの ID があり、60〜600 秒の曲。
-- 譜面：`GET {base}/api/v1/library/tracks/{serverId}/chart`。`base` は PWA なら空、パソコン版はサーバーの URL（ふつうの `fetch` でよい）。待つ間は `…/chart/progress` を 0.5 秒おきに読む。返る形は `{ bpm, irregular, version, EASY, NORMAL, HARD, EXTREME }`、ノーツは `{ k: "tap"|"hold"|"slide", p: [[ミリ秒, レーン], …] }`。
+- 譜面：`GET {base}/api/v1/library/tracks/{serverId}/chart`。`base` は PWA なら空、パソコン版はサーバーの URL（ふつうの `fetch` でよい）。待つ間は `…/chart/progress` を 0.5 秒おきに読む。返る形は `{ bpm, offset, meter, irregular, version, EASY, NORMAL, HARD, EXTREME }`（`offset` は最初の小節の頭の秒数、`meter` は 1 小節の拍の数）、ノーツは `{ k: "tap"|"hold"|"slide", p: [[ミリ秒, レーン], …] }`。
 - 音声：サーバーのオリジナル音声を全部読んでから始める（読んだ量を進み具合にする）。Web Audio で鳴らし、時刻は `AudioContext.currentTime` を基準にする。入力の時刻は `currentTime - (performance.now() - event.timeStamp) / 1000`。
 - 判定：`createPlay(chart[難易度])` の `press` / `release` / `tick` を使う。返った `Hit` を `renderer.effect` に渡す。
 - 描画：`createRenderer(canvas, ジャケット, 視差効果を減らす設定)`、`resize(幅, 高さ)`、毎フレーム `draw(frame)`。横の位置からレーンは `laneX`。

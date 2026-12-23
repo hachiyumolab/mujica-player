@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::{analysis, api::AppState, database, error::ApiError};
 
 /// 譜面の作り方の番号。作り方を変えたら上げる（保存してある譜面は、次に遊ぶときに作り直す）
-pub const CHART_VERSION: i64 = 1;
+pub const CHART_VERSION: i64 = 2;
 const MIN_MS: i64 = 60_000;
 const MAX_MS: i64 = 10 * 60_000;
 

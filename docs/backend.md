@@ -340,7 +340,7 @@ API：
 
 ### `GET /api/v1/library/tracks/{id}/chart`
 
-リズムゲームの譜面（4 つの難易度）を返す。無ければ曲の音声から作り、データベースの `charts` 表に保存する（音声が差し替わったときと、作り方の番号が上がったときは作り直す）。作るのは 1 曲ずつ。1 分より短い曲と 10 分より長い曲は 400（`unsupported_length`）、ffmpeg が使えないときは 503（`chart_unavailable`）。
+リズムゲームの譜面（4 つの難易度と、テンポ `bpm`・最初の小節の頭 `offset`（秒）・1 小節の拍の数 `meter`）を返す。無ければ曲の音声から作り、データベースの `charts` 表に保存する（音声が差し替わったときと、作り方の番号が上がったときは作り直す）。作るのは 1 曲ずつ。1 分より短い曲と 10 分より長い曲は 400（`unsupported_length`）、ffmpeg が使えないときは 503（`chart_unavailable`）。
 
 `GET /api/v1/library/tracks/{id}/chart/progress` は、作っている間の進み具合を `{"percent": 0〜100}` で返す。順番待ちの間は 0。
 

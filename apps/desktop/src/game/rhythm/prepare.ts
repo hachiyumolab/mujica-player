@@ -3,7 +3,8 @@ import type { ChartNote } from "./judge";
 
 export const LEVELS = ["EASY", "NORMAL", "HARD", "EXTREME"] as const;
 export type Level = typeof LEVELS[number];
-export type Chart = { bpm: number; irregular: boolean; version: number } & Record<Level, ChartNote[]>;
+/** offset は最初の小節の頭（秒）、meter は 1 小節の拍の数 */
+export type Chart = { bpm: number; offset: number; meter: number; irregular: boolean; version: number } & Record<Level, ChartNote[]>;
 export const LEAD: Record<Level, number> = { EASY: 1.6, NORMAL: 1.3, HARD: 1, EXTREME: 0.8 };
 
 export async function loadChart(base: string, id: string, signal: AbortSignal, progress: (percent: number) => void): Promise<Chart> {
@@ -32,7 +33,8 @@ export async function loadChart(base: string, id: string, signal: AbortSignal, p
     const response = await fetch(url, { signal, cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const chart = await response.json() as Chart;
-    if (!chart || !Number.isFinite(chart.bpm) || chart.bpm <= 0 || !Number.isInteger(chart.version) ||
+    if (!chart || !Number.isFinite(chart.bpm) || chart.bpm <= 0 || !Number.isFinite(chart.offset) ||
+        !(chart.meter > 0) || !Number.isInteger(chart.version) ||
         !LEVELS.every((level) => Array.isArray(chart[level]) && chart[level].every((note, index, notes) =>
           note && ["tap", "hold", "slide"].includes(note.k) && Array.isArray(note.p) &&
           (note.k === "tap" ? note.p.length === 1 : note.p.length >= 2) &&
