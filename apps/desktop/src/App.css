@@ -586,6 +586,11 @@
 .empty .btn {
   margin-top: var(--space-3);
 }
+@media (hover: none) {
+  .empty .btn {
+    height: 44px; /* 次にすることのボタンなので、指で押しやすい大きさにする */
+  }
+}
 .empty-icon.danger {
   background: var(--warning-soft);
   color: var(--danger);

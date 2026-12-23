@@ -59,7 +59,6 @@ import {
   type SortKey,
   type Track,
   formatArtists,
-  keepAddedElsewhere,
 } from "./libraryData";
 import { formatTime } from "./playback";
 import { usePlayer, type QueueItem } from "../player/PlayerContext";
@@ -79,7 +78,7 @@ import { ServerUnreachable } from "./ServerUnreachable";
 import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RelinkPanel } from "./RelinkPanel";
-import { PlaylistEditor } from "./PlaylistEditor";
+import { SongAdder } from "./SongAdder";
 import { MyBoomCard } from "./MyBoomCard";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { SmartDownloader } from "../library/SmartDownloader";
@@ -322,7 +321,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [selecting, setSelecting] = useState(false); // 指の端末で、押すと選ぶ・外す状態か（「選択」を押してから、× や「戻る」で終えるまで）
   const [selectedTiles, setSelectedTiles] = useState<Set<string>>(new Set()); // 範囲選択・⌘クリックで選んだタイル（アルバム・アーティスト・ジャンル）
   const [sortMenu, setSortMenu] = useState<{ x: number; y: number } | null>(null); // 並び順のメニュー
-  const [editing, setEditing] = useState<LibraryPlaylist | null>(null); // 編集の窓で開いているプレイリスト（開いた時点の内容）
+  const [addingTo, setAddingTo] = useState<string | null>(null); // 「曲を追加」の画面を開いているプレイリストの ID
   const [playlistMenu, setPlaylistMenu] = useState<{ x: number; y: number } | null>(null); // プレイリストの見出しの「…」のメニュー
   // 一覧の見せ方（端末に覚えておく）：まとまりの並び順、ページごとのタイルの大きさ
   // 表で見るかタイルで見るか（ページごと。はじめはタイル。「曲」は表だけ）
@@ -1981,6 +1980,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (searchPage && !search) return { title: t("lib.searchPlaceholder"), body: "" };
     if (playlistIndex) return { title: playlistSearch ? t("err.playlistNotFound") : t("lib.noPlaylists"), body: "" };
     if (filtering) return { title: t("lib.notFound"), body: "" };
+    if (emptyPlaylist) return { title: t("lib.noSongsYet"), body: "" };
     if (noAlbumArtistMatches) return { title: t("lib.noAlbumArtists"), body: t("lib.noAlbumArtistsBody") };
     if (deviceOnly) return search
       ? { title: t("lib.notFoundHere"), body: t("lib.searchAllBody", { search }) }
@@ -1989,7 +1989,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (seasonPage) return { title: t("lib.noSongsYet"), body: "" };
     if (tracks.length === 0 && missing.length > 0) return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyMissing", { count: missing.length }) };
     if (!playlist && source.startsWith("pl:")) return { title: t("err.playlistNotFound"), body: t("lib.pickAnotherPlaylist") };
-    if (playlist) return { title: t("lib.noSongsYet"), body: t(TOUCH ? "lib.noSongsYetTouch" : "lib.noSongsYetBody") };
+    if (playlist) return { title: t("lib.noSongsYet"), body: "" };
     if (!baseUrl && !demo)
       return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyDevice") };
     return { title: t("lib.libraryEmpty"), body: t("lib.libraryEmptyServer") };
@@ -2032,6 +2032,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       canPlay={playableCount > 0} canShuffle={allSongs ? shuffleCount > 0 : shuffleCount > 1} onAction={playCollection} />
   );
   const noAlbumArtistMatches = gridKind === "artists" && albumArtistsOnly && visible.length > 0 && artists.length === 0;
+  const emptyPlaylist = !!playlist && playlist.track_ids.length === 0 && !search;
   const emptyLibrary = emptyText();
 
   function toggleAlbumArtists() {
@@ -2554,10 +2555,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           </div>
           {/* 名前の変更・削除などは、再生やダウンロードと分けて「…」にしまう */}
           <div className="lib-head-actions">
-            {collectionPlayback}
-            {playlistDownloadControl()}
-            {playlist.writable && (
-              <button type="button" className="btn" disabled={busy || loading} onClick={() => setEditing(playlist)}>{t("pledit.open")}</button>
+            {/* 曲が無いあいだは、押せないボタンを並べない（曲の追加は、下の空の画面に出す） */}
+            {!emptyPlaylist && collectionPlayback}
+            {!emptyPlaylist && playlistDownloadControl()}
+            {!emptyPlaylist && playlist.writable && (
+              <button type="button" className="btn lib-head-more" disabled={busy || loading} aria-label={t("pladd.add")} title={t("pladd.add")}
+                onClick={() => setAddingTo(playlist.id)}><PlusIcon /></button>
             )}
             {mixable && (
               <button type="button" className="btn" onClick={playMixed}>{t("lib.playMixed")}</button>
@@ -3165,6 +3168,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           {emptyLibrary.body && <p>{emptyLibrary.body}</p>}
           {filtering ? <button type="button" className="btn" onClick={clearFilter}>{t("lib.clearFilter")}</button>
             : noAlbumArtistMatches ? <button type="button" className="btn" onClick={toggleAlbumArtists}>{t("lib.clearFilter")}</button>
+            : emptyPlaylist ? playlist.writable && (
+              <button type="button" className="btn primary" disabled={busy || loading} onClick={() => setAddingTo(playlist.id)}>
+                <PlusIcon />{t("pladd.add")}
+              </button>
+            )
             : deviceOnly && <button type="button" className="btn" onClick={() => setLibraryScope("all")}>{t("lib.showAllBtn")}</button>}
           {/* 開いていたプレイリストが無いとき（ほかの端末で消したなど）は、プレイリストの一覧へ */}
           {!playlist && source.startsWith("pl:") && (
@@ -3430,21 +3438,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {menu && menuTrack && <TrackMenu x={menu.x} y={menu.y} pressed={menu.pressed} entries={menuEntries(menuTrack)} onClose={closeMenu} />}
-      {active && editing && playlist?.id === editing.id && (
-        <PlaylistEditor
-          name={editing.name}
-          trackIds={editing.track_ids}
+      {active && playlist && addingTo === playlist.id && (
+        <SongAdder
+          trackIds={playlist.track_ids}
           tracks={tracks}
           art={(track) => {
             const src = artOf(track.id, track.hasCover);
             return src ? coverAt(src, 160) : null;
           }}
-          onSave={(ids) => {
-            // 開いているあいだにほかの所で足された曲は、消さずに残す（今の中身と比べる）
-            const latest = playlists.find((p) => p.id === editing.id) ?? editing;
-            return saveTracks(latest, keepAddedElsewhere(editing.track_ids, latest.track_ids, ids), t("pledit.saved", { name: editing.name }));
-          }}
-          onClose={() => setEditing(null)}
+          onAdd={async (ids) => (await addManyTo(playlist, ids)) > 0}
+          onClose={() => setAddingTo(null)}
         />
       )}
 
