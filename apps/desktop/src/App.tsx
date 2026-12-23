@@ -27,14 +27,15 @@ import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { OS_BACK_SWIPE } from "./device";
-import { closeRhythmEntry, GAME_HOME, hasBackGuard, isRhythmEntry, parentOf, runBackGuard, sameGamePage, type GamePage } from "./game/gamePage";
+import { closeRhythmEntry, hasBackGuard, isRhythmEntry, runBackGuard } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
 import { NoticeToast, type Notice, type Notify } from "./NoticeToast";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
-import { MobileTabHead, TAB_SECTIONS, type TabHeadKind } from "./MobileTabHead";
+import { MobileTabHead } from "./MobileTabHead";
+import { atTabRootOf, backOf, goUp, openedFrom, placeOf, samePlace, scrollKeyOf, START, tabHeadOf, tabOf, withoutGone, type Place, type PlaceDetail, type Screen } from "./place";
 import { hasEscape, hasModal, watchEscape } from "./escapeStack";
 import { useDismissKeyboard } from "./useDismissKeyboard";
 import { useSwipe } from "./useSwipe";
@@ -44,7 +45,6 @@ import { DopagakiGalaxy } from "./DopagakiGalaxy";
 import { DopagakiTrail } from "./DopagakiTrail";
 import { noteDopaNav } from "./dopagakiBus";
 import { SwipeHint } from "./SwipeHint";
-import type { ReflectionTab } from "./screens/Reflection";
 import { loadThemePref, saveThemePref, type ThemePref } from "./themes";
 import { albumKeyOf } from "./screens/homeData";
 import { artistNames, composerNamesOf, toTrack } from "./screens/libraryData";
@@ -52,61 +52,8 @@ import { t } from "./i18n";
 import { OverlayScrollbar } from "./OverlayScrollbar";
 import { reducedMotion } from "./device";
 
-// 表示する画面：ライブラリの一覧（サイドバーで選ぶ）か、設定。
-type Screen = View | "settings";
-
-// その画面が、スマホのどのタブの中にあるか（振り返りとゲームはホームの中の切り替え。設定は、ホームの右上から開くのでホームの中）
-function tabOf(screen: Screen): MobileTab {
-  if (screen === "home" || screen === "season" || screen === "reflection" || screen === "game" || screen === "settings") return "home";
-  if (screen === "search") return "search";
-  return "library";
-}
-// タブのいちばん上のページ（ホーム・ライブラリは、上の切り替えで選べるページのどれか。検索は検索のページ）
-function isTabRoot(screen: Screen): boolean {
-  const tab = tabOf(screen);
-  return tab === "search" ? screen === "search" : TAB_SECTIONS[tab].some((s) => s.view === screen);
-}
-
-// 1 つ上の階層（スマホの「戻る」で移る先）。見てきた順ではなく、ページの親子で決める。タブのいちばん上には、上が無い
-function upOf(place: Place): { view: View; detail: ViewOptions["detail"] } | null {
-  if (place.screen === "game") {
-    const parent = place.game ? parentOf(place.game) : null;
-    return parent ? { view: "game", detail: { game: parent } } : null;
-  }
-  if (place.screen === "settings" || place.screen === "season") return { view: "home", detail: {} };
-  // アーティストのページから開いたアルバムは、そのアーティストのページへ。アルバムの一覧から開いたアルバムは、一覧へ
-  if (place.album) return { view: place.screen, detail: { artist: place.artist, artistAlbumOnly: place.artistAlbumOnly, genre: place.genre } };
-  if (place.artist) return { view: place.screen, detail: { genre: place.genre } };
-  if (place.genre) return { view: place.screen, detail: {} };
-  if (place.screen.startsWith("pl:")) return { view: "playlists", detail: {} };
-  return null;
-}
-
 const SHELL_TITLES = { home: "nav.home", reflection: "nav.reflection" } as const;
 
-// 見ているページ。画面に加えて、設定のタブと、開いているアルバム・アーティスト・ジャンルまでを含める
-// （戻る・進むで、開いていたアルバムまで元どおりになるように）
-type Place = {
-  screen: Screen;
-  tab: SettingsTab;
-  album: string | null;
-  artist: string | null;
-  artistAlbumOnly?: true; // アルバム名義から開いた詳細か
-  genre: string | null;
-  reflectionTab?: ReflectionTab;
-  game?: GamePage; // ゲームの中のページ（無ければゲームのホーム）
-};
-// 画面を移った先のページ（開く詳細は detail で渡し、渡さないものは閉じる）
-const placeOf = (screen: Screen, tab: SettingsTab, detail?: ViewOptions["detail"]): Place => ({ screen, tab, album: null, artist: null, genre: null, ...detail });
-// タブのいちばん上のページか（スマホでは、戻るボタンの帯を出さず、ロゴと切り替えの見出しを出す）
-const atTabRootOf = (place: Place) => isTabRoot(place.screen) && !place.album && !place.artist && !place.genre;
-const tabHeadOf = (place: Place): TabHeadKind | null =>
-  atTabRootOf(place) && tabOf(place.screen) !== "search" ? (tabOf(place.screen) as TabHeadKind) : null;
-// スクロール位置を覚える単位：ページごと（アルバムを開いたときは、そのアルバムごと）
-const scrollKeyOf = (place: Place): string => place.screen === "settings" ? `settings:${place.tab}`
-  : place.screen === "reflection" ? `reflection:${place.reflectionTab ?? "history"}`
-  : place.screen === "game" ? `game:${JSON.stringify(place.game ?? GAME_HOME)}`
-  : [place.screen, place.album, place.artist, place.genre].join("|");
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 // 画面の中の置き場所。検索欄は上部のバー、一覧の見出し（ページ名・並び順・再生操作・表の列見出し）と
@@ -122,25 +69,9 @@ function usePageSlots() {
   return { search, setSearch, head, setHead, foot, setFoot, select, setSelect };
 }
 
-const START: Place = { screen: "home", tab: "general", album: null, artist: null, genre: null }; // 最初はホーム
-
-// 同じページか（設定のタブは、設定を見ているときだけ区別する）
-function samePlace(a: Place, b: Place): boolean {
-  return (
-    a.screen === b.screen &&
-    (a.screen !== "settings" || a.tab === b.tab) &&
-    (a.screen !== "reflection" || (a.reflectionTab ?? "history") === (b.reflectionTab ?? "history")) &&
-    a.album === b.album &&
-    a.artist === b.artist &&
-    a.artistAlbumOnly === b.artistAlbumOnly &&
-    a.genre === b.genre &&
-    (a.screen !== "game" || sameGamePage(a.game, b.game))
-  );
-}
-
 // ライブラリの中で一覧や詳細を移るときの指定（ライブラリ画面から渡される）
 export type ViewOptions = {
-  detail?: Partial<Pick<Place, "album" | "artist" | "artistAlbumOnly" | "genre" | "reflectionTab" | "game">>; // 移った先で開く詳細
+  detail?: PlaceDetail; // 移った先で開く詳細
   replace?: boolean; // 履歴を増やさず、今のページを置き換える（自動的な切り替え）
   up?: boolean; // 1 つ上のページへ移る。直前のページがそれなら、履歴を戻る（戻るボタンと同じ動きにして、履歴に行き来を積まない）
 };
@@ -176,7 +107,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null); // スマホの下のタブ（無い幅では null）
   const browse = useBrowseState();
   const [behindPlace, setBehindPlace] = useState<Place | null>(null); // 戻る操作の間だけ、後ろに見せる 1 つ前のページ
-  const pageKey = JSON.stringify(place);
+  const pageKey = JSON.stringify({ ...place, from: undefined });
   // ページを開くたびに変わる乱数の種（重ねて見せるジャケットの選び方）。
   // 次のページの分も先に決めておき、後ろに見せたページを開いたときに、同じ絵のままにする
   const [visit, setVisit] = useState(() => ({ page: pageKey, seed: newSeed(), nextSeed: newSeed() }));
@@ -373,7 +304,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   function go(next: Screen, tab?: SettingsTab) {
     rememberScroll();
     noteDopaNav(1);
-    setNav((h) => pushPage(h, placeOf(next, tab ?? currentOf(h).tab), samePlace));
+    setNav((h) => pushPage(h, openedFrom(currentOf(h), placeOf(next, tab ?? currentOf(h).tab)), samePlace));
     setDrawerOpen(false);
     setNowOpen(false); // 画面を選んだら、再生画面は閉じて、その画面を見せる
     // ふつうに画面を移るときは、前の「曲の場所を見せる」合図を消す（ライブラリに戻るたびに飛ばないように）
@@ -387,7 +318,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       setNav((h) => {
         const next = placeOf(v, currentOf(h).tab, options?.detail);
         if (options?.up && h.index > 0 && samePlace(h.stack[h.index - 1], next)) return goBack(h);
-        return options?.replace ? replacePage(h, next) : pushPage(h, next, samePlace);
+        return options?.replace ? replacePage(h, next) : pushPage(h, options?.up ? next : openedFrom(currentOf(h), next), samePlace);
       });
     },
     [rememberScroll],
@@ -399,12 +330,12 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const lastInTab = useRef<Partial<Record<MobileTab, Place>>>({});
   const lastLibrarySection = useRef<Screen>("playlists");
   useEffect(() => {
-    lastInTab.current[tabOf(place.screen)] = place;
-    if (tabOf(place.screen) === "library" && isTabRoot(place.screen)) lastLibrarySection.current = place.screen;
+    lastInTab.current[tabOf(place)] = place;
+    if (tabHeadOf(place) === "library") lastLibrarySection.current = place.screen;
   }, [place]);
   function chooseTab(tab: MobileTab) {
     const root: Screen = tab === "library" ? lastLibrarySection.current : tab;
-    if (tab === tabOf(screen)) {
+    if (tab === tabOf(place)) {
       setSearchReset((n) => n + 1);
       if (atTabRoot && (tab !== "home" || screen === "home")) contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       else go(root);
@@ -448,13 +379,14 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       }
       rememberScroll();
       noteDopaNav(dir === "back" ? -1 : 1); // D.P.G.K.モード：移る向き
-      setNav((h) => (dir === "back" ? goBack(h) : goForward(h)));
+      // スマホの「戻る」は、開いたときに見ていたページへ。広い画面では、見てきた順に戻る
+      setNav((h) => (dir === "forward" ? goForward(h) : isMobile ? goUp(h) : goBack(h)));
       setDrawerOpen(false);
       setNowOpen(false);
       setReveal(null);
       return true;
     },
-    [rememberScroll, nowOpen, rhythmEntry],
+    [rememberScroll, nowOpen, rhythmEntry, isMobile],
   );
   // Android の戻る操作も、プレイ中ならゲームの一時停止や確認を優先する。
   useEffect(() => {
@@ -479,32 +411,23 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     const gone = [...before].filter((id) => !now.has(id));
     if (gone.length === 0) return;
     const views = new Set(gone.map((id) => `pl:${id}`));
-    setNav((h) => removePages(h, (p) => views.has(p.screen), samePlace));
+    const isGone = (p: Place) => views.has(p.screen);
+    setNav((h) => {
+      const left = removePages(h, isGone, samePlace);
+      return { ...left, stack: left.stack.map((p) => withoutGone(p, isGone) ?? p) };
+    });
+    for (const [tab, saved] of Object.entries(lastInTab.current)) lastInTab.current[tab as MobileTab] = withoutGone(saved, isGone) ?? undefined;
   }, [playlists, loading]);
 
-  const backEnabled = canGoBack(nav);
-  // スマホの「戻る」（左端からの払い・OS の戻る）は、1 つ上の階層へ移る。タブのいちばん上では、どこへも移らない
-  const up = isMobile ? upOf(place) : null;
-  // 移ったら true。ゲームを遊んでいる最中は、ゲームが先に受け取る（「やめますか？」を出し、移らない）
-  const goUp = () => {
-    if (!up || runBackGuard()) return false;
-    if (rhythmEntry) {
-      closeRhythmEntry();
-      return true;
-    }
-    onView(up.view, { detail: up.detail, up: true });
-    setReveal(null);
-    return true;
-  };
-  const canBack = rhythmEntry || (isMobile ? !!up : backEnabled);
+  // スマホの「戻る」（左上のボタン・左端からの払い・OS の戻る）の行き先。タブのいちばん上では、どこへも移らない
+  const up = isMobile ? backOf(place) : null;
+  const backEnabled = isMobile ? !!up : canGoBack(nav);
   // 1 つ上の画面が無くても、窓・メニュー・選択などが開いている間は、戻る操作で閉じられるようにする
   const closable = useSyncExternalStore(watchEscape, hasEscape);
-  const backFromGesture = useMobileBack(nowOpen || overlayOpen || canBack || closable, () => {
+  const backFromGesture = useMobileBack(nowOpen || overlayOpen || rhythmEntry || backEnabled || closable, () => {
     if (nowOpen) setNowOpen(false);
     else if (overlayOpen) setDrawerOpen(false);
-    else if (rhythmEntry) return navigate("back");
-    else if (isMobile) return goUp();
-    else if (backEnabled) return navigate("back");
+    else if (rhythmEntry || backEnabled) return navigate("back");
     else return false;
     return true;
   });
@@ -519,15 +442,14 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   });
 
   // 指の端末では、画面の左端から払うと、詳細・設定・再生画面などから戻れる。
-  const detailBack = isMobile ? !!up : backEnabled && !atTabRoot;
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   const { behindRef, arrived } = useBackSwipe({
-    enabled: !rhythmEntry && touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || detailBack || (!isMobile && backEnabled)),
+    enabled: !rhythmEntry && touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || backEnabled),
     onBack: backFromGesture,
     // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
-    onBehind: (shown) => setBehindPlace(!shown ? null : up ? placeOf(up.view, place.tab, up.detail) : currentOf(goBack(nav))),
+    onBehind: (shown) => setBehindPlace(!shown ? null : up ?? currentOf(goBack(nav))),
     pageKey,
   });
 
@@ -797,7 +719,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           }}
         />
         {/* 再生画面を開いている間も置いたままにする（シートの動きに合わせて、薄くしたり戻したりする） */}
-        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(screen)} onTab={chooseTab} />}
+        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(place)} onTab={chooseTab} />}
         {overlayOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} />}
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />
