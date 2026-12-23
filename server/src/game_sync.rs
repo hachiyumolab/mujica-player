@@ -148,7 +148,8 @@ fn add_if_current(connection: &mut Connection, known: Option<&str>, records: &[G
     Ok(epoch)
 }
 
-fn insert(connection: &Connection, records: &[GameRecord]) -> Result<(), ApiError> {
+// 呼び出し側のトランザクションの中で使う
+pub fn insert(connection: &Connection, records: &[GameRecord]) -> Result<(), ApiError> {
     for r in records {
         connection
             .execute(

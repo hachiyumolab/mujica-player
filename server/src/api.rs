@@ -69,27 +69,37 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-/// 別の Web サイトから勝手に書き換えられないようにする（CSRF 対策）。
-/// 読み取り（GET・HEAD・OPTIONS）は通す。書き換え（POST・PUT・DELETE など）は、
-/// アプリの画面（APP_ORIGINS）か、同じ配信元（PWA）か、ブラウザー以外のアプリ（Android など）だけ通す。
-/// 別サイトのフォームは必ず Origin か Sec-Fetch-Site を送るので、それを見て弾く。
+/// 別の Web サイトから、サーバーの中身を読まれたり、書き換えられたりしないようにする。
+/// 1. 宛先（Host）が、自分のサーバーを指す名前か（DNS リバインディング対策。読み取りも対象）
+/// 2. 書き換え（POST・PUT・DELETE など）は、アプリの画面・同じ配信元の PWA・ブラウザー以外のアプリからか（CSRF 対策）
 async fn guard_csrf(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    if !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
-        let headers = request.headers();
-        let host = headers.get(header::HOST).and_then(|value| value.to_str().ok());
-        // 任意：許可する宛先（Host）を決めていれば、それ以外は断る（DNS リバインディング対策）。既定は無効
-        if let Ok(allowed) = std::env::var("MUJICA_ALLOWED_HOSTS") {
-            if !host.is_some_and(|h| allowed.split(',').any(|a| a.trim() == h)) {
-                return (StatusCode::FORBIDDEN, "宛先が許可されていません").into_response();
-            }
-        }
-        let origin = headers.get(header::ORIGIN).and_then(|value| value.to_str().ok());
-        let sec_fetch = headers.get("sec-fetch-site").and_then(|value| value.to_str().ok());
-        if !write_allowed(origin, host, sec_fetch) {
-            return (StatusCode::FORBIDDEN, "別のサイトからの操作は受け付けません").into_response();
-        }
+    if let Some(reason) = refusal(request.method(), request.headers()) {
+        return (StatusCode::FORBIDDEN, reason).into_response();
     }
     next.run(request).await
+}
+
+fn refusal(method: &Method, headers: &HeaderMap) -> Option<&'static str> {
+    let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    let host = text("host");
+    // ブラウザーは必ず Host を送る。無いのはブラウザー以外なので通す
+    if host.is_some_and(|host| !host_allowed(host, &std::env::var("MUJICA_ALLOWED_HOSTS").unwrap_or_default())) {
+        return Some("この宛先では接続できません。MUJICA_ALLOWED_HOSTS に追加してください");
+    }
+    let reading = matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
+    (!reading && !write_allowed(text("origin"), host, text("sec-fetch-site"))).then_some("別のサイトからの操作は受け付けません")
+}
+
+/// 自分のサーバーを指す宛先か。よその Web サイトは、IP アドレスや、下の名前を名乗れない。
+/// 独自ドメインで使うときは、MUJICA_ALLOWED_HOSTS（カンマ区切り）に足す
+fn host_allowed(host: &str, extra: &str) -> bool {
+    if host.parse::<std::net::SocketAddr>().is_ok() || host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let name = host.rsplit_once(':').map_or(host, |(name, _)| name).trim_end_matches('.').to_ascii_lowercase();
+    !name.contains('.') // localhost や、VPN・LAN の中だけの短い名前
+        || [".ts.net", ".local", ".internal", ".home.arpa"].iter().any(|suffix| name.ends_with(suffix))
+        || extra.split(',').map(str::trim).any(|allowed| allowed.eq_ignore_ascii_case(host) || allowed.eq_ignore_ascii_case(&name))
 }
 
 /// 書き換え要求を通してよいか。純粋な関数にしてテストする。
@@ -161,7 +171,19 @@ pub async fn security_headers(request: axum::extract::Request, next: axum::middl
 
 #[cfg(test)]
 mod csrf_tests {
-    use super::write_allowed;
+    use super::{host_allowed, write_allowed};
+
+    #[test]
+    fn accepts_only_hosts_that_point_to_this_server() {
+        for host in ["100.64.0.1:3920", "127.0.0.1", "[::1]:3920", "[::1]", "localhost:3920", "mujica", "mujica.example.ts.net", "Mujica.Local:3920"] {
+            assert!(host_allowed(host, ""), "{host}");
+        }
+        for host in ["evil.example", "evil.example:3920", "ts.net.evil.example", "100.64.0.1.evil.example"] {
+            assert!(!host_allowed(host, ""), "{host}");
+        }
+        assert!(host_allowed("music.example.com", "a.example, music.example.com"));
+        assert!(host_allowed("music.example.com:3920", "music.example.com"));
+    }
 
     #[test]
     fn allows_known_clients_and_blocks_cross_site() {

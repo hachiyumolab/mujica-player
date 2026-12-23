@@ -56,7 +56,7 @@ Backend は Rust + Axum の HTTP API で、Linux 上で動かす。SQLite は共
 | `MUJICA_DATABASE_PATH` | `./data/mujica.sqlite3` | SQLite カタログの保存先 |
 | `MUJICA_MUSIC_DIR` | `./music` | 音楽が入っているサーバー機のフォルダ（直接読み書きする）。無い・開けないときは、起動時に理由を出して終了する。以前の `QI_DRIVE_URL` は使われない（設定が残っていれば、起動時に知らせる） |
 | `MUJICA_UPLOAD_DIR` | （空） | アップロードした曲を振り分ける先（音楽フォルダからの相対パス）。曲が下の 1 つのフォルダにまとまっているときに指定する |
-| `MUJICA_ALLOWED_HOSTS` | （空＝確認しない） | 受け付ける宛先（`Host`）をカンマ区切りで決める。設定すると、それ以外の宛先への書き換え要求を断る（DNS リバインディング対策）。例：`100.x.x.x:3920,mujica.taildomain.ts.net` |
+| `MUJICA_ALLOWED_HOSTS` | （空） | 独自ドメインで使うときに、その名前をカンマ区切りで指定する（例：`music.example.com`）。IP アドレス、`localhost` などの `.` の無い名前、`.ts.net`・`.local`・`.internal`・`.home.arpa` で終わる名前は、指定しなくても使える。それ以外の宛先（`Host`）への要求は断る |
 
 ローカル開発時はリポジトリ直下で起動する。
 
@@ -68,7 +68,13 @@ cargo run --manifest-path server/Cargo.toml
 
 初期実装にユーザー認証はない。tailnet 内だけに公開する前提で、待受・ファイアウォール・Docker の port binding を制限する。
 
-認証はないが、別の Web サイトから勝手に書き換えられないようにしている。書き換えの要求（POST・PUT・DELETE など）は、アプリの画面・同じ配信元の PWA・ブラウザー以外のアプリ（Android など）からだけ受け付け、別サイトのフォームやスクリプトからのものは断る（CSRF 対策）。読み取り（GET）は、音やジャケットを Web Audio で加工するために、これまでどおり通す。あわせて、すべての応答に `nosniff`・`X-Frame-Options: DENY`・`Content-Security-Policy: frame-ancestors 'none'`・`Referrer-Policy: no-referrer` を付ける。宛先そのものを限る必要があれば `MUJICA_ALLOWED_HOSTS` を設定する。
+認証はないが、別の Web サイトから勝手に書き換えられないようにしている。書き換えの要求（POST・PUT・DELETE など）は、アプリの画面・同じ配信元の PWA・ブラウザー以外のアプリ（Android など）からだけ受け付け、別サイトのフォームやスクリプトからのものは断る（CSRF 対策）。読み取り（GET）は、音やジャケットを Web Audio で加工するために、これまでどおり通す。あわせて、すべての応答に `nosniff`・`X-Frame-Options: DENY`・`Content-Security-Policy: frame-ancestors 'none'`・`Referrer-Policy: no-referrer` を付ける。自分のサーバーを指さない宛先（`Host`）への要求は、読み取りも含めて断る（DNS リバインディング対策）。
+
+ほかに、次の対策をしている。
+
+- アップロード：同時に受け取る音声の合計を 1 GiB までにし、超える分は順番を待つ。60 秒のあいだ何も届かなければ打ち切る。
+- バックアップの復元：同期の記録・ゲームの記録・プレイリスト・再生履歴を、1 つのトランザクションで戻す。途中で失敗したら、何も変えない。
+- 同期：端末の時計が進んでいても、操作はサーバーが受け付けた時刻のものとして扱う。
 
 ## 4. HTTP API
 
