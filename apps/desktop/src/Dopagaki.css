@@ -701,10 +701,10 @@
 }
 /* プレーヤーのシーク・音量、ライブラリの大きさのスライダー：済んだ所（--pct、--fill）だけを塗る */
 :root:has(.app[data-dpgk="on"]) .pl-range:not(:disabled)::-webkit-slider-runnable-track {
-  background: var(--dpgk-bar-fill) 0 0 / var(--pct, 0%) 100% no-repeat, var(--field);
+  background: var(--dpgk-bar-fill) 0 0 / var(--pct, 0%) 100% no-repeat, var(--range-rest);
 }
 :root:has(.app[data-dpgk="on"]) .pl-range:not(:disabled)::-moz-range-track {
-  background: var(--dpgk-bar-fill) 0 0 / var(--pct, 0%) 100% no-repeat, var(--field);
+  background: var(--dpgk-bar-fill) 0 0 / var(--pct, 0%) 100% no-repeat, var(--range-rest);
 }
 :root:has(.app[data-dpgk="on"]) .lib-range::-webkit-slider-runnable-track {
   background: var(--dpgk-bar-fill) 0 0 / var(--fill, 50%) 100% no-repeat, var(--border);

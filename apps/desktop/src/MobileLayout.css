@@ -396,28 +396,34 @@
   width: 48px;
   height: 48px;
 }
-/* 再生位置は、カードの下端に細い線で見せるだけ（触れない）。
+/* 再生位置は、カードの下の縁に沿う細い線で見せるだけ（触れない）。
    押す・払う・ボタンと重なると押し間違いで曲の途中に飛ぶので、位置を動かすのは再生画面のバーで行う。
-   線のあたりを押すと、カードのほかの場所と同じく再生画面が開く */
+   線のあたりを押すと、カードのほかの場所と同じく再生画面が開く。
+   カードと同じ形に切り抜くので、線の両端は角の丸みに沿って消える */
 .app.mobile .pl-progress {
   pointer-events: none;
   position: absolute;
-  top: auto;
-  left: 18px;
-  right: 18px;
-  /* 線はカードの下端すれすれに置く（再生ボタンの下を通らない） */
-  bottom: -7px;
+  inset: 1px; /* カードの縁取りの内側 */
+  align-items: flex-end;
+  align-self: stretch;
   width: auto;
-  height: 20px;
-  align-self: end;
+  clip-path: inset(0 round 21px);
   z-index: 3; /* 線をカードの背景より手前に描く */
 }
 .app.mobile .pl-progress .pl-time {
   display: none;
 }
 .app.mobile .player .pl-seek {
-  height: 20px; /* 線そのものは細い。高さは、線を下端すれすれに置くための位置合わせ */
+  height: 2px;
   margin: 0;
+}
+.app.mobile .player .pl-seek::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 0;
+}
+.app.mobile .player .pl-seek::-moz-range-track {
+  height: 2px;
+  border-radius: 0;
 }
 .app.mobile .player .pl-seek::-webkit-slider-thumb {
   display: none;
