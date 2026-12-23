@@ -73,7 +73,7 @@ tr[data-drag-count] > td:last-child::after {
   background: transparent;
   color: var(--text-faint);
   cursor: grab;
-  touch-action: none; /* 指でつまんだときに、画面が流れないようにする */
+  touch-action: pan-y; /* すぐに動かした指は、スクロールにする。つかんだあとは useGripHold.ts がスクロールを止める */
 }
 .queue-grip:hover {
   background: var(--hover);
