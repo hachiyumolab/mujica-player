@@ -757,6 +757,10 @@
   box-shadow: var(--shadow-md);
   animation: toast-in 0.18s ease;
 }
+/* 画面全体に出す通知は、ホームインジケーターの分だけ上に置く。 */
+.app.mobile > .toast {
+  margin-bottom: env(safe-area-inset-bottom);
+}
 @keyframes toast-in {
   from {
     opacity: 0;

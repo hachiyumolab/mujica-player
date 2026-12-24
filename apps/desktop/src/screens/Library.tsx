@@ -104,6 +104,7 @@ type Props = {
   headSlot: HTMLElement | null; // 一覧の見出しを置く場所（上部のバーのすぐ下。スクロールする本文の外）
   selectSlot: HTMLElement | null; // 「選択」ボタンを置く場所（指の端末。画面の右上）
   tabSlot: HTMLElement | null; // スマホの下のタブ。選んでいる間、操作の帯をここに重ねる
+  overlaySlot: HTMLElement | null; // 本文の切り抜きの外で、アプリの寸法や配色を引き継ぐ場所
   footSlot: HTMLElement | null; // ステータスバーを置く場所（本文の下。スクロールする本文の外）
   reveal: { id: string; n: number; detail?: true } | null; // プレーヤーから曲やその詳細を開く
   searchReset?: number; // 増えたら、検索語を消す（スマホで、今いるタブをもう一度押したとき）
@@ -112,7 +113,7 @@ type Props = {
   onOpenDeviceSync: () => void;
 };
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -651,7 +652,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
           page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={(text) => setNotice(text)} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
-        {notice && <div className="toast" role="status">{notice.text}</div>}
+        {active && overlaySlot && notice && createPortal(<div className="toast" role="status">{notice.text}</div>, overlaySlot)}
       </>
     );
   }
@@ -678,7 +679,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             if (track) void edits.addToPersonalList("personal-current", [track.id]);
           }}
         />
-        {notice && <div className="toast" role="status">{notice.text}</div>}
+        {active && overlaySlot && notice && createPortal(<div className="toast" role="status">{notice.text}</div>, overlaySlot)}
       </>
     );
   }
@@ -1108,24 +1109,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         footSlot,
       )}
 
-      {/* 操作の結果（少しすると消える） */}
-      {notice && (
-        <NoticeToast notice={notice} openId={playlist?.id ?? null} onOpen={(id) => {
-          setNotice(null);
-          openPlaylist(id);
-        }} />
-      )}
-      {/* 棚から外したあとの通知。押すと元に戻す */}
-      {season.undo && !notice && (
-        <div className="toast" role="status">
-          {season.undo.text}
-          <button type="button" className="link" onClick={season.undo.run}>{t("season.undo")}</button>
-        </div>
-      )}
-      {seasonTrack && (
-        <SeasonPicker track={seasonTrack} pins={seasonPins} onToggle={(id, on) => season.toggle(seasonTrack, id as SeasonId, on)} onClose={() => setSeasonTrack(null)} />
-      )}
-
       <LibraryDownloads active={active} baseUrl={baseUrl} downloads={downloads} heardAt={heardAt} />
 
       {menu && menuTrack && (
@@ -1134,63 +1117,88 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onInfo={() => setInfo(menuTrack)} onAddSeason={() => setSeasonTrack(menuTrack)} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
           onRelink={() => findCandidates(menuTrack)} onUnregister={() => setConfirmRemove(menuTrack)} onClose={closeMenu} />
       )}
-      {active && playlist && addingTo === playlist.id && (
-        <SongAdder
-          trackIds={playlist.track_ids}
-          tracks={tracks}
-          art={(track) => {
-            const src = artOf(track.id, track.hasCover);
-            return src ? coverAt(src, 160) : null;
-          }}
-          onAdd={async (ids) => (await edits.addTo(playlist, ids)) > 0}
-          onClose={() => setAddingTo(null)}
-        />
-      )}
-
-      {confirmDeleteMany && (
-        <ConfirmDialog
-          title={confirmDeleteMany.length === 1 ? t("sidebar.deleteConfirm", { name: confirmDeleteMany[0].name }) : t("lib.confirmDeleteMany", { count: confirmDeleteMany.length })}
-          message={t("sidebar.deleteConfirmMessage")}
-          confirmLabel={t("common.delete")}
-          dopa="remove"
-          onConfirm={() => {
-            setConfirmDeleteMany(null);
-            void edits.deleteMany(confirmDeleteMany).then((ok) => { if (ok) clearSelection(); });
-          }}
-          onCancel={() => setConfirmDeleteMany(null)}
-        />
-      )}
-      {confirmRemove && (
-        <ConfirmDialog
-          title={t("lib.confirmRemoveTitle", { title: confirmRemove.title })}
-          message={t("lib.confirmRemoveMsg")}
-          confirmLabel={t("lib.remove")}
-          dopa="remove"
-          onConfirm={() => {
-            const id = confirmRemove.id;
-            setConfirmRemove(null);
-            void edits.unregister(id);
-          }}
-          onCancel={() => setConfirmRemove(null)}
-        />
-      )}
       {cardMenu && (
         <GroupMenu at={cardMenu} tracks={tracksOf(cardMenu.trackIds)} downloads={downloads} onPlay={playCollection} onSelect={selection.startWithTile} onClose={() => setCardMenu(null)} />
       )}
-      {info && (
-        <TrackInfo
-          track={info}
-          where={demo ? "demo" : byId.get(info.id)?.server ? "server" : "device"}
-          offline={localPaths.has(info.id)}
-          // サーバーの曲で、つながっているときだけ、ファイルから情報を更新できる（ふだんは、ファイルの変更を自動で見つけて更新する）
-          onRefresh={!demo && byId.get(info.id)?.server && online ? () => { const id = info.id; setInfo(null); void edits.rescan(id); } : undefined}
-          refreshing={busy}
-          savedQuality={(() => {
-            const meta = (downloadedIds.get(info.id) ?? []).map((id) => offlineMeta.get(id)).find(Boolean);
-            return meta ? `${QUALITY_LABELS[meta.quality]}${meta.origin === "smart" ? t("lib.autoSavedSuffix") : ""}` : undefined;
-          })()}
-          onClose={() => setInfo(null)}
-        />
+
+      {/* 本文の折りたたみで、画面全体に出す窓や通知が切れないようにする。 */}
+      {active && overlaySlot && createPortal(
+        <>
+          {/* 操作の結果（少しすると消える） */}
+          {notice && (
+            <NoticeToast notice={notice} openId={playlist?.id ?? null} onOpen={(id) => {
+              setNotice(null);
+              openPlaylist(id);
+            }} />
+          )}
+          {/* 棚から外したあとの通知。押すと元に戻す */}
+          {season.undo && !notice && (
+            <div className="toast" role="status">
+              {season.undo.text}
+              <button type="button" className="link" onClick={season.undo.run}>{t("season.undo")}</button>
+            </div>
+          )}
+          {seasonTrack && (
+            <SeasonPicker track={seasonTrack} pins={seasonPins} onToggle={(id, on) => season.toggle(seasonTrack, id as SeasonId, on)} onClose={() => setSeasonTrack(null)} />
+          )}
+
+          {playlist && addingTo === playlist.id && (
+            <SongAdder
+              trackIds={playlist.track_ids}
+              tracks={tracks}
+              art={(track) => {
+                const src = artOf(track.id, track.hasCover);
+                return src ? coverAt(src, 160) : null;
+              }}
+              onAdd={async (ids) => (await edits.addTo(playlist, ids)) > 0}
+              onClose={() => setAddingTo(null)}
+            />
+          )}
+
+          {confirmDeleteMany && (
+            <ConfirmDialog
+              title={confirmDeleteMany.length === 1 ? t("sidebar.deleteConfirm", { name: confirmDeleteMany[0].name }) : t("lib.confirmDeleteMany", { count: confirmDeleteMany.length })}
+              message={t("sidebar.deleteConfirmMessage")}
+              confirmLabel={t("common.delete")}
+              dopa="remove"
+              onConfirm={() => {
+                setConfirmDeleteMany(null);
+                void edits.deleteMany(confirmDeleteMany).then((ok) => { if (ok) clearSelection(); });
+              }}
+              onCancel={() => setConfirmDeleteMany(null)}
+            />
+          )}
+          {confirmRemove && (
+            <ConfirmDialog
+              title={t("lib.confirmRemoveTitle", { title: confirmRemove.title })}
+              message={t("lib.confirmRemoveMsg")}
+              confirmLabel={t("lib.remove")}
+              dopa="remove"
+              onConfirm={() => {
+                const id = confirmRemove.id;
+                setConfirmRemove(null);
+                void edits.unregister(id);
+              }}
+              onCancel={() => setConfirmRemove(null)}
+            />
+          )}
+          {info && (
+            <TrackInfo
+              track={info}
+              where={demo ? "demo" : byId.get(info.id)?.server ? "server" : "device"}
+              offline={localPaths.has(info.id)}
+              // サーバーの曲で、つながっているときだけ、ファイルから情報を更新できる（ふだんは、ファイルの変更を自動で見つけて更新する）
+              onRefresh={!demo && byId.get(info.id)?.server && online ? () => { const id = info.id; setInfo(null); void edits.rescan(id); } : undefined}
+              refreshing={busy}
+              savedQuality={(() => {
+                const meta = (downloadedIds.get(info.id) ?? []).map((id) => offlineMeta.get(id)).find(Boolean);
+                return meta ? `${QUALITY_LABELS[meta.quality]}${meta.origin === "smart" ? t("lib.autoSavedSuffix") : ""}` : undefined;
+              })()}
+              onClose={() => setInfo(null)}
+            />
+          )}
+        </>,
+        overlaySlot,
       )}
     </div>
   );
