@@ -135,7 +135,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 |---|---|
 | 曲の表 | `TrackTable.tsx`、描く行数は `useRowLimit.ts` |
 | アルバムなどのタイルと表 | `CollectionTiles.tsx`、`GroupTable.tsx`・`groupTableModel.tsx` |
-| 開いたページの見出し | `DetailHead.tsx`、プレイリストは `PlaylistHead.tsx`（名前の変更・削除も） |
+| 開いたページの見出し | `DetailHead.tsx`、プレイリストは `PlaylistHead.tsx`（名前の変更・削除も）。プレイリストの「＋」と「…」は、スマホでは画面の右上の「選択」の左に、ほかの幅では再生のボタンと間をあけて置く。いいね・お気に入りには「＋」を出さない |
 | ジャケットの選び方 | `useCovers.tsx` |
 | 並び順と絞り込みのボタン | `ListControls.tsx`、`FilterPanel.tsx` |
 | 一覧の見せ方の記憶と、大きさの変更 | `useGridPrefs.ts`、`useGridZoom.ts` |

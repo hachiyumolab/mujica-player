@@ -547,6 +547,8 @@ export const it: Messages = {
   "lib.noMatch": "Nessun brano corrisponde a “{search}”.",
   "lib.pickAnotherPlaylist": "Scegli un’altra playlist dalla barra laterale.",
   "lib.noSongsYet": "Ancora nessun brano",
+  "lib.noLikesBody": "I brani che ti piacciono appariranno qui.",
+  "lib.noFavoritesBody": "I brani che aggiungi ai preferiti appariranno qui.",
   "lib.libraryEmpty": "La libreria non contiene brani",
   "lib.libraryEmptyDevice": "Importa l’audio da questo dispositivo oppure connettiti a un server nelle Impostazioni.",
   "lib.libraryEmptyServer": "Scegli una cartella dentro la tua cartella musicale per aggiungere brani.",

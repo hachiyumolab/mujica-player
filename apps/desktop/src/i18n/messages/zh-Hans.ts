@@ -547,6 +547,8 @@ export const zhHans: Messages = {
   "lib.noMatch": "没有与“{search}”匹配的歌曲。",
   "lib.pickAnotherPlaylist": "请从侧边栏选择其他播放列表。",
   "lib.noSongsYet": "还没有歌曲",
+  "lib.noLikesBody": "喜欢的歌曲会显示在这里。",
+  "lib.noFavoritesBody": "收藏的歌曲会显示在这里。",
   "lib.libraryEmpty": "音乐库中没有歌曲",
   "lib.libraryEmptyDevice": "可以导入本设备上的音频，或在设置中连接服务器。",
   "lib.libraryEmptyServer": "选择音乐文件夹中的文件夹来添加歌曲吧。",

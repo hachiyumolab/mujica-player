@@ -547,6 +547,8 @@ export const es: Messages = {
   "lib.noMatch": "Ninguna canción coincide con «{search}».",
   "lib.pickAnotherPlaylist": "Elige otra playlist en la barra lateral.",
   "lib.noSongsYet": "Aún no hay canciones",
+  "lib.noLikesBody": "Las canciones que te gusten aparecerán aquí.",
+  "lib.noFavoritesBody": "Las canciones que añadas a favoritos aparecerán aquí.",
   "lib.libraryEmpty": "La biblioteca no tiene canciones",
   "lib.libraryEmptyDevice": "Importa audio de este dispositivo o conéctate a un servidor en Ajustes.",
   "lib.libraryEmptyServer": "Elige una carpeta dentro de tu carpeta de música para añadir canciones.",
