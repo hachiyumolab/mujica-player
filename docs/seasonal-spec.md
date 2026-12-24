@@ -2,8 +2,9 @@
 
 ホームに、今日の日付に合う曲を 1 枚のカードで出す（「Merry Christmas!!」「サマーソング」「夏の終わりに…」など）。曲名にある言葉と日付だけで決める。ここでは、辞書の考え方と、カードを出す決まりを書く。
 
-- 実装：`apps/desktop/src/screens/seasonalData.ts`（辞書と判定）、`Home.tsx`（カード）、`Library.tsx`（「すべて表示」で開くページ）
-- テスト：`seasonalData.test.ts`（曲名は、すべて架空の名前）
+- 言葉：`apps/desktop/src/screens/seasonDictionary/`（JSON。デスクトップ・PWA・Android が同じファイルを読む）
+- 実装：`apps/desktop/src/screens/seasonalData.ts`（判定）、`Home.tsx`（カード）、`Library.tsx`（「すべて表示」で開くページ）。Android は `Seasons.kt`（判定）、`HomeScreen.kt`（カード）、`DetailScreen.kt`（ページ）
+- テスト：`seasonalData.test.ts` と Android の `SeasonsTest.kt`。同じ問題（`seasonCases.json`）を両方で解き、答えが食い違えば失敗する。曲名は、すべて架空の名前
 - 見出しの文言：`season.*`（14 言語）
 
 ## カードを出す決まり

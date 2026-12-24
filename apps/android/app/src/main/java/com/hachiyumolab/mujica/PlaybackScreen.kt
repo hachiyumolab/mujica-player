@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -267,7 +269,7 @@ private fun NowPlaying(
         val wide = maxWidth > maxHeight
         val art: Dp = if (wide) min(maxHeight - 24.dp, maxWidth * 0.42f) else min(maxWidth - 48.dp, maxHeight * 0.48f)
         val cover = @Composable {
-            Cover(artworkOf(model, item, 960), Modifier.size(art), corner = 12.dp, description = "ジャケット")
+            Cover(artworkOf(model, item, 960), Modifier.sizeIn(maxWidth = art, maxHeight = art).aspectRatio(1f), corner = 12.dp, description = "ジャケット")
         }
         val details = @Composable { detailModifier: Modifier ->
             Column(detailModifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -281,13 +283,14 @@ private fun NowPlaying(
                 details(Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }
         } else {
+            // 操作の高さを先に取り、残りをジャケットに使う。それでも入らない画面では、操作をスクロールできる
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                SeekTapArea(controller, Modifier.fillMaxWidth()) { cover() }
-                details(Modifier.fillMaxWidth().padding(top = 20.dp))
+                SeekTapArea(controller, Modifier.weight(1f, fill = false).fillMaxWidth()) { cover() }
+                details(Modifier.fillMaxWidth().padding(top = 20.dp).verticalScroll(rememberScrollState()))
             }
         }
     }
