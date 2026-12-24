@@ -161,9 +161,9 @@ private fun RhythmGameCard() {
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("リズムゲーム", style = MaterialTheme.typography.titleLarge)
+                Text(RIZM, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "曲に合わせてノーツを叩きます",
+                    "曲に合わせてノーツを叩くリズムゲームです",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

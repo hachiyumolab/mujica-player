@@ -20,7 +20,7 @@ import { usePlayer, usePlayerLive } from "../player/PlayerContext";
 import { formatArtists } from "./libraryData";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
-import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, type GamePage } from "../game/gamePage";
+import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, RIZM, type GamePage } from "../game/gamePage";
 import { RhythmGame } from "../game/rhythm/RhythmGame";
 import "./Game.css";
 import { reducedMotion } from "../device";
@@ -172,7 +172,7 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, previe
         <div className="game-cards">
           <Card name={t("game.quiz.name")} desc={t("game.quiz.desc")} onClick={() => setStage({ name: "form", artist: null })} />
           <Card name={t("game.artist.name")} desc={t("game.artist.desc")} onClick={() => setStage({ name: "artists" })} />
-          <Card name={t("rhythm.name")} desc={t("rhythm.desc")} onClick={() => setStage({ name: "rhythm" })} />
+          <Card name={RIZM} desc={t("rhythm.desc")} onClick={() => setStage({ name: "rhythm" })} />
         </div>
         <div className="game-soon-block">
           <h3 className="game-setup-label">{t("game.soon")}</h3>

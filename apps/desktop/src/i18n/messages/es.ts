@@ -193,9 +193,8 @@ export const es: Messages = {
   "game.err.loadFailed": "No se pudieron cargar las canciones. Revisa la conexión.",
   "game.empty": "Tu biblioteca aún no tiene canciones. Importa algunas para jugar.",
 
-  // リズムゲーム
-  "rhythm.name": "Juego de ritmo",
-  "rhythm.desc": "Toca las notas al ritmo de la música.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "Un juego de ritmo. Toca las notas al compás de la música.",
   "rhythm.search": "Buscar por título o artista",
   "rhythm.title": "Título",
   "rhythm.artist": "Artista",

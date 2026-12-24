@@ -193,9 +193,8 @@ export const ko: Messages = {
   "game.err.loadFailed": "곡을 불러오지 못했어요. 연결을 확인하세요.",
   "game.empty": "라이브러리에 곡이 없어요. 곡을 가져오면 플레이할 수 있어요.",
 
-  // リズムゲーム
-  "rhythm.name": "리듬 게임",
-  "rhythm.desc": "음악에 맞춰 노트를 누르세요.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "음악에 맞춰 노트를 누르는 리듬 게임입니다.",
   "rhythm.search": "곡명 또는 아티스트 검색",
   "rhythm.title": "곡명",
   "rhythm.artist": "아티스트",

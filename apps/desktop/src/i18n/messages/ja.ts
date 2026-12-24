@@ -203,9 +203,8 @@ export const ja = {
   "game.err.loadFailed": "曲を読み込めませんでした。接続を確認してください。",
   "game.empty": "ライブラリに曲がありません。曲を取り込むと遊べます。",
 
-  // リズムゲーム
-  "rhythm.name": "リズムゲーム",
-  "rhythm.desc": "曲に合わせてノーツを叩きます。",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "曲に合わせてノーツを叩くリズムゲームです。",
   "rhythm.search": "曲名・アーティストで検索",
   "rhythm.title": "曲名",
   "rhythm.artist": "アーティスト",

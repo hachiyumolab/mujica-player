@@ -193,9 +193,8 @@ export const zhHant: Messages = {
   "game.err.loadFailed": "無法載入歌曲。請檢查連線。",
   "game.empty": "資料庫裡還沒有歌曲。匯入歌曲後即可遊玩。",
 
-  // リズムゲーム
-  "rhythm.name": "節奏遊戲",
-  "rhythm.desc": "跟隨音樂節奏點擊音符。",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "跟隨音樂點擊音符的節奏遊戲。",
   "rhythm.search": "依曲名或演出者搜尋",
   "rhythm.title": "曲名",
   "rhythm.artist": "演出者",

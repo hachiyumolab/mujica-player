@@ -193,9 +193,8 @@ export const zhHans: Messages = {
   "game.err.loadFailed": "无法加载歌曲。请检查连接。",
   "game.empty": "资料库里还没有歌曲。导入歌曲后即可游玩。",
 
-  // リズムゲーム
-  "rhythm.name": "节奏游戏",
-  "rhythm.desc": "跟随音乐节奏点击音符。",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "跟随音乐点击音符的节奏游戏。",
   "rhythm.search": "按曲名或艺人搜索",
   "rhythm.title": "曲名",
   "rhythm.artist": "艺人",

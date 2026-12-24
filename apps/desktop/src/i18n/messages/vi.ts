@@ -193,9 +193,8 @@ export const vi: Messages = {
   "game.err.loadFailed": "Không tải được bài hát. Hãy kiểm tra kết nối.",
   "game.empty": "Thư viện chưa có bài hát. Hãy nhập bài hát để chơi.",
 
-  // リズムゲーム
-  "rhythm.name": "Trò chơi nhịp điệu",
-  "rhythm.desc": "Chạm vào các nốt theo nhịp nhạc.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "Trò chơi nhịp điệu. Chạm vào các nốt theo nhịp nhạc.",
   "rhythm.search": "Tìm theo tên bài hát hoặc nghệ sĩ",
   "rhythm.title": "Tên bài hát",
   "rhythm.artist": "Nghệ sĩ",

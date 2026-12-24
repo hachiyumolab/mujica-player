@@ -193,9 +193,8 @@ export const id: Messages = {
   "game.err.loadFailed": "Lagu tidak dapat dimuat. Periksa koneksi.",
   "game.empty": "Pustaka belum punya lagu. Impor lagu untuk bermain.",
 
-  // リズムゲーム
-  "rhythm.name": "Gim Ritme",
-  "rhythm.desc": "Ketuk not sesuai irama musik.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "Gim ritme. Ketuk not sesuai irama musik.",
   "rhythm.search": "Cari berdasarkan judul atau artis",
   "rhythm.title": "Judul",
   "rhythm.artist": "Artis",
