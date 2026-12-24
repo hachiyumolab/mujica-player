@@ -11,10 +11,10 @@ import { createPortal } from "react-dom";
 import { useMediaSession } from "./useMediaSession";
 import type { SeasonId } from "../screens/seasonalData";
 import { allSongsShuffleOrder, reconcileAllSongsOrder, hasHandPicked, moveBlock, dropUpcoming, dropUpcomingItem, insertAfter, nextRepeat, playedBefore, previousPosition, previousTrackPosition, shuffledOrder, stepOrder, straightOrder, withoutFromOrder, type Repeat } from "./queue";
-import { clampSeek, previousAction } from "./transport";
+import { clampSeek, heldSeekTarget, previousAction } from "./transport";
 import { mixModeOf, withMixMode, type MixMode, type PlaybackPreferences } from "./playbackPreferences";
 import { releaseAudio, useAudioEffects } from "./useAudioEffects";
-import { canUseFxSource, cancelFx, fxOutputReady, fxUnavailable, onFxUnavailable, prepareSource } from "./djfxGraph";
+import { canRerouteToFx, canUseFxSource, cancelFx, fxOutputReady, fxUnavailable, onFxReady, onFxUnavailable, prepareSource } from "./djfxGraph";
 import { heardDelta, listenThreshold, type Listen, type TrackMemory } from "../listening/listeningData";
 import { listeningId, saveListen } from "../listening/listeningStore";
 import { OverlayScrollbar } from "../OverlayScrollbar";
@@ -65,7 +65,7 @@ type Player = {
   prev: () => void;
   previousTrack: () => void;
   seek: (sec: number) => void;
-  seekBy: (delta: number) => void; // 今の位置から前後へ動かす
+  seekBy: (delta: number, stayInTrack?: boolean) => void; // 今の位置から前後へ動かす
   setVolume: (v: number) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void; // オフ → すべて → 1 曲 → オフ
@@ -430,12 +430,12 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
 
   // 今の曲を、今の位置から読み込み直す（通信が止まった・切れたとき）。resume が真なら、読み込めたら鳴らす。
   // 同じ音源の URL のまま読み込み直すので、新しい通信で取り直す
-  const reloadActive = useCallback((resume: boolean) => {
+  const reloadActive = useCallback((resume: boolean, changeOutput = false) => {
     const previous = audioRef.current;
     const src = previous?.getAttribute("src");
     if (!previous || !src || posRef.current < 0) return;
     const position = restorePosition.current ?? waitingPosition.current ?? (restoring.current ? lastReadyPosition.current : previous.currentTime);
-    const audio = fxUnavailable(previous) ? chooseDeck(src) : previous;
+    const audio = changeOutput || fxUnavailable(previous) ? chooseDeck(src) : previous;
     if (!audio) return;
     resetMix(false); // つなぎを終了し、異常があった出力経路を再使用しない
     if (audio !== previous) {
@@ -455,7 +455,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     wantsPlayback.current = resume;
     setElapsed(position);
     setError(null);
-    setReconnecting(true);
+    setReconnecting(!changeOutput);
     setBuffering(resume);
     restoring.current = { audio, src, phase: "metadata" };
     audio.load();
@@ -499,6 +499,14 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     cancelRecover();
     reloadActive(wantsPlayback.current && !audio.paused);
   }), [cancelRecover, reloadActive, resetMix]);
+
+  // 再生中にイコライザーを有効にしたとき、処理先が準備できてから同じ位置で引き継ぐ。
+  useEffect(() => onFxReady(() => {
+    if (!preferencesRef.current.preferences.equalizer?.enabled || restoring.current || recoverRef.current) return;
+    const audio = audioRef.current;
+    const src = audio?.getAttribute("src");
+    if (audio && src && canRerouteToFx(audio, src)) reloadActive(wantsPlayback.current, true);
+  }), [reloadActive]);
 
   // 読み込みに失敗したとき：間を空けて、決めた回数まで読み込み直す（同じ曲のあいだは回数を引き継ぐ）
   const scheduleRecover = useCallback((audio: HTMLAudioElement, resume: boolean, immediate = false) => {
@@ -662,7 +670,13 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
   }, [noteSeek, resetMix]);
 
   // 今の位置から前後へ（画面の秒数は少し遅れて届くので、再生器の位置から数える）
-  const seekBy = useCallback((delta: number) => seek((restorePosition.current ?? waitingPosition.current ?? audioRef.current?.currentTime ?? 0) + delta), [seek]);
+  const seekBy = useCallback((delta: number, stayInTrack = false) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const position = restorePosition.current ?? waitingPosition.current ?? audio.currentTime;
+    const target = stayInTrack ? heldSeekTarget(position, audio.duration, delta) : position + delta;
+    if (!stayInTrack || target !== position) seek(target);
+  }, [seek]);
 
   // 次の曲（すべてリピートなら、最後の次は最初へ）
   const next = useCallback(() => {

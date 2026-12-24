@@ -5,13 +5,13 @@ import type { ReactNode } from "react";
 import { t } from "../i18n";
 import type { Notify } from "../NoticeToast";
 import { DopagakiQuick } from "../DopagakiQuick";
-import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RepeatIcon, ShuffleIcon } from "../icons";
+import { PauseIcon, PlayIcon, QueueIcon, RepeatIcon, ShuffleIcon } from "../icons";
 import { formatTime } from "../screens/playback";
 import { ModeFx } from "./ModeFx";
 import { usePlayer, usePlayerLive } from "./PlayerContext";
-import { commandKey } from "../keyboard";
 import { QueuePanel } from "./QueuePanel";
 import { useSeekDrag } from "./useSeekDrag";
+import { TrackStepButton } from "./TrackStepButton";
 import { REPEAT_LABEL, SeekRange } from "./SeekRange";
 
 // extra：下の列に足すボタン（スマホでは「プレイリストに追加」をここに並べ、画面の高さに収める）
@@ -41,18 +41,12 @@ export function NowControls({ extra, notify }: { extra?: ReactNode; notify: Noti
             <ShuffleIcon />
           </ModeFx>
         </button>
-        <button type="button" className="pl-btn" onClick={p.prev} disabled={!p.hasPrev}
-          data-dopa="prev" aria-label={t("player.prev")} title={t("player.prevHint", { key: commandKey("←") })}>
-          <PrevIcon />
-        </button>
+        <TrackStepButton direction={-1} />
         <button type="button" className="pl-btn pl-play" onClick={p.toggle}
           data-dopa={p.isPlaying ? "pause" : "play"} aria-label={t(p.isPlaying ? "player.pause" : "player.play")} title={t(p.isPlaying ? "player.pauseHint" : "player.playHint")}>
           {p.isPlaying ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <button type="button" className="pl-btn" onClick={p.next} disabled={!p.hasNext}
-          data-dopa="next" aria-label={t("player.next")} title={t("player.nextHint", { key: commandKey("→") })}>
-          <NextIcon />
-        </button>
+        <TrackStepButton direction={1} />
         <button type="button" className={p.repeat !== "off" ? "pl-btn pl-mode on" : "pl-btn pl-mode"} onClick={p.cycleRepeat}
           data-dopa="repeat" aria-label={t("player.repeat")} title={t("app.withKey", { label: t(REPEAT_LABEL[p.repeat]), key: "R" })}>
           <ModeFx state={`repeat-${p.repeat}`}>

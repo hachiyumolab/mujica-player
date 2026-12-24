@@ -1,7 +1,8 @@
 import { t } from "../i18n";
+import { readEqualizer, type Equalizer } from "./equalizer";
 
 // transition：曲と曲をつなぐか（オートミックスか Dpgk-Remix）。remix：つなぐときに、拍を読んでつなぐか（Dpgk-Remix）
-export type PlaybackPreferences = { transition: boolean; remix: boolean; normalize: boolean };
+export type PlaybackPreferences = { transition: boolean; remix: boolean; normalize: boolean; equalizer?: Equalizer };
 
 /** 曲のつなぎ方。オフ（曲ごとに区切る）／オートミックス（音量と無音を測ってつなぐ）／Dpgk-Remix（拍と小節を読んでつなぐ） */
 export type MixMode = "off" | "automix" | "remix";
@@ -35,7 +36,10 @@ export function loadPlaybackPreferences(): PlaybackPreferences {
   try {
     const saved = JSON.parse(localStorage.getItem(PLAYBACK_KEY) ?? "null");
     // 前の版で保存した設定（remix が無い）は、オン → オートミックス、オフ → オフとして読む
-    return { transition: saved?.transition === true, remix: saved?.remix === true, normalize: saved?.normalize === true };
+    return {
+      transition: saved?.transition === true, remix: saved?.remix === true, normalize: saved?.normalize === true,
+      ...(saved?.equalizer ? { equalizer: readEqualizer(saved.equalizer) } : {}),
+    };
   } catch {
     return { transition: false, remix: false, normalize: false };
   }

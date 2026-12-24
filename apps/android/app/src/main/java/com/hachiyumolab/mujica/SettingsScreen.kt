@@ -84,6 +84,16 @@ internal class Preferences(private val context: Context) {
     var crossfade: Boolean
         get() = crossfadeState
         set(value) { crossfadeState = value; PlaybackAudioSettings.setCrossfade(context, value) }
+
+    private var equalizerState by mutableStateOf(PlaybackAudioSettings.equalizer(context))
+    var equalizer: EqualizerSettings
+        get() = equalizerState
+        set(value) { equalizerState = value; PlaybackAudioSettings.setEqualizer(context, value) }
+
+    private var userEqualizerPresetState by mutableStateOf(PlaybackAudioSettings.userEqualizerPresets(context))
+    var userEqualizerPresets: List<EqualizerPreset>
+        get() = userEqualizerPresetState
+        set(value) { userEqualizerPresetState = value; PlaybackAudioSettings.setUserEqualizerPresets(context, value) }
 }
 
 @Composable
@@ -220,6 +230,10 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
             Section("再生") {
                 SettingSwitch("音量ノーマライズ", "曲ごとの音量の差を抑えます。", preferences.normalize) { preferences.normalize = it }
                 SettingSwitch("クロスフェード", "曲の終わりに、次の曲を重ねてつなぎます。", preferences.crossfade) { preferences.crossfade = it }
+                SettingSwitch("イコライザー", "周波数帯ごとに音量を調整します。", preferences.equalizer.enabled) {
+                    preferences.equalizer = preferences.equalizer.copy(enabled = it)
+                }
+                if (preferences.equalizer.enabled) EqualizerControls(preferences)
             }
             Section("曲を追加") {
                 AddDeviceMusicButton(model)

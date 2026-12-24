@@ -1,6 +1,5 @@
 // 再生画面の歌詞。広い画面では「再生キュー」と切り替え、スマホと中くらいの幅では、画面を薄暗くしてジャケットの代わりに出す。
 import "./Lyrics.css";
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { t } from "../i18n";
 import { CloseIcon, NoteIcon } from "../icons";
@@ -21,28 +20,6 @@ export function LyricsText({ lyrics, onRetry }: { lyrics: Lyrics | null; onRetry
             {lyrics.failed && <button type="button" className="btn" onClick={onRetry}>{t("game.retry")}</button>}
           </div>}
       <OverlayScrollbar />
-    </div>
-  );
-}
-
-const TAB_KEY = "mujica.nowTab";
-
-/** 広い画面：曲の情報の下を、再生キューと歌詞で切り替える。選んだほうを端末に覚えておく */
-export function QueueOrLyrics({ queue, lyrics }: { queue: ReactNode; lyrics: ReactNode }) {
-  const [showLyrics, setShowLyrics] = useState(() => {
-    try { return localStorage.getItem(TAB_KEY) === "lyrics"; } catch { return false; }
-  });
-  const choose = (next: boolean) => {
-    setShowLyrics(next);
-    try { localStorage.setItem(TAB_KEY, next ? "lyrics" : "queue"); } catch { /* 保存できなくても、切り替えはできる */ }
-  };
-  return (
-    <div className="now-side">
-      <div className="seg" role="group" aria-label={t("lyrics.switch")}>
-        <button type="button" className={showLyrics ? undefined : "on"} aria-pressed={!showLyrics} onClick={() => choose(false)}>{t("player.queue")}</button>
-        <button type="button" className={showLyrics ? "on" : undefined} aria-pressed={showLyrics} onClick={() => choose(true)}>{t("lyrics.title")}</button>
-      </div>
-      {showLyrics ? lyrics : queue}
     </div>
   );
 }

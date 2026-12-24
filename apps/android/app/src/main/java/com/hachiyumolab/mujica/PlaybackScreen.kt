@@ -156,9 +156,9 @@ internal fun MiniPlayer(model: AppModel, controller: MediaController?, state: Pl
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TrackLabel(model, item, state)
-            IconButton(onClick = { controller?.seekToPrevious() }, enabled = state.canPrevious) { Icon(MujicaIcons.Previous, "前の曲") }
+            TrackTransportButton(controller, state, forward = false)
             PlayPauseButton(controller, state, 44.dp)
-            IconButton(onClick = { controller?.seekToNext() }, enabled = state.canNext) { Icon(MujicaIcons.Next, "次の曲") }
+            TrackTransportButton(controller, state, forward = true)
         }
     }
 }
@@ -398,13 +398,9 @@ private fun Controls(model: AppModel, controller: MediaController, state: Playba
         }, enabled = state.canShuffle) {
             Icon(MujicaIcons.Shuffle, if (state.shuffled) "シャッフル：オン" else "シャッフル：オフ", tint = if (state.shuffled) accent else muted)
         }
-        IconButton(onClick = { controller.seekToPrevious() }, enabled = state.canPrevious, modifier = Modifier.size(56.dp)) {
-            Icon(MujicaIcons.Previous, "前の曲", Modifier.size(34.dp))
-        }
+        TrackTransportButton(controller, state, forward = false, modifier = Modifier.size(56.dp), iconSize = 34.dp)
         PlayPauseButton(controller, state, 68.dp)
-        IconButton(onClick = { controller.seekToNext() }, enabled = state.canNext, modifier = Modifier.size(56.dp)) {
-            Icon(MujicaIcons.Next, "次の曲", Modifier.size(34.dp))
-        }
+        TrackTransportButton(controller, state, forward = true, modifier = Modifier.size(56.dp), iconSize = 34.dp)
         IconButton(
             onClick = {
                 controller.repeatMode = when (state.repeatMode) {

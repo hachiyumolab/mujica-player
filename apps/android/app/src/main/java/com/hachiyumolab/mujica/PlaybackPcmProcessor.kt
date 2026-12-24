@@ -130,6 +130,7 @@ internal class PlaybackRenderers(context: Context, private val publishMeter: Boo
     ): AudioSink = DefaultAudioSink.Builder(context)
         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
         // 16 ビット PCM の経路で、メーターとノーマライズを同じ音声に適用する。
-        .setAudioProcessors(arrayOf(PlaybackPcmProcessor(publishMeter)))
+        // EQ はノーマライズのあと。ヘッドルームを稼ぐ減衰を、音量補正で打ち消さない。
+        .setAudioProcessors(arrayOf(PlaybackPcmProcessor(publishMeter), PlaybackEqualizerProcessor()))
         .build()
 }

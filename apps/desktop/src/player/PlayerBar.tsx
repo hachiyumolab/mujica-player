@@ -9,7 +9,7 @@ import "./PlayerBar.css";
 import { ModeFx } from "./ModeFx";
 import { usePlayer, usePlayerLive } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
-import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RepeatIcon, ShuffleIcon, VolumeIcon } from "../icons";
+import { PauseIcon, PlayIcon, QueueIcon, RepeatIcon, ShuffleIcon, VolumeIcon } from "../icons";
 import { QueuePanel } from "./QueuePanel";
 import { DopagakiQuick } from "../DopagakiQuick";
 import { PlayerArtworkBackground } from "./PlayerArtworkBackground";
@@ -17,8 +17,9 @@ import { PlayerTrackInfo, type TrackSlide } from "./PlayerTrackInfo";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import type { OpenTrackDetail } from "./TrackMetadataLink";
 import { useSeekDrag } from "./useSeekDrag";
+import { TrackStepButton } from "./TrackStepButton";
 import { REPEAT_LABEL, SeekRange } from "./SeekRange";
-import { commandKey, playerLetterOf } from "../keyboard";
+import { playerLetterOf } from "../keyboard";
 import { describeError } from "../qiDrive/errors";
 import { useLibrary } from "../library/LibraryContext";
 import { MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
@@ -154,16 +155,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
               <ShuffleIcon />
             </ModeFx>
           </button>
-          <button
-            type="button"
-            className="pl-btn"
-            onClick={p.prev}
-            disabled={!p.hasPrev}
-            data-dopa="prev" aria-label={t("player.prev")}
-            title={t("player.prevHint", { key: commandKey("←") })}
-          >
-            <PrevIcon />
-          </button>
+          <TrackStepButton direction={-1} />
           <button
             type="button"
             className="pl-btn pl-play"
@@ -173,16 +165,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
           >
             {p.isPlaying ? <PauseIcon /> : <PlayIcon />}
           </button>
-          <button
-            type="button"
-            className="pl-btn"
-            onClick={p.next}
-            disabled={!p.hasNext}
-            data-dopa="next" aria-label={t("player.next")}
-            title={t("player.nextHint", { key: commandKey("→") })}
-          >
-            <NextIcon />
-          </button>
+          <TrackStepButton direction={1} />
           <button
             type="button"
             className={p.repeat !== "off" ? "pl-btn pl-mode on" : "pl-btn pl-mode"}
