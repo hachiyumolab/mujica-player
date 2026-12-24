@@ -75,7 +75,7 @@ export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed
   const sheet = !anchor && !pressed && TOUCH && window.matchMedia("(max-width: 640px)").matches;
   const scrimRef = useRef<HTMLDivElement>(null);
 
-  // 画面からはみ出す場合は、内側に寄せる（下にはみ出すなら、上に向けて開く）
+  // 画面からはみ出す場合は、内側に寄せる（下にはみ出すなら、上に向けて開く。ボタンから開いたときは、そのボタンを隠さない）
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -88,10 +88,11 @@ export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed
     }
     const r = el.getBoundingClientRect();
     const left = Math.min(x, window.innerWidth - r.width - EDGE);
-    const top = above || y + r.height > window.innerHeight - EDGE ? Math.max(EDGE, y - r.height) : y;
+    const bottom = opener && !above ? opener.getBoundingClientRect().top - GAP : y;
+    const top = above || y + r.height > window.innerHeight - EDGE ? Math.max(EDGE, bottom - r.height) : y;
     setPos({ left: Math.max(EDGE, left), top });
     // entries：開いている間に一覧や項目が変わったら、置き直す
-  }, [x, y, above, pressed, entries]);
+  }, [x, y, above, opener, pressed, entries]);
 
   useEscape(onClose);
   // 外側をクリック・スクロール・ウィンドウの大きさ変更で閉じる（Esc は useEscape）。

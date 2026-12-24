@@ -184,6 +184,7 @@ export const zhHans: Messages = {
   "game.result.average": "平均速度",
   "game.result.weak": "不熟悉的歌手",
   "game.result.missed": "答错的歌曲",
+  "game.result.right": "答对的歌曲",
   "game.result.listen": "试听",
   "game.result.stop": "停止",
   "game.result.again": "再来一次",

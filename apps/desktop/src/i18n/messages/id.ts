@@ -184,6 +184,7 @@ export const id: Messages = {
   "game.result.average": "Kecepatan rata-rata",
   "game.result.weak": "Artis lemah",
   "game.result.missed": "Lagu yang salah",
+  "game.result.right": "Lagu yang benar",
   "game.result.listen": "Dengar",
   "game.result.stop": "Berhenti",
   "game.result.again": "Main lagi",

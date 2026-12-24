@@ -646,8 +646,14 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const shownSec = shown.reduce((sum, t) => sum + t.durationSec, 0);
 
   if (source === "game") {
-    return <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
-      page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} />;
+    return (
+      <>
+        <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
+          page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={(text) => setNotice(text)} />
+        {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
+        {notice && <div className="toast" role="status">{notice.text}</div>}
+      </>
+    );
   }
 
   if (source === "reflection") {

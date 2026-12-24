@@ -184,6 +184,7 @@ export const ru: Messages = {
   "game.result.average": "Средняя скорость",
   "game.result.weak": "Слабые исполнители",
   "game.result.missed": "Ошибочные треки",
+  "game.result.right": "Угаданные треки",
   "game.result.listen": "Слушать",
   "game.result.stop": "Стоп",
   "game.result.again": "Ещё раз",

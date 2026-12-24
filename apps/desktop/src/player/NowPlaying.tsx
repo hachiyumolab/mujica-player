@@ -1,18 +1,17 @@
 // 再生画面（プレーヤーのジャケットを押すと開く）。
 // 今の曲を大きなジャケットで見せる。操作は画面下部のプレーヤーをそのまま使う（同じボタンを二重に置かない）。
+import { AddToPlaylistButton } from "./AddToPlaylistButton";
 import { NowControls } from "./NowControls";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { Notify } from "../NoticeToast";
-import type { CSSProperties, RefObject } from "react";
-import { createPortal } from "react-dom";
+import type { CSSProperties } from "react";
 import "./NowPlaying.css";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
-import { BackIcon, LyricsIcon, NoteIcon, PlusIcon } from "../icons";
+import { BackIcon, LyricsIcon, NoteIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
-import { TrackMenu } from "../screens/TrackMenu";
 import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { useEscape } from "../useEscape";
@@ -28,7 +27,6 @@ import { coverAt, formatArtists } from "../screens/libraryData";
 import { QueueGrip } from "./QueueGrip";
 import { useQueueMenu } from "./useQueueMenu";
 import { useQueueSort } from "./useQueueSort";
-import { usePlaylistEntries } from "./usePlaylistEntries";
 import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { reducedMotion, TOUCH } from "../device";
@@ -52,51 +50,6 @@ type Props = {
   wide?: boolean; // 広い幅か（曲の情報の下に、再生キューと歌詞を出す）
   theme: Theme; // 歌詞を出している間、この画面だけを同じスキンの暗い色合いにする
 };
-
-// compact：スマホの下の列に並べる、＋だけのボタン（押すと同じメニュー）
-function NowPlayingPlaylistButton({ trackId, notify, trigger, onCreate, compact = false }: {
-  trackId: string;
-  notify: Props["notify"];
-  trigger: RefObject<HTMLButtonElement | null>;
-  onCreate: (id: string) => void;
-  compact?: boolean;
-}) {
-  const { byId, loading } = useLibrary();
-  const playlistEntries = usePlaylistEntries(notify);
-  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
-  const entry = byId.get(trackId);
-  const id = entry?.track.id ?? trackId;
-  const closeMenu = useCallback(() => {
-    setMenu(null);
-    if (document.activeElement?.closest('[role="menu"]')) trigger.current?.focus();
-  }, [trigger]);
-
-  return (
-    <div className={compact ? "now-playlist-mini" : "now-playlist"} onKeyDown={(event) => { if (menu && event.key === "Tab") closeMenu(); }}>
-      <button
-        ref={trigger}
-        type="button"
-        className={compact ? "pl-btn pl-mode" : "btn"}
-        aria-label={compact ? t("now.addToPlaylist") : undefined}
-        title={compact ? t("now.addToPlaylist") : t("app.withKey", { label: t("now.addToPlaylist"), key: "P" })}
-        aria-haspopup="menu"
-        aria-expanded={!!menu}
-        disabled={!entry || loading}
-        onClick={(event) => {
-          if (menu) {
-            closeMenu();
-            return;
-          }
-          const bounds = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: bounds.left, y: bounds.bottom + 4, opener: event.currentTarget });
-        }}
-      >
-        <PlusIcon />{!compact && t("now.addToPlaylist")}
-      </button>
-      {menu && createPortal(<TrackMenu {...menu} anchor entries={playlistEntries([id], () => onCreate(id))} onClose={closeMenu} />, document.body)}
-    </div>
-  );
-}
 
 // ダブルタップの対象にしない場所（それぞれの操作がある所）
 const TAP_IGNORE = "button, a, input, select, label, ol, dialog, .menu, .queue, [role=slider], [data-swipe-ignore]";
@@ -467,13 +420,13 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
           {mobile && (
             <NowControls notify={notify} extra={<>
               {lyricsToggle}
-              <NowPlayingPlaylistButton key={track.id} compact trackId={track.id} notify={notify} trigger={playlistTrigger}
+              <AddToPlaylistButton key={track.id} wrap="now-playlist-mini" className="pl-btn pl-mode" iconOnly trackId={track.id} notify={notify} ref={playlistTrigger}
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
             </>} />
           )}
           {!mobile && (
             <div className="now-actions">
-              <NowPlayingPlaylistButton key={track.id} trackId={track.id} notify={notify} trigger={playlistTrigger}
+              <AddToPlaylistButton key={track.id} title={t("app.withKey", { label: t("now.addToPlaylist"), key: "P" })} trackId={track.id} notify={notify} ref={playlistTrigger}
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
               {!wide && lyricsToggle}
             </div>

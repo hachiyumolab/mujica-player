@@ -184,6 +184,7 @@ export const fr: Messages = {
   "game.result.average": "Vitesse moyenne",
   "game.result.weak": "Artistes à revoir",
   "game.result.missed": "Morceaux ratés",
+  "game.result.right": "Morceaux trouvés",
   "game.result.listen": "Écouter",
   "game.result.stop": "Arrêter",
   "game.result.again": "Rejouer",

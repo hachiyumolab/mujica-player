@@ -184,6 +184,7 @@ export const vi: Messages = {
   "game.result.average": "Tốc độ trung bình",
   "game.result.weak": "Nghệ sĩ còn yếu",
   "game.result.missed": "Bài đoán sai",
+  "game.result.right": "Bài đoán đúng",
   "game.result.listen": "Nghe",
   "game.result.stop": "Dừng",
   "game.result.again": "Chơi lại",

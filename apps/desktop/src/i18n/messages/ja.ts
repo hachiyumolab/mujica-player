@@ -194,6 +194,7 @@ export const ja = {
   "game.result.average": "平均回答時間",
   "game.result.weak": "苦手なアーティスト",
   "game.result.missed": "間違えた曲",
+  "game.result.right": "正解した曲",
   "game.result.listen": "聴く",
   "game.result.stop": "止める",
   "game.result.again": "もう一度遊ぶ",
