@@ -620,14 +620,14 @@
   display: inline-flex;
 }
 .dopa-quick-btn,
-.pl-vol .dopa-quick-btn {
+:is(.pl-vol, .game-play-top) .dopa-quick-btn {
   color: var(--dopa-3);
 }
 .dopa-quick-btn.open {
   background: var(--hover);
 }
 .dopa-quick-btn.off,
-.pl-vol .dopa-quick-btn.off {
+:is(.pl-vol, .game-play-top) .dopa-quick-btn.off {
   color: var(--text-muted);
   opacity: 0.7; /* オフと分かる薄さ。押せることは、ホバーと枠で保つ */
 }
@@ -649,7 +649,7 @@
 .dopa-quick-pop {
   --pop-width: min(240px, calc(100vw - 36px));
   position: fixed;
-  bottom: calc(var(--anchor-bottom) + var(--space-3));
+  margin-block: var(--space-3); /* 上下の位置は、ボタンの場所に合わせて決める */
   /* 右に 24px 残して、限界突破まで押し込める場所を確保する。 */
   left: clamp(12px, calc(var(--anchor-x) - var(--pop-width) / 2), calc(100vw - 24px - var(--pop-width)));
   z-index: 86; /* ジャケットとキューより手前、メニューと確認画面より奥 */
@@ -660,6 +660,9 @@
   background: var(--surface-raised);
   box-shadow: 0 12px 32px color-mix(in srgb, var(--canvas) 60%, transparent);
   animation: dopa-quick-in 160ms ease-out;
+}
+.menu-scrim + .dopa-quick-pop {
+  z-index: 90; /* クイズでは、外を押した操作を受ける膜より手前に出す */
 }
 .dopa-quick-pop .set-range {
   margin-top: 0;

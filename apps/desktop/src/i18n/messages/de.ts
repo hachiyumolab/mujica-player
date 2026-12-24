@@ -159,7 +159,6 @@ export const de: Messages = {
   "game.quitTitle": "Spiel beenden?",
   "game.quitBody": "Das bisherige Ergebnis wird nicht gespeichert.",
   "game.correct": "Richtig!",
-  "game.combo": "COMBO!!",
   "game.wrong": "Falsch",
   "game.timeUp": "Zeit abgelaufen",
   "game.next": "Weiter",

@@ -159,7 +159,6 @@ export const en: Messages = {
   "game.quitTitle": "Quit the game?",
   "game.quitBody": "Your results so far won't be saved.",
   "game.correct": "Correct!",
-  "game.combo": "COMBO!!",
   "game.wrong": "Wrong",
   "game.timeUp": "Time's up",
   "game.next": "Next",
