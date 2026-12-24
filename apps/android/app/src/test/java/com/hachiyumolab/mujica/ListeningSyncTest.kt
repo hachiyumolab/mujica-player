@@ -45,7 +45,8 @@ class ListeningSyncTest {
             val (requestLine, received) = exchange.get(5, TimeUnit.SECONDS)
             assertEquals("POST /api/v1/sync/listening HTTP/1.1", requestLine)
             assertEquals(4, received.getInt("since"))
-            assertEquals("dislike", received.getJSONArray("accepts").getString(0))
+            val accepts = received.getJSONArray("accepts")
+            assertEquals(listOf("dislike", "rating", "season"), List(accepts.length()) { accepts.getString(it) })
             val sent = ListeningRecord.decode(received.getJSONArray("changes").getJSONObject(0))
             assertEquals("like", sent.kind)
             assertEquals("id:song", sent.key)
@@ -68,7 +69,6 @@ class ListeningSyncTest {
         val disliked = ListeningRecord("dislike", "id:song", JSONObject().put("id", "song"), 110)
         val wire = listeningRequest(0, listOf(disliked))
         assertEquals("dislike", ListeningRecord.decode(wire.getJSONArray("changes").getJSONObject(0)).kind)
-        assertEquals("dislike", wire.getJSONArray("accepts").getString(0))
         assertFalse(listeningCursorKey("example") == "example")
     }
 

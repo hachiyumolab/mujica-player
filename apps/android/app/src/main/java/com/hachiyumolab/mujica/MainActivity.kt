@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,20 +75,24 @@ class MainActivity : ComponentActivity() {
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            MujicaTheme(preferences.skin, dark) {
+            // 歌詞を見ている間は、明るい配色でも画面全体を暗くする
+            val lyrics = model.playerOpen && model.lyricsOpen
+            val dim by animateFloatAsState(if (lyrics) 0.6f else 0f, label = "歌詞の後ろの暗さ")
+            MujicaTheme(preferences.skin, dark || lyrics) {
                 val barColor = MaterialTheme.colorScheme.background.toArgb()
                 SideEffect {
                     window.statusBarColor = Color.TRANSPARENT
-                    window.navigationBarColor = barColor
+                    window.navigationBarColor = if (lyrics) Color.TRANSPARENT else barColor
                     WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = !dark
-                        isAppearanceLightNavigationBars = !dark
+                        isAppearanceLightStatusBars = !dark && !lyrics
+                        isAppearanceLightNavigationBars = !dark && !lyrics
                     }
                 }
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box {
                         SkinBackdrop(Modifier.matchParentSize())
                         PlaybackPulse(preferences.pulse, preferences.strength, Modifier.matchParentSize())
+                        if (dim > 0f) Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = dim)))
                         MujicaApp(model, preferences)
                     }
                 }
@@ -113,8 +120,9 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
     val currentId by rememberUpdatedState(playback.item?.mediaId)
     var pending by remember { mutableStateOf<PlaybackRequest?>(null) }
     var picking by remember { mutableStateOf<List<Track>?>(null) }
+    var seasonTrack by remember { mutableStateOf<Track?>(null) }
     val actions = remember(model) {
-        Actions(context, model, { currentController }, { currentId }, { pending = it }, { picking = it })
+        Actions(context, model, { currentController }, { currentId }, { pending = it }, { picking = it }, { seasonTrack = it })
     }
 
     // 接続先を変えたら、前のサーバーの曲は止める
@@ -142,17 +150,21 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) {
-        model.notices.collect { message ->
+        model.notices.collect { notice ->
             // 前のお知らせは消して、新しいものをすぐ出す
             snackbar.currentSnackbarData?.dismiss()
-            val duration = if (message.length > 30) SnackbarDuration.Long else SnackbarDuration.Short
-            scope.launch { snackbar.showSnackbar(message, duration = duration) }
+            val duration = if (notice.undo != null || notice.message.length > 30) SnackbarDuration.Long else SnackbarDuration.Short
+            scope.launch {
+                val result = snackbar.showSnackbar(notice.message, notice.undo?.let { "元に戻す" }, duration = duration)
+                if (result == SnackbarResult.ActionPerformed) notice.undo?.invoke()
+            }
         }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalActions provides actions) {
         pending?.let { request -> PlayChoiceDialog(actions, request) { pending = null } }
         picking?.let { tracks -> PlaylistPicker(model, tracks) { picking = null } }
+        seasonTrack?.let { track -> SeasonPicker(model, track) { seasonTrack = null } }
 
         val screen = model.screen
         BackHandler(enabled = !model.needsConnection && (model.playerOpen || model.stack.size > 1 || screen != Screen.Home)) {
@@ -160,6 +172,7 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         }
 
         // 通知の帯・操作の帯・キーボードに重ならない範囲に、画面を置く
+        val bars = !model.needsConnection && !model.playerOpen && screen !is Screen.AddSongs
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(Modifier.fillMaxSize()) {
                 val body = Modifier.weight(1f)
@@ -172,9 +185,10 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
                     screen == Screen.Library -> LibraryScreen(model, body)
                     screen == Screen.Search -> SearchScreen(model, body)
                     screen == Screen.Settings -> SettingsScreen(model, preferences, stopPlayback, body)
+                    screen is Screen.AddSongs -> AddSongsScreen(model, screen, body)
                     else -> DetailScreen(model, screen, body)
                 }
-                if (!model.needsConnection && !model.playerOpen && !typing) {
+                if (bars && !typing) {
                     // 横向きなど背の低い画面では、1 段にまとめて一覧を広く見せる
                     if (LocalConfiguration.current.screenHeightDp < 500) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -189,7 +203,7 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
                 }
             }
             val aboveBars = if (LocalConfiguration.current.screenHeightDp < 500) 72.dp else 128.dp
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (model.playerOpen) 8.dp else aboveBars))
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (bars) aboveBars else 8.dp))
         }
     }
 }

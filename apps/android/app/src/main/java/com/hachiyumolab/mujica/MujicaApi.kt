@@ -231,6 +231,20 @@ object MujicaApi {
         send("DELETE", buildUrl(baseUrl, "/api/v1/library/tracks/${encode(id)}"), null)
     }
 
+    // 削除したプレイリスト・ライブラリから外した曲を、同じ ID のまま元に戻す（サーバーは 30 日間残している）
+    suspend fun restoreDeleted(baseUrl: String, id: String): Unit = withContext(Dispatchers.IO) {
+        send("POST", buildUrl(baseUrl, "/api/v1/trash/${encode(id)}/restore"), "{}")
+    }
+
+    // 曲のファイルに入っている歌詞。無い曲は null
+    suspend fun lyrics(baseUrl: String, trackId: String): String? = withContext(Dispatchers.IO) {
+        tidyLyrics(JSONObject(getText(buildUrl(baseUrl, "/api/v1/library/tracks/${encode(trackId)}/lyrics"))).optStringOrNull("text"))
+    }
+
+    // 改行の書き方をそろえ、前後の空行だけを除く（PWA と同じ）
+    internal fun tidyLyrics(text: String?): String? =
+        text?.replace(Regex("\r\n?"), "\n")?.replaceFirst(Regex("^[\\s\u3000]*\n"), "")?.trimEnd()?.ifEmpty { null }
+
     // プレイリストの一覧（曲は ID の並び）
     suspend fun listPlaylists(baseUrl: String): List<Playlist> = withContext(Dispatchers.IO) {
         parsePlaylists(getText(buildUrl(baseUrl, "/api/v1/playlists")))

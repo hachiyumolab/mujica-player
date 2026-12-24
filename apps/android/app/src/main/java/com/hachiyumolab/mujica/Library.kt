@@ -169,13 +169,6 @@ internal fun searchTracks(tracks: Collection<Track>, query: String): List<Track>
 internal fun newestAlbums(albums: List<Album>, limit: Int = 12): List<Album> =
     albums.sortedByDescending { it.addedAt }.take(limit)
 
-// 日ごとに替わる「今日の 1 枚」。2 曲以上あるアルバムから選ぶ（同じ日は同じ 1 枚）
-internal fun todaysAlbum(albums: List<Album>, epochDay: Long): Album? {
-    val candidates = albums.filter { it.tracks.size >= 2 && it.title != UNKNOWN }
-    if (candidates.isEmpty()) return null
-    return candidates[Math.floorMod(epochDay * 2_654_435_761L, candidates.size.toLong()).toInt()]
-}
-
 // 合計の時間：「5分」「1時間 3分」
 internal fun totalTime(tracks: List<Track>): String {
     val minutes = ((tracks.sumOf { it.durationMs } + 30_000) / 60_000).coerceAtLeast(if (tracks.isEmpty()) 0 else 1)

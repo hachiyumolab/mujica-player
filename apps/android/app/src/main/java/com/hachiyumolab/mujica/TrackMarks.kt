@@ -32,6 +32,25 @@ internal fun markChanges(keys: List<String>, kind: TrackMark, on: Boolean, memor
         keys.map { key -> ListeningRecord(mark.wireKey, key, if (on && mark == kind && key == keys.first()) memory else null, at) }
     }
 
+// スターと季節の調整は、一曲（季節の調整は、季節ごとに一曲）に一つの値を持つ記録
+private const val RATING = "rating"
+private const val SEASON = "season"
+private val SYNCED_KINDS = TrackMark.entries.mapTo(hashSetOf("order", RATING, SEASON)) { it.wireKey }
+internal const val MAX_STARS = 5
+
+// 同じ曲を指すキー。音源のハッシュがあれば先頭にし、新しい記録はそのキーで残す（PWA と同じ）
+internal fun trackKeys(track: Track): List<String> =
+    listOfNotNull(track.contentHash?.takeIf(String::isNotBlank)?.let { "hash:$it" }, "id:${track.id}")
+
+// 同じ曲の記録が ID とハッシュの両方に残っていたら、新しいほうを使う。消した記録と同時刻なら、値を残す
+internal fun newestValue(records: List<ListeningRecord>): JSONObject? =
+    records.maxWithOrNull(compareBy({ it.at }, { it.value != null }))?.value as? JSONObject
+
+// 値を先頭のキーに書く。ほかのキーに残っていた値は消す
+internal fun valueChanges(kind: String, keys: List<String>, value: JSONObject?, at: Long, holds: (String) -> Boolean): List<ListeningRecord> =
+    keys.filterIndexed { index, key -> index == 0 || holds(key) }
+        .map { key -> ListeningRecord(kind, key, value.takeIf { key == keys.first() }, at) }
+
 private data class MarkState(val record: ListeningRecord, val dirty: Boolean)
 
 internal class TrackMarks(context: Context, baseUrl: String, private val onChanged: () -> Unit) {
@@ -68,9 +87,6 @@ internal class TrackMarks(context: Context, baseUrl: String, private val onChang
         editor.apply()
         revision++
     }
-
-    private fun trackKeys(track: Track) =
-        listOfNotNull(track.contentHash?.takeIf(String::isNotBlank)?.let { "hash:$it" }, "id:${track.id}")
 
     // 同じ音源の ID とハッシュのうち、新しい解除を古い印で打ち消さない。
     private fun activeAt(kind: TrackMark, keys: List<String>): Long? {
@@ -115,6 +131,45 @@ internal class TrackMarks(context: Context, baseUrl: String, private val onChang
         onChanged()
     }
 
+    private fun latest(kind: String, keys: List<String>): JSONObject? =
+        newestValue(keys.mapNotNull { records[recordKey(kind, it)]?.record })
+
+    private fun write(kind: String, keys: List<String>, value: JSONObject?) {
+        fun current(key: String) = records[recordKey(kind, key)]?.record
+        val at = maxOf(System.currentTimeMillis(), keys.maxOf { current(it)?.at ?: 0L } + 1)
+        for (record in valueChanges(kind, keys, value, at) { current(it)?.value != null }) {
+            records[recordKey(kind, record.key)] = MarkState(record, true)
+        }
+        persist()
+        onChanged()
+    }
+
+    // 付いているスターの数（0 は付いていない）
+    fun stars(track: Track): Int {
+        revision
+        return latest(RATING, trackKeys(track))?.optInt("stars")?.coerceIn(0, MAX_STARS) ?: 0
+    }
+
+    // 付いている数をもう一度選ぶと外れる
+    fun setStars(track: Track, stars: Int) = write(
+        RATING, trackKeys(track),
+        if (stars == stars(track)) null else JSONObject().put("track", track.syncMemory()).put("stars", stars),
+    )
+
+    // 季節の曲に足した曲・外した曲。別のスレッドでも読めるように、写しを渡す
+    fun seasonRecords(): Map<String, ListeningRecord> {
+        revision
+        return records.filterKeys { it.first == SEASON }.map { (id, state) -> id.second to state.record }.toMap()
+    }
+
+    // 季節の曲に足す・外す。mode が null なら、調整をやめて自動に戻す
+    fun setSeason(season: String, track: Track, mode: String?) = write(
+        SEASON, trackKeys(track).map { "$season|$it" },
+        mode?.let { JSONObject().put("season", season).put("mode", it).put("track", track.syncMemory()) },
+    )
+
+    fun clearSeasons(keys: List<String>) = keys.forEach { write(SEASON, listOf(it), null) }
+
     // 同期前からある印は、サーバー側で後から外された印を復活させないように時刻 0 で送る。
     fun migrate(catalog: Collection<Track>) {
         if (legacy.values.all { it.isEmpty() }) return
@@ -148,7 +203,7 @@ internal class TrackMarks(context: Context, baseUrl: String, private val onChang
         val acknowledgements = sent.associateBy { recordKey(it.kind, it.key) }
         var changed = false
         for (record in received) {
-            if (record.kind != "order" && TrackMark.entries.none { it.wireKey == record.kind }) continue
+            if (record.kind !in SYNCED_KINDS) continue
             val id = recordKey(record.kind, record.key)
             val current = records[id]
             if (current?.dirty == true && current.record !== acknowledgements[id] && current.record.at > record.at) continue

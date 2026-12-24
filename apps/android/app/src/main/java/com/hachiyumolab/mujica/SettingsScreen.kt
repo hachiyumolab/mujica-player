@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
 
 // 表示と再生の好み。変えたらすぐ端末に覚える
 internal class Preferences(private val context: Context) {
@@ -228,6 +229,7 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
                     ImportForm(model)
                 }
             }
+            Section("季節の曲") { SeasonSettings(model) }
             if (model.missing.isNotEmpty()) Section("ファイルが見つからない曲") { MissingTracks(model) }
             Section("データ") {
                 OutlinedButton(onClick = { confirmHistory = true }) { Text("この端末の再生履歴を非表示") }
@@ -240,6 +242,33 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
             )
         }
     }
+}
+
+// 季節の曲に足した曲と、外した曲。1 曲ずつ、または、まとめて元に戻せる
+@Composable
+private fun SeasonSettings(model: AppModel) {
+    Note("ホームの「季節の曲」に追加した曲と、外した曲の一覧です。")
+    // 名前の分からない季節（新しいバージョンで増えたもの）は出さない
+    val pins = model.marks.seasonRecords().values.sortedBy { it.at }.mapNotNull { record ->
+        val pin = record.value as? JSONObject ?: return@mapNotNull null
+        SEASON_TITLES[pin.optString("season")]?.let { Triple(record.key, it, pin) }
+    }
+    if (pins.isEmpty()) {
+        Note("追加した曲も、外した曲もありません")
+        return
+    }
+    pins.forEach { (key, season, pin) ->
+        val track = pin.optJSONObject("track")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(track?.optString("title").orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                val change = if (pin.optString("mode") == SEASON_ADD) "追加した曲" else "外した曲"
+                Note(listOf(track?.optString("artist").orEmpty(), season, change).filter(String::isNotEmpty).joinToString(" ・ "))
+            }
+            TextButton(onClick = { model.marks.clearSeasons(listOf(key)) }) { Text("元に戻す") }
+        }
+    }
+    OutlinedButton(onClick = { model.marks.clearSeasons(pins.map { it.first }) }) { Text("すべて元に戻す") }
 }
 
 // ファイルが見つからない曲。ふだんの画面には出さないので、ここで移動先を直すか、ライブラリから外す

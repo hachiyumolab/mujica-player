@@ -62,7 +62,16 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
             Collection(
                 model, screen, "プレイリスト", screen.kind.label, null, tracks, modifier,
                 art = { MarkArt(screen.kind, it) },
-                empty = "曲の「⋯」から、${screen.kind.label}を付けられます。",
+                empty = if (screen.kind == TrackMark.STAR) "お気に入りに追加した曲が、ここに表示されます。"
+                else "${screen.kind.label}した曲が、ここに表示されます。",
+            )
+        }
+        is Screen.SeasonPage -> {
+            val pick = model.season
+            if (pick == null) Gone(model, modifier, "まだ曲がありません", null) else Collection(
+                model, screen, "季節の曲", SEASON_TITLES.getValue(pick.season), null, pick.tracks, modifier,
+                art = { Cover(Covers.of(model.baseUrl, coverTrack(pick.tracks), 480), it, corner = 10.dp) },
+                rowMenu = { _, track -> listOf(MenuEntry("季節の曲から外す") { model.leaveSeason(track) }) },
             )
         }
         is Screen.PlaylistPage -> PlaylistDetail(model, screen, modifier)
@@ -71,10 +80,15 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
 }
 
 @Composable
-private fun Gone(model: AppModel, modifier: Modifier) {
+private fun Gone(
+    model: AppModel,
+    modifier: Modifier,
+    title: String = "見つかりません",
+    description: String? = "移動または削除された可能性があります。",
+) {
     Column(modifier.fillMaxSize()) {
         ScreenHeader("", onBack = { model.back() })
-        if (model.loading) LibraryPlaceholder(model) else EmptyState("見つかりません", "移動または削除された可能性があります。")
+        if (model.loading) LibraryPlaceholder(model) else EmptyState(title, description)
     }
 }
 
@@ -103,7 +117,7 @@ private fun PlaylistDetail(model: AppModel, screen: Screen.PlaylistPage, modifie
     Collection(
         model, screen, "プレイリスト", playlist.name, null, tracks, modifier,
         art = { Cover(Covers.of(model.baseUrl, cover, 480), it, corner = 10.dp, placeholder = MujicaIcons.Queue) },
-        empty = "曲の「⋯」から、プレイリストに追加できます。",
+        onAdd = { model.open(Screen.AddSongs(playlist.id)) },
         note = if (missing > 0 && !model.loading) "ライブラリにない $missing 曲は表示していません" else null,
         menu = listOf(
             MenuEntry("名前を変更") { renaming = true },
@@ -132,8 +146,9 @@ private fun Collection(
     modifier: Modifier,
     art: @Composable (Modifier) -> Unit,
     numbered: Boolean = false,
-    empty: String = "曲がありません",
+    empty: String? = null,
     note: String? = null,
+    onAdd: (() -> Unit)? = null, // 曲を追加する画面を開く（プレイリストだけ）
     menu: List<MenuEntry> = emptyList(),
     rowMenu: (Int, Track) -> List<MenuEntry> = { _, _ -> emptyList() },
     subtitleOf: ((Track) -> String)? = null,
@@ -141,9 +156,16 @@ private fun Collection(
     val actions = LocalActions.current
     val summary = listOfNotNull(owner, "${tracks.size} 曲", if (tracks.isEmpty()) null else totalTime(tracks)).joinToString(" ・ ")
     val discs = if (numbered) tracks.map { it.discNumber ?: 1 }.distinct() else emptyList()
+    val blank = tracks.isEmpty() && note == null // 何も無いときは、案内の中に「曲を追加」を出す
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp)) {
+        // 再生のボタンとは役割が違うので、一覧そのものへの操作は画面の右上にまとめる
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, end = 4.dp)) {
             IconButton(onClick = { model.back() }) { Icon(MujicaIcons.Back, "戻る") }
+            Spacer(Modifier.weight(1f))
+            if (onAdd != null && !blank) IconButton(onClick = onAdd) { Icon(MujicaIcons.Add, "曲を追加") }
+            if (tracks.isNotEmpty() || menu.isNotEmpty()) {
+                OverflowButton("${kind}の操作") { collectionMenu(actions, tracks) + menu }
+            }
         }
         LazyColumn(Modifier.weight(1f), state = model.listState(screen), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
@@ -157,23 +179,20 @@ private fun Collection(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(onClick = { actions.play(tracks, 0) }, enabled = tracks.isNotEmpty()) { IconLabel(MujicaIcons.Play, "再生") }
                     OutlinedButton(onClick = { actions.play(tracks, 0, shuffle = true) }, enabled = tracks.isNotEmpty()) {
                         IconLabel(MujicaIcons.Shuffle, "シャッフル")
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (tracks.isNotEmpty() || menu.isNotEmpty()) {
-                        OverflowButton("${kind}の操作") { collectionMenu(actions, tracks) + menu }
-                    }
                 }
                 note?.let {
                     Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (tracks.isEmpty() && note == null) EmptyState("まだ曲がありません", empty)
+                if (blank) EmptyState("まだ曲がありません", empty) {
+                    onAdd?.let { Button(onClick = it) { IconLabel(MujicaIcons.Add, "曲を追加") } }
+                }
             }
             itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
                 val disc = track.discNumber ?: 1
@@ -215,7 +234,7 @@ private fun collectionMenu(actions: Actions, tracks: List<Track>): List<MenuEntr
     return buildList {
         add(MenuEntry("次に再生") { actions.addToQueue(tracks, next = true) })
         add(MenuEntry("キューの最後に追加") { actions.addToQueue(tracks, next = false) })
-        if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加") { actions.pickPlaylist(remote) })
+        if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(remote) })
         if (server && unsaved > 0) add(MenuEntry("端末に保存（$unsaved 曲）") { model.save(remote) })
         if (kept.isNotEmpty()) add(MenuEntry("ダウンロードを削除（${kept.size} 曲）") { model.removeSaved(kept) })
     }

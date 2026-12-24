@@ -70,6 +70,7 @@ internal class Actions(
     val currentId: () -> String?,
     val askPlay: (PlaybackRequest) -> Unit,
     val pickPlaylist: (List<Track>) -> Unit,
+    val pickSeason: (Track) -> Unit,
 ) {
     // 一覧の曲を押したとき。利用者がキューに曲を足していれば、置き換える前に聞く
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, allSongs: Boolean = false) {
@@ -227,7 +228,14 @@ internal fun EmptyState(
     }
 }
 
-internal data class MenuEntry(val label: String, val enabled: Boolean = true, val danger: Boolean = false, val onClick: () -> Unit)
+// content があれば、文字の代わりに出す（曲の評価のボタン。続けて選べるように、押しても閉じない）
+internal data class MenuEntry(
+    val label: String,
+    val enabled: Boolean = true,
+    val danger: Boolean = false,
+    val content: (@Composable () -> Unit)? = null,
+    val onClick: () -> Unit = {},
+)
 
 // 「⋯」のボタンと、開くメニュー
 @Composable
@@ -243,7 +251,7 @@ internal fun OverflowButton(description: String, modifier: Modifier = Modifier, 
 private fun EntryMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
     DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
         entries.forEach { entry ->
-            DropdownMenuItem(
+            if (entry.content != null) entry.content.invoke() else DropdownMenuItem(
                 text = {
                     Text(entry.label, color = if (entry.danger) MaterialTheme.colorScheme.error else Color.Unspecified)
                 },
@@ -257,6 +265,15 @@ private fun EntryMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
     }
 }
 
+@Composable
+private fun RatingMenuRow(model: AppModel, track: Track) {
+    Column {
+        Row { MarkButtons(model, track) }
+        Box(Modifier.padding(start = 3.dp)) { TrackStars(model, track) } // 上の記号と、左端をそろえる
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
 // 曲の「⋯」に出す操作。extra は、プレイリストの中などでだけ足すもの
 internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = emptyList()): List<MenuEntry> {
     val model = actions.model
@@ -264,14 +281,12 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
     val device = track.deviceUri != null
     val saved = track.id in model.savedIds
     return buildList {
+        if (!device) add(MenuEntry("評価", content = { RatingMenuRow(model, track) }))
         add(MenuEntry("次に再生") { actions.addToQueue(listOf(track), next = true) })
         add(MenuEntry("キューの最後に追加") { actions.addToQueue(listOf(track), next = false) })
         if (!device) {
-            val marks = model.marksOf(track)
-            for (kind in TrackMark.entries) {
-                add(MenuEntry(kind.actionLabel(kind in marks)) { model.toggleMark(kind, track) })
-            }
-            if (server) add(MenuEntry("プレイリストに追加") { actions.pickPlaylist(listOf(track)) })
+            if (server) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(listOf(track)) })
+            add(MenuEntry("季節の曲に追加…") { actions.pickSeason(track) })
         }
         addAll(extra)
         val screen = model.screen

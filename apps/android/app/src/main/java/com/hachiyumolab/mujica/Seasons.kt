@@ -37,6 +37,10 @@ internal data class SeasonScore(val points: Int, val rank: Int)
 // manual は、利用者が足した曲の ID（外すとき、「足した」を取り消すか、「外した」と記録するかを分ける）
 internal class SeasonPick(val season: String, val tracks: List<Track>, val manual: Set<String>)
 
+// この曲を季節の曲に足したか（SEASON_ADD）、外したか（SEASON_HIDE）。調整していなければ null
+internal fun Map<String, ListeningRecord>.seasonMode(season: String, track: Track): String? =
+    newestValue(trackKeys(track).mapNotNull { get("$season|$it") })?.optString("mode")
+
 // 比べるために、全角・半角と大文字・小文字をそろえ、アクセント記号を外す
 internal fun seasonText(text: String): String {
     val split = Normalizer.normalize(Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(), Normalizer.Form.NFD)
