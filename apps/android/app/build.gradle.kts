@@ -23,6 +23,9 @@ android {
         }
     }
 
+    // 季節の曲の言葉の一覧は、PWA と同じファイルを使う（seasons.json だけを置いたフォルダ）
+    sourceSets["main"].assets.srcDir("../../desktop/src/screens/seasonDictionary")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -1,3 +1,4 @@
+import cases from "./seasonCases.json";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SeasonPin } from "../listening/seasonPins";
@@ -373,4 +374,18 @@ test("おすすめ：足した曲も 3 曲の数に入り、外して足りな�
   assert.equal(seasonalPick(two, at(1, 20), "2026-01-20", pinsOf(["winter", "3", "add"]))?.season.id, "winter");
   const three = [...two, track("4", "Winter Rain")];
   assert.equal(seasonalPick(three, at(1, 20), "2026-01-20", pinsOf(["winter", "1", "hide"])), null);
+});
+
+// Android 版（SeasonTest.kt）も、同じ例を読んで確かめる
+test("Android 版と共通の例で、点数と、日ごとの季節の曲がそろう", () => {
+  for (const { title, hits } of cases.score) {
+    const actual = Object.fromEntries(SEASONS.map((s) => [s.id, scoreDetail(s, title)] as const)
+      .filter(([, r]) => r.points > 0).map(([id, r]) => [id, [r.points, r.rank]]));
+    assert.deepEqual(actual, hits, title);
+  }
+  const tracks = cases.score.map(({ title }, i) => track(`t${i}`, title));
+  for (const { day, season, ids } of cases.pick) {
+    const got = seasonalPick(tracks, new Date(`${day}T12:00:00`), day);
+    assert.deepEqual([got?.season.id, got?.tracks.map((x) => x.id)], [season, ids], day);
+  }
 });
