@@ -87,10 +87,18 @@ export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed
       return;
     }
     const r = el.getBoundingClientRect();
-    const left = Math.min(x, window.innerWidth - r.width - EDGE);
-    const bottom = opener && !above ? opener.getBoundingClientRect().top - GAP : y;
-    const top = above || y + r.height > window.innerHeight - EDGE ? Math.max(EDGE, bottom - r.height) : y;
-    setPos({ left: Math.max(EDGE, left), top });
+    const left = Math.max(EDGE, Math.min(x, window.innerWidth - r.width - EDGE));
+    const below = window.innerHeight - EDGE - y;
+    if (opener) {
+      // 上下の広いほうに開き、入りきらない分はメニューの中でスクロールする
+      const height = el.scrollHeight + el.offsetHeight - el.clientHeight;
+      const end = above ? y : opener.getBoundingClientRect().top - GAP; // 上に開くときの下端
+      setPos(above || (height > below && end - EDGE > below)
+        ? { left, bottom: window.innerHeight - end, maxHeight: `calc(${end - EDGE}px - env(safe-area-inset-top))` }
+        : { left, top: y, maxHeight: `calc(${below}px - env(safe-area-inset-bottom))` });
+      return;
+    }
+    setPos({ left, top: r.height > below ? Math.max(EDGE, y - r.height) : y });
     // entries：開いている間に一覧や項目が変わったら、置き直す
   }, [x, y, above, opener, pressed, entries]);
 
