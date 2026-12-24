@@ -40,10 +40,11 @@
 
 | 文書 | 内容 |
 |---|---|
-| [教科書](textbook/README.md) | 設計の考え方と、失敗から学んだこと（全 19 章） |
+| [教科書](textbook/README.md) | 設計の考え方と、失敗から学んだこと（全 21 章） |
 | [用語集](glossary.md) | 開発と UI/UX の用語 |
 | [引き継ぎ書](handover.md) | 作業履歴と残作業 |
 | [動作確認の手順](manual-check.md) | 実機での確認項目 |
+| [画面と操作の監査](ux-audit.md) | 2026 年 12 月に見つけた使いにくい所と、直し方の一覧（写真つき） |
 | [固定見出しの不具合](issue/sticky-header-gap.md) | 調査と修正の記録 |
 | [ブランドマニュアル](Mujica_Brand_Identity_v2.0.0/01_Brand_Manual/brand-manual.pdf) | アイコンとロゴの使い方（[素材一式](Mujica_Brand_Identity_v2.0.0/README.md)） |
 | [変更履歴](../CHANGELOG.md) | バージョンごとの変更内容 |
