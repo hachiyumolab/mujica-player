@@ -547,6 +547,8 @@ export const en: Messages = {
   "lib.noMatch": "No songs match “{search}”.",
   "lib.pickAnotherPlaylist": "Choose another playlist from the sidebar.",
   "lib.noSongsYet": "No songs yet",
+  "lib.noLikesBody": "Songs you like will appear here.",
+  "lib.noFavoritesBody": "Songs you add to your favorites will appear here.",
   "lib.libraryEmpty": "The library has no songs",
   "lib.libraryEmptyDevice": "Import audio from this device, or connect to a server in Settings.",
   "lib.libraryEmptyServer": "Choose a folder in your music folder to add songs.",

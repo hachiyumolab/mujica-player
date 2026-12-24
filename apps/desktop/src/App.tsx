@@ -559,7 +559,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           <span className="grow" />
           {/* 検索欄の置き場所（ライブラリが自分の検索欄をここに描く） */}
           <div className="topbar-slot" ref={slots.setSearch} />
-          {!(isMobile && tabHead) && <div ref={slots.setSelect} />}
+          {!(isMobile && tabHead) && <div className="page-actions" ref={slots.setSelect} />}
           <button
             className="tgl"
             onClick={handleThemeButton}

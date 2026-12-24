@@ -547,6 +547,8 @@ export const vi: Messages = {
   "lib.noMatch": "Không có bài nào khớp với “{search}”.",
   "lib.pickAnotherPlaylist": "Hãy chọn danh sách phát khác ở thanh bên.",
   "lib.noSongsYet": "Chưa có bài nào",
+  "lib.noLikesBody": "Những bài hát bạn thích sẽ xuất hiện ở đây.",
+  "lib.noFavoritesBody": "Những bài hát bạn thêm vào yêu thích sẽ xuất hiện ở đây.",
   "lib.libraryEmpty": "Thư viện chưa có bài nào",
   "lib.libraryEmptyDevice": "Hãy nhập âm thanh từ thiết bị này, hoặc kết nối máy chủ trong Cài đặt.",
   "lib.libraryEmptyServer": "Hãy chọn một thư mục trong thư mục nhạc để thêm bài hát.",

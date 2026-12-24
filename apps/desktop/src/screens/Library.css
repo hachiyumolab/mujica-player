@@ -279,11 +279,19 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+/* 再生・ダウンロード・プレイリストの編集は、役割ごとのまとまりに見えるよう、まとまりの間を広くあける */
 .lib-head-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-5);
   align-self: flex-end;
+}
+.lib-head-tools {
+  display: flex;
+  gap: var(--space-2);
+}
+.lib-head-tools:empty {
+  display: none;
 }
 .lib-collection-playback {
   display: flex;
@@ -1371,7 +1379,7 @@
   font-weight: 600;
 }
 
-/* プレイリストの見出しの「…」（管理の操作） */
+/* プレイリストの見出しの、＋と「…」（編集の操作） */
 .lib-head-more.btn {
   width: 34px;
   padding: 0;
@@ -1756,6 +1764,9 @@
   visibility: hidden;
 }
 /* スマホの見出しのボタンは、まとまりの枠を外して 1 つの並びにする（段が散らばらないように） */
+.app.mobile .lib-head-actions {
+  column-gap: var(--space-2);
+}
 .app.mobile .lib-head-actions .lib-collection-playback {
   display: contents;
 }

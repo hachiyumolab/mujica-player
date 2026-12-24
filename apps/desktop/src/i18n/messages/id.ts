@@ -547,6 +547,8 @@ export const id: Messages = {
   "lib.noMatch": "Tidak ada lagu yang cocok dengan “{search}”.",
   "lib.pickAnotherPlaylist": "Pilih playlist lain dari bilah sisi.",
   "lib.noSongsYet": "Belum ada lagu",
+  "lib.noLikesBody": "Lagu yang Anda sukai akan muncul di sini.",
+  "lib.noFavoritesBody": "Lagu yang Anda tambahkan ke favorit akan muncul di sini.",
   "lib.libraryEmpty": "Pustaka tidak berisi lagu",
   "lib.libraryEmptyDevice": "Impor audio dari perangkat ini atau sambungkan ke server di Pengaturan.",
   "lib.libraryEmptyServer": "Pilih folder di dalam folder musik untuk menambahkan lagu.",

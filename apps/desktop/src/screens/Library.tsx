@@ -176,6 +176,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [dragging, setDragging] = useState(false); // 曲の行をドラッグしているか
   const [picker, setPicker] = useState<PickerTarget | null>(null); // 曲を足すプレイリストの選択肢
   const [newPlaylistFor, setNewPlaylistFor] = useState<NewPlaylistTracks | "empty" | null>(null); // 新しく作るプレイリストの窓（入れる曲か、空のまま作るか）
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null); // スマホの画面の右上で、「選択」の左に置く、プレイリストの操作
   const [addingTo, setAddingTo] = useState<string | null>(null); // 「曲を追加」の画面を開いているプレイリストの ID
   const gridPrefs = useGridPrefs(); // 一覧の見せ方（表かタイルか・並び順・大きさ）
   const { viewMode, groupSort, tileCols, tileSize, thumbSize } = gridPrefs;
@@ -240,7 +241,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
   const playlist = playlists.find((p) => p.id === playlistId) ?? null;
   const seasonPage = source === "season"; // 季節の曲のページ
-  const discoveryAvailable = source === "home" || seasonPage || playlist?.scope === "personal";
+  const discoveryAvailable = source === "home" || seasonPage;
   // おすすめ・季節の曲・まぜて再生の候補。自動で選ぶ場面なので、イマイチの曲は入れない
   const playableForDiscovery = useMemo(() => discoveryAvailable ? tracks.filter((track) => playable(track) && !marks.dislike.has(track.id)) : [],
     [discoveryAvailable, tracks, playable, marks.dislike]);
@@ -372,14 +373,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const currentTracks = useMemo(() => playlistTracks(tracks, currentList?.track_ids ?? []), [tracks, currentList]);
   const discovery = useMemo(() => source === "home" && listening.ready ? homeDiscovery(playableForDiscovery, listening.listens) : null,
     [source, playableForDiscovery, listening.ready, listening.listens]);
-  const mixBase = useMemo(() => source === "home" ? currentTracks
-    : playlist?.scope === "personal" ? playlistTracks(tracks, playlist.track_ids) : [], [source, currentTracks, playlist, tracks]);
-  const mixable = useMemo(() => listening.ready && mixBase.some(playable) && outsidePlaylist(playableForDiscovery, mixBase).length > 0,
-    [listening.ready, mixBase, playable, playableForDiscovery]);
+  const mixable = useMemo(() => listening.ready && currentTracks.some(playable) && outsidePlaylist(playableForDiscovery, currentTracks).length > 0,
+    [listening.ready, currentTracks, playable, playableForDiscovery]);
 
   function playMixed() {
-    const base = mixBase.filter(playable);
-    const candidates = discoveryTracks(mixBase, playableForDiscovery, listening.listens,
+    const base = currentTracks.filter(playable);
+    const candidates = discoveryTracks(currentTracks, playableForDiscovery, listening.listens,
       playlists.filter(({ scope }) => scope !== "personal").map(({ track_ids }) => track_ids));
     const { queue, added } = mixDiscovery(base, candidates);
     playInOrder(queue, new Map(added.map(({ track, reason }) => [track.id, reason])));
@@ -811,9 +810,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {visiblePage && searchSlot && !searchInHead && createPortal(searchTools, searchSlot)}
 
       {/* 選び始めるボタン（指の端末）。長押しのメニューの「選択」でも始められる。選んでいるあいだは、同じ場所で終えられる */}
-      {TOUCH && visiblePage && selectSlot && !isShell && !(searchPage && !search)
-        && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && createPortal(
-        <button type="button" className="select-start" onClick={selecting ? clearSelection : selection.start}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>,
+      {visiblePage && selectSlot && createPortal(
+        <>
+          {searchInHead && playlist && <div className="page-tools" ref={setToolSlot} hidden={selecting} />}
+          {TOUCH && !isShell && !(searchPage && !search) && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && (
+            <button type="button" className="select-start" onClick={selecting ? clearSelection : selection.start}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>
+          )}
+        </>,
         selectSlot,
       )}
 
@@ -861,7 +864,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {playlist && (
         // key：別のプレイリストに移ったら、途中の名前の変更や確認を取り消す
         <PlaylistHead key={`${listeningScope} ${playlist.id}`} playlist={playlist} cover={playlistCover(playlist.id, playlist.track_ids)} trackIds={shownIds} length={listLength}
-          empty={emptyPlaylist} playback={collectionPlayback} downloads={downloads} edits={edits} onMix={mixable ? playMixed : null}
+          empty={emptyPlaylist} playback={collectionPlayback} downloads={downloads} edits={edits} toolSlot={toolSlot}
           onBack={() => setSource("playlists")} onAddSongs={() => setAddingTo(playlist.id)} onPast={openPastLists}
           // 消したプレイリストのページが、戻る先に残らないよう置き換える
           onDeleted={() => setSource("playlists", { replace: true })} />

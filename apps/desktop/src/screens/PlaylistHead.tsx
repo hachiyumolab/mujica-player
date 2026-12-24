@@ -1,5 +1,6 @@
 // 開いたプレイリストの見出し。再生・ダウンロード・曲の追加のボタンと、「…」のメニュー（名前の変更・削除）
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { MoreIcon, NoteIcon, PlusIcon } from "../icons";
 import type { LibraryPlaylist } from "../library/catalog";
@@ -12,7 +13,7 @@ import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import type { useLibraryEdits } from "./useLibraryEdits";
 import type { LibraryDownloads } from "./useLibraryDownloads";
 
-export function PlaylistHead({ playlist, cover, trackIds, length, empty, playback, downloads, edits, onBack, onAddSongs, onMix, onPast, onDeleted }: {
+export function PlaylistHead({ playlist, cover, trackIds, length, empty, playback, downloads, edits, toolSlot, onBack, onAddSongs, onPast, onDeleted }: {
   playlist: LibraryPlaylist;
   cover: { stacked: boolean; node: ReactNode } | null;
   trackIds: string[]; // 表に出している曲（絵をドラッグして運ぶ）
@@ -21,9 +22,9 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
   playback: ReactNode; // 再生・シャッフル・キューのボタン
   downloads: LibraryDownloads;
   edits: ReturnType<typeof useLibraryEdits>;
+  toolSlot: HTMLElement | null; // スマホの、画面の右上。無ければ、見出しのボタンの最後に並べる
   onBack: () => void;
   onAddSongs: () => void;
-  onMix: (() => void) | null; // おすすめを混ぜて流す。混ぜる曲が無ければ null
   onPast: () => void; // 前の選曲を、振り返りで見る
   onDeleted: () => void;
 }) {
@@ -43,6 +44,24 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
       { kind: "item", label: t("lib.deletePlaylistMenu"), danger: true, dopa: "remove", disabled: busy, onSelect: () => setConfirmDelete(true) },
     );
   }
+
+  // プレイリストを編集する操作。再生のボタンとは分けて置く
+  const tools = (
+    <>
+      {/* いいね・お気に入りは、曲に付けた印の一覧なので、ここから曲を入れるボタンは出さない */}
+      {!empty && playlist.writable && playlist.scope !== "personal" && (
+        <button type="button" className="btn lib-head-more" disabled={busy || loading} aria-label={t("pladd.add")} title={t("pladd.add")} onClick={onAddSongs}><PlusIcon /></button>
+      )}
+      {entries.length > 0 && (
+        <button type="button" className="btn lib-head-more" aria-haspopup="menu" aria-expanded={!!menu} aria-label={t("lib.playlistActions")} title={t("lib.playlistActions")}
+          onClick={(e) => {
+            const opener = e.currentTarget;
+            const r = opener.getBoundingClientRect();
+            setMenu((cur) => (cur ? null : { x: r.right - 220, y: r.bottom + 4, opener }));
+          }}><MoreIcon /></button>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -76,19 +95,7 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
         sub={<>{length}{playlist.pending && t("lib.pendingSend")}</>}>
         {!empty && playback}
         {!empty && downloads.showColumn && <PlaylistDownloadButton ids={playlist.track_ids} downloads={downloads} />}
-        {!empty && playlist.writable && (
-          <button type="button" className="btn lib-head-more" disabled={busy || loading} aria-label={t("pladd.add")} title={t("pladd.add")} onClick={onAddSongs}><PlusIcon /></button>
-        )}
-        {onMix && <button type="button" className="btn" onClick={onMix}>{t("lib.playMixed")}</button>}
-        {/* 名前の変更・削除などは、再生やダウンロードと分けて「…」にしまう */}
-        {entries.length > 0 && (
-          <button type="button" className="btn lib-head-more" aria-haspopup="menu" aria-expanded={!!menu} aria-label={t("lib.playlistActions")} title={t("lib.playlistActions")}
-            onClick={(e) => {
-              const opener = e.currentTarget;
-              const r = opener.getBoundingClientRect();
-              setMenu((cur) => (cur ? null : { x: r.right - 220, y: r.bottom + 4, opener }));
-            }}><MoreIcon /></button>
-        )}
+        {toolSlot ? createPortal(tools, toolSlot) : <div className="lib-head-tools">{tools}</div>}
       </DetailHead>
       {menu && <TrackMenu {...menu} anchor entries={entries} onClose={() => setMenu(null)} />}
       {confirmDelete && (
