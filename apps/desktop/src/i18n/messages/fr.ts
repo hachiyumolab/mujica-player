@@ -547,6 +547,8 @@ export const fr: Messages = {
   "lib.noMatch": "Aucun morceau ne correspond à « {search} ».",
   "lib.pickAnotherPlaylist": "Choisissez une autre playlist dans la barre latérale.",
   "lib.noSongsYet": "Aucun morceau pour l’instant",
+  "lib.noLikesBody": "Les morceaux que vous aimez s’afficheront ici.",
+  "lib.noFavoritesBody": "Les morceaux ajoutés à vos favoris s’afficheront ici.",
   "lib.libraryEmpty": "La bibliothèque ne contient aucun morceau",
   "lib.libraryEmptyDevice": "Importez l’audio de cet appareil ou connectez un serveur dans les Réglages.",
   "lib.libraryEmptyServer": "Choisissez un dossier dans votre dossier de musique pour ajouter des morceaux.",

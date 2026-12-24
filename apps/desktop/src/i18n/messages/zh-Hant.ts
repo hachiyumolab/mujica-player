@@ -547,6 +547,8 @@ export const zhHant: Messages = {
   "lib.noMatch": "沒有與「{search}」相符的歌曲。",
   "lib.pickAnotherPlaylist": "請從側邊欄選擇其他播放清單。",
   "lib.noSongsYet": "還沒有歌曲",
+  "lib.noLikesBody": "喜歡的歌曲會顯示在這裡。",
+  "lib.noFavoritesBody": "加入我的最愛的歌曲會顯示在這裡。",
   "lib.libraryEmpty": "音樂庫中沒有歌曲",
   "lib.libraryEmptyDevice": "可以匯入本裝置上的音訊，或在設定中連線伺服器。",
   "lib.libraryEmptyServer": "選擇音樂資料夾中的資料夾來加入歌曲吧。",

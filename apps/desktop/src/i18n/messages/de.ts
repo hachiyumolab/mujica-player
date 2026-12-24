@@ -547,6 +547,8 @@ export const de: Messages = {
   "lib.noMatch": "Keine Songs passen zu „{search}“.",
   "lib.pickAnotherPlaylist": "Wähle in der Seitenleiste eine andere Playlist.",
   "lib.noSongsYet": "Noch keine Songs",
+  "lib.noLikesBody": "Songs, die dir gefallen, erscheinen hier.",
+  "lib.noFavoritesBody": "Songs, die du zu deinen Favoriten hinzufügst, erscheinen hier.",
   "lib.libraryEmpty": "Die Bibliothek enthält keine Songs",
   "lib.libraryEmptyDevice": "Importiere Audio von diesem Gerät oder verbinde dich in den Einstellungen mit einem Server.",
   "lib.libraryEmptyServer": "Wähle einen Qi-Drive-Ordner, um Songs hinzuzufügen.",

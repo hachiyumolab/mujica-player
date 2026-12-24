@@ -547,6 +547,8 @@ export const th: Messages = {
   "lib.noMatch": "ไม่มีเพลงที่ตรงกับ “{search}”",
   "lib.pickAnotherPlaylist": "เลือกเพลย์ลิสต์อื่นจากแถบด้านข้าง",
   "lib.noSongsYet": "ยังไม่มีเพลง",
+  "lib.noLikesBody": "เพลงที่คุณกดถูกใจจะแสดงที่นี่",
+  "lib.noFavoritesBody": "เพลงที่คุณเพิ่มในรายการโปรดจะแสดงที่นี่",
   "lib.libraryEmpty": "คลังเพลงไม่มีเพลง",
   "lib.libraryEmptyDevice": "นำเข้าเสียงจากอุปกรณ์นี้ หรือเชื่อมต่อเซิร์ฟเวอร์ในการตั้งค่า",
   "lib.libraryEmptyServer": "เลือกโฟลเดอร์ในโฟลเดอร์เพลงเพื่อเพิ่มเพลง",

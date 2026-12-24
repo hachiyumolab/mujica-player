@@ -547,6 +547,8 @@ export const ptBR: Messages = {
   "lib.noMatch": "Nenhuma música corresponde a “{search}”.",
   "lib.pickAnotherPlaylist": "Escolha outra playlist na barra lateral.",
   "lib.noSongsYet": "Ainda não há músicas",
+  "lib.noLikesBody": "As músicas que você curtir aparecerão aqui.",
+  "lib.noFavoritesBody": "As músicas que você adicionar às favoritas aparecerão aqui.",
   "lib.libraryEmpty": "A biblioteca não tem músicas",
   "lib.libraryEmptyDevice": "Importe áudio deste dispositivo ou conecte-se a um servidor nas Configurações.",
   "lib.libraryEmptyServer": "Escolha uma pasta dentro da sua pasta de música para adicionar músicas.",

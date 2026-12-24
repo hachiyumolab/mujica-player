@@ -557,6 +557,8 @@ export const ja = {
   "lib.noMatch": "「{search}」に当てはまる曲はありません。",
   "lib.pickAnotherPlaylist": "サイドバーから別のプレイリストを選んでください。",
   "lib.noSongsYet": "まだ曲がありません",
+  "lib.noLikesBody": "いいねした曲が、ここに表示されます。",
+  "lib.noFavoritesBody": "お気に入りに追加した曲が、ここに表示されます。",
   "lib.libraryEmpty": "ライブラリに曲がありません",
   "lib.libraryEmptyDevice": "端末の音声を取り込むか、設定でサーバーに接続できます。",
   "lib.libraryEmptyServer": "音楽フォルダの中のフォルダを選ぶと、曲を取り込めます。",

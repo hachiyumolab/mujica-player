@@ -123,7 +123,11 @@
   align-items: center;
   gap: var(--space-3);
 }
-/* 画面の右上の「選択」（指の端末） */
+/* 画面の右上の「選択」（指の端末）と、その左の、開いたプレイリストの操作 */
+.page-actions {
+  display: flex;
+  align-items: center;
+}
 .app.mobile .topbar .select-start {
   margin-inline-end: var(--space-1); /* 文字の右端を、本文の右端にそろえる */
 }
@@ -141,6 +145,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 .select-start:active {
+  background: var(--hover);
+}
+/* 「選択」の左に置く、開いたプレイリストの＋と「…」。右上の操作なので、枠を付けず「選択」と同じ色にする */
+.page-tools:not([hidden]) {
+  display: flex;
+}
+.page-tools .lib-head-more.btn {
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+.page-tools .lib-head-more.btn svg {
+  width: 22px;
+  height: 22px;
+}
+.page-tools .lib-head-more.btn:active {
   background: var(--hover);
 }
 .tab-head-brand {

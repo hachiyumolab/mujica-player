@@ -547,6 +547,8 @@ export const ko: Messages = {
   "lib.noMatch": "‘{search}’에 해당하는 곡이 없습니다.",
   "lib.pickAnotherPlaylist": "사이드바에서 다른 플레이리스트를 골라 주세요.",
   "lib.noSongsYet": "아직 곡이 없습니다",
+  "lib.noLikesBody": "좋아요를 표시한 곡이 여기에 표시됩니다.",
+  "lib.noFavoritesBody": "즐겨찾기에 추가한 곡이 여기에 표시됩니다.",
   "lib.libraryEmpty": "보관함에 곡이 없습니다",
   "lib.libraryEmptyDevice": "기기의 오디오를 가져오거나, 설정에서 서버에 연결할 수 있습니다.",
   "lib.libraryEmptyServer": "음악 폴더 안의 폴더를 골라 곡을 등록해 보세요.",

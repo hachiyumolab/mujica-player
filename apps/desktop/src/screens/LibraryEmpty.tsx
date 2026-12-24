@@ -34,6 +34,10 @@ export function LibraryEmpty({ source, playlist, search, playlistSearch, filteri
   function state(): { title: string; body?: string; action?: ReactNode } {
     if (source === "playlists") return { title: playlistSearch ? t("err.playlistNotFound") : t("lib.noPlaylists") };
     if (filtering) return { title: t("lib.notFound"), action: button(t("lib.clearFilter"), onClearFilter) };
+    if (playlist?.scope === "personal" && playlist.track_ids.length === 0 && !search) return {
+      title: t("lib.noSongsYet"),
+      body: t(playlist.id === "personal-current" ? "lib.noLikesBody" : "lib.noFavoritesBody"),
+    };
     if (playlist && playlist.track_ids.length === 0 && !search) return {
       title: t("lib.noSongsYet"),
       action: playlist.writable && (
