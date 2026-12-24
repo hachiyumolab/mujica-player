@@ -2,7 +2,7 @@
 // 今の曲を大きなジャケットで見せる。操作は画面下部のプレーヤーをそのまま使う（同じボタンを二重に置かない）。
 import { AddToPlaylistButton } from "./AddToPlaylistButton";
 import { NowControls } from "./NowControls";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { Notify } from "../NoticeToast";
 import type { CSSProperties } from "react";
@@ -17,7 +17,7 @@ import { OverlayScrollbar } from "../OverlayScrollbar";
 import { useEscape } from "../useEscape";
 import { addSample, closesSheet, SHEET_AXIS_PX, SHEET_EASE, SHEET_SETTLE_MS, type SheetSample } from "../sheetDrag";
 import type { Theme } from "../themes";
-import { LyricsCard, LyricsText, QueueOrLyrics } from "./Lyrics";
+import { LyricsCard, LyricsText } from "./Lyrics";
 import { useLyrics } from "./useLyrics";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
@@ -34,6 +34,7 @@ import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide 
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
+const DESKTOP_LYRICS_KEY = "mujica.nowTab"; // 広い画面で最後に選んだ表示を引き継ぐ
 const PLAYED_MAX = 100; // 「再生済み」に並べる数（新しいほうから）
 const NEXT_PAGE = 50;
 const NEXT_MORE_PX = 240; // 下の端からこの距離まで来たら、続きを描く
@@ -129,7 +130,20 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   const { lyrics, retry } = useLyrics(p.current);
   const lyricsButton = useRef<HTMLButtonElement>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
-  const showsLyrics = lyricsOpen && !wide; // 広い画面では、再生キューとの切り替えで見せる
+  const [wideLyricsOpen, setWideLyricsOpen] = useState(() => {
+    try { return localStorage.getItem(DESKTOP_LYRICS_KEY) === "lyrics"; } catch { return false; }
+  });
+  const desktopLyrics = wide && wideLyricsOpen;
+  const lyricsEnabled = wide ? wideLyricsOpen : lyricsOpen;
+  const showsLyrics = lyricsOpen && !wide; // 狭い画面では、ジャケットの代わりに歌詞を出す
+  const setDesktopLyrics = useCallback((enabled: boolean) => {
+    setWideLyricsOpen(enabled);
+    try { localStorage.setItem(DESKTOP_LYRICS_KEY, enabled ? "lyrics" : "queue"); } catch { /* 表示は切り替えられる */ }
+  }, []);
+  const toggleLyrics = () => {
+    if (wide) setDesktopLyrics(!wideLyricsOpen);
+    else setLyricsOpen(!lyricsOpen);
+  };
   const closeLyrics = () => {
     setLyricsOpen(false);
     lyricsButton.current?.focus();
@@ -138,11 +152,16 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   // P でこの画面を開いたあとは、通常の追加ボタンと同じメニューを出す。
   useLayoutEffect(() => {
     if (!playlistRequest) return;
+    // 歌詞表示で追加ボタンを隠しているときは、キューに戻してからメニューを開く。
+    if (desktopLyrics) {
+      setDesktopLyrics(false);
+      return;
+    }
     onPlaylistRequestHandled();
     if (playlistTrigger.current?.getAttribute("aria-expanded") === "false") {
       playlistTrigger.current.click();
     }
-  }, [playlistRequest, onPlaylistRequestHandled]);
+  }, [playlistRequest, onPlaylistRequestHandled, desktopLyrics, setDesktopLyrics]);
 
   useEscape(onClose, { modal: false }); // 再生画面は窓ではない（下の画面のキー操作は止めない）
 
@@ -330,13 +349,16 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   const lyricsText = <LyricsText key={track.id} lyrics={lyrics} onRetry={retry} />; // 曲が替わったら、先頭から見せる
   const playbackError = mobile && p.error && !p.reconnecting && <div className="now-playback-error" role="alert">{p.error}</div>;
   const lyricsToggle = (
-    <button ref={lyricsButton} type="button" className={mobile ? `pl-btn pl-mode${showsLyrics ? " on" : ""}` : "btn"} aria-pressed={showsLyrics}
+    <button ref={lyricsButton} type="button" className={`pl-btn pl-mode now-lyrics-toggle${lyricsEnabled ? " on" : ""}`} aria-pressed={lyricsEnabled}
       aria-label={t("lyrics.title")} title={t("lyrics.title")}
-      disabled={!showsLyrics && !!lyrics && !lyrics.text && !lyrics.failed} // 歌詞の無い曲
-      onClick={() => setLyricsOpen(!lyricsOpen)}>
-      <LyricsIcon />{!mobile && t("lyrics.title")}
+      disabled={!lyricsEnabled && !!lyrics && !lyrics.text && !lyrics.failed} // 歌詞の無い曲
+      onClick={toggleLyrics}>
+      <LyricsIcon />
     </button>
   );
+
+  const albumLink = <TrackMetadataLink kind="album" text={track.album} className="now-album"
+    onOpen={catalogId ? () => onOpenTrackDetail("album", catalogId) : undefined} />;
 
   return (
     <section ref={screenRef} className="now" aria-label={t("now.label")} data-swiping={swipe ? "" : undefined}
@@ -403,17 +425,18 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
             <h2 className="now-title">{track.title}</h2>
             <TrackArtistLinks text={track.artist} className="now-artist"
               onOpen={catalogId ? (name) => onOpenTrackDetail("artist", catalogId, name) : undefined} />
-            <TrackMetadataLink kind="album" text={track.album} className="now-album"
-              onOpen={catalogId ? () => onOpenTrackDetail("album", catalogId) : undefined} />
-            {composer && (
-              <div className="now-composer">
-                <span className="now-composer-label">{t("now.composer")}</span>
-                <TrackArtistLinks text={composer}
-                  onOpen={catalogId ? (name) => onOpenTrackDetail("artist", catalogId, name) : undefined} />
-              </div>
-            )}
-            <TrackMarks trackId={track.id} className="now-marks" onNotice={notify} />
-            <StarRating trackId={track.id} className="now-stars" onNotice={notify} />
+            {wide ? <div className="now-album-row">{albumLink}{lyricsToggle}</div> : albumLink}
+            {!desktopLyrics && <>
+              {composer && (
+                <div className="now-composer">
+                  <span className="now-composer-label">{t("now.composer")}</span>
+                  <TrackArtistLinks text={composer}
+                    onOpen={catalogId ? (name) => onOpenTrackDetail("artist", catalogId, name) : undefined} />
+                </div>
+              )}
+              <TrackMarks trackId={track.id} className="now-marks" onNotice={notify} />
+              <StarRating trackId={track.id} className="now-stars" onNotice={notify} />
+            </>}
           </div>}
           {/* 曲送りで古い曲の追加メニューを閉じ、次の曲を誤って追加しない。
               スマホでは、キューなどと同じ下の列に＋だけで並べて、画面の高さに収める（縦にはみ出してスクロールさせない） */}
@@ -424,7 +447,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
             </>} />
           )}
-          {!mobile && (
+          {!mobile && !desktopLyrics && (
             <div className="now-actions">
               <AddToPlaylistButton key={track.id} title={t("app.withKey", { label: t("now.addToPlaylist"), key: "P" })} trackId={track.id} notify={notify} ref={playlistTrigger}
                 onCreate={(id) => setNewPlaylistTrack({ id, title: track.title })} />
@@ -432,7 +455,11 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
             </div>
           )}
 
-          {wide && <QueueOrLyrics queue={<QueueList notify={notify} />} lyrics={lyricsText} />}
+          {wide && (
+            <div className={desktopLyrics ? "now-side now-side-lyrics" : "now-side"}>
+              {desktopLyrics ? lyricsText : <QueueList notify={notify} />}
+            </div>
+          )}
         </div>
         <OverlayScrollbar />
       </div>

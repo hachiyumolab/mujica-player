@@ -49,8 +49,9 @@
   flex-direction: column;
   margin-top: var(--space-6);
 }
-.now-side > .seg {
-  align-self: flex-start;
+
+.now-side-lyrics {
+  margin-top: 0;
 }
 
 /* ===== スマホと中くらいの幅：画面を薄暗くして、ジャケットの代わりに出す ===== */
@@ -170,12 +171,10 @@
   display: none;
 }
 /* 歌詞の無い曲：ボタンを薄くする（ふだんの色が控えめなので、色の差だけでは見分けにくい） */
-.now-extras .pl-btn:disabled {
+.now-extras .pl-btn:disabled,
+.now-actions .now-lyrics-toggle:disabled,
+.now-album-row .now-lyrics-toggle:disabled {
   opacity: 0.4;
-}
-.now-actions .btn[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 .app.mobile .now-main.with-lyrics {
   padding-top: calc(var(--space-3) + env(safe-area-inset-top));

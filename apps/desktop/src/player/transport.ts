@@ -1,7 +1,13 @@
 // 再生の操作（シーク・前の曲）の判断を決める小さな関数。プレーヤー（PlayerContext）から使う。
 // 音声の要素やキューに触らないので、そのままテストできる。
 
-export const RESTART_SEC = 3; // 「前の曲」を押したとき、ここより進んでいれば曲の頭に戻すだけにする
+export const RESTART_SEC = 3; // 長押しの早送りでは曲末尾の 1 秒を残し、シーク自体で次の曲に移らないようにする。
+export function heldSeekTarget(position: number, duration: number, delta: number): number {
+  if (delta <= 0 || !Number.isFinite(duration) || duration <= 0) return clampSeek(position + delta, Infinity);
+  return Math.max(position, clampSeek(position + delta, Math.max(0, duration - 1)));
+}
+
+// 「前の曲」を押したとき、ここより進んでいれば曲の頭に戻すだけにする
 
 // シークする位置を、0 から曲の長さまでに収める。長さが分からない（NaN・無限大）ときは上限を付けない。
 // 位置そのものが数でないときは、頭（0）に置く。

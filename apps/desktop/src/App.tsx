@@ -104,6 +104,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const atTabRoot = atTabRootOf(place);
   const slots = usePageSlots();
   const behindSlots = usePageSlots();
+  const [appRoot, setAppRoot] = useState<HTMLDivElement | null>(null);
   const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null); // スマホの下のタブ（無い幅では null）
   const browse = useBrowseState();
   const [behindPlace, setBehindPlace] = useState<Place | null>(null); // 戻る操作の間だけ、後ろに見せる 1 つ前のページ
@@ -612,6 +613,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               footSlot={slots.foot}
               selectSlot={slots.select}
               tabSlot={behind ? null : tabSlot}
+              overlaySlot={appRoot}
               reveal={behind ? null : reveal}
               onOpenSettings={() => go("settings", "general")}
               onOpenQiDrive={() => go("settings", "add")}
@@ -644,7 +646,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
 
   return (
     <PlayerProvider preferences={playbackPreferences} onPreferences={choosePlaybackPreferences} dislikes={marks.dislike}>
-      <div className={appClass} data-dpgk={dpgkEnabled || dpgkExiting ? "on" : undefined}
+      <div className={appClass} ref={setAppRoot} data-dpgk={dpgkEnabled || dpgkExiting ? "on" : undefined}
         data-titlebar={TITLEBAR_OVERLAY ? "overlay" : undefined}>
         <DopagakiGalaxy nowOpen={nowOpen} />
         <DopagakiTrail />

@@ -1,7 +1,7 @@
 // 再生の操作（シーク・前の曲）の判断のテスト。実行: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampSeek, previousAction, RESTART_SEC } from "./transport.ts";
+import { clampSeek, heldSeekTarget, previousAction, RESTART_SEC } from "./transport.ts";
 
 test("シーク：曲の中の位置はそのまま使う", () => {
   assert.equal(clampSeek(42, 180), 42);
@@ -20,6 +20,16 @@ test("シーク：長さが分からない（NaN・無限大）ときは上限�
 test("シーク：位置が数でない（NaN・無限大）ときは頭に置く", () => {
   assert.equal(clampSeek(NaN, 180), 0);
   assert.equal(clampSeek(Infinity, 180), 0);
+});
+
+test("長押しシーク：曲の先頭を越えず、長さが不明な曲も送れる", () => {
+  assert.equal(heldSeekTarget(2, 180, -5), 0);
+  assert.equal(heldSeekTarget(10, NaN, 5), 15);
+});
+
+test("長押しシーク：末尾に余白を残し、すでに余白内なら現在位置を保つ", () => {
+  assert.equal(heldSeekTarget(177, 180, 5), 179);
+  assert.equal(heldSeekTarget(179.5, 180, 5), 179.5);
 });
 
 test("前の曲：少ししか聴いていなければ、前の曲へ行く", () => {

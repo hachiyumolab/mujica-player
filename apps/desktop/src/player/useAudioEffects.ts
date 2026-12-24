@@ -1,10 +1,11 @@
+import { DEFAULT_EQ } from "./equalizer";
 import { useCallback, useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import type { QueueItem } from "./PlayerContext";
 import type { PlaybackPreferences } from "./playbackPreferences";
 import { SEEK_FADE_MIN, cachedProfile, crossfadeVolumes, fadeAfterSeek, leadChanged, loadAudioProfile, normalizedVolume, onProfileRetry, planCrossfade, type AudioProfile } from "./audioProfile";
 import { MIN_CONFIDENCE, planRemix, type RemixPlan, type RemixSide } from "./remix";
-import { cancelFx, deckLevel, fxReady, fxUnavailable, prepareSource, registerDecks, setDeckVolume, startFx, wantFx } from "./djfxGraph";
+import { cancelFx, deckLevel, fxReady, fxUnavailable, prepareSource, registerDecks, setDeckVolume, setGraphEqualizer, startFx, wantFx } from "./djfxGraph";
 import type { Technique } from "./djfxEngine";
 import { isSavingStream } from "../library/savingStream";
 import { reducedMotion } from "../device";
@@ -171,11 +172,16 @@ export function useAudioEffects({ active, firstFx, secondFx, chooseDeck, current
   useEffect(() => {
     if (!preferences.transition) resetMix();
   }, [preferences.transition, resetMix]);
-  // DJ の技の作業場所：2 つの再生器を登録し、Dpgk-Remix を選んでいるあいだは通す準備をする
+  // 2 つの再生器を登録し、イコライザーや Dpgk-Remix を使うときに音声処理へ通す。
   useEffect(() => {
     if (firstFx.current && secondFx.current) registerDecks(firstFx.current, secondFx.current);
   }, [firstFx, secondFx]);
-  useEffect(() => { wantFx(preferences.transition && preferences.remix); }, [preferences.transition, preferences.remix]);
+  const equalizer = preferences.equalizer ?? DEFAULT_EQ;
+  useEffect(() => { setGraphEqualizer(equalizer); }, [equalizer]);
+  useEffect(() => {
+    const remix = preferences.transition && preferences.remix;
+    wantFx(remix || equalizer.enabled, remix);
+  }, [preferences.transition, preferences.remix, equalizer.enabled]);
 
   // 小さくした音声はサーバーが作るのに数秒かかるので、次の曲の分を先に頼んでおく（本文は受け取らない）。
   // 曲の変わり目が空くと、画面を消したスマホでは続きが鳴らなくなることがある

@@ -11,6 +11,8 @@ import { MIX_MODES, mixModeDescription, mixModeLabel, mixModeOf, withMixMode, ty
 import { LANGUAGES, resolveLocale, setLanguagePreference, t, useI18n, type LanguagePreference } from "../i18n";
 import type { MessageKey } from "../i18n/messages";
 import { ChoiceSelect } from "./ChoiceSelect";
+import { EqualizerControls } from "./EqualizerSettings";
+import { DEFAULT_EQ } from "../player/equalizer";
 import { QiDriveBrowser } from "./QiDriveBrowser";
 import { ImportJobs } from "./ImportJobs";
 import { DeviceSync } from "./DeviceSync";
@@ -151,6 +153,7 @@ export function Settings({
     tabs[next].focus();
   }
 
+  const equalizer = playbackPreferences.equalizer ?? DEFAULT_EQ;
   const panels = {
     general: <GeneralSettings health={health} onBaseUrl={onBaseUrl} />,
     display: (
@@ -168,6 +171,10 @@ export function Settings({
           enabled={playbackPreferences.normalize}
           onChange={(normalize) => onChoosePlaybackPreferences({ ...playbackPreferences, normalize })}
         />
+        <SettingSwitch label={t("eq.title")} description={t("eq.description")} enabled={equalizer.enabled}
+          onChange={(enabled) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: { ...equalizer, enabled } })} />
+        {equalizer.enabled && <EqualizerControls value={equalizer}
+          onChange={(next) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: next })} />}
       </div>
     ),
     data: <DataSettings />,

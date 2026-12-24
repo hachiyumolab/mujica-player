@@ -17,7 +17,7 @@ export type ServerProbe = {
   status: (server: string) => boolean | null;
 };
 
-export function createServerProbe(check: ServerCheck, now: () => number = Date.now, retryMs: number = RETRY_MS): ServerProbe {
+export function createServerProbe(check: ServerCheck, now: () => number = Date.now, retryMs: number = RETRY_MS, onChecked?: () => void): ServerProbe {
   const answers = new Map<string, { ok: boolean; at: number }>();
   const running = new Set<string>();
 
@@ -29,6 +29,7 @@ export function createServerProbe(check: ServerCheck, now: () => number = Date.n
       .then((ok) => {
         answers.set(server, { ok, at: now() });
         running.delete(server);
+        onChecked?.();
       });
   };
 
