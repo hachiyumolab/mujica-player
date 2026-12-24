@@ -3,7 +3,9 @@
 // クイズと検定は、同じ設定の画面を使う（検定は、出題の範囲がそのアーティストの曲に固定される）。
 // 問題の間は、曲名・アーティスト・ジャケットを一切見せない（下のプレーヤーも隠し、OS の再生情報も、ゲームの名前に差し替える）。
 import { useEscape } from "../useEscape";
+import { DopagakiQuick } from "../DopagakiQuick";
 import { hasModal, watchEscape } from "../escapeStack";
+import { ComboMark, makeComboLook, type ComboLook } from "../game/ComboMark";
 import type { Notify } from "../NoticeToast";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type CSSProperties } from "react";
 import { useScrollTopOnFilter } from "./listScroll";
@@ -203,55 +205,6 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, previe
 }
 
 // ---- 共通の部品 ----
-
-/** 「COMBO!!」の出し方。毎回、出方・消え方・字の見た目・並び・位置・傾き・大きさを組み合わせて変える（規則正しく出さない） */
-const COMBO_ENTERS = ["pop", "drop", "spin", "slide", "stamp", "letters", "wave"] as const;
-const COMBO_EXITS = ["rise", "shrink", "blur"] as const;
-const COMBO_STYLES = ["solid", "warm", "fresh", "outline", "retro"] as const;
-type ComboLook = {
-  n: number;
-  dx: number; // ジャケットの大きさを 1 とした、中心からの横のずれ
-  dy: number; // 同じく、縦のずれ
-  rot: number; // 傾き（度）
-  scale: number;
-  big: boolean; // 5 の倍数は、ひときわ大きく
-  side: 1 | -1; // ジャケットの左右どちらに出すか（横から滑り込むときの向きにも使う）
-  enter: (typeof COMBO_ENTERS)[number];
-  exit: (typeof COMBO_EXITS)[number];
-  style: (typeof COMBO_STYLES)[number];
-  stack: boolean; // 数字を上に大きく、その下に「COMBO!!」
-  angle: number; // D.P.G.K. のグラデーションの向き（度）
-};
-/** 候補から 1 つ選ぶ。直前と同じものは避ける */
-function pickOne<T>(list: readonly T[], avoid?: T): T {
-  const pool = list.length > 1 ? list.filter((item) => item !== avoid) : list;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-function makeComboLook(n: number, previous: ComboLook | null): ComboLook {
-  // 前回と反対の側に出やすくする（同じ側に続けて出ると、単調に見える）
-  const side: 1 | -1 = previous && Math.random() < 0.7 ? (previous.side === 1 ? -1 : 1) : Math.random() < 0.5 ? -1 : 1;
-  const sign = Math.random() < 0.5 ? -1 : 1;
-  const big = n % 5 === 0;
-  return {
-    n,
-    dx: side * (0.62 + Math.random() * 0.3),
-    dy: -0.45 + Math.random() * 0.8,
-    rot: sign * (4 + Math.random() * 14),
-    scale: 1 + Math.min(n, 10) * 0.06 + Math.random() * 0.15,
-    big,
-    side,
-    // 5 の倍数は、叩きつけるか回転して、ひときわ強く出す
-    enter: big ? pickOne(["stamp", "spin"] as const, previous?.enter as "stamp" | "spin" | undefined) : pickOne(COMBO_ENTERS, previous?.enter),
-    exit: pickOne(COMBO_EXITS, previous?.exit),
-    style: pickOne(COMBO_STYLES, previous?.style),
-    stack: Math.random() < 0.35,
-    angle: Math.round(60 + Math.random() * 120),
-  };
-}
-/** 文字を 1 文字ずつに分ける（1 文字ずつ出す・波打つ動きのため）。start は、前の部分の文字数 */
-function comboChars(text: string, start: number): ReactNode {
-  return [...text].map((char, i) => <i key={i} style={{ "--i": start + i } as CSSProperties}>{char}</i>);
-}
 
 function Section({ title, sub, onBack, children }: { title?: string; sub?: string; onBack?: () => void; children: ReactNode }) {
   const { t } = useI18n();
@@ -478,7 +431,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
   const [added, setAdded] = useState<string | null>(null); // プレイリストに追加した結果。次の問題へ進むと消える
   const [creating, setCreating] = useState<NewPlaylistTracks | null>(null); // 新規プレイリストに入れる曲
   const covered = useSyncExternalStore(watchEscape, hasModal); // 追加先のメニューや、確認の窓を開いているか
-  const [combo, setCombo] = useState<ComboLook | null>(null); // 連続正解の「COMBO!!」の出し方（失敗しても続くイントロクイズだけ）
+  const [combo, setCombo] = useState<ComboLook | null>(null); // 連続正解の「COMBO」の出し方（失敗しても続くイントロクイズだけ）
   const lastCombo = useRef<ComboLook | null>(null); // 前回の出し方（同じ出し方を続けないため）
   const answers = useRef<Answer[]>([]);
   const skipped = useRef(0); // 読み込めずに出さなかった問題
@@ -621,14 +574,8 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
       if (art) burstDopaGlitter({ kind: "correct", x: art.left + art.width / 2, y: art.top + art.height / 2, count: streak });
       // 失敗しても続く形式では、2 連続から「COMBO!」。毎回、場所・傾き・大きさを変える（規則正しく出さない）
       if (mode === "quiz" && streak >= 2) {
-        const look = makeComboLook(streak, lastCombo.current);
-        lastCombo.current = look;
-        setCombo(look);
-        const slot = document.querySelector(".game-art-slot")?.getBoundingClientRect();
-        if (slot) {
-          const size = Math.min(slot.width, slot.height, 340);
-          burstDopaGlitter({ kind: "correct", x: slot.left + slot.width / 2 + look.dx * size, y: slot.top + slot.height / 2 + look.dy * size, count: streak + 1 });
-        }
+        lastCombo.current = makeComboLook(streak, lastCombo.current);
+        setCombo(lastCombo.current);
       }
     }
   }, [index, limit, mode, question]);
@@ -690,7 +637,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
           event.preventDefault();
           answer(choice.id, document.querySelector(`[data-choice="${choice.id}"]`));
         }
-      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ") && !(event.target as Element).closest(".game-add")) {
+      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ") && !(event.target as Element).closest(".game-add, .dopa-quick")) {
         event.preventDefault();
         next();
       }
@@ -707,6 +654,8 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
     <section className="game-play" aria-live="polite">
       <div className="game-play-top">
         <span className="game-count">{index + 1} / {questions.length}</span>
+        {/* 遊んでいる間は再生バーを隠すので、D.P.G.K. の強さはここで変える */}
+        <DopagakiQuick className="game-back" modal />
         <button type="button" className="game-back game-quit" onClick={() => setConfirming(true)} aria-label={t("game.quit")} title={t("game.quit")}>
           <CloseIcon />
         </button>
@@ -721,11 +670,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
             {!revealed ? <ListeningDisc /> : !revealTrack?.art ? <NoteIcon /> : null}
           </div>
           {revealed && combo && (
-            <div className="game-combo" role="status" aria-label={`${combo.n} ${t("game.combo")}`}
-              data-big={combo.big ? "" : undefined} data-enter={combo.enter} data-exit={combo.exit} data-style={combo.style} data-stack={combo.stack ? "" : undefined}
-              style={{ "--dx": combo.dx, "--dy": combo.dy, "--rot": `${combo.rot}deg`, "--sc": combo.scale, "--side": combo.side, "--ang": `${combo.angle}deg` } as CSSProperties}>
-              <b aria-hidden="true">{comboChars(String(combo.n), 0)}</b><span aria-hidden="true">{comboChars(t("game.combo"), String(combo.n).length)}</span>
-            </div>
+            <ComboMark look={combo} />
           )}
         </div>
         <div className="game-answer">

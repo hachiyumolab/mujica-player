@@ -1,0 +1,163 @@
+/* クイズの連続正解の「COMBO」。ジャケットの脇に重ね、2 秒ほどで消える。
+   位置と大きさは、ジャケットの枠（.game-art-slot）の大きさ --art から決める */
+.combo {
+  --c1: color-mix(in oklab, var(--accent) 60%, var(--text));
+  --c2: var(--text);
+  --c3: color-mix(in oklab, var(--accent) 40%, var(--text));
+  --art: min(100cqw, 100cqh, 340px);
+  /* 幅と高さの半分。中心をこの内側に収めて、画面の端で切れたり、上のボタンや下の「正解！」に重なったりしないようにする */
+  --half-w: calc(1.45em * var(--sc));
+  --half-h: calc(0.6em * var(--sc));
+  position: absolute;
+  top: clamp(var(--half-h), 50% + var(--dy) * var(--art), 100% - var(--half-h));
+  left: clamp(var(--half-w), 50% + var(--dx) * var(--art), 100% - var(--half-w));
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.24em;
+  font-size: clamp(34px, var(--art) * 0.21, 64px); /* 数字の高さ */
+  line-height: 1;
+  pointer-events: none;
+  translate: -50% -50%;
+  rotate: var(--rot);
+  scale: var(--sc);
+}
+.combo[data-stack] {
+  --half-w: calc(0.95em * var(--sc));
+  --half-h: calc(0.8em * var(--sc));
+  flex-direction: column;
+  align-items: center;
+}
+.combo[data-big] {
+  font-size: clamp(40px, var(--art) * 0.27, 84px);
+}
+.combo-ink {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.combo stop { stop-color: var(--c1); }
+.combo stop:nth-child(2) { stop-color: var(--c2); }
+.combo stop:nth-child(3) { stop-color: var(--c3); }
+
+/* 画面の地の色を、字の形に沿ってにじませる。真っ白・真っ黒のジャケットの上でも、全スキンでコントラスト比 4.5 を保つ濃さ */
+.combo :is(b, span) {
+  --shade: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 2px var(--surface)) drop-shadow(0 0 5px var(--surface)) drop-shadow(0 0 12px var(--surface));
+  display: flex;
+  gap: 0.1em;
+  filter: var(--shade) var(--glow,);
+}
+.combo span {
+  font-size: max(10px, 0.22em);
+  gap: 0.62em;
+}
+/* 1 文字ずつの部品。字の高さが 1em */
+.combo i {
+  width: calc(var(--w) * 0.01em);
+  height: 1em;
+}
+.combo i svg {
+  display: block;
+  width: calc((var(--w) + 16) * 0.01em);
+  height: 1.16em;
+  margin: -0.08em;
+  overflow: visible;
+}
+.combo path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 7;
+  stroke-miterlimit: 2.2;
+}
+.combo span path {
+  stroke: var(--c2);
+  stroke-width: 11;
+}
+
+/* 出方 7 種・消え方 3 種。1.6 秒後から消え始め、そのあとはジャケットをじっくり見せる。「視差効果を減らす」がオンなら、濃さだけを変える */
+.combo {
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --enter: combo-in 0.2s ease-out both;
+  --exit: combo-out 0.45s ease-in 1.6s forwards;
+  animation: var(--enter), var(--exit);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combo[data-enter="focus"] { --enter: combo-focus 0.55s var(--ease) both; }
+  .combo[data-enter="slide"] { --enter: combo-slide 0.6s var(--ease) both; }
+  .combo[data-enter="stamp"] { --enter: combo-stamp 0.5s var(--ease) both; }
+  .combo[data-enter="draw"] path { stroke-dasharray: 1; animation: combo-draw 0.55s cubic-bezier(0.5, 0, 0.2, 1) calc(var(--i) * 40ms) both; }
+  .combo[data-enter="track"] i { animation: combo-track 0.7s var(--ease) both; }
+  .combo[data-enter="rise"] i { animation: combo-rise 0.55s var(--ease) calc(var(--i) * 40ms) both; }
+  .combo[data-enter="flip"] i { animation: combo-flip 0.65s var(--ease) calc(var(--i) * 50ms) both; }
+  .combo[data-exit="up"] { --exit: combo-up 0.45s ease-in 1.6s forwards; }
+  .combo[data-exit="blur"] { --exit: combo-blur 0.45s ease-in 1.6s forwards; }
+  .combo[data-exit="spread"] { --exit: combo-spread 0.45s ease-in 1.6s forwards; }
+}
+@keyframes combo-in { from { opacity: 0; } }
+@keyframes combo-out { to { opacity: 0; } }
+/* ぼけた大きな字に、ピントが合う */
+@keyframes combo-focus { from { opacity: 0; filter: blur(14px); transform: scale(1.7); } }
+@keyframes combo-slide { from { opacity: 0; transform: translateX(calc(var(--side) * 90px)); } }
+@keyframes combo-stamp { from { opacity: 0; filter: blur(5px); transform: scale(2.8); } }
+/* 線が描かれていく */
+@keyframes combo-draw { from { opacity: 0; stroke-dashoffset: 1; } 12% { opacity: 1; } to { stroke-dashoffset: 0; } }
+/* 広い字間が縮まる */
+@keyframes combo-track { from { opacity: 0; transform: translateX(calc(var(--off) * 14px)); } }
+@keyframes combo-rise { from { opacity: 0; transform: translateY(70%); } }
+@keyframes combo-flip { from { opacity: 0; transform: perspective(200px) rotateY(-100deg); } }
+@keyframes combo-up { to { opacity: 0; transform: translateY(-24px); } }
+@keyframes combo-blur { to { opacity: 0; filter: blur(10px); transform: scale(1.15); } }
+@keyframes combo-spread { to { opacity: 0; transform: scaleX(1.35); } }
+
+/* D.P.G.K.：演出の色で光らせ、ひとまわり大きくする。色のずれた 3 重の線が 1 つに重なり、横へ細い光が走る */
+.app[data-dpgk="on"] .combo {
+  --d1: var(--dopa-1);
+  --d2: var(--dopa-2);
+  --d3: var(--dopa-3);
+  --c1: color-mix(in oklab, var(--d1) 65%, var(--text));
+  --c2: color-mix(in oklab, var(--d2) 22%, var(--text));
+  --c3: color-mix(in oklab, var(--d3) 65%, var(--text));
+  font-size: clamp(38px, var(--art) * 0.26, 82px);
+}
+.app[data-dpgk="on"] .combo[data-tint="2"] { --d1: var(--dopa-2); --d2: var(--dopa-3); --d3: var(--dopa-1); }
+.app[data-dpgk="on"] .combo[data-tint="3"] { --d1: var(--dopa-3); --d2: var(--dopa-1); --d3: var(--dopa-2); }
+.app[data-dpgk="on"] .combo[data-big] {
+  font-size: clamp(46px, var(--art) * 0.34, 108px);
+}
+.app[data-dpgk="on"] .combo :is(b, span) {
+  --glow: drop-shadow(0 0 12px color-mix(in srgb, var(--d2) 85%, transparent));
+}
+.app[data-dpgk="on"] .combo::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1; /* 文字の後ろを通す（前を通すと、取り消し線に見える） */
+  width: 5.4em;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--d1), var(--text), var(--d3), transparent);
+  translate: -50% -50%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-dpgk="on"] .combo b { animation: combo-prism 0.8s var(--ease) both; }
+  .app[data-dpgk="on"] .combo::after { animation: combo-streak 0.9s var(--ease) 0.05s both; }
+}
+@keyframes combo-prism {
+  from { filter: drop-shadow(-16px 0 0 var(--d1)) drop-shadow(16px 0 0 var(--d3)) drop-shadow(0 0 16px var(--d2)); }
+  to { filter: var(--shade) var(--glow,); }
+}
+@keyframes combo-streak {
+  from { opacity: 1; transform: scaleX(0); }
+  45% { opacity: 1; }
+  to { opacity: 0; transform: scaleX(1); }
+}
+
+/* 横に長く、背の低い画面：ジャケットが小さく、重ねると曲名と残り時間に掛かるので、4 択の真ん中（文字の間）に出す */
+@media (orientation: landscape) and (max-height: 640px) {
+  .combo {
+    --art: min(48vh, 240px);
+    grid-area: 3 / 1 / 4 / 2; /* .game-play の 3 段目＝4 択 */
+    left: calc(50% + var(--dx) * 40px);
+  }
+}

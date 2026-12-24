@@ -159,7 +159,6 @@ export const zhHans: Messages = {
   "game.quitTitle": "要退出游戏吗？",
   "game.quitBody": "目前的成绩不会被记录。",
   "game.correct": "答对了！",
-  "game.combo": "COMBO!!",
   "game.wrong": "答错了",
   "game.timeUp": "时间到",
   "game.next": "下一题",

@@ -169,7 +169,6 @@ export const ja = {
   "game.quitTitle": "ゲームを終了しますか？",
   "game.quitBody": "ここまでの結果は記録されません。",
   "game.correct": "正解！",
-  "game.combo": "COMBO!!",
   "game.wrong": "不正解",
   "game.timeUp": "時間切れ",
   "game.next": "次へ",

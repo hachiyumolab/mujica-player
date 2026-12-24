@@ -159,7 +159,6 @@ export const vi: Messages = {
   "game.quitTitle": "Thoát trò chơi?",
   "game.quitBody": "Kết quả đến giờ sẽ không được lưu.",
   "game.correct": "Chính xác!",
-  "game.combo": "COMBO!!",
   "game.wrong": "Sai",
   "game.timeUp": "Hết giờ",
   "game.next": "Tiếp",
