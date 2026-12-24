@@ -184,6 +184,7 @@ export const ko: Messages = {
   "game.result.average": "평균 속도",
   "game.result.weak": "약한 아티스트",
   "game.result.missed": "틀린 곡",
+  "game.result.right": "맞힌 곡",
   "game.result.listen": "듣기",
   "game.result.stop": "정지",
   "game.result.again": "다시 하기",

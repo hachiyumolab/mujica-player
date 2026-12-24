@@ -3,7 +3,9 @@
 // クイズと検定は、同じ設定の画面を使う（検定は、出題の範囲がそのアーティストの曲に固定される）。
 // 問題の間は、曲名・アーティスト・ジャケットを一切見せない（下のプレーヤーも隠し、OS の再生情報も、ゲームの名前に差し替える）。
 import { useEscape } from "../useEscape";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
+import { hasModal, watchEscape } from "../escapeStack";
+import type { Notify } from "../NoticeToast";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type CSSProperties } from "react";
 import { useScrollTopOnFilter } from "./listScroll";
 import { createPortal } from "react-dom";
 import { burstDopaGlitter } from "../dopagakiBus";
@@ -16,9 +18,11 @@ import {
   buildQuiz, isLongTitle, isPassed, modeOf, questionsOf, DIFFICULTIES, DIFFICULTY_TABLE, endsRun, gradeOf, maxStreakOf, judge, limitSecOf, MISS_PENALTY_SECONDS, pickClipStart, scorePercentOf, summarize,
   type Answer, type Difficulty, type Grade, type Question, type QuizTrack, type Rule, type RunResult, questionCount, type Mode,
 } from "../game/quizCore";
+import { AddToPlaylistButton } from "../player/AddToPlaylistButton";
 import { usePlayer, usePlayerLive } from "../player/PlayerContext";
 import { formatArtists } from "./libraryData";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
 import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, RIZM, type GamePage } from "../game/gamePage";
 import { RhythmGame } from "../game/rhythm/RhythmGame";
@@ -52,9 +56,10 @@ type Props = {
   preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
   page: GamePage; // 今のページ（アプリの戻る・進むの履歴が持つ）
   onPage: (page: GamePage, up?: boolean) => void; // ページを移る（up：1 つ上へ戻る）
+  notify: Notify; // 結果の画面での操作の結果
 };
 
-export function Game({ tracks, scope, baseUrl, headSlot, loading = false, preview = false, page, onPage }: Props) {
+export function Game({ tracks, scope, baseUrl, headSlot, loading = false, preview = false, page, onPage, notify }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -137,7 +142,7 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, previe
     );
   } else if (stage.name === "result") {
     body = (
-      <Result stage={stage} byId={byId}
+      <Result stage={stage} byId={byId} notify={notify}
         onAgain={() => begin(stage.rule, stage.difficulty, stage.artist)}
         onLevels={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })}
         onHome={() => setStage({ name: "home" })} />
@@ -470,6 +475,9 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
     return () => setBackGuard(null);
   }, []);
   const [lastAnswer, setLastAnswer] = useState<Answer | null>(null);
+  const [added, setAdded] = useState<string | null>(null); // プレイリストに追加した結果。次の問題へ進むと消える
+  const [creating, setCreating] = useState<NewPlaylistTracks | null>(null); // 新規プレイリストに入れる曲
+  const covered = useSyncExternalStore(watchEscape, hasModal); // 追加先のメニューや、確認の窓を開いているか
   const [combo, setCombo] = useState<ComboLook | null>(null); // 連続正解の「COMBO!!」の出し方（失敗しても続くイントロクイズだけ）
   const lastCombo = useRef<ComboLook | null>(null); // 前回の出し方（同じ出し方を続けないため）
   const answers = useRef<Answer[]>([]);
@@ -528,6 +536,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
     setPhase("loading");
     setChosen(null);
     setLastAnswer(null);
+    setAdded(null);
     setRemaining(limit);
     locked.current = true;
     latestEnsure.current(index);
@@ -661,18 +670,18 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
     return () => window.clearInterval(timer);
   }, [answer, confirming, limit, phase]);
 
-  // 答え合わせは、ジャケットと曲名をゆっくり見せてから次へ（「次へ」で飛ばせる）
+  // 答え合わせは、ジャケットと曲名をゆっくり見せてから次へ（「次へ」で飛ばせる）。メニューや窓を開いている間は進めず、閉じてから数え直す
   useEffect(() => {
-    if (phase !== "reveal" || confirming) return;
+    if (phase !== "reveal" || covered) return;
     const timer = window.setTimeout(next, REVEAL_MS);
     return () => window.clearTimeout(timer);
-  }, [confirming, next, phase]);
+  }, [covered, next, phase]);
 
   // Esc（とスマホの戻る操作）で「やめますか？」を出す
   useEscape(() => setConfirming(true), { active: !confirming, modal: false });
   // キーボード：1〜4 で答える、Enter・スペースで次へ
   useEffect(() => {
-    if (confirming) return;
+    if (covered) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (phase === "asking" && /^[1-4]$/.test(event.key)) {
@@ -681,14 +690,14 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
           event.preventDefault();
           answer(choice.id, document.querySelector(`[data-choice="${choice.id}"]`));
         }
-      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ")) {
+      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ") && !(event.target as Element).closest(".game-add")) {
         event.preventDefault();
         next();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [answer, confirming, next, phase, question]);
+  }, [answer, covered, next, phase, question]);
 
   if (!question) return null;
   const revealTrack = byId.get(question.track.id);
@@ -760,9 +769,15 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
       </div>
       {/* 「次へ」の場所は、いつも空けておく */}
       <div className="game-next">
+        {revealed && revealTrack && (
+          <AddToPlaylistButton wrap="game-add" trackId={revealTrack.id} notify={setAdded}
+            onCreate={(id) => setCreating({ ids: [id], label: revealTrack.title })} />
+        )}
         {revealed && <button type="button" className="btn primary game-next-btn" onClick={next}>{t("game.next")}</button>}
+        {added && <div className="toast" role="status">{added}</div>}
         {phase === "paused" && <button type="button" className="btn primary game-next-btn" onClick={() => setAttempt((n) => n + 1)}>{t("game.retry")}</button>}
       </div>
+      {creating && <NewPlaylistDialog tracks={creating} notify={setAdded} onClose={() => setCreating(null)} />}
       {confirming && (
         <ConfirmDialog title={t("game.quitTitle")} message={t("game.quitBody")} confirmLabel={t("game.quit")} cancelLabel={t("game.continue")}
           onConfirm={onQuit} onCancel={() => setConfirming(false)} />
@@ -873,8 +888,8 @@ function useCountUp(target: number, ms = 1100): number {
   return value;
 }
 
-function Result({ stage, byId, onAgain, onLevels, onHome }: {
-  stage: Extract<Stage, { name: "result" }>; byId: Map<string, GameTrack>; onAgain: () => void; onLevels: () => void; onHome: () => void;
+function Result({ stage, byId, notify, onAgain, onLevels, onHome }: {
+  stage: Extract<Stage, { name: "result" }>; byId: Map<string, GameTrack>; notify: Notify; onAgain: () => void; onLevels: () => void; onHome: () => void;
 }) {
   const { t } = useI18n();
   const { result, answers, record } = stage;
@@ -896,10 +911,9 @@ function Result({ stage, byId, onAgain, onLevels, onHome }: {
   const [listening, setListening] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => audio.current?.pause(), []);
-  const missed = answers.filter((answer) => !answer.correct).flatMap((answer) => {
-    const track = byId.get(answer.trackId);
-    return track ? [track] : [];
-  });
+  const [creating, setCreating] = useState<NewPlaylistTracks | null>(null); // 新規プレイリストに入れる曲
+  const answered = (correct: boolean) => answers.filter((answer) => answer.correct === correct).flatMap((answer) => byId.get(answer.trackId) ?? []);
+  const missed = answered(false);
   const weak = useMemo(() => {
     const counts = new Map<string, number>();
     for (const track of missed) for (const name of track.artists) counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -921,6 +935,25 @@ function Result({ stage, byId, onAgain, onLevels, onHome }: {
       if (audio.current === element) setListening(null);
     });
   }
+
+  // 出題された曲の一覧。聴き直したり、プレイリストに追加したりできる
+  const songs = (heading: string, tracks: GameTrack[]) => tracks.length > 0 && (
+    <div className="game-songs">
+      <h3>{heading}</h3>
+      <ul>
+        {tracks.map((track) => (
+          <li key={track.id}>
+            <span className="game-songs-art" aria-hidden="true">{track.art ? <img src={track.art} alt="" loading="lazy" /> : <NoteIcon />}</span>
+            <span className="game-songs-text"><strong>{track.title}</strong><span>{formatArtists(track.artist)}</span></span>
+            <button type="button" className="btn" onClick={() => listen(track)} aria-label={listening === track.id ? t("game.result.stop") : t("game.result.listen")}>
+              {listening === track.id ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <AddToPlaylistButton iconOnly trackId={track.id} notify={notify} onCreate={(id) => setCreating({ ids: [id], label: track.title })} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <section className="game-result">
@@ -969,22 +1002,9 @@ function Result({ stage, byId, onAgain, onLevels, onHome }: {
           <ul>{weak.map(([artist, count]) => <li key={artist}><span>{artist}</span><span>{count}</span></li>)}</ul>
         </div>
       )}
-      {missed.length > 0 && (
-        <div className="game-missed">
-          <h3>{t("game.result.missed")}</h3>
-          <ul>
-            {missed.map((track) => (
-              <li key={track.id}>
-                <span className="game-missed-art" aria-hidden="true">{track.art ? <img src={track.art} alt="" loading="lazy" /> : <NoteIcon />}</span>
-                <span className="game-missed-text"><strong>{track.title}</strong><span>{formatArtists(track.artist)}</span></span>
-                <button type="button" className="btn" onClick={() => listen(track)} aria-label={listening === track.id ? t("game.result.stop") : t("game.result.listen")}>
-                  {listening === track.id ? <PauseIcon /> : <PlayIcon />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {songs(t("game.result.missed"), missed)}
+      {songs(t("game.result.right"), answered(true))}
+      {creating && <NewPlaylistDialog tracks={creating} notify={notify} onClose={() => setCreating(null)} />}
     </section>
   );
 }

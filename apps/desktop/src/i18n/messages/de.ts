@@ -184,6 +184,7 @@ export const de: Messages = {
   "game.result.average": "Ø Tempo",
   "game.result.weak": "Schwache Künstler",
   "game.result.missed": "Verpasste Songs",
+  "game.result.right": "Richtig erratene Songs",
   "game.result.listen": "Anhören",
   "game.result.stop": "Stopp",
   "game.result.again": "Nochmal",

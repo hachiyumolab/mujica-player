@@ -184,6 +184,7 @@ export const en: Messages = {
   "game.result.average": "Average speed",
   "game.result.weak": "Weak artists",
   "game.result.missed": "Missed songs",
+  "game.result.right": "Songs you got right",
   "game.result.listen": "Listen",
   "game.result.stop": "Stop",
   "game.result.again": "Play again",

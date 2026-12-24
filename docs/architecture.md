@@ -197,6 +197,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 - ドラッグ＆ドロップは画面側で受ける（`library/DropAdd.tsx`）。Tauri の `dragDropEnabled` は、アプリ内のドラッグのために切ったままにする。
 - アップロードの置き場所は、サーバーがタグから決める（`server/src/uploads.rs`）。
 - Muj¡c@R¡ZM（リズムゲーム）は `game/rhythm/` 内で選曲・タイミング調整・音声の読み込み・描画・判定を扱う。音声の再生と判定時刻は Web Audio の時計に合わせる。サーバーの `rhythm/` が譜面を生成し、`charts` に保存する。ゲームが画面を覆っている間は、`appVisibility.ts` の `coverApp` でアプリ側の D.P.G.K. の描画を止める。Android は専用 Activity の WebView から PWA のゲーム画面を利用する。記録は曲 ID・難易度・譜面のバージョンをキーとして既存の同期 API に保存する。
+- クイズの答え合わせと結果、再生画面にある「プレイリストに追加」は、同じ部品（`player/AddToPlaylistButton.tsx`）を使う。答え合わせから自動で次へ進む時計は、メニューか窓が開いている間は動かさない（`escapeStack.ts` の `watchEscape` と `hasModal` で調べる）。
 - ゲームの記録は `POST /api/v1/sync/game` で足し合わせる（`game/gameSync.ts`）。リセットは `POST /api/v1/sync/game/reset` で、サーバーの記録を全部消して「世代」を新しくする。端末は、同期のたびに知っている世代を送り、世代が違う端末の記録は受け取らない（くわしくは [reset-spec.md](reset-spec.md)）。
 - サーバーの同期の一覧は `GET /api/v1/sync/manifest?after=&limit=` で分割して返す（`limit` は 1〜1000、既定 500）。`next_after` があれば続きを取る。プレイリストは最初のページだけに載る。Desktop は全ページを読んで結合する。
 

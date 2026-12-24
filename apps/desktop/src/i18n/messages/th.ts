@@ -184,6 +184,7 @@ export const th: Messages = {
   "game.result.average": "ความเร็วเฉลี่ย",
   "game.result.weak": "ศิลปินที่ยังไม่แม่น",
   "game.result.missed": "เพลงที่ตอบผิด",
+  "game.result.right": "เพลงที่ตอบถูก",
   "game.result.listen": "ฟัง",
   "game.result.stop": "หยุด",
   "game.result.again": "เล่นอีกครั้ง",

@@ -184,6 +184,7 @@ export const ptBR: Messages = {
   "game.result.average": "Velocidade média",
   "game.result.weak": "Artistas fracos",
   "game.result.missed": "Músicas erradas",
+  "game.result.right": "Músicas acertadas",
   "game.result.listen": "Ouvir",
   "game.result.stop": "Parar",
   "game.result.again": "Jogar de novo",

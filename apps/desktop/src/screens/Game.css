@@ -446,7 +446,7 @@
   place-items: center;
   width: 100%;
   height: clamp(112px, 36vh, 340px); /* 画面の高さに合わせた大きさ。余白を埋めるために伸ばさない */
-  min-height: 112px;
+  min-height: 0; /* 高さが足りないときは、この枠だけが縮む */
   container-type: size; /* 中で、この枠の幅と高さ（cqw・cqh）を使えるようにする */
 }
 .game-art {
@@ -494,15 +494,20 @@
 /* 曲名の欄は高さを決めておき、答えが出ても下がずれないようにする */
 .game-answer {
   display: flex;
+  flex: none; /* 高さが足りなくても縮めない（曲名の下が欠けるため） */
   flex-direction: column;
   align-items: center;
   gap: 2px;
   width: 100%;
   height: 132px; /* 答えが出ても、下の部品が動かないよう、いちばん高い場合に合わせて固定する */
+  line-height: 1.3; /* 文字の種類で行の高さが変わると、上の高さに収まらない */
   justify-content: flex-start;
   padding-top: var(--space-2);
   overflow: hidden;
   min-width: 0;
+}
+.game-answer > * {
+  flex: none;
 }
 .game-verdict {
   font-size: var(--text-lg, 1.1rem);
@@ -669,7 +674,9 @@
   font-size: var(--text-sm);
 }
 .game-next {
+  position: relative; /* 追加した結果の知らせを、すぐ上に出す */
   display: flex;
+  gap: var(--space-3);
   flex: none;
   margin-bottom: auto;
   align-items: center;
@@ -682,6 +689,24 @@
   border-radius: var(--radius-pill);
   font-size: var(--text-base);
   font-weight: 700;
+}
+/* 「プレイリストに追加」は、形と高さを「次へ」にそろえる。主役は「次へ」のまま */
+.game-add .btn {
+  min-height: 46px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-base);
+}
+/* 追加した結果は、もう押さない 4 択の上に重ねる。次の問題へ進むと消える */
+.game-next .toast {
+  right: 0;
+  left: 0;
+  bottom: calc(100% + var(--space-1));
+  position: absolute;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  pointer-events: none;
 }
 
 /* 遊んでいる間は、ページの見出しをしまって、ジャケットに場所を使う */
@@ -976,12 +1001,12 @@
   font-variant-numeric: tabular-nums;
 }
 .game-weak h3,
-.game-missed h3 {
+.game-songs h3 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-base);
 }
 .game-weak ul,
-.game-missed ul {
+.game-songs ul {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -989,7 +1014,7 @@
   list-style: none;
 }
 .game-weak li,
-.game-missed li {
+.game-songs li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -997,16 +1022,16 @@
   padding: var(--space-2) 0;
   border-top: 1px solid var(--border);
 }
-.game-missed-text {
+.game-songs-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.game-missed-text span {
+.game-songs-text span {
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-.game-missed .btn svg {
+.game-songs .btn svg {
   width: 16px;
   height: 16px;
 }
@@ -1031,7 +1056,7 @@
 .game-result > * {
   flex: none;
 }
-.game-missed ul {
+.game-songs ul {
   overflow: visible;
 }
 
@@ -1130,7 +1155,7 @@
 }
 
 /* D.P.G.K. モード：面を半透明にして、後ろの演出を隠さない（文字・ジャケットの絵には触れない） */
-.app[data-dpgk="on"] :is(.game-card, .game-level, .game-rule:not([data-on]), .game-artists button, .game-choice, .game-stats > div, .game-notice, .game-back, .game-search, .game-result-actions .btn:not(.primary), .game-missed .btn) {
+.app[data-dpgk="on"] :is(.game-card, .game-level, .game-rule:not([data-on]), .game-artists button, .game-choice, .game-stats > div, .game-notice, .game-back, .game-search, .game-result-actions .btn:not(.primary), .game-songs .btn) {
   background-color: color-mix(in srgb, var(--surface) 48%, transparent);
 }
 .app[data-dpgk="on"] :is(.game-stage[data-result] .game-art, .game-timer) {
@@ -1148,9 +1173,6 @@
   }
   .game-stage {
     gap: var(--space-2);
-  }
-  .game-art-slot {
-    min-height: 0;
   }
   .game-answer {
     height: 124px;
@@ -1273,7 +1295,7 @@
 /* 日本語の折り返し：語の途中（「ま／す」）や、1 文字だけの行（「シ」）を作らない */
 .game-card-desc,
 .game-rule-desc,
-.game-missed-text span {
+.game-songs-text span {
   line-break: strict;
   word-break: auto-phrase;
   text-wrap: pretty;
@@ -1285,8 +1307,8 @@
   word-break: auto-phrase;
   text-wrap: pretty;
 }
-/* 結果：間違えた曲のジャケット */
-.game-missed-art {
+/* 結果：出題された曲のジャケット */
+.game-songs-art {
   display: grid;
   flex: none;
   place-items: center;
@@ -1297,16 +1319,16 @@
   background: var(--field);
   color: var(--text-muted);
 }
-.game-missed-art img {
+.game-songs-art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.game-missed-art svg {
+.game-songs-art svg {
   width: 55%;
   height: 55%;
 }
-.game-missed-text {
+.game-songs-text {
   flex: 1;
 }
 .game-level-best[data-empty] {
@@ -1592,23 +1614,28 @@
      出題中はスクロールさせないので、足りない分は盤の枠だけが縮み、答えの欄は縮めない */
   .game-art-slot {
     height: clamp(72px, calc(100vh - 585px), 260px);
-    min-height: 0;
   }
   .game-answer {
-    flex: none;
     height: 112px;
     gap: 0;
     padding-top: var(--space-1);
     line-height: 1.25;
-  }
-  .game-answer > * {
-    flex: none;
   }
   .game-answer-title {
     font-size: var(--text-lg, 1.1rem);
   }
   .game-next {
     min-height: 48px;
+    gap: var(--space-2);
+  }
+  /* 2 つを横いっぱいに並べる。どの言語でも名前が切れないよう、「次へ」が残りの幅を受け持つ */
+  .game-add .btn {
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .game-add + .game-next-btn {
+    flex: 1;
+    min-width: 0;
   }
 }
 /* とても背の低いスマホ（ブラウザの帯が出ているときなど）：答えの欄・4 択・残り時間も詰める */
@@ -1634,13 +1661,92 @@
   .content:has(.game-play) .game-next {
     min-height: 44px;
   }
-  .content:has(.game-play) .game-next-btn {
+  .content:has(.game-play) :is(.game-next-btn, .game-add .btn) {
     min-height: 40px;
   }
 }
 
-/* 出題中の右上の × ボタン。指で押す画面では、押しやすい大きさにする */
+/* 横に長く、背の低い画面（横向きのスマホや、低くした窓）：ジャケットと曲名を 1 行にして、問題数と × の間に置く。
+   縦に積むと、× が画面の外へ押し出され、曲名が 4 択に重なる */
+@media (orientation: landscape) and (max-height: 640px) {
+  .game-play {
+    display: grid;
+    align-content: center;
+    gap: var(--space-2);
+  }
+  .game-play-top,
+  .game-stage {
+    grid-area: 1 / 1;
+  }
+  .game-stage {
+    flex-direction: row;
+    justify-self: center;
+    max-width: calc(100% - 128px); /* 左右に、問題数と × の分を空ける */
+    margin-top: 0;
+  }
+  .game-art-slot {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .game-disc * {
+    vector-effect: non-scaling-stroke; /* 小さくしても、盤の線が消えないようにする */
+  }
+  .game-answer {
+    display: grid;
+    flex: 0 1 auto;
+    grid-template: "title verdict" "artist penalty" / minmax(0, max-content) auto; /* 長い曲名のほうを縮める */
+    align-content: center;
+    column-gap: var(--space-4);
+    width: auto;
+    height: 44px;
+    padding-top: 0;
+    text-align: start;
+  }
+  .game-verdict {
+    grid-area: verdict;
+  }
+  .game-answer-title {
+    grid-area: title;
+    -webkit-line-clamp: 1;
+    font-size: var(--text-lg, 1.1rem);
+  }
+  .game-answer-artist {
+    grid-area: artist;
+    font-size: var(--text-sm);
+  }
+  .game-penalty {
+    grid-area: penalty;
+  }
+  .game-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(40px, calc(50vh - 128px), 76px);
+    gap: var(--space-2);
+  }
+  .game-choice {
+    min-height: 0;
+  }
+  .game-timer {
+    height: 24px;
+  }
+  .game-timer-text {
+    line-height: 1;
+  }
+  .game-combo {
+    top: 64px; /* 曲名を隠さないよう、答えたあとは使わない残り時間の上に出す */
+  }
+  .game-next {
+    min-height: 46px;
+  }
+}
+
+/* 出題中の右上の × ボタンと、結果の曲に並ぶ「聴く」「＋」。指で押す画面では、押しやすい大きさにする */
 @media (pointer: coarse) {
+  .game-songs .btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
   .game-quit {
     width: 44px;
     height: 44px;

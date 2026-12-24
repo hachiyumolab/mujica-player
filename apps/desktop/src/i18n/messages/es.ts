@@ -184,6 +184,7 @@ export const es: Messages = {
   "game.result.average": "Velocidad media",
   "game.result.weak": "Artistas flojos",
   "game.result.missed": "Canciones falladas",
+  "game.result.right": "Canciones acertadas",
   "game.result.listen": "Escuchar",
   "game.result.stop": "Parar",
   "game.result.again": "Jugar de nuevo",
