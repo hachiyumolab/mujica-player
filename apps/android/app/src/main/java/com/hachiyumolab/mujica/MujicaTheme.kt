@@ -57,15 +57,15 @@ internal data class MujicaEffectsColors(val primary: Color, val secondary: Color
 internal val LocalSkinEffects = staticCompositionLocalOf {
     MujicaEffectsColors(Color.Unspecified, Color.Unspecified, Color.Unspecified)
 }
-// いいね・イマイチ・お気に入りの印の色。
-internal data class MarkColors(val like: Color, val dislike: Color, val star: Color) {
+// いいね・イマイチ・お気に入りの印と、スター（1〜5）の色。
+internal data class MarkColors(val like: Color, val dislike: Color, val star: Color, val rating: Color) {
     fun of(kind: TrackMark): Color = when (kind) {
         TrackMark.FAVORITE -> like
         TrackMark.DISLIKE -> dislike
         TrackMark.STAR -> star
     }
 }
-internal val LocalMarkColors = staticCompositionLocalOf { MarkColors(Color.Unspecified, Color.Unspecified, Color.Unspecified) }
+internal val LocalMarkColors = staticCompositionLocalOf { MarkColors(Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified) }
 private val LocalSkinDark = staticCompositionLocalOf { false }
 private val LocalSkin = staticCompositionLocalOf { MujicaSkin.STANDARD }
 private val LocalSkinSignature = staticCompositionLocalOf { Pair(Color.Transparent, Color.Transparent) }
@@ -113,7 +113,8 @@ private fun loadSkin(context: Context, skin: MujicaSkin, dark: Boolean): SkinTok
     }
 }
 
-private fun SkinTokens.colorScheme(dark: Boolean): ColorScheme {
+// inverseAccent は、明暗が逆になるお知らせの帯で使う、反対の配色の強調色
+private fun SkinTokens.colorScheme(dark: Boolean, inverseAccent: Color): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val accentSoft = lerp(surface, accent, if (dark) 0.22f else 0.12f)
     return base.copy(
@@ -121,7 +122,7 @@ private fun SkinTokens.colorScheme(dark: Boolean): ColorScheme {
         onPrimary = accentText,
         primaryContainer = accentSoft,
         onPrimaryContainer = text,
-        inversePrimary = accent,
+        inversePrimary = lerp(inverseAccent, background, 0.15f), // どのスキンでも、帯の上でコントラスト比 4.5 以上
         secondary = accent,
         onSecondary = accentText,
         secondaryContainer = accentSoft,
@@ -200,7 +201,7 @@ private val terminalTypography = with(standardTypography) {
 internal fun MujicaTheme(skin: MujicaSkin, dark: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val tokens = remember(context, skin, dark) { loadSkin(context, skin, dark) }
-    val colors = remember(tokens, dark) { tokens.colorScheme(dark) }
+    val colors = remember(tokens, dark) { tokens.colorScheme(dark, loadSkin(context, skin, !dark).accent) }
     val shapes = when (skin) {
         MujicaSkin.LATTE -> latteShapes
         MujicaSkin.TERMINAL -> terminalShapes
@@ -212,6 +213,7 @@ internal fun MujicaTheme(skin: MujicaSkin, dark: Boolean, content: @Composable (
         like = tokens.accent,
         dislike = tokens.danger,
         star = colorResource(R.color.mark_like),
+        rating = colorResource(if (dark) R.color.mark_star_dark else R.color.mark_star_light),
     )
     CompositionLocalProvider(
         LocalMarkColors provides marks,

@@ -48,11 +48,11 @@ private const val LISTENING_BATCH_SIZE = 250
 
 internal fun listeningRequest(cursor: Long, changes: List<ListeningRecord>): JSONObject =
     JSONObject().put("since", cursor)
-        .put("accepts", JSONArray(listOf("dislike")))
+        .put("accepts", JSONArray(listOf("dislike", "rating", "season")))
         .put("changes", JSONArray(changes.map(ListeningRecord::encode)))
 
-// 旧版でイマイチの記録を受け取らずに進めた受信位置を使わず、初めてから同期し直す。
-internal fun listeningCursorKey(baseUrl: String) = "dislike:$baseUrl"
+// 受け取る種類（accepts）を増やしたら、この名前も変える。前の版が受け取らずに進めた位置を使わず、初めから同期し直すため。
+internal fun listeningCursorKey(baseUrl: String) = "rating-season:$baseUrl"
 
 // 画面の同期は履歴と印の両方を反映してから、全体の受信位置を進める。
 internal suspend fun syncListening(context: Context, baseUrl: String, marks: TrackMarks, catalog: Collection<Track>) =

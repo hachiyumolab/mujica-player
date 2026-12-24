@@ -13,8 +13,8 @@ android {
         applicationId = "com.hachiyumolab.mujica"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10002
-        versionName = "1.0.2"
+        versionCode = 10100
+        versionName = "1.1.0"
     }
 
     buildTypes {
@@ -22,6 +22,9 @@ android {
             isMinifyEnabled = false
         }
     }
+
+    // 季節の曲の言葉の一覧は、PWA と同じファイルを使う（seasons.json だけを置いたフォルダ）
+    sourceSets["main"].assets.srcDir("../../desktop/src/screens/seasonDictionary")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

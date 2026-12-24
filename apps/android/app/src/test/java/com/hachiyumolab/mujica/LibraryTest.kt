@@ -1,7 +1,6 @@
 package com.hachiyumolab.mujica
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -100,14 +99,6 @@ class LibraryTest {
             ),
         )
         assertEquals(listOf("新しい", "古い"), newestAlbums(albums).map { it.title })
-    }
-
-    @Test
-    fun todaysAlbumStaysTheSameForADay() {
-        val albums = albumsOf((1..8).map { song("$it", album = "album${it / 2}") })
-        assertEquals(todaysAlbum(albums, 20_000), todaysAlbum(albums, 20_000))
-        // 1 曲だけのアルバムしか無ければ、出さない
-        assertNull(todaysAlbum(albumsOf(listOf(song("1"))), 20_000))
     }
 
     @Test

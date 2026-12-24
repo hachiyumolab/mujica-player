@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -23,10 +25,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.time.LocalDate
 
 // 画面の行き先
 internal sealed interface Screen {
@@ -39,6 +40,8 @@ internal sealed interface Screen {
     data class GenrePage(val name: String) : Screen
     data class PlaylistPage(val id: String) : Screen
     data class MarkPage(val kind: TrackMark) : Screen
+    data object SeasonPage : Screen
+    data class AddSongs(val playlistId: String) : Screen // プレイリストに入れる曲を選ぶ
 }
 
 internal enum class HomeTab(val label: String) { PICKS("おすすめ"), REFLECTION("振り返り") }
@@ -48,12 +51,12 @@ internal enum class LibraryTab(val label: String) {
 }
 
 // 失敗の理由を、画面に出せる言葉にする。日本語でない例外の文は、そのまま見せない
-internal fun friendlyError(error: Throwable): String = when (error) {
-    is ConnectException, is SocketTimeoutException, is UnknownHostException, is NoRouteToHostException ->
-        "サーバーに接続できません"
-    else -> error.message?.takeIf { text -> text.any { it in '\u3040'..'\u30ff' || it in '\u4e00'..'\u9fff' } }
-        ?: "エラーが発生しました"
-}
+internal fun friendlyError(error: Throwable): String =
+    error.message?.takeIf { text -> text.any { it in '\u3040'..'\u30ff' || it in '\u4e00'..'\u9fff' } }
+        ?: if (error is IOException && error !is FileNotFoundException) "サーバーに接続できません" else "エラーが発生しました"
+
+// 画面の下に短く出すお知らせ。undo があれば「元に戻す」を付ける
+internal class Notice(val message: String, val undo: (() -> Unit)?)
 
 // アプリの状態と操作。画面を回転させても、別の画面に移っても、ここに残る。
 internal class AppModel(application: Application) : AndroidViewModel(application) {
@@ -100,7 +103,9 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     var homeTab by mutableStateOf(HomeTab.PICKS)
     var libraryTab by mutableStateOf(LibraryTab.PLAYLISTS)
     var query by mutableStateOf("")
+    var songFilter by mutableStateOf(SongFilter())
     var playerOpen by mutableStateOf(false)
+    var lyricsOpen by mutableStateOf(false) // 再生画面で、ジャケットの代わりに歌詞を見せているか
 
     // 一覧の位置は画面ごとに覚えて、戻ったときに同じ場所を見せる
     private val listStates = HashMap<Any, LazyListState>()
@@ -142,10 +147,24 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     }
 
     // ---- お知らせ ----
-    private val noticeChannel = Channel<String>(Channel.BUFFERED)
+    private val noticeChannel = Channel<Notice>(Channel.BUFFERED)
     val notices = noticeChannel.receiveAsFlow()
-    fun notify(message: String) {
-        noticeChannel.trySend(message)
+    fun notify(message: String, undo: (() -> Unit)? = null) {
+        noticeChannel.trySend(Notice(message, undo))
+    }
+
+    // サーバーで消したものを元に戻す。失敗したら、もう一度押せるようにして知らせる
+    private fun undoing(restore: suspend () -> Unit): () -> Unit = {
+        viewModelScope.launch {
+            try {
+                restore()
+                notify("元に戻しました")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notify("元に戻せませんでした：${friendlyError(e)}", undoing(restore))
+            }
+        }
     }
 
     // ---- 読み込み ----
@@ -196,6 +215,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     private var foregroundJob: Job? = null
 
     fun onForeground() {
+        today = LocalDate.now()
         if (foregroundJob?.isActive == true) return
         if (System.currentTimeMillis() - loadedAt > 60_000 && loadJob?.isActive != true) refresh()
         foregroundJob = viewModelScope.launch {
@@ -238,6 +258,45 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     fun isMarked(kind: TrackMark, track: Track) = marks.contains(kind, track)
     fun marksOf(track: Track) = marks.of(track)
     fun marked(kind: TrackMark): List<Track> = marks.select(kind, byId.values)
+
+    // ---- 季節の曲 ----
+    var season by mutableStateOf<SeasonPick?>(null) // 今の時期に合う曲。足りなければ null
+        private set
+    private var today by mutableStateOf(LocalDate.now())
+    val seasonDictionary by lazy {
+        SeasonDictionary(context.assets.open("seasons.json").bufferedReader().use { it.readText() })
+    }
+
+    // 曲・評価・調整・日付のどれかが変わったら選び直す。曲が多いと時間がかかるので、画面とは別のスレッドで選ぶ
+    private suspend fun followSeason() = snapshotFlow {
+        val marks = marks
+        Triple(library.filterNot { marks.contains(TrackMark.DISLIKE, it) }, marks.seasonRecords(), today)
+    }.collectLatest { (candidates, records, day) ->
+        season = withContext(Dispatchers.Default) {
+            seasonDictionary.pick(candidates, day) { season, track -> records.seasonMode(season, track) }
+        }
+    }
+
+    init {
+        viewModelScope.launch { followSeason() }
+    }
+
+    // 「季節の曲に追加」の小窓で、チェックを付け外ししたとき
+    fun setSeason(season: String, track: Track, on: Boolean) {
+        marks.setSeason(season, track, if (on) SEASON_ADD else null)
+        notify("「${track.displayTitle}」を「${SEASON_TITLES.getValue(season)}」${if (on) "に追加しました" else "から外しました"}")
+    }
+
+    // 手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する
+    fun leaveSeason(track: Track) {
+        val pick = season ?: return
+        val marks = marks
+        val manual = track.id in pick.manual
+        marks.setSeason(pick.season, track, if (manual) null else SEASON_HIDE)
+        notify("「${track.displayTitle}」を季節の曲から外しました") {
+            marks.setSeason(pick.season, track, if (manual) SEASON_ADD else null)
+        }
+    }
 
     // 曲 ID が変わっても、同じ音源なら見つけられるようにする
     fun resolve(entry: PlaybackHistoryEntry): Track? = byId[entry.trackId] ?: entry.contentHash?.let { byHash[it] }
@@ -285,6 +344,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         catalog = emptyList()
         playlists = PlaylistCache.read(context, endpoint)
         marks = newMarks(endpoint)
+        songFilter = SongFilter()
         jobs = emptyList()
         loading = false
         loadedAt = 0
@@ -342,7 +402,18 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     fun removeMissing(tracks: List<Track>) = editMissing("ライブラリから外せませんでした") { endpoint ->
         try {
             tracks.forEach { MujicaApi.removeTrack(endpoint, it.id) }
-            notify("${tracks.size} 曲をライブラリから外しました")
+            // プレイリストの中の位置も元どおりになるように、外したときと逆の順で戻す
+            val removed = tracks.toMutableList()
+            notify("${tracks.size} 曲をライブラリから外しました", undoing {
+                try {
+                    while (removed.isNotEmpty()) {
+                        MujicaApi.restoreDeleted(endpoint, removed.last().id)
+                        removed.removeAt(removed.lastIndex) // 途中で失敗したら、次は残りから戻す
+                    }
+                } finally {
+                    refresh()
+                }
+            })
         } finally {
             refresh() // 途中で失敗しても、外せた曲は一覧に反映する
         }
@@ -461,16 +532,18 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         applyPlaylists(endpoint, MujicaApi.listPlaylists(endpoint))
     }
 
-    private fun editPlaylists(failure: String, work: suspend (String) -> Unit) {
+    private fun editPlaylists(failure: String, onResult: (Boolean) -> Unit = {}, work: suspend (String) -> Unit) {
         val endpoint = baseUrl
         if (endpoint.isBlank()) return
         viewModelScope.launch {
             try {
                 playlistLock.withLock { work(endpoint) }
+                onResult(true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 notify("$failure：${friendlyError(e)}")
+                onResult(false)
             }
         }
     }
@@ -491,11 +564,14 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         MujicaApi.deletePlaylist(endpoint, target.id)
         applyPlaylists(endpoint, playlists.filterNot { it.id == target.id })
         stack.remove(Screen.PlaylistPage(target.id))
-        notify("「${target.name}」を削除しました")
+        notify("「${target.name}」を削除しました", undoing {
+            MujicaApi.restoreDeleted(endpoint, target.id)
+            refreshPlaylists(endpoint)
+        })
     }
 
-    private fun setTracks(id: String, done: String?, edit: (List<String>) -> List<String>) =
-        editPlaylists("プレイリストを変更できませんでした") { endpoint ->
+    private fun setTracks(id: String, done: String?, onResult: (Boolean) -> Unit = {}, edit: (List<String>) -> List<String>) =
+        editPlaylists("プレイリストを変更できませんでした", onResult) { endpoint ->
             val latest = MujicaApi.readPlaylist(endpoint, id)
             val ids = edit(latest.trackIds)
             val result = if (ids == latest.trackIds) latest else MujicaApi.setPlaylistTracks(endpoint, id, ids)
@@ -503,8 +579,8 @@ internal class AppModel(application: Application) : AndroidViewModel(application
             done?.let(::notify)
         }
 
-    fun addToPlaylist(target: Playlist, trackIds: List<String>) =
-        setTracks(target.id, "「${target.name}」に追加しました") { ids -> ids + trackIds.distinct().filterNot { it in ids } }
+    fun addToPlaylist(target: Playlist, trackIds: List<String>, onResult: (Boolean) -> Unit = {}) =
+        setTracks(target.id, "「${target.name}」に追加しました", onResult) { ids -> ids + trackIds.distinct().filterNot { it in ids } }
 
     fun removeFromPlaylist(id: String, trackId: String) = setTracks(id, null) { ids -> ids.filterNot { it == trackId } }
 

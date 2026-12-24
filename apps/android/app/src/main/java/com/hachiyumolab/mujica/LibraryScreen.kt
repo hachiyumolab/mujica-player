@@ -20,9 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -91,30 +91,45 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
 @Composable
 private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: Modifier) {
     val actions = LocalActions.current
-    var dislikeOnly by rememberSaveable { mutableStateOf(false) }
-    model.marks.revision
-    val (disliked, allowed) = tracks.partition { model.isMarked(TrackMark.DISLIKE, it) }
-    val shown = if (dislikeOnly) disliked else tracks
-    val shuffleTracks = if (dislikeOnly) disliked else allowed
+    val marks = model.marks
+    val filter = model.songFilter
+    val allSongs = !filter.active
+    val shown = remember(tracks, filter, marks, marks.revision) {
+        if (allSongs) tracks else tracks.filter { filter.matches(marks.of(it), marks.stars(it)) }
+    }
+    // 全曲をシャッフルするときは、イマイチの曲を流さない。絞り込んでいれば、見えている曲をそのまま流す
+    val shuffled = remember(shown, marks.revision) {
+        if (allSongs) shown.filterNot { marks.contains(TrackMark.DISLIKE, it) } else shown
+    }
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    if (filtering) SongFilterSheet(filter, shown.size, { model.songFilter = it }) { filtering = false }
+    val clear = { model.songFilter = SongFilter() }
     LazyColumn(modifier, state = model.listState(key)) {
         item {
             SectionTitle("${shown.size} 曲") {
-                TextButton(onClick = { actions.play(shuffleTracks, 0, shuffle = true, allSongs = !dislikeOnly) }, enabled = shuffleTracks.isNotEmpty()) {
+                TextButton(onClick = { actions.play(shuffled, 0, shuffle = true, allSongs = allSongs) }, enabled = shuffled.isNotEmpty()) {
                     IconLabel(MujicaIcons.Shuffle, "シャッフルして再生")
                 }
+                IconButton(onClick = { filtering = true }) {
+                    if (allSongs) Icon(MujicaIcons.FilterOutline, "絞り込み", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Icon(MujicaIcons.Filter, "絞り込み", tint = MaterialTheme.colorScheme.primary)
+                }
             }
-            if (disliked.isNotEmpty() || dislikeOnly) {
-                FilterChip(
-                    selected = dislikeOnly,
-                    onClick = { dislikeOnly = !dislikeOnly },
-                    label = { Text("イマイチのみ") },
-                    leadingIcon = { Icon(MujicaIcons.ThumbDown, null, Modifier.size(16.dp)) },
+            if (!allSongs) {
+                InputChip(
+                    selected = true,
+                    onClick = clear,
+                    label = { Text(filter.label) },
+                    trailingIcon = { Icon(MujicaIcons.Close, "絞り込みを解除", Modifier.size(18.dp)) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
+                if (shown.isEmpty()) EmptyState("見つかりませんでした", icon = MujicaIcons.Filter) {
+                    OutlinedButton(onClick = clear) { Text("絞り込みを解除") }
+                }
             }
         }
         itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
-            TrackRow(track, onClick = { actions.play(shown, index, allSongs = !dislikeOnly) })
+            TrackRow(track, onClick = { actions.play(shown, index, allSongs = allSongs) })
         }
     }
 }

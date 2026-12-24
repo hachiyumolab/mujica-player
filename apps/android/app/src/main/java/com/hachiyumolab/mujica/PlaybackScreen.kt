@@ -5,18 +5,22 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -150,25 +155,31 @@ internal fun MiniPlayer(model: AppModel, controller: MediaController?, state: Pl
             Modifier.clickable(onClickLabel = "再生画面を開く") { model.playerOpen = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(artworkOf(model, item, 160), Modifier.size(46.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(item.title(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    when {
-                        state.error != null -> "再生できませんでした"
-                        state.reconnecting -> "再接続しています…"
-                        else -> item.mediaMetadata.artist?.toString().orEmpty()
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            TrackLabel(model, item, state)
             IconButton(onClick = { controller?.seekToPrevious() }, enabled = state.canPrevious) { Icon(MujicaIcons.Previous, "前の曲") }
             PlayPauseButton(controller, state, 44.dp)
             IconButton(onClick = { controller?.seekToNext() }, enabled = state.canNext) { Icon(MujicaIcons.Next, "次の曲") }
         }
+    }
+}
+
+// 小さなジャケットと、曲名・アーティスト。再生できないときは、アーティストの代わりに知らせる
+@Composable
+private fun RowScope.TrackLabel(model: AppModel, item: MediaItem, state: PlaybackState) {
+    Cover(artworkOf(model, item, 160), Modifier.size(46.dp))
+    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        Text(item.title(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            when {
+                state.error != null -> "再生できませんでした"
+                state.reconnecting -> "再接続しています…"
+                else -> item.mediaMetadata.artist?.toString().orEmpty()
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -181,14 +192,20 @@ internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val item = state.item
     val context = LocalContext.current
-    androidx.activity.compose.BackHandler(enabled = showQueue) { showQueue = false }
+    val lyrics = rememberLyrics(model, item?.let { model.byId[it.mediaId] })
+    val panel = showQueue || model.lyricsOpen // ジャケットの代わりに、再生キューか歌詞を見せている
+    val closePanel = {
+        showQueue = false
+        model.lyricsOpen = false
+    }
+    androidx.activity.compose.BackHandler(enabled = panel) { closePanel() }
 
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (showQueue) showQueue = false else model.playerOpen = false }) {
-                Icon(MujicaIcons.Down, if (showQueue) "再生キューを閉じる" else "再生画面を閉じる")
+            IconButton(onClick = { if (panel) closePanel() else model.playerOpen = false }) {
+                Icon(MujicaIcons.Down, if (showQueue) "再生キューを閉じる" else if (panel) "歌詞を閉じる" else "再生画面を閉じる")
             }
-            Text(
+            if (panel && !showQueue && item != null) TrackLabel(model, item, state) else Text(
                 if (showQueue) "再生キュー" else "",
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
@@ -207,8 +224,32 @@ internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state
         if (showQueue) {
             Queue(model, controller, state, Modifier.weight(1f))
             Controls(model, controller, state, Modifier.padding(bottom = 12.dp))
+        } else if (model.lyricsOpen) {
+            LyricsPanel(model, controller, state, lyrics, Modifier.weight(1f))
         } else {
-            NowPlaying(model, controller, state, item, Modifier.weight(1f)) { showQueue = true }
+            NowPlaying(model, controller, state, item, lyrics, Modifier.weight(1f)) { showQueue = true }
+        }
+    }
+}
+
+// 歌詞と、再生の操作。横向きでは、操作を右に置いて歌詞の高さを残す
+@Composable
+private fun LyricsPanel(model: AppModel, controller: MediaController, state: PlaybackState, lyrics: Lyrics?, modifier: Modifier) {
+    val controls = @Composable {
+        PlaybackSeekBar(controller, state)
+        Controls(model, controller, state, Modifier.padding(bottom = 12.dp))
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                LyricsText(lyrics, Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f)) { controls() }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                LyricsText(lyrics, Modifier.weight(1f))
+                controls()
+            }
         }
     }
 }
@@ -219,6 +260,7 @@ private fun NowPlaying(
     controller: MediaController,
     state: PlaybackState,
     item: MediaItem,
+    lyrics: Lyrics?,
     modifier: Modifier,
     openQueue: () -> Unit,
 ) {
@@ -227,11 +269,11 @@ private fun NowPlaying(
         val wide = maxWidth > maxHeight
         val art: Dp = if (wide) min(maxHeight - 24.dp, maxWidth * 0.42f) else min(maxWidth - 48.dp, maxHeight * 0.48f)
         val cover = @Composable {
-            Cover(artworkOf(model, item, 960), Modifier.size(art), corner = 12.dp, description = "ジャケット")
+            Cover(artworkOf(model, item, 960), Modifier.sizeIn(maxWidth = art, maxHeight = art).aspectRatio(1f), corner = 12.dp, description = "ジャケット")
         }
         val details = @Composable { detailModifier: Modifier ->
             Column(detailModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                TrackDetails(model, controller, state, item, openQueue)
+                TrackDetails(model, controller, state, item, lyrics, openQueue)
             }
         }
         if (wide) {
@@ -241,13 +283,14 @@ private fun NowPlaying(
                 details(Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }
         } else {
+            // 操作の高さを先に取り、残りをジャケットに使う。それでも入らない画面では、操作をスクロールできる
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                SeekTapArea(controller, Modifier.fillMaxWidth()) { cover() }
-                details(Modifier.fillMaxWidth().padding(top = 20.dp))
+                SeekTapArea(controller, Modifier.weight(1f, fill = false).fillMaxWidth()) { cover() }
+                details(Modifier.fillMaxWidth().padding(top = 20.dp).verticalScroll(rememberScrollState()))
             }
         }
     }
@@ -259,6 +302,7 @@ private fun TrackDetails(
     controller: MediaController,
     state: PlaybackState,
     item: MediaItem,
+    lyrics: Lyrics?,
     openQueue: () -> Unit,
 ) {
     val actions = LocalActions.current
@@ -318,25 +362,21 @@ private fun TrackDetails(
         )
     }
     if (track != null && track.deviceUri == null) {
-        model.marks.revision
-        val marks = model.marksOf(track)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            for (kind in TrackMark.entries) {
-                val selected = kind in marks
-                IconButton(onClick = { model.toggleMark(kind, track) }) {
-                    Icon(
-                        MujicaIcons.trackMark(kind, selected),
-                        kind.actionLabel(selected),
-                        tint = if (selected) LocalMarkColors.current.of(kind) else muted,
-                    )
-                }
-            }
-        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { MarkButtons(model, track) }
+        TrackStars(model, track)
     }
     PlaybackSeekBar(controller, state)
     Controls(model, controller, state)
     Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         IconButton(onClick = openQueue) { Icon(MujicaIcons.Queue, "再生キュー", tint = muted) }
+        if (lyrics != null) {
+            // 歌詞の無い曲だと分かったら、押せなくする
+            IconButton(
+                onClick = { model.lyricsOpen = true },
+                enabled = lyrics.result?.let { it.isFailure || it.getOrNull() != null } ?: true,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = muted),
+            ) { Icon(MujicaIcons.Lyrics, "歌詞") }
+        }
         if (track != null && track.deviceUri == null && model.baseUrl.isNotBlank()) {
             IconButton(onClick = { actions.pickPlaylist(listOf(track)) }) { Icon(MujicaIcons.Add, "プレイリストに追加", tint = muted) }
         }

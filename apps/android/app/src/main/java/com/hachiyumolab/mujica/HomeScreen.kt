@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +39,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
 
 @Composable
 internal fun HomeScreen(model: AppModel, modifier: Modifier = Modifier) {
@@ -118,7 +117,6 @@ private fun Picks(model: AppModel, modifier: Modifier) {
         return
     }
     val albums = model.albums
-    val today = remember(albums, LocalDate.now()) { todaysAlbum(albums, LocalDate.now().toEpochDay()) }
     val newest = remember(albums) { newestAlbums(albums) }
     val history = rememberRecentTracks(model.baseUrl.ifBlank { DEVICE_MUSIC_SCOPE })
     val recent = remember(history, model.byId) { history.mapNotNull(model::resolve).map { it.albumKey }.distinct() }
@@ -127,7 +125,7 @@ private fun Picks(model: AppModel, modifier: Modifier) {
     LazyColumn(modifier, state = model.listState(Screen.Home), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { FavoritesCard(model) }
         if (rhythmAvailable) item { RhythmGameCard() }
-        today?.let { album -> item { TodayCard(model, album) } }
+        model.season?.let { pick -> item { SeasonCard(model, pick) } }
         item { AlbumShelf(model, "最近追加したアルバム", newest) }
         if (recentAlbums.isNotEmpty()) item { AlbumShelf(model, "最近聴いたアルバム", recentAlbums) }
     }
@@ -203,33 +201,46 @@ private fun FavoritesCard(model: AppModel) {
     }
 }
 
+// 今の時期に合う曲。選び方は Seasons.kt にあり、PWA のホームと同じ曲が同じ順で並ぶ
 @Composable
-private fun TodayCard(model: AppModel, album: Album) {
+private fun SeasonCard(model: AppModel, pick: SeasonPick) {
     val actions = LocalActions.current
+    val title = SEASON_TITLES.getValue(pick.season)
     HomeCard {
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable { model.open(Screen.AlbumPage(album.key)) },
+                Modifier.fillMaxWidth().clickable(onClickLabel = "「$title」を開く") { model.open(Screen.SeasonPage) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(Covers.of(model.baseUrl, album.cover, 480), Modifier.size(112.dp), corner = 10.dp)
+                Cover(Covers.of(model.baseUrl, coverTrack(pick.tracks), 480), Modifier.size(112.dp), corner = 10.dp)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("今日の 1 枚", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(album.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "${album.artist} ・ ${album.tracks.size} 曲",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text("${pick.tracks.size} 曲", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { actions.play(album.tracks, 0) }) { IconLabel(MujicaIcons.Play, "再生") }
-                OutlinedButton(onClick = { model.open(Screen.AlbumPage(album.key)) }) { Text("アルバムを開く") }
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { actions.play(pick.tracks, 0) }) { IconLabel(MujicaIcons.Play, "再生") }
+                OutlinedButton(onClick = { model.open(Screen.SeasonPage) }) { Text("すべて表示") }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            // 先頭の 4 曲。押すと、その曲から流す
+            pick.tracks.take(4).withIndex().chunked(2).forEach { row ->
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { (index, track) ->
+                        Row(
+                            Modifier.weight(1f).clickable(onClickLabel = "再生") { actions.play(pick.tracks, index) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Cover(Covers.of(model.baseUrl, track, 160), Modifier.size(40.dp))
+                            Column(Modifier.padding(start = 8.dp)) {
+                                Text(track.displayTitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(track.displayArtist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
