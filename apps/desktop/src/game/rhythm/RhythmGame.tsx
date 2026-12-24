@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { compareText, useI18n } from "../../i18n";
 import { BackIcon, CloseIcon, NoteIcon } from "../../icons";
-import { isRhythmEntry, setBackGuard } from "../gamePage";
+import { isRhythmEntry, setBackGuard, RIZM } from "../gamePage";
 import { loadRecords, type GameRecords } from "../gameRecords";
 import type { GameTrack } from "../../screens/Game";
 import { audioUrl } from "../../screens/libraryData";
@@ -157,7 +157,7 @@ export function RhythmGame({ tracks, scope, baseUrl, loading, records, onBack }:
   const close = !track && isRhythmEntry();
   const header = <div className="game-section-head">
     <button className="game-back" onClick={back} aria-label={t(close ? "rhythm.close" : "rhythm.back")}>{close ? <CloseIcon /> : <BackIcon />}</button>
-    <h2>{t("rhythm.name")}</h2>
+    <h2>{RIZM}</h2>
   </div>;
   if (run && track && chart) {
     return <RhythmSession key={run.number} context={run.context} chart={chart} level={level}

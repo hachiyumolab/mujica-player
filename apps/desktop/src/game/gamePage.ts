@@ -3,9 +3,12 @@
 import type { Rule } from "./quizCore";
 import { IS_PWA } from "../pwa";
 
+// リズムゲームの名前。どの言語でも訳さない
+export const RIZM = "Muj¡c@R¡ZM";
+
 export type GamePage =
   | { name: "home" }
-  | { name: "rhythm" } // リズムゲームの曲選び
+  | { name: "rhythm" } // RIZM の曲選び
   | { name: "artists" } // アーティスト検定：アーティストを選ぶ
   | { name: "form"; artist: string | null } // 形式（イントロクイズ／曲当てクイズ）を選ぶ
   | { name: "setup"; rule: Rule; artist: string | null }; // 難易度を選ぶ

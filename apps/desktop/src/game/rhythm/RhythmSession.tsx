@@ -8,7 +8,7 @@ import { reducedMotion } from "../../device";
 import { pushEscape } from "../../escapeStack";
 import type { AudioProfile } from "../../player/audioProfile";
 import { readStoredProfile, serverAudioOf } from "../../player/profileStore";
-import { setBackGuard } from "../gamePage";
+import { setBackGuard, RIZM } from "../gamePage";
 import { createRenderer } from "./draw";
 import { createPlay, laneAt, PRESS, RELAY_REACH, type Hit } from "./judge";
 import { audioEventTime, LEAD, loadArt, readAudio, type Chart, type Level } from "./prepare";
@@ -48,7 +48,7 @@ export function RhythmSession(props: Props) {
     coverApp(true);
     const oldSession = navigator.mediaSession?.metadata;
     if (navigator.mediaSession && typeof MediaMetadata !== "undefined") {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t("rhythm.name"), artist: "Muj¡c@" });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: RIZM });
     }
 
     let renderer: ReturnType<typeof createRenderer> | null = null;
@@ -358,9 +358,9 @@ export function RhythmSession(props: Props) {
     };
   }, [context, chart, level, source, art, speed, offset, t]);
 
-  return createPortal(<div className="rhythm-overlay" data-swipe-ignore role="dialog" aria-modal="true" aria-label={t("rhythm.name")}>
+  return createPortal(<div className="rhythm-overlay" data-swipe-ignore role="dialog" aria-modal="true" aria-label={RIZM}>
     <div className="rhythm-stage" ref={areaRef}>
-      <canvas ref={canvasRef} aria-label={t("rhythm.name")} />
+      <canvas ref={canvasRef} aria-label={RIZM} />
       {(phase === "playing" || phase === "countdown") && <button className="rhythm-pause" aria-label={t("rhythm.pause")} onClick={() => commands.current.pause()}><PauseIcon /></button>}
       {phase === "countdown" && <span className="rhythm-countdown" role="status">{countdown}</span>}
       {(phase === "loading" || phase === "paused" || phase === "error") && <div className="rhythm-shade">

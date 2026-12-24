@@ -193,9 +193,8 @@ export const ptBR: Messages = {
   "game.err.loadFailed": "Não foi possível carregar as músicas. Verifique a conexão.",
   "game.empty": "Sua biblioteca ainda não tem músicas. Importe algumas para jogar.",
 
-  // リズムゲーム
-  "rhythm.name": "Jogo de ritmo",
-  "rhythm.desc": "Toque nas notas no ritmo da música.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "Um jogo de ritmo. Toque nas notas acompanhando a música.",
   "rhythm.search": "Buscar por título ou artista",
   "rhythm.title": "Título",
   "rhythm.artist": "Artista",

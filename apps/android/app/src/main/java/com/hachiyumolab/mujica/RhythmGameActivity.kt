@@ -15,6 +15,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
+// リズムゲームの名前。ホームのカードと、終了の確認に出す
+internal const val RIZM = "Muj¡c@R¡ZM"
+
 // サーバーの PWA で遊ぶ。譜面・判定・記録はブラウザー版と共通。
 class RhythmGameActivity : ComponentActivity() {
     private var webView: WebView? = null
@@ -79,8 +82,8 @@ class RhythmGameActivity : ComponentActivity() {
     private fun confirmClose() {
         if (closeDialog?.isShowing == true) return
         closeDialog = AlertDialog.Builder(this)
-            .setMessage("リズムゲームをやめますか？")
-            .setPositiveButton("やめる") { _, _ -> finish() }
+            .setMessage("$RIZM を終了しますか？")
+            .setPositiveButton("終了") { _, _ -> finish() }
             .setNegativeButton("キャンセル", null)
             .show()
     }

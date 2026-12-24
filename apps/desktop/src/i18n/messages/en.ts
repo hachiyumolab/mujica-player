@@ -193,9 +193,8 @@ export const en: Messages = {
   "game.err.loadFailed": "Couldn't load the songs. Check your connection.",
   "game.empty": "Your library has no songs yet. Import some to play.",
 
-  // リズムゲーム
-  "rhythm.name": "Rhythm Game",
-  "rhythm.desc": "Tap notes to the music.",
+  // Muj¡c@R¡ZM（リズムゲーム）
+  "rhythm.desc": "A rhythm game. Tap notes to the music.",
   "rhythm.search": "Search by song or artist",
   "rhythm.title": "Title",
   "rhythm.artist": "Artist",
