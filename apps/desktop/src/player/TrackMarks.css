@@ -98,9 +98,11 @@
   height: 20px;
 }
 
-/* 曲の一覧：付いている印だけ出す。パソコンでは、行にマウスを乗せると付いていない印も出て、押して付けられる */
+/* 曲の一覧（パソコン）：行の右端の、「…」の左に置く。ふだんは付いている印だけを出し、行にマウスを乗せると、付いていない印も出る。
+   隠しているあいだも場所は取っておき、位置を動かさない */
 .row-marks {
   gap: 0;
+  vertical-align: middle;
 }
 .row-marks .mark {
   width: 26px;
@@ -111,12 +113,12 @@
   height: 16px;
 }
 .row-marks .mark:not(.on) {
-  display: none;
+  opacity: 0;
 }
 /* キーボードで印に移ったときも出す（マウスで押したあとの焦点では出さない） */
 tr:hover .row-marks .mark,
 .row-marks:has(:focus-visible) .mark {
-  display: inline-flex;
+  opacity: 1;
 }
 /* 指の端末：行の右端の評価。付いていないときは、曲名のじゃまをしない薄さにする */
 .row-mark svg {

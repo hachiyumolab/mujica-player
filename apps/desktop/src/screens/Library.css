@@ -479,14 +479,12 @@
   font-variant-numeric: tabular-nums;
 }
 /* 曲の表は補助列に決まった幅を使い、残りを曲名に渡す。狭いときに出す列は gridView.ts で決める。 */
-.lib-table .c-artist {
-  width: 160px;
-}
-.lib-table .c-album {
-  width: 160px;
+/* 広いウィンドウでは、余った幅を曲名だけに渡さず、アーティスト・アルバム・ジャンルにも分ける */
+.lib-table :is(.c-artist, .c-album) {
+  width: max(160px, 30cqw - 140px);
 }
 .lib-table .c-genre {
-  width: 112px;
+  width: max(112px, 16cqw - 50px);
 }
 .lib-table .c-more,
 .lib-table .c-download {
@@ -495,6 +493,19 @@
 }
 .lib-table .c-more {
   width: 36px;
+}
+/* 評価のボタン（1 つ 26px）の分 */
+.lib-table .c-more.marks-1 {
+  width: 62px;
+}
+.lib-table .c-more.marks-2 {
+  width: 88px;
+}
+.lib-table .c-more.marks-3 {
+  width: 114px;
+}
+.lib-table [class*="marks-"] .row-more {
+  vertical-align: middle;
 }
 .lib-table .c-download {
   width: 38px;

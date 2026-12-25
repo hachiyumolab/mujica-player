@@ -11,7 +11,10 @@ import { useEscape } from "./useEscape";
 import { createPortal } from "react-dom";
 import { useLibrary, readTrackDrag, PLAYLIST_MIME, TRACKS_MIME, type View } from "./library/LibraryContext";
 import type { LibraryPlaylist } from "./library/catalog";
+import type { CollectionAction } from "./screens/CollectionPlayback";
+import { playEntries, playlistEditEntries } from "./screens/LibraryMenus";
 import { TrackMenu, type MenuEntry } from "./screens/TrackMenu";
+import { useLibraryEdits } from "./screens/useLibraryEdits";
 import { ConfirmDialog } from "./screens/ConfirmDialog";
 import type { ImportJob } from "./qiDrive/client";
 import { jobTarget, progressRatio, progressText } from "./screens/jobs";
@@ -42,6 +45,7 @@ type Props = {
   screen: View | "settings"; // 表示中の画面
   onView: (view: View) => void;
   onSettings: () => void;
+  onPlay: (id: string, action: CollectionAction) => void; // プレイリストを再生する・キューに入れる
   onImportJobs: () => void; // 取り込みの進み具合から「取り込み状況を開く」
   serverDown: boolean; // 接続先につながらないか
   importing: ImportJob[]; // 作業中の取り込み
@@ -51,7 +55,7 @@ type Props = {
   brand: ReactNode; // 上端のロゴと開閉ボタン（App が持つ）
 };
 
-export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, importing, notify, railCollapsed, onDragReveal, brand }: Props) {
+export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onDragReveal, brand }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const settingsLabel = t(serverDown ? "nav.settingsServerDown" : "nav.settings");
   const { api, playlists, addToPlaylist, loading } = useLibrary();
@@ -61,6 +65,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
   const [newName, setNewName] = useState("");
   const [newTracks, setNewTracks] = useState<string[]>([]); // 曲を運んで作るとき、新しいプレイリストに入れる曲（名前を決めてから作る）
   const [busy, setBusy] = useState(false);
+  const edits = useLibraryEdits(notify);
   const [dropOn, setDropOn] = useState<string | null>(null); // 曲を落とそうとしているプレイリスト
   const stopReorder = useRef<(() => void) | null>(null);
   const [dragFrom, setDragFrom] = useState<string | null>(null); // 指の取っ手でつかんでいるプレイリスト
@@ -334,17 +339,6 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     }
   }
 
-  // 同じ曲のプレイリストを、もう 1 つ作る
-  async function duplicate(p: LibraryPlaylist) {
-    try {
-      const name = uniquePlaylistName(t("sidebar.copyName", { name: p.name }), playlists.map((x) => x.name));
-      const created = await api.createPlaylist(name, p.track_ids);
-      notify(t("sidebar.duplicated", { name: created.name, count: p.track_ids.length }), created.id);
-    } catch (err) {
-      notify(t("sidebar.duplicateFailed", { error: describeError(String(err)) }));
-    }
-  }
-
   async function remove(p: LibraryPlaylist) {
     // D.P.G.K.モード：消える前の行を写し取っておき、消せたら崩して見せる
     const snapshot = snapshotForDopa(document.querySelector(`.side [data-playlist-id="${CSS.escape(p.id)}"]`));
@@ -360,23 +354,12 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
 
   // メニューの中身（並べ替えはドラッグで行うので、ここには入れない）
   function menuEntries(p: LibraryPlaylist): MenuEntry[] {
-    const entries: MenuEntry[] = [
+    return [
       { kind: "heading", label: p.name },
-      { kind: "item", label: t("sidebar.rename"), disabled: !p.connected, onSelect: () => startRename(p) },
-      { kind: "item", label: t("sidebar.duplicate"), disabled: loading, onSelect: () => void duplicate(p) },
-    ];
-    entries.push(
+      ...playEntries(p.track_ids.length, (action) => onPlay(p.id, action)),
       { kind: "divider" },
-      {
-        kind: "item",
-        danger: true,
-        disabled: !p.connected,
-        label: t("sidebar.deleteMenu"), // 「…」は、押すと確認の窓が出る合図（macOS の決まり）
-        dopa: "remove",
-        onSelect: () => setConfirmDelete(p),
-      },
-    );
-    return entries;
+      ...playlistEditEntries(p, loading || edits.busy, { onRename: () => startRename(p), onDuplicate: () => void edits.duplicate(p), onDelete: () => setConfirmDelete(p) }),
+    ];
   }
   const menuPlaylist = menu ? playlists.find((p) => p.id === menu.id) : undefined;
   const entries: MenuEntry[] = menu?.id === null

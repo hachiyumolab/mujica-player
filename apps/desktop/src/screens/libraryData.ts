@@ -352,10 +352,11 @@ export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => nu
     .map((x) => x.t);
 }
 
-// 見出しを押したときの次の並び：昇順 → 降順 → 元の並び（別の列なら昇順から）
+// 見出しを押したときの次の並び：はじめの向き → 逆の向き → 元の並び。スターは、多い順から始める
 export function nextSort(current: Sort, key: SortKey): Sort {
-  if (current === null || current.key !== key) return { key, dir: "asc" };
-  if (current.dir === "asc") return { key, dir: "desc" };
+  const first = key === "stars" ? "desc" : "asc";
+  if (current === null || current.key !== key) return { key, dir: first };
+  if (current.dir === first) return { key, dir: first === "asc" ? "desc" : "asc" };
   return null;
 }
 

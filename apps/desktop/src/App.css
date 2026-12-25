@@ -1719,12 +1719,12 @@
 .track-artist-sep {
   flex: none;
 }
-.pl-credits .track-artist-links {
+:is(.pl-credits, .c-artist) .track-artist-links {
   flex-wrap: nowrap;
 }
 /* 再生バーで何人もいるときは、1 つの文章として並べ、入りきらない後ろをまとめて「…」にする
    （1 人ずつ縮めると「After th…、ま…、そ…」のように全員が読めなくなる） */
-.pl-credits .track-artist-links.one-line {
+:is(.pl-credits, .c-artist) .track-artist-links.one-line {
   display: block;
   overflow: hidden;
   white-space: nowrap;

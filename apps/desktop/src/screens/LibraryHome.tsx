@@ -6,14 +6,14 @@ import { MARK_LISTS } from "../listening/listeningData";
 import { usePlayer } from "../player/PlayerContext";
 import type { ViewOptions } from "../App";
 import { albumKeyOf } from "./homeData";
-import { Home } from "./Home";
+import { Home, type AlbumMenu } from "./Home";
 import { formatArtists, type Album, type Track } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
 import { formatTotal } from "./playback";
 import type { SeasonPick } from "./seasonalData";
 import type { LibraryPlayback } from "./useLibraryPlayback";
 
-export function LibraryHome({ albums, tracks, recentIds, lastHeard, playingId, seasonal, likes, discovery, playback, artOf, playable, coverSeed, onMix, onView }: {
+export function LibraryHome({ albums, tracks, recentIds, lastHeard, playingId, seasonal, likes, discovery, playback, artOf, playable, coverSeed, onMix, onView, onMenu, onHold }: AlbumMenu & {
   albums: Album[];
   tracks: Track[];
   recentIds: string[]; // 最近聴いた曲（新しい順）
@@ -81,6 +81,8 @@ export function LibraryHome({ albums, tracks, recentIds, lastHeard, playingId, s
           currentId={playingId}
           playing={player.isPlaying}
           onPlayTrack={playFrom}
+          onMenu={onMenu}
+          onHold={onHold}
         />
       ) : likesCard)}
       {discovery && (

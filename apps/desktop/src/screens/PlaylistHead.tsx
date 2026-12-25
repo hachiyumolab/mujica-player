@@ -9,12 +9,14 @@ import { MarqueeLabel } from "../MarqueeLabel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DetailHead } from "./DetailHead";
 import { PlaylistDownloadButton } from "./DownloadCells";
+import { playlistEditEntries } from "./LibraryMenus";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import type { useLibraryEdits } from "./useLibraryEdits";
 import type { LibraryDownloads } from "./useLibraryDownloads";
 
-export function PlaylistHead({ playlist, cover, trackIds, length, empty, playback, downloads, edits, toolSlot, onBack, onAddSongs, onPast, onDeleted }: {
+export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empty, playback, downloads, edits, toolSlot, onBack, onAddSongs, onPast, onDeleted }: {
   playlist: LibraryPlaylist;
+  renaming: boolean; // 開いたときから、名前の変更を始めるか
   cover: { stacked: boolean; node: ReactNode } | null;
   trackIds: string[]; // 表に出している曲（絵をドラッグして運ぶ）
   length: string; // 曲数と合計時間
@@ -30,20 +32,18 @@ export function PlaylistHead({ playlist, cover, trackIds, length, empty, playbac
 }) {
   const { loading, listening } = useLibrary();
   const { busy } = edits;
-  const [name, setName] = useState<string | null>(null); // 変更中の名前（変更していないときは null）
+  const [name, setName] = useState<string | null>(renaming ? playlist.name : null); // 変更中の名前（変更していないときは null）
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
 
   const entries: MenuEntry[] = [];
   // 前の「新しいリストに切り替える」で残した過去の選曲は、振り返りで見られる
   if (playlist.id === "personal-current" && listening.profile.past.length) entries.push({ kind: "item", label: t("lib.viewPast"), onSelect: onPast });
-  if (playlist.connected) {
-    if (entries.length) entries.push({ kind: "divider" });
-    entries.push(
-      { kind: "item", label: t("sidebar.rename"), disabled: busy || name !== null, onSelect: () => setName(playlist.name) },
-      { kind: "item", label: t("lib.deletePlaylistMenu"), danger: true, dopa: "remove", disabled: busy, onSelect: () => setConfirmDelete(true) },
-    );
-  }
+  const edit = playlistEditEntries(playlist, busy || loading, {
+    onRename: () => setName(playlist.name), onDuplicate: () => void edits.duplicate(playlist), onDelete: () => setConfirmDelete(true),
+  });
+  if (entries.length && edit.length) entries.push({ kind: "divider" });
+  entries.push(...edit);
 
   // プレイリストを編集する操作。再生のボタンとは分けて置く
   const tools = (

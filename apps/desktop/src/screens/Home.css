@@ -122,6 +122,18 @@
   font-size: var(--text-md);
   font-weight: 600;
 }
+.home-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.home-shelf-head .home-h {
+  margin: 0;
+}
+.home-shelf-moves {
+  margin-block: -6px; /* 見出しの行の高さを変えない */
+}
 .home-row {
   display: grid;
   grid-auto-flow: column;

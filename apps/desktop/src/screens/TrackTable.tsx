@@ -12,13 +12,14 @@ import { leavesList, type TrackMark } from "../listening/listeningData";
 import type { Notify } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
 import { QueueGrip } from "../player/QueueGrip";
+import { TrackArtistLinks, TrackMetadataLink } from "../player/TrackMetadataLink";
 import { StarsView } from "../player/StarRating";
 import { MARK_CHOICES, MarkButton, TrackMarks } from "../player/TrackMarks";
 import { useQueueSort } from "../player/useQueueSort";
 import { DownloadAllCell, DownloadCell } from "./DownloadCells";
 import { formatGenres } from "./genreStyle";
 import { trackColumns } from "./gridView";
-import { coverAt, formatArtists, nextSort, type Sort, type SortKey, type Track } from "./libraryData";
+import { coverAt, formatArtists, isUnsetLabel, nextSort, type Sort, type SortKey, type Track } from "./libraryData";
 import { formatTime } from "./playback";
 import type { RowWindow } from "./rowWindow";
 import { SelectionMark } from "./SelectionMark";
@@ -27,8 +28,8 @@ import type { LibraryDownloads } from "./useLibraryDownloads";
 import { useLongPress, type HoldPoint } from "./useLongPress";
 import { useRowSwipe, type RowSwipeActions } from "./useRowSwipe";
 
-// 指の端末で、行の右端の評価が使う幅（.with-mark と、評価の無い .c-more の幅の差）。添え字は、出す評価の数
-const ROW_MARKS_PX = [0, 40, 76];
+// 行の右端の評価が使う幅（評価の無い .c-more の幅との差）。添え字は、出す評価の数
+const ROW_MARKS_PX = TOUCH ? [0, 40, 76] : [0, 26, 52, 78];
 const NO_MARKS: TrackMark[] = [];
 
 type Props = {
@@ -51,6 +52,8 @@ type Props = {
   playable: (track: Track) => boolean;
   onPlay: (index: number) => void;
   onMenu: (e: MouseEvent, id: string) => void;
+  onAlbum: (track: Track) => void; // その曲のアルバムのページを開く
+  onArtist: (artist: string) => void;
   swipeActions: (tracks: Track[]) => RowSwipeActions;
   notify: Notify;
   // 選択
@@ -74,7 +77,7 @@ type Props = {
 };
 
 export function TrackTable({
-  tracks, drawn, onTable, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, swipeActions, notify,
+  tracks, drawn, onTable, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, onAlbum, onArtist, swipeActions, notify,
   selected, selectedIds, selecting, onRowClick, onToggle, onHold, active, locked, draggable, onDragging, orderable, onReorder, downloads, bulkDownload, deviceOnly,
 }: Props) {
   const player = usePlayer();
@@ -88,11 +91,11 @@ export function TrackTable({
   const { showColumn: showDownload, unsentIds } = downloads;
 
   const rowMarks = canMark ? MARK_CHOICES.filter((mark) => !leavesList(mark, listedMarks)) : NO_MARKS;
-  // 指の端末では、行の右端に置く（いいねとイマイチは 1 つの枠）
+  // 評価は、行の右端の決まった場所に置く（曲名の隣に置くと、位置が行ごとに変わって押し間違える）。指の端末では、いいねとイマイチを 1 つの枠にする
   const touchMarks = TOUCH ? rowMarks.filter((mark) => mark !== "dislike") : NO_MARKS;
-  const moreClass = ["c-more", "c-more with-mark one", "c-more with-mark"][touchMarks.length];
+  const moreClass = TOUCH ? ["c-more", "c-more with-mark one", "c-more with-mark"][touchMarks.length] : `c-more marks-${rowMarks.length}`;
   // 補助列は、表の実際の幅から決める。曲名はいつも出す
-  const cols = trackColumns(width, ROW_MARKS_PX[touchMarks.length]);
+  const cols = trackColumns(width, ROW_MARKS_PX[(TOUCH ? touchMarks : rowMarks).length]);
   const showAlbum = !inAlbum && cols.album;
   const gripShown = orderable && TOUCH; // 指の端末は、行の右端の ≡ で並べ替える
   const columnClasses = [cols.num && "c-num", "c-title", cols.artist && "c-artist", showAlbum && "c-album", cols.genre && "c-genre", cols.stars && "c-stars",
@@ -122,6 +125,19 @@ export function TrackTable({
     else if (playingId !== id) onPlay(i);
     else if (!player.isPlaying) player.toggle();
   }
+
+  // 名前を押すと、アーティストやアルバムのページを開く欄。修飾キー付きのクリックは、行の選択として扱う
+  const isLink = (e: MouseEvent) => !!(e.target as HTMLElement).closest(".track-metadata-link");
+  const linkCell = (id: string) => ({
+    onClickCapture: (e: MouseEvent) => {
+      if (!isLink(e) || !(e.metaKey || e.ctrlKey || e.shiftKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onRowClick(e, id);
+    },
+    onClick: (e: MouseEvent) => { if (isLink(e)) e.stopPropagation(); },
+    onDoubleClick: (e: MouseEvent) => { if (isLink(e)) e.stopPropagation(); },
+  });
 
   // 行頭の再生ボタン：再生中の曲なら一時停止／再開、そうでなければその曲から流す
   function playButton(e: MouseEvent, id: string, i: number) {
@@ -283,7 +299,6 @@ export function TrackTable({
                           {marked && !cols.num && <SelectionMark on={isSelected} />}
                           <MarqueeLabel text={track.title} className="title-text" title={track.title} />
                           {playing && (!cols.num || marked) && <EqIcon playing={player.isPlaying} className="lib-eq" />}
-                          {!TOUCH && rowMarks.length > 0 && byId.has(track.id) && <TrackMarks trackId={track.id} choices={rowMarks} className="row-marks" onNotice={notify} />}
                           {unsentIds.has(track.id) && <span className="lib-unsent" title={t("lib.unsentTitle")}>{t("lib.unsentBadge")}</span>}
                         </div>
                         {/* 狭い幅では、アーティストを曲名の下にまとめて出す */}
@@ -291,12 +306,13 @@ export function TrackTable({
                       </div>
                     </div>
                   </td>
-                  {cols.artist && <td className="c-artist"><MarqueeLabel text={artist} className="cell-marquee" title={artist} /></td>}
-                  {showAlbum && <td className="c-album"><MarqueeLabel text={track.album} className="cell-marquee" title={track.album} /></td>}
+                  {cols.artist && <td className="c-artist" {...linkCell(track.id)}><TrackArtistLinks text={track.artist} oneLine cell onOpen={TOUCH || isUnsetLabel(track.artist) ? undefined : onArtist} /></td>}
+                  {showAlbum && <td className="c-album" {...linkCell(track.id)}><TrackMetadataLink kind="album" text={track.album} cell onOpen={TOUCH || isUnsetLabel(track.album) ? undefined : () => onAlbum(track)} /></td>}
                   {cols.genre && <td className="c-genre"><MarqueeLabel text={genre} className="cell-marquee" title={genre} /></td>}
                   {cols.stars && <td className="c-stars"><StarsView count={stars.get(track.id) ?? 0} /></td>}
                   {cols.time && <td className="c-time">{formatTime(track.durationSec)}</td>}
                   <td className={moreClass}>
+                    {!TOUCH && rowMarks.length > 0 && byId.has(track.id) && <TrackMarks trackId={track.id} choices={rowMarks} className="row-marks" onNotice={notify} />}
                     {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
                     {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(track.id) ? "dislike" : mark} trackId={track.id} className="row-mark" onNotice={notify} />)}
                     <button type="button" className="row-more" aria-label={t("lib.trackActions", { name: track.title })} title={t("lib.colActions")} onClick={(e) => onMenu(e, track.id)}>

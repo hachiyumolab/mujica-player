@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "./i18n";
 import "./App.css";
-import { Library } from "./screens/Library";
+import { Library, type PlayPlaylist } from "./screens/Library";
 import { useBrowseState } from "./screens/useBrowseState";
 import { Settings, type SettingsTab } from "./screens/Settings";
 import { PlayerProvider } from "./player/PlayerContext";
@@ -115,6 +115,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   if (visit.page !== pageKey) setVisit({ page: pageKey, seed: visit.nextSeed, nextSeed: newSeed() });
   const [notice, setNotice] = useState<Notice | null>(null); // 全体の通知（取り込みの完了など）
   // プレーヤーの曲名を押したときの合図（同じ曲を続けて押しても伝わるよう、毎回 n を変える）
+  const playPlaylist = useRef<PlayPlaylist>(null); // サイドバーのメニューから、プレイリストを再生する（中身は Library が持つ）
   const [reveal, setReveal] = useState<{ id: string; n: number; detail?: true } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false); // モバイルのドロワー開閉
   const [sidebarDragOpen, setSidebarDragOpen] = useState(false); // 曲を落とす間だけレールを開く
@@ -615,6 +616,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               tabSlot={behind ? null : tabSlot}
               overlaySlot={appRoot}
               reveal={behind ? null : reveal}
+              playRef={behind ? undefined : playPlaylist}
               onOpenSettings={() => go("settings", "general")}
               onOpenQiDrive={() => go("settings", "add")}
               onOpenDeviceSync={() => go("settings", "sync")}
@@ -659,6 +661,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           onView={(v) => go(v)}
           onSettings={() => go("settings")}
           onImportJobs={() => go("settings", "jobs")}
+          onPlay={(id, action) => playPlaylist.current?.(id, action, notify)}
           serverDown={!!baseUrl && health === "ng"}
           importing={importing.active}
           notify={notify}

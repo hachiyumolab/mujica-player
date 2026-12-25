@@ -22,7 +22,7 @@ export type TileActions = {
   selected: ReadonlySet<string>;
   mark: (key: string) => ReactNode; // 選んだ印（ジャケットの右上）
   onClick: (e: MouseEvent, key: string) => void; // 選ぶための押し方なら、開かずに選ぶ
-  onMenu: (e: MouseEvent, trackIds: string[], label: string) => void;
+  onMenu: (e: MouseEvent, trackIds: string[], label: string, key: string) => void;
   onHold: (e: PointerEvent<HTMLElement>, key: string, trackIds: string[], label: string) => void;
   onPlay: (trackIds: string[]) => void;
   downloads: LibraryDownloads;
@@ -41,7 +41,7 @@ function CollectionTile({ id, name, trackIds, actions, className = "", icon, cov
   const empty = trackIds.length === 0;
   return (
     <div data-tile-key={id} className={`lib-album${className && ` ${className}`}${actions.selected.has(id) ? " selected" : ""}`}
-      onClickCapture={(e) => actions.onClick(e, id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : actions.onMenu(e, trackIds, name))}
+      onClickCapture={(e) => actions.onClick(e, id)} onContextMenu={(e) => (TOUCH ? e.preventDefault() : actions.onMenu(e, trackIds, name, id))}
       onPointerDown={(e) => actions.onHold(e, id, trackIds, name)}>
       {icon}
       <div className="lib-album-art" draggable={!TOUCH && !empty} onDragStart={(e) => startTrackDrag(e, trackIds, name)}>

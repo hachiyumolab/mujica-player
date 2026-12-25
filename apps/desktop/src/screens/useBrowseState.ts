@@ -1,6 +1,6 @@
 // 一覧の見せ方（検索語・並べ替え・絞り込み・描いた行数）。
 // 手前の画面と、戻る操作の間だけ後ろに見せる 1 つ前の画面が、同じ値を読むので、ライブラリの外（App）で持つ。
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import type { TrackMark } from "../listening/listeningData";
 import type { Sort } from "./libraryData";
 import type { RowWindow } from "./rowWindow";
@@ -16,13 +16,17 @@ const isSettled = ({ input, settled }: Search) => input.trim() === settled;
 export type BrowseState = ReturnType<typeof useBrowseState>;
 
 export function useBrowseState() {
-  const [sort, setSort] = useState<Sort>(null); // 曲の表の並べ替え（「曲」の一覧だけ。null は元の並び）
+  const [sorts, setSorts] = useState<Readonly<Record<string, Sort>>>({}); // 曲の表の並べ替え。ページごとに持つ（無ければ、元の並び）
   const [searches, setSearches] = useState<Readonly<Record<string, Search>>>({}); // 検索語。ページごとに持つ（ほかのページの一覧まで絞り込まないように）
   const [playlistQuery, setPlaylistQuery] = useState(""); // プレイリスト名の検索語は、開いた先の曲の絞り込みには使わない
   const [libraryScope, setLibraryScope] = useState<"all" | "device">("all");
   const [markFilter, setMarkFilter] = useState<TrackMark[]>([]); // この評価がすべて付いた曲だけを見せる。空は絞らない
   const [starFilter, setStarFilter] = useState<StarFilter | null>(null); // null は絞らない
   const rowWindows = useRef(new Map<string, RowWindow>()); // ページごとの、曲の表で描いていた範囲
+
+  const setSort = useCallback((page: string, next: SetStateAction<Sort>) => setSorts((all) => (
+    { ...all, [page]: typeof next === "function" ? next(all[page] ?? null) : next }
+  )), []);
 
   // 検索語は入力が止まってから送る
   useEffect(() => {
@@ -39,7 +43,7 @@ export function useBrowseState() {
   )), []);
 
   return {
-    sort, setSort, searches, setSearch, playlistQuery, setPlaylistQuery,
+    sorts, setSort, searches, setSearch, playlistQuery, setPlaylistQuery,
     libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowWindows,
   };
 }
