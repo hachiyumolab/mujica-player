@@ -136,7 +136,7 @@ export function TimingCalibration({ initial, volume, onBack, onSave }: {
       <strong>{t("rhythm.calibrateCount", { count: COUNT - count })}</strong>
       <progress value={count} max={COUNT} aria-label={t("rhythm.calibration")} />
     </button>
-    {error && <p role="alert" className="game-notice">{t("rhythm.loadError", { error })}</p>}
+    {error && <p role="alert" className="game-notice">{t("rhythm.loadError")}</p>}
     <button className="btn" type="button" onClick={() => void start()}>{t(active || count ? "rhythm.reset" : "rhythm.calibrateStart")}</button>
     <div className="rhythm-adjustment">
       <button type="button" className="btn" onClick={() => adjust(-5)} disabled={offset <= -LIMIT}>−5 ms</button>

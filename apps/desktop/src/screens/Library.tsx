@@ -600,7 +600,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 選んだ曲を、表示中のプレイリストから外す
   function removeSelectedFromPlaylist() {
     if (!playlist?.writable || busy || loading) return;
-    edits.removeFrom(playlist, selectedIds, true);
+    edits.removeFrom(playlist, selectedIds);
     clearSelection();
   }
 
@@ -683,7 +683,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   if (source === "game") {
     return (
       <>
-        <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
+        <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading} offline={!!serverError}
           page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={setNotice} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
         {active && overlaySlot && notice && createPortal(<NoticeToast notice={{ ...notice, playlistId: undefined }} openId={null} onOpen={openPlaylist} onClose={() => setNotice(null)} />, overlaySlot)}
@@ -910,7 +910,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 控え（キャッシュ）も無く、表示するものが何も無いときは、小さなバナーではなく、大きな案内（下の ServerUnreachable）を出す */}
       {serverError && !noServerAndNothing && (
         <div className="banner" role="status">
-          <span>{t("lib.serverUnreachable")}</span>
+          <span>{t(IS_PWA ? "srv.unreachable" : "lib.serverUnreachable")}</span>
           <button type="button" className="link" disabled={loading} onClick={reload}>{t("lib.reload")}</button>
           <button type="button" className="link" onClick={onOpenSettings}>{t("lib.connectionSettings")}</button>
         </div>

@@ -1,6 +1,6 @@
 // 選曲・難易度・タイミング調整・結果の画面。遊ぶ画面は通常のプレーヤーから独立させる。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { compareText, useI18n } from "../../i18n";
+import { compareText, dateFormat, useI18n } from "../../i18n";
 import { BackIcon, CloseIcon, NoteIcon } from "../../icons";
 import { isRhythmEntry, setBackGuard, RIZM } from "../gamePage";
 import { loadRecords, type GameRecords } from "../gameRecords";
@@ -144,7 +144,7 @@ export function RhythmGame({ tracks, scope, baseUrl, loading, records, onBack }:
   }
 
   const board = track && chart ? rhythmBoard(scope, track.serverId, level, chart.version) : [];
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
+  const date = dateFormat({ year: "numeric", month: "short", day: "numeric" });
   const boardView = chart && <div className="game-board rhythm-board">
     <h3 className="game-setup-label">{t("game.board.title")} · {level}</h3>
     {board.length === 0 ? <p className="game-rule-desc">{t("game.board.empty")}</p> : <ol className="game-board-list">
@@ -206,7 +206,7 @@ export function RhythmGame({ tracks, scope, baseUrl, loading, records, onBack }:
         <span>{percent}%</span>
       </div>}
       {error && <div className="game-notice" role="alert">
-        {t("rhythm.loadError", { error })}
+        {t("rhythm.loadError")}
         <button className="btn" onClick={() => setTryChart((n) => n + 1)}>{t("rhythm.retry")}</button>
       </div>}
       {chart && <>

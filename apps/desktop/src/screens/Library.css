@@ -1513,7 +1513,7 @@
   width: max(92px, 11cqw);
 }
 .lib-group-table .c-date {
-  width: max(104px, 12cqw);
+  width: max(128px, 12cqw);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }

@@ -25,7 +25,7 @@ type Source = {
 // まとまりの表に出す行と列
 export function groupTableModel(kind: GridKind, { albums, artists, genres, playlists, playlistCover, artOf, trackById, addedOf, playsSum }: Source): { rows: GroupRow[]; titleLabel: string; columns: GroupColumn[]; thumbShape: "square" | "round" } {
   const secOf = (ids: string[]) => ids.reduce((sum, id) => sum + (trackById.get(id)?.durationSec ?? 0), 0);
-  // 追加日は日付だけ（「2026/11/26」）
+  // 追加日は日付だけ（「2026年11月26日」）
   const dateOf = (ids: string[]) => formatServerDay(addedOf(ids));
   const common = (ids: string[]) => ({
     count: t("common.songCount", { count: ids.length }),

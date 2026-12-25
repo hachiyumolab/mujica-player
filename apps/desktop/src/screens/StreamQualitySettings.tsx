@@ -11,7 +11,6 @@ export function StreamQualitySettings() {
     <section className="set-section">
       <h2 id={`${id}`}>{t("data.streamQuality")}</h2>
       <p className="set-note">{t("data.streamQualityNote")}</p>
-      {stream !== "original" && <p className="set-note">{t("data.streamSaverNote")}</p>}
       <div className="set-pref-list" role="group" aria-labelledby={`${id}`}>
         {DOWNLOAD_QUALITIES.map((q) => (
           <label key={q} className="set-pref-row set-quality-option">

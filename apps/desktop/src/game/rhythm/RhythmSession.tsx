@@ -36,7 +36,6 @@ export function RhythmSession(props: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [percent, setPercent] = useState<number | null>(0);
   const [countdown, setCountdown] = useState(3);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -76,12 +75,11 @@ export function RhythmSession(props: Props) {
     const lead = LEAD[level] / speed;
     const change = (next: Phase) => { currentPhase = next; setPhase(next); };
     const show = (hits: Hit[], time: number) => hits.forEach((hit) => renderer?.effect(hit, time));
-    const fail = (reason: unknown) => {
+    const fail = () => {
       if (!signal.aborted) {
         if (celebration) { done(); return; }
         cancelAnimationFrame(raf);
         stop();
-        setError(String(reason));
         change("error");
       }
     };
@@ -154,7 +152,7 @@ export function RhythmSession(props: Props) {
         renderer.draw({ now, notes: play.state.notes, lead, bpm: chart.bpm, offset: chart.offset, meter: chart.meter, motion,
           score, combo: play.state.combo, progress: now / buffer.duration });
         if (currentPhase !== "paused") raf = requestAnimationFrame(draw);
-      } catch (reason) { fail(reason); }
+      } catch { fail(); }
     }
 
     function begin(at: number) {
@@ -217,8 +215,8 @@ export function RhythmSession(props: Props) {
         renderer.resize(area.clientWidth, area.clientHeight);
         if (currentPhase === "paused") draw();
         return true;
-      } catch (reason) {
-        fail(reason);
+      } catch {
+        fail();
         return false;
       }
     }
@@ -332,7 +330,7 @@ export function RhythmSession(props: Props) {
           change("paused");
           draw();
         } else begin(0);
-      } catch (err) { fail(err); }
+      } catch { fail(); }
     })();
 
     return () => {
@@ -374,7 +372,7 @@ export function RhythmSession(props: Props) {
             {percent !== null && <span>{percent}%</span>}
           </>}
           {phase === "error" && <>
-            <p role="alert">{t("rhythm.loadError", { error })}</p>
+            <p role="alert">{t("rhythm.loadError")}</p>
             <button className="btn primary" onClick={props.onRestart}>{t("rhythm.retry")}</button>
           </>}
           {phase === "paused" && <>

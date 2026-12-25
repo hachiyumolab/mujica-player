@@ -113,7 +113,7 @@ export function SongMenu({ at, track, playlist, byGrip, playable, toQueue, downl
         { kind: "item", label: t("lib.moveUp"), icon: <SortIcon />, disabled: busy || !playlist.writable || position <= 0, onSelect: () => edits.moveIn(playlist, track.id, -1) },
         { kind: "item", label: t("lib.moveDown"), icon: <SortIcon />, disabled: busy || !playlist.writable || position < 0 || position >= playlist.track_ids.length - 1, onSelect: () => edits.moveIn(playlist, track.id, 1) },
       ] as const : []),
-      ...(playlist ? [{ kind: "item", label: t("lib.removeFromPlaylist"), icon: <CloseIcon />, dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => edits.removeFrom(playlist, [track.id]) } as const] : []),
+      ...(playlist ? [{ kind: "item", label: t("lib.removeFromPlaylist"), icon: <CloseIcon />, dopa: "remove", disabled: busy || !playlist.writable, onSelect: () => edits.removeFrom(playlist, [track.id], track.title) } as const] : []),
       ...(onLeaveSeason ? [{ kind: "item", label: t("season.removeShort"), icon: <CloseIcon />, dopa: "remove", disabled: !canMark, onSelect: onLeaveSeason } as const] : []),
     ],
     [
