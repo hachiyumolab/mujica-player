@@ -379,6 +379,11 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         if (dir === "back") closeRhythmEntry();
         return false;
       }
+      // 再生画面が手前にあれば、「戻る」はそれだけを閉じる
+      if (dir === "back" && nowOpen) {
+        setNowOpen(false);
+        return true;
+      }
       rememberScroll();
       noteDopaNav(dir === "back" ? -1 : 1); // D.P.G.K.モード：移る向き
       // スマホの「戻る」は、開いたときに見ていたページへ。広い画面では、見てきた順に戻る

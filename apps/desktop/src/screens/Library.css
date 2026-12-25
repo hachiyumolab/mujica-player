@@ -194,27 +194,6 @@
   align-items: center;
   gap: var(--space-5);
 }
-.lib-back {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  color: var(--text);
-  cursor: pointer;
-}
-.lib-back:hover {
-  background: var(--field);
-}
-.lib-back svg {
-  width: 18px;
-  height: 18px;
-}
 .lib-head-art {
   width: 112px;
   height: 112px;
@@ -1640,6 +1619,90 @@
   font-weight: 600;
 }
 
+/* 検索の結果の上に出す、アーティストとアルバム */
+.lib-hits {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
+.lib-hits h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.lib-hits ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.app.mobile .lib-hits ul {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* スマホでは縦に 1 列で並ぶので、曲がすぐ見えるように 2 件までにする */
+.app.mobile .lib-hits li:nth-child(n + 3) {
+  display: none;
+}
+.lib-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lib-hit:hover {
+  background: var(--field);
+}
+.lib-hit-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--text-muted);
+}
+.lib-hit-art.round {
+  border-radius: 50%;
+}
+.lib-hit-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lib-hit-art svg {
+  width: 20px;
+  height: 20px;
+}
+.lib-hit-text {
+  display: grid;
+  min-width: 0;
+}
+.lib-hit-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-hit-text strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.lib-hit-text span {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
 /* 表のセルの文字（アーティスト・アルバム・ジャンル）。切れたら「…」、乗せたセルだけ横に流す（MarqueeLabel） */
 .cell-marquee {
   display: block;
@@ -1667,10 +1730,6 @@
 
 /* 指の端末：小さなボタンを、押せる大きさにする */
 @media (hover: none) {
-  .lib-back {
-    width: 44px;
-    height: 44px;
-  }
   .lib-table .c-more,
   .lib-table .c-download {
     width: 44px;

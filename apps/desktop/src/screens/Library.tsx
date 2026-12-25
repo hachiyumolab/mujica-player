@@ -15,7 +15,7 @@ import { MARK_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import {
-  coverAt, groupAlbums, groupArtists, artistPageTracks, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
+  coverAt, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
   type Sort, type Track, formatArtists,
 } from "./libraryData";
 import { formatTotal } from "./playback";
@@ -62,6 +62,7 @@ import { useResumeQueue } from "./useResumeQueue";
 import { useRowWindow } from "./useRowWindow";
 import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
+import { SearchHits, pickHits } from "./SearchHits";
 import { SearchStart, useRecentSearches } from "./SearchStart";
 import { LibraryEmpty } from "./LibraryEmpty";
 import { LibraryHome } from "./LibraryHome";
@@ -320,9 +321,17 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     if (searchPage && !search) return [];
     if (album !== null) return visible.filter((t) => `${t.albumArtist}\u0000${t.album}` === album.key);
     const list = artistPage ? artistPage.tracks : source === "genres" && genreKey !== null ? visible.filter((t) => inGenre(t.genre, genreKey)) : visible;
-    return sort ? sortTracks(list, sort, playsOf, (track) => stars.get(track.id) ?? 0) : list;
+    if (sort) return sortTracks(list, sort, playsOf, (track) => stars.get(track.id) ?? 0);
+    // ライブラリ全体の検索では、曲名の一致が強い順。プレイリストなどの中では、元の順のまま
+    return source === "songs" && search ? byNameRank(list, (track) => track.title, search) : list;
   }, [searchPage, search, visible, album, artistPage, source, genreKey, sort, playsOf, stars]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
+  // 検索の結果の上に出す、名前が一致したアーティストとアルバム
+  const hits = useMemo(() => {
+    if (source !== "songs" || !search) return null;
+    const found = { artists: pickHits(groupArtists(visible, false, search), (a) => a.name, search), albums: pickHits(groupAlbums(visible), (a) => a.title, search) };
+    return found.artists.length + found.albums.length > 0 ? found : null;
+  }, [source, search, visible]);
   const [recents, rememberRecents] = useRecentSearches(searchPage ? search : "", shown.length > 0);
   // 今いるタブをもう一度押したら、検索語を消す（検索ページでは、そのまま入力を続けられるように、検索欄を選ぶ）
   useEffect(() => {
@@ -735,6 +744,9 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       <span className="lib-filter-label">{t("lib.downloadedFilter")}</span>
     </button>
   );
+  // 探す範囲を、検索欄に書く
+  const searchHint = playlistIndex ? "lib.searchPlaylists" : source === "songs" || source === "home" ? "lib.searchPlaceholder"
+    : inDetail || playlist || seasonPage ? "lib.searchHere" : source === "albums" ? "lib.searchAlbums" : source === "genres" ? "lib.searchGenres" : "game.searchArtist";
   const searchTools = (
     <div className="lib-topbar-tools">
       {scopeControl}
@@ -742,11 +754,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         event.preventDefault();
         const term = searchInput.trim();
         if (!term || playlistIndex) return;
-        if (source !== "home") return setSearch(searchKey, searchInput, true);
-        // ホームには絞り込む一覧が無いので、「曲」で探す
-        setSearch(searchKey, "", true);
-        setSearch(searchKeyOf("songs"), searchInput, true);
-        setSource("songs");
+        setSearch(searchKey, searchInput, true);
       }}>
         <button type="submit" className="lib-search-submit" aria-label={t("lib.search")} title={t("lib.search")} disabled={!searchInput.trim()}>
           <SearchIcon />
@@ -754,10 +762,15 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <input
           ref={searchRef}
           type="search"
-          placeholder={t(playlistIndex ? "lib.searchPlaylists" : shortSearchHint ? "lib.search" : "lib.searchPlaceholder")}
-          aria-label={t(playlistIndex ? "lib.searchPlaylists" : "lib.searchSongs")}
+          placeholder={t(shortSearchHint && !playlistIndex ? "lib.search" : searchHint)}
+          aria-label={t(searchHint)}
           value={searchInput}
-          onChange={(e) => (playlistIndex ? setPlaylistQuery(e.target.value) : setSearch(searchKey, e.target.value))}
+          onChange={(e) => {
+            if (playlistIndex) return setPlaylistQuery(e.target.value);
+            // ホームには絞り込む一覧が無いので、入力を始めたら「曲」に移って探す
+            if (source === "home") setSource("songs");
+            setSearch(source === "home" ? searchKeyOf("songs") : searchKey, e.target.value);
+          }}
         />
       </form>
     </div>
@@ -906,14 +919,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         // key：別のプレイリストに移ったら、途中の名前の変更や確認を取り消す
         <PlaylistHead key={`${listeningScope} ${playlist.id}`} playlist={playlist} renaming={renameOnOpen} cover={playlistCover(playlist.id, playlist.track_ids)} trackIds={shownIds} length={listLength}
           empty={emptyPlaylist} playback={<>{collectionPlayback}{sortControl}</>} downloads={downloads} edits={edits} toolSlot={toolSlot}
-          onBack={() => setSource("playlists")} onAddSongs={() => setAddingTo(playlist.id)} onPast={openPastLists}
+          onAddSongs={() => setAddingTo(playlist.id)} onPast={openPastLists}
           // 消したプレイリストのページが、戻る先に残らないよう置き換える
           onDeleted={() => setSource("playlists", { replace: true })} />
       )}
 
       {seasonPage && seasonal && (
-        <DetailHead backLabel={t("app.back")} onBack={() => setSource("home")}
-          artClass={seasonCover?.stacked ? "pl stack" : "pl"} art={seasonCover?.node ?? <NoteIcon />} trackIds={shownIds} dragLabel={t(SEASON_TITLE[seasonal.season.id])}
+        <DetailHead artClass={seasonCover?.stacked ? "pl stack" : "pl"} art={seasonCover?.node ?? <NoteIcon />} trackIds={shownIds} dragLabel={t(SEASON_TITLE[seasonal.season.id])}
           title={<h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={t(SEASON_TITLE[seasonal.season.id])} /></h2>}
           sub={listLength}>
           {collectionPlayback}{sortControl}
@@ -921,8 +933,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {album && (
-        <DetailHead backLabel={t("lib.backToAlbums")} onBack={() => setAlbumKey(null)}
-          artClass={albumStack.length > 1 ? "stack" : ""}
+        <DetailHead artClass={albumStack.length > 1 ? "stack" : ""}
           art={albumStack.length > 1 ? <CoverStack stack={albumStack} seed={coverSeed} salt={album.key} />
             : albumArt ? <img src={albumArt} alt="" /> : <NoteIcon />}
           trackIds={shownIds} dragLabel={album.title} kind={t("sort.album")} title={detailHeading(album.title)}
@@ -932,23 +943,21 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {source === "artists" && artistKey !== null && (
-        <DetailHead backLabel={t("lib.backToArtists")} onBack={() => setArtistKey(null)}
-          artClass="round" art={artistArt ? <img src={artistArt} alt="" /> : <span className="lib-initial">{[...artistKey][0]}</span>}
+        <DetailHead artClass="round" art={artistArt ? <img src={artistArt} alt="" /> : <span className="lib-initial">{[...artistKey][0]}</span>}
           trackIds={shownIds} dragLabel={artistKey}
           kind={t(detail.artistAlbumOnly ? "lib.albumArtistKind" : composedFrom === 0 ? "lib.composerKind" : "sort.artist")} title={detailHeading(artistKey)}
           sub={`${t("lib.albumsN", { count: groupAlbums(shown).length })} ・ ${songCount} ・ ${formatTotal(shownSec)}`}>
-          {collectionPlayback}
+          {collectionPlayback}{sortControl}
         </DetailHead>
       )}
 
       {source === "genres" && genreKey !== null && (
-        <DetailHead backLabel={t("lib.backToGenres")} onBack={() => setGenreKey(null)}
-          artClass={genreHue(genreKey) === null ? "genre none" : "genre"}
+        <DetailHead artClass={genreHue(genreKey) === null ? "genre none" : "genre"}
           artStyle={genreHue(genreKey) === null ? undefined : ({ "--genre-hue": genreHue(genreKey) } as CSSProperties)}
           art={<NoteIcon />} trackIds={shownIds} dragLabel={genreName(genreKey)}
           kind={t("sort.genre")} title={<div className="lib-detail-title"><h2 className="lib-head-title">{genreName(genreKey)}</h2></div>}
           sub={`${songCount} ・ ${formatTotal(shownSec)}`}>
-          {collectionPlayback}
+          {collectionPlayback}{sortControl}
         </DetailHead>
       )}
 
@@ -1041,6 +1050,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         </div>
       )}
 
+      {hits && !showGrid && (
+        <SearchHits {...hits} artOf={artOf} onArtist={openArtist} onAlbum={(key) => onView("albums", { detail: { album: key } })}
+          onMenu={openCardMenu} onHold={(e, trackIds, label) => longPress.start(e, (at) => setCardMenu({ ...at, trackIds, label }))} />
+      )}
+
       {/* ===== 一覧：ジャケットの並び、または曲の表 ===== */}
       {playlistIndex || gridKind === "home" || gridKind === "artists" || gridKind === "genres" || (gridKind === "albums" && !groupTiles) ? null : showGrid ? (
         <div className="lib-albums" style={tileStyle}>
@@ -1050,7 +1064,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         shown.length > 0 && (
           <TrackTable key={source} tracks={shown} drawn={rows} onTable={setTable}
             frameRef={setTableFrame} width={tableWidth} thumbSize={source === "songs" ? thumbSize.songs : undefined}
-            inAlbum={album !== null} composedFrom={composedFrom} headInto={browseTitle ? colHead : null} sort={sortable ? { value: sort, set: setSort } : undefined}
+            inAlbum={album !== null} composedFrom={composedFrom} headInto={browseTitle && !hits ? colHead : null} sort={sortable ? { value: sort, set: setSort } : undefined}
             listedMarks={listedMarks} flashId={flashId} menuId={menu?.id ?? null}
             artOf={artOf} playable={playable} onPlay={(i) => playFrom(shown, i)} onMenu={openMenu} onAlbum={openAlbumOf} onArtist={openArtist} swipeActions={swipeActions} notify={setNotice}
             selected={selected} selectedIds={selectedIds} selecting={selecting} onRowClick={selection.clickRow} onToggle={selection.toggle}

@@ -14,7 +14,7 @@ import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import type { useLibraryEdits } from "./useLibraryEdits";
 import type { LibraryDownloads } from "./useLibraryDownloads";
 
-export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empty, playback, downloads, edits, toolSlot, onBack, onAddSongs, onPast, onDeleted }: {
+export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empty, playback, downloads, edits, toolSlot, onAddSongs, onPast, onDeleted }: {
   playlist: LibraryPlaylist;
   renaming: boolean; // 開いたときから、名前の変更を始めるか
   cover: { stacked: boolean; node: ReactNode } | null;
@@ -25,7 +25,6 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
   downloads: LibraryDownloads;
   edits: ReturnType<typeof useLibraryEdits>;
   toolSlot: HTMLElement | null; // スマホの、画面の右上。無ければ、見出しのボタンの最後に並べる
-  onBack: () => void;
   onAddSongs: () => void;
   onPast: () => void; // 前の選曲を、振り返りで見る
   onDeleted: () => void;
@@ -65,7 +64,7 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
 
   return (
     <>
-      <DetailHead className={playlist.scope === "personal" ? "personal-list-head" : undefined} backLabel={t("lib.backToPlaylists")} onBack={onBack}
+      <DetailHead className={playlist.scope === "personal" ? "personal-list-head" : undefined}
         artClass={cover?.stacked ? "pl stack" : "pl"} art={cover?.node ?? <NoteIcon />} trackIds={trackIds} dragLabel={playlist.name}
         kind={t("nav.playlists")}
         title={name === null ? <h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={playlist.name} /></h2> : (

@@ -29,6 +29,7 @@ import {
   formatArtists,
   groupGenres,
   nextSort,
+  byNameRank,
 } from "./libraryData.ts";
 import type { ApiTrack } from "../qiDrive/client.ts";
 import type { Track } from "./libraryData.ts";
@@ -532,4 +533,9 @@ test("⌘・Ctrl・Shift のクリックで選ぶ：1 つずつ、起点から�
   assert.deepEqual(click(["a", "e"], "b", "d", { shiftKey: true }), ["b", "c", "d"]); // 前の選択は残さない
   assert.deepEqual(click(["a"], "e", "d", { shiftKey: true, ctrlKey: true }), ["a", "d", "e"]);
   assert.deepEqual(click([], null, "c", { shiftKey: true }), ["c"]); // 起点がまだ無い
+});
+
+test("検索の結果：曲名がぴったり同じ曲、先頭から一致する曲、途中で一致する曲の順に並ぶ", () => {
+  const names = ["別の曲", "Harbor Lights", "New Harbor", "ＨＡＲＢＯＲ", "Harbor Town"];
+  assert.deepEqual(byNameRank(names, (name) => name, " harbor "), ["ＨＡＲＢＯＲ", "Harbor Lights", "Harbor Town", "New Harbor", "別の曲"]);
 });
