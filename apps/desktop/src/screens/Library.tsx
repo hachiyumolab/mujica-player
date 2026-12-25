@@ -130,7 +130,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowWindows,
   } = browse;
   const player = usePlayer();
-  const { tracks: catalog, byId, playlists, demo, online, loading, serverError, deviceError, reload,
+  const { tracks: catalog, byId, playlists, demo, online, loading, serverError, playlistsFailed, deviceError, reload,
     listening, listeningScope, resolveMemory, marks, stars, seasonPins } = useLibrary();
   const error = serverError ?? deviceError;
   // 「検索」のページは、曲の一覧に検索欄を付けたもの。検索語を入れるまでは、曲を並べない
@@ -180,7 +180,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [confirmRemove, setConfirmRemove] = useState<Track | null>(null); // ライブラリから外す前の、確認の窓に出す曲
   const [relink, setRelink] = useState<{ track: Track; result: RelinkCandidates } | null>(null); // 移動先の候補
   const [notice, showNotice] = useState<Notice | null>(null); // 操作の結果（少しすると消える）
-  const setNotice = useCallback((text: string | null, playlistId?: string, undo?: () => void) => showNotice(text === null ? null : { text, playlistId, undo }), []);
+  const setNotice = useCallback((text: string | null, playlistId?: string, undo?: () => void, failed?: boolean) => showNotice(text === null ? null : { text, playlistId, undo, failed }), []);
   const edits = useLibraryEdits(setNotice);
   const { busy } = edits;
   const downloads = useLibraryDownloads({ active, preview, baseUrl, setNotice });
@@ -251,7 +251,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     () => [...new Set(recent.map((id) => byId.get(id)?.track.id ?? id))],
     [recent, byId],
   );
-  useNoticeTimeout(notice, setNotice, false, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(notice, setNotice, notice?.failed, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
 
   // 表示する曲：プレイリストを選んでいれば、その並び順。それ以外は読み込んだ曲
   const playlistId = source.startsWith("pl:") ? source.slice(3) : null;
@@ -366,7 +366,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const gridCount = playlistIndex ? matchingPlaylists.length
     : gridKind === "artists" ? artists.length : gridKind === "genres" ? genres.length : albums.length;
   // サーバーから読めず、端末にも控えが無くて、見せるものが何も無い状態（初めて開いたときにつながらない、など）
-  const noServerAndNothing = !!serverError && !loading && !(playlistIndex ? playlistSearch : search)
+  const noServerAndNothing = !!serverError && !(playlistIndex ? playlistSearch : search)
     && !deviceOnly && (showGrid ? gridCount === 0 : shown.length === 0);
   const covers = useCovers({ baseUrl, coverSeed, trackById, tracksOf });
   const { artOf, playlistCover } = covers;
@@ -684,7 +684,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     return (
       <>
         <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
-          page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={(text) => setNotice(text)} />
+          page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={setNotice} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
         {active && overlaySlot && notice && createPortal(<div className="toast" role="status">{notice.text}</div>, overlaySlot)}
       </>
@@ -915,6 +915,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           <button type="button" className="link" onClick={onOpenSettings}>{t("lib.connectionSettings")}</button>
         </div>
       )}
+      {playlistsFailed && !serverError && (
+        <div className="banner" role="status">
+          <span>{t("lib.playlistsFailed")}</span>
+          <button type="button" className="link" disabled={loading} onClick={reload}>{t("lib.reload")}</button>
+        </div>
+      )}
       {deviceError && (
         <div className="banner danger" role="alert">
           <WarningIcon />
@@ -1101,7 +1107,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onAddSongs={() => playlist && setAddingTo(playlist.id)} onPlaylists={() => setSource("playlists", { replace: true })}
           onOpenQiDrive={onOpenQiDrive} onOpenDeviceSync={onOpenDeviceSync} />
       )}
-      {loading && tracks.length === 0 && <div className="lib-loading">{t("lib.loading")}</div>}
+      {loading && !serverError && tracks.length === 0 && <div className="lib-loading">{t("lib.loading")}</div>}
 
       {/* 件数と合計時間（一覧のページは、下端のステータスバーに出すので、ここには出さない） */}
       {!browseTitle && gridKind !== "home" && (showGrid ? gridCount > 0 : shown.length > 0) && (

@@ -1,6 +1,6 @@
 // サーバーを使っているとき、お気に入り・スター付き・再生の記録を端末の間で合わせる。
 // 起動したとき、記録が変わったとき、アプリに戻ったとき、つながり直したとき、開いている間は 1 分ごとに行う。
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { syncListening } from "../qiDrive/client";
 import { finishSync, prepareSync, watchListening } from "./listeningStore";
 import type { SyncRecord } from "./syncData";
@@ -25,7 +25,9 @@ async function syncOnce(baseUrl: string, scope: string): Promise<void> {
   await finishSync(scope, state, changes, since, remote);
 }
 
-export function useListeningSync(baseUrl: string, scope: string): void {
+// 返す値：直前の同期に失敗したか
+export function useListeningSync(baseUrl: string, scope: string): boolean {
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!baseUrl) return;
     let active = true;
@@ -36,7 +38,8 @@ export function useListeningSync(baseUrl: string, scope: string): void {
       if (running) { again = true; return; }
       running = true;
       // 届かないときは、次の機会にやり直す（変更は端末に残っている）
-      await syncOnce(baseUrl, scope).catch(() => {});
+      const ok = await syncOnce(baseUrl, scope).then(() => true, () => false);
+      if (active) setFailed(!ok);
       running = false;
       if (again && active) { again = false; later(); }
     }
@@ -56,6 +59,7 @@ export function useListeningSync(baseUrl: string, scope: string): void {
     void run();
     return () => {
       active = false;
+      setFailed(false);
       stop();
       window.clearTimeout(timer);
       window.clearInterval(interval);
@@ -64,4 +68,5 @@ export function useListeningSync(baseUrl: string, scope: string): void {
       window.removeEventListener("focus", wake);
     };
   }, [baseUrl, scope]);
+  return failed;
 }

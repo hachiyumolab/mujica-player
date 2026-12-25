@@ -60,6 +60,7 @@ type Library = Omit<ReturnType<typeof useCatalog>, "api"> & {
   addToPlaylist: (id: string, trackIds: string[]) => Promise<AddResult>;
   listening: ReturnType<typeof useListening>;
   listeningScope: string;
+  syncFailed: boolean; // 評価と再生履歴を、サーバーと同期できなかったか
   resolveMemory: (track: TrackMemory) => string | undefined;
   marks: Record<TrackMark, Set<string>>; // 印の付いた曲の ID
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
@@ -80,7 +81,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   const library = useCatalog(baseUrl, revision, reload);
   const listeningScope = baseUrl ? `server:${baseUrl.replace(/\/+$/, "")}` : library.demo ? "demo" : "device";
   const listening = useListening(listeningScope);
-  useListeningSync(baseUrl, listeningScope);
+  const syncFailed = useListeningSync(baseUrl, listeningScope);
   // デスクトップ版は、決めたフォルダへ、サーバーのバックアップを 1 日 1 回、自動で保存する
   useEffect(() => startAutoServerBackup(baseUrl), [baseUrl]);
   const { byId, tracks, hiddenIds } = library;
@@ -244,7 +245,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   }
 
   return (
-    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
+    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
       {children}
     </LibraryContext.Provider>
   );

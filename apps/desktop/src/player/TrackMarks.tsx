@@ -1,5 +1,6 @@
 // 曲の評価（いいね・イマイチ・お気に入り）のボタン。押すたびに付ける・外すを切り替える。
 // 付いていないときは線だけ、付いているときは塗りつぶす。付けた瞬間だけ弾む（D.P.G.K. では、光の演出も出る：DopagakiTrail）
+import { notifyFailure, type Notify } from "../NoticeToast";
 import { useState } from "react";
 import { useLibrary } from "../library/LibraryContext";
 import type { TrackMark } from "../listening/listeningData";
@@ -22,7 +23,7 @@ export function MarkButton({ mark, trackId, className, tabIndex, onNotice }: {
   trackId: string;
   className?: string;
   tabIndex?: number;
-  onNotice?: (text: string) => void;
+  onNotice?: Notify;
 }) {
   const { byId, marks, canMark, toggleMark } = useLibrary();
   const on = marks[mark].has(trackId);
@@ -41,7 +42,7 @@ export function MarkButton({ mark, trackId, className, tabIndex, onNotice }: {
         try {
           if ((await toggleMark(mark, trackId)).on) setPop((n) => n + 1);
         } catch (error) {
-          onNotice?.(t("lib.changeFailed", { error: describeError(String(error)) }));
+          if (onNotice) notifyFailure(onNotice, t("lib.changeFailed", { error: describeError(String(error)) }));
         } finally {
           setBusy(false);
         }
@@ -57,7 +58,7 @@ export function TrackMarks({ trackId, choices = MARK_CHOICES, className, tabInde
   choices?: readonly TrackMark[];
   className?: string;
   tabIndex?: number;
-  onNotice?: (text: string) => void;
+  onNotice?: Notify;
 }) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>

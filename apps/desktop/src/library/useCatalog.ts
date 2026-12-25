@@ -46,32 +46,36 @@ function cachedServer(url: string): ServerLibrary | null {
   }
 }
 
+// サーバーに確かめる前の状態。控えがあれば、つながる見込みで先に出す（端末が圏外と分かっているときは、端末にある曲だけにする）
+function beforeLoad(api: ReturnType<typeof serverApi> | null, url: string) {
+  const data = cachedServer(url);
+  return { api, data, revision: -1, connected: !!data && navigator.onLine !== false, status: api ? "loading" : "idle", error: null as string | null, playlistsFailed: false };
+}
+
 export function useCatalog(baseUrl: string, revision: number, reload: () => void) {
   const demo = !isTauri() && !baseUrl;
   const useDeviceLibrary = !demo && !IS_PWA;
   const remoteApi = useMemo(() => demo ? demoApi : baseUrl ? serverApi(baseUrl) : null, [baseUrl, demo]);
-  const [remote, setRemote] = useState(() => ({
-    api: remoteApi, data: cachedServer(baseUrl), revision: -1, connected: false, status: remoteApi ? "loading" : "idle", error: null as string | null,
-  }));
+  const [remote, setRemote] = useState(() => beforeLoad(remoteApi, baseUrl));
   const [device, setDevice] = useState({ data: emptyDevice, loading: useDeviceLibrary, revision: -1, error: null as string | null });
 
   useEffect(() => {
     if (!remoteApi) return;
     let live = true;
     setRemote((r) => r.api === remoteApi
-      ? { ...r, status: "loading", error: null }
-      : { api: remoteApi, data: cachedServer(baseUrl), revision: -1, connected: false, status: "loading", error: null });
+      ? { ...r, status: "loading" } // 読み直しているあいだも、失敗の知らせは残す（つながらないあいだ、出たり消えたりしないように）
+      : beforeLoad(remoteApi, baseUrl));
     Promise.all([
       fetchAllTracks((offset, limit) => remoteApi.listTracks("", limit, offset), 500, () => !live),
-      remoteApi.listPlaylists(),
+      remoteApi.listPlaylists().catch(() => null), // プレイリストだけ読めなくても、曲は出す
     ]).then(([page, playlists]) => {
       if (!live || !page) return;
-      const data = { tracks: page.items, playlists };
-      setRemote({ api: remoteApi, data, revision, connected: true, status: "ready", error: null });
-      if (baseUrl) {
+      const tracks = page.items;
+      setRemote((r) => ({ api: remoteApi, data: { tracks, playlists: playlists ?? r.data?.playlists ?? [] }, revision, connected: true, status: "ready", error: null, playlistsFailed: !playlists }));
+      if (baseUrl && playlists) {
         try {
           // 音源は保存せず、オフラインでも一覧と保存済みの曲を見つけるために使う。
-          localStorage.setItem(cacheKey(baseUrl), JSON.stringify(data));
+          localStorage.setItem(cacheKey(baseUrl), JSON.stringify({ tracks, playlists }));
         } catch { /* 空き容量が無ければ、今回読み込んだ一覧だけを使う。 */ }
       }
     }).catch((error: unknown) => {
@@ -378,7 +382,8 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
   // サーバーにつながったら、溜めていた変更を、サーバーの最新のプレイリストに当てて送る
   const flushing = useRef(false);
   useEffect(() => {
-    if (!online || !remoteApi || !server || loading || flushing.current) return;
+    // プレイリストを読めていないときは送らない（サーバーで消されたと取り違えて、溜めた変更を捨ててしまうため）
+    if (!online || !remoteApi || !server || loading || remote.playlistsFailed || flushing.current) return;
     const entries = Object.entries(pending);
     if (entries.length === 0) return;
     flushing.current = true;
@@ -415,12 +420,13 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
     })().finally(() => {
       flushing.current = false;
     });
-  }, [online, remoteApi, server, loading, pending]);
+  }, [online, remoteApi, server, loading, remote.playlistsFailed, pending]);
 
   return {
     ...catalog, playlists, api, demo, online, synced, offline, setOffline,
     loading,
     serverError: sameServer ? remote.error : null,
+    playlistsFailed: sameServer && remote.playlistsFailed, // 曲は読めたが、プレイリストだけ読めなかった
     deviceError: useDeviceLibrary ? device.error : null,
   };
 }

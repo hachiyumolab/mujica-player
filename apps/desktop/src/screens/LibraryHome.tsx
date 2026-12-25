@@ -59,7 +59,8 @@ export function LibraryHome({ albums, tracks, recentIds, lastHeard, playingId, s
   );
   return (
     <>
-      {!loading && (albums.length > 0 ? (
+      {/* 前回の一覧があれば、読み直しているあいだも出しておく */}
+      {((albums.length > 0 && listening.ready) || !loading) && (albums.length > 0 ? (
         <Home
           albums={albums}
           tracks={tracks}

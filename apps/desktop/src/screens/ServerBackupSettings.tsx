@@ -28,7 +28,11 @@ function summarize(json: string): Counts | null {
       const value = (data as Record<string, unknown>)[key];
       return Array.isArray(value) ? value.length : 0;
     };
-    return { playlists: count("playlists"), history: count("history"), records: count("listening") };
+    // 再生の記録は「listening」に 1 回ずつ入っている（「history」は、前のバージョンの書き出しにだけある）。消した記録（値が無いもの）は数えない
+    const listening = (data as { listening?: { kind?: string; value?: unknown }[] }).listening;
+    const records = Array.isArray(listening) ? listening.filter((record) => record?.value != null) : [];
+    const plays = records.filter((record) => record.kind === "listen").length;
+    return { playlists: count("playlists"), history: count("history") + plays, records: records.length - plays };
   } catch {
     return null;
   }
@@ -359,7 +363,7 @@ export function ServerBackupSettings() {
       {result && (
         <div role="status">
           <p className="set-note">
-            {t("sbk.result", { created: result.playlists_created, skipped: result.playlists_skipped, history: result.history_added })}
+            {t("sbk.result", { created: result.playlists_created, skipped: result.playlists_skipped })}
           </p>
           {result.playlists_completed > 0 && <p className="set-note">{t("sbk.resultCompleted", { count: result.playlists_completed })}</p>}
           {result.safety_copy && <p className="set-note">{t("sbk.safetyCopy", { name: result.safety_copy })}</p>}
