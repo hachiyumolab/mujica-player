@@ -85,9 +85,10 @@ fn find(connection: &Connection, kind: &str, key: &str) -> rusqlite::Result<Opti
         .optional()
 }
 
-// 比べる相手にする、今の値。未来の時刻で保存済みの記録は、これから届く操作に負けるようにする
+// 比べる相手にする、今の値。未来の時刻で保存済みの記録は、いつの操作か分からないので、
+// これから届く操作に必ず負けるようにする（届くまでに時間がかかった操作にも負けるように、今の時刻とは比べない）
 fn find_current(connection: &Connection, kind: &str, key: &str, now: i64) -> rusqlite::Result<Option<Record>> {
-    Ok(find(connection, kind, key)?.map(|record| Record { at: if record.at > now { now - 1 } else { record.at }, ..record }))
+    Ok(find(connection, kind, key)?.map(|record| Record { at: if record.at > now { 0 } else { record.at }, ..record }))
 }
 
 fn read_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<Record> {
@@ -281,7 +282,8 @@ mod tests {
         // 前のバージョンのサーバーが、未来の時刻のまま保存していた記録
         restore_records(&c, vec![record("like", "id:b", Some(json!({"id": "b"})), future)]).unwrap();
         assert_eq!(find(&c, "like", "id:b").unwrap().unwrap().at, future);
-        send_new(&mut c, 0, vec![record("dislike", "id:b", Some(json!({"id": "b"})), now_ms())]);
+        // 操作してから届くまでに時間がかかっても、あとの操作が勝つ
+        send_new(&mut c, 0, vec![record("dislike", "id:b", Some(json!({"id": "b"})), now_ms() - 5_000)]);
         assert_eq!(active(&c).iter().map(|r| r.kind.as_str()).collect::<Vec<_>>(), ["star", "dislike"]);
     }
 
