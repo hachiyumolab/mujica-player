@@ -4,6 +4,7 @@
 import type { Album, Track } from "./libraryData";
 import { trackKey } from "../listening/listeningData";
 import { hashOf } from "./genreStyle";
+import { serverDate } from "./jobs";
 
 export const RECENT_MAX = 30; // 覚えておく「最近聴いた曲」の数
 
@@ -47,7 +48,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // サーバーの登録日時（「2026-11-26 15:52:13」。UTC）をミリ秒にする。読めなければ NaN
 function addedMs(addedAt: string): number {
-  return Date.parse(`${addedAt.replace(" ", "T")}Z`);
+  return serverDate(addedAt).getTime();
 }
 
 // 一括で取り込まれた日（「2026-12-07」の形）。最初にライブラリを作った日や、サーバーを建て直した日は、全曲が同じ日に並ぶ。

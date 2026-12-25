@@ -368,8 +368,13 @@
    再生画面が上がるほど、後ろの見出し・中身・ミニプレーヤー・タブは薄くなり、下げるほど戻る。
    --now-behind（0：開ききっている、1：下まで下げた）は、指の動きに合わせて NowPlaying が入れる。
    ミニプレーヤーとタブは、消さずに置いたままにして、シートがかぶさる */
-/* 下に浮かぶ知らせや一覧は、隠れているミニプレーヤーの分を空けない */
-:root[data-pwa] .app.mobile.now-open :is(.toast, .app-toast, .dl-panel) {
+/* 再生画面を開いている間の通知は、上に出す（下には、一時停止や曲送りなど、よく押すボタンが並ぶ） */
+.app.mobile.now-open .toast {
+  top: calc(64px + env(safe-area-inset-top));
+  bottom: auto;
+}
+/* 下に浮かぶ一覧は、隠れているミニプレーヤーの分を空けない */
+:root[data-pwa] .app.mobile.now-open .dl-panel {
   --player-h: 0px;
 }
 :root[data-pwa] .app.mobile .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),

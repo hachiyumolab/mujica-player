@@ -1,6 +1,6 @@
 // 曲の表。「曲」の一覧と、プレイリスト・アルバム・アーティスト・ジャンル・季節の曲のページで共通。
 // 行のクリック・長押し・払う・ドラッグの受け取りと、列の出し方はここで決め、何をするかは呼ぶ側（Library.tsx）が渡す
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { TOUCH } from "../device";
@@ -20,6 +20,7 @@ import { formatGenres } from "./genreStyle";
 import { trackColumns } from "./gridView";
 import { coverAt, formatArtists, nextSort, type Sort, type SortKey, type Track } from "./libraryData";
 import { formatTime } from "./playback";
+import type { RowWindow } from "./rowWindow";
 import { SelectionMark } from "./SelectionMark";
 import { useStickyHeadClip } from "./stickyHeadClip";
 import type { LibraryDownloads } from "./useLibraryDownloads";
@@ -32,8 +33,8 @@ const NO_MARKS: TrackMark[] = [];
 
 type Props = {
   tracks: Track[];
-  rowLimit: number; // 描く行数。残りは、下端の目印が見えてきたら足す
-  onMoreEl: (el: HTMLElement | null) => void;
+  drawn: RowWindow; // 描く範囲。前後の残りは、同じ高さのすき間にする（useRowWindow.ts）
+  onTable: (el: HTMLTableElement | null) => void;
   // 見た目
   frameRef: (el: HTMLDivElement | null) => void; // 表の実際の幅を測る枠
   width: number; // その幅
@@ -73,7 +74,7 @@ type Props = {
 };
 
 export function TrackTable({
-  tracks, rowLimit, onMoreEl, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, swipeActions, notify,
+  tracks, drawn, onTable, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, swipeActions, notify,
   selected, selectedIds, selecting, onRowClick, onToggle, onHold, active, locked, draggable, onDragging, orderable, onReorder, downloads, bulkDownload, deviceOnly,
 }: Props) {
   const player = usePlayer();
@@ -83,6 +84,7 @@ export function TrackTable({
   const longPress = useLongPress();
   const rowSwipe = useRowSwipe();
   const headClip = useStickyHeadClip(); // 列見出しが本文の中で上に止まるとき、見出しの下に入った行を切り取る
+  const tableRef = useCallback((el: HTMLTableElement | null) => { headClip(el); onTable(el); }, [headClip, onTable]);
   const { showColumn: showDownload, unsentIds } = downloads;
 
   const rowMarks = canMark ? MARK_CHOICES.filter((mark) => !leavesList(mark, listedMarks)) : NO_MARKS;
@@ -92,16 +94,15 @@ export function TrackTable({
   // 補助列は、表の実際の幅から決める。曲名はいつも出す
   const cols = trackColumns(width, ROW_MARKS_PX[touchMarks.length]);
   const showAlbum = !inAlbum && cols.album;
-  // 列の数。曲名と「…」の 2 列はいつもある
-  const columnCount = (withGrip: boolean) => 2 + [cols.num, cols.artist, showAlbum, cols.genre, cols.stars, cols.time, showDownload, withGrip].filter(Boolean).length;
+  const gripShown = orderable && TOUCH; // 指の端末は、行の右端の ≡ で並べ替える
+  const columnClasses = [cols.num && "c-num", "c-title", cols.artist && "c-artist", showAlbum && "c-album", cols.genre && "c-genre", cols.stars && "c-stars",
+    cols.time && "c-time", moreClass, showDownload && "c-download", gripShown && "c-grip"].filter((name) => name !== false);
   const tableStyle = thumbSize === undefined ? undefined : ({ "--thumb": `${thumbSize}px` } as CSSProperties);
 
   // ===== 並べ替え =====
   // 指の端末は、行の右端の ≡ で動かす。パソコンは、サイドバーへ運ぶ操作と兼ねるので、ブラウザのドラッグで動かす
-  const gripShown = orderable && TOUCH;
-  const rows = tracks.slice(0, rowLimit);
-  const grip = useQueueSort(gripShown ? rows.map((track, i) => ({ id: i, item: track.id })) : [],
-    (moved, target, after) => onReorder(moved.map((i) => tracks[i].id), tracks[target].id, after), selected);
+  const grip = useQueueSort(gripShown ? tracks.map((track, i) => ({ id: i, item: track.id })) : [],
+    (moved, target, after) => onReorder(moved.map((i) => tracks[i].id), tracks[target].id, after), selected, `${drawn.start}-${drawn.end}`);
   const [dragIds, setDragIds] = useState<string[]>([]); // ドラッグしている曲（選んだ曲をまとめて動かすこともある）
   const stopReorder = useRef<(() => void) | null>(null);
   useEffect(() => () => stopReorder.current?.(), [active]);
@@ -162,11 +163,26 @@ export function TrackTable({
     </thead>
   );
 
+  // 描いていない行の分のすき間（作曲した曲の見出しも 1 行に数える）
+  const rowsIn = (from: number, to: number) => to - from + (composedFrom !== null && composedFrom >= from && composedFrom < to ? 1 : 0);
+  const windowed = drawn.end - drawn.start < tracks.length;
+  const gapRow = (from: number, to: number) => {
+    const count = rowsIn(from, to);
+    // 表の列の幅は 1 行目で決まるので、ふつうの行と同じ列を並べる
+    return count > 0 && (
+      <tr key={`gap-${from}`} className="lib-gap" aria-hidden="true">
+        {columnClasses.map((name) => <td key={name} className={name} style={{ height: count * drawn.rowHeight }} />)}
+      </tr>
+    );
+  };
+
   return (
     // 枠（.lib-table-frame）が表の実際の幅を測る。狭いときは補助の列から順に省き、曲名の幅を先に確保する
-    <div className="lib-table-frame" ref={frameRef}>
+    // 一部の行だけを描くときは、枠にも全部の行の高さを持たせる。Safari は、行を入れ替える途中で中身が空のまま枠を測るので、
+    // 高さが無いと、スクロールの位置が先頭へ戻ってしまう
+    <div className="lib-table-frame" ref={frameRef} style={windowed ? { minHeight: rowsIn(0, tracks.length) * drawn.rowHeight } : undefined}>
       {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-      <table key={[...Object.values(cols), gripShown].join()} ref={headClip} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={tableStyle}>
+      <table key={[...Object.values(cols), gripShown].join()} ref={tableRef} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={tableStyle}>
         {headInto
           // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
           ? createPortal(
@@ -177,7 +193,9 @@ export function TrackTable({
           )
           : head}
         <tbody>
-          {rows.map((track, i) => {
+          {gapRow(0, drawn.start)}
+          {tracks.slice(drawn.start, drawn.end).map((track, at) => {
+            const i = drawn.start + at;
             const playing = currentId === track.id;
             const sounding = playing && player.isPlaying;
             const isSelected = selected.has(track.id);
@@ -190,7 +208,7 @@ export function TrackTable({
                 {/* アーティストのページ：ここから先は、その人が作曲した曲 */}
                 {i === composedFrom && (
                   <tr className="lib-section-row">
-                    <td colSpan={columnCount(false)}>{t("lib.composedSection")}</td>
+                    <td colSpan={columnClasses.length}>{t("lib.composedSection")}</td>
                   </tr>
                 )}
                 <tr
@@ -291,13 +309,7 @@ export function TrackTable({
               </Fragment>
             );
           })}
-          {/* まだ描いていない行があるときの目印（見えてきたら続きを描く） */}
-          {rowLimit < tracks.length && (
-            <tr ref={onMoreEl} className="lib-more" aria-hidden="true">
-              {/* 列の数とちょうど同じにする（多いと見えない列ができて、余った幅をその列が取ってしまう） */}
-              <td colSpan={columnCount(gripShown)} />
-            </tr>
-          )}
+          {gapRow(drawn.end, tracks.length)}
         </tbody>
       </table>
     </div>

@@ -5,40 +5,65 @@
 .overlay-scroll-host::-webkit-scrollbar {
   display: none;
 }
+/* つかめる範囲。見える線（::after）より広く取る */
 .overlay-scrollbar {
+  --grab: 14px;
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 5;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: var(--text-faint);
-  border-radius: var(--radius-pill);
   opacity: 0;
   pointer-events: none;
   touch-action: none;
-  transition: opacity 260ms ease, width 120ms ease, height 120ms ease, background-color 120ms ease;
+  transition: opacity 260ms ease;
+}
+@media (hover: none) {
+  .overlay-scrollbar {
+    --grab: 28px;
+  }
 }
 .overlay-scrollbar-y {
-  top: 0;
-  right: 1px;
-  width: 3px;
+  width: var(--grab);
 }
 .overlay-scrollbar-x {
-  left: 0;
+  height: var(--grab);
+}
+.overlay-scrollbar::after {
+  content: "";
+  position: absolute;
+  right: 1px;
   bottom: 1px;
+  background: var(--text-faint);
+  border-radius: var(--radius-pill);
+  transition: width 120ms ease, height 120ms ease, background-color 120ms ease;
+}
+.overlay-scrollbar-y::after {
+  top: 0;
+  bottom: 0;
+  width: 3px;
+}
+.overlay-scrollbar-x::after {
+  left: 0;
+  right: 0;
   height: 3px;
 }
 .overlay-scrollbar[data-state="active"] {
   opacity: 0.85;
   pointer-events: auto;
 }
-/* つまみに直接カーソルが乗ったら、少し太らせてつかみやすくする */
-.overlay-scrollbar:hover {
+/* 乗せたときと、つかんでいる間は、少し太らせる */
+.overlay-scrollbar:is(:hover, [data-dragging])::after {
   background: var(--text-muted);
 }
-.overlay-scrollbar-y:hover {
-  width: 6px;
+.overlay-scrollbar-y:is(:hover, [data-dragging])::after {
+  width: 7px;
 }
-.overlay-scrollbar-x:hover {
-  height: 6px;
+.overlay-scrollbar-x:is(:hover, [data-dragging])::after {
+  height: 7px;
+}
+/* 横に流す列は、つまみの下にも押す物があるので、指では線の所だけを受け取る */
+@media (hover: none) {
+  .overlay-scrollbar-x {
+    pointer-events: none !important;
+  }
 }

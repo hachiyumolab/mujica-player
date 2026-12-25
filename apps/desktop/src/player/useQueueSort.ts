@@ -19,7 +19,8 @@ const GRAB_PX = 4; // 行そのものをつかむときは、これだけ動か�
 export type SortRow = { id: number; item: unknown; fixed?: boolean };
 
 // picked：選んでいる曲を画面の側で持つとき（曲の表）に渡す。省くと、ここで持つ
-export function useQueueSort(rows: SortRow[], move: (ids: number[], target: number, after: boolean) => void, picked?: ReadonlySet<unknown>) {
+// drawn：rows の一部だけを描いているとき（長い曲の表）、描いている範囲を表す文字。変わったら測り直す
+export function useQueueSort(rows: SortRow[], move: (ids: number[], target: number, after: boolean) => void, picked?: ReadonlySet<unknown>, drawn = "") {
   const latest = useRef({ rows, move });
   latest.current = { rows, move };
   const [selected, setSelected] = useState<ReadonlySet<unknown>>(new Set());
@@ -35,7 +36,7 @@ export function useQueueSort(rows: SortRow[], move: (ids: number[], target: numb
 
   // つかんでいる間に曲が進んだり、一覧の続きが描かれたりしたら、測り直す
   const layoutKey = rows.map((row) => (row.fixed ? `[${row.id}]` : row.id)).join();
-  useLayoutEffect(() => drag.current?.refresh(), [layoutKey]);
+  useLayoutEffect(() => drag.current?.refresh(), [layoutKey, drawn]);
   useEffect(() => () => {
     cancelPress.current?.();
     drag.current?.stop();

@@ -58,7 +58,7 @@ import { FilterControl, SortControl, groupSortModel, songSortModel } from "./Lis
 import { TrackTable } from "./TrackTable";
 import { useLibraryEdits } from "./useLibraryEdits";
 import { useResumeQueue } from "./useResumeQueue";
-import { useRowLimit } from "./useRowLimit";
+import { useRowWindow } from "./useRowWindow";
 import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
 import { SearchStart, useRecentSearches } from "./SearchStart";
@@ -113,12 +113,15 @@ type Props = {
   onOpenDeviceSync: () => void;
 };
 
+// 検索語を分けるページ（一覧の種類と、開いているアルバムなど）
+const searchKeyOf = (view: View, ...detail: (string | null)[]) => JSON.stringify([view, ...detail.filter((key) => key !== null)]);
+
 export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
-    sort, setSort, query, setQuery, settledQuery, setSettledQuery, playlistQuery, setPlaylistQuery,
-    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowLimits,
+    sort, setSort, searches, setSearch, playlistQuery, setPlaylistQuery,
+    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowWindows,
   } = browse;
   const player = usePlayer();
   const { tracks: catalog, byId, playlists, demo, online, loading, serverError, deviceError, reload,
@@ -147,11 +150,16 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // スマホの一覧では、検索欄の右に並べ替えのボタンが並び、欄が狭くなる。案内は短く「検索」にする（途中で切れないように）
   const shortSearchHint = searchInHead && !searchPage && source !== "artists";
   const playlistSearch = playlistQuery.trim().normalize("NFKC").toLocaleLowerCase();
-  const search = source === "home" || playlistIndex ? "" : settledQuery;
-  const searchInput = playlistIndex ? playlistQuery : query;
+  const searchKey = searchKeyOf(view, albumKey, artistKey, genreKey);
+  const search = source === "home" || playlistIndex ? "" : searches[searchKey]?.settled ?? "";
+  const searchInput = playlistIndex ? playlistQuery : searches[searchKey]?.input ?? "";
+  // 開いた先（アルバム・プレイリストなど）の中で入れた検索語は、離れたら消す。次に開いたときは、いつも全曲を見せる
+  const inDetail = view.startsWith("pl:") || view === "season" || albumKey !== null || artistKey !== null || genreKey !== null;
+  useEffect(() => {
+    if (preview || !inDetail) return;
+    return () => setSearch(searchKey, "", true);
+  }, [preview, inDetail, searchKey, setSearch]);
   function openPlaylist(id: string) {
-    setQuery("");
-    setSettledQuery("");
     setSource(`pl:${id}`);
   }
   // 評価とスターでの絞り込みは、曲の一覧だけに適用する
@@ -312,8 +320,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 今いるタブをもう一度押したら、検索語を消す（検索ページでは、そのまま入力を続けられるように、検索欄を選ぶ）
   useEffect(() => {
     if (!searchReset) return;
-    setQuery("");
-    setSettledQuery("");
+    setSearch(searchKey, "", true);
     setPlaylistQuery("");
     if (searchPage && searchInHead) searchRef.current?.focus();
   }, [searchReset]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -401,8 +408,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   }
 
   const pageKey = JSON.stringify([source, albumKey, artistKey, genreKey]); // 今のページ（一覧の種類と、開いているアルバムなど）
-  const { rowLimit, setMoreEl, showRow } = useRowLimit(pageKey,
-    JSON.stringify([search, sort, deviceOnly, onlyMarks, onlyStars, baseUrl, !!detail.artistAlbumOnly]), rowLimits, shown.length);
+  const { rows, setTable, showRow } = useRowWindow(pageKey,
+    JSON.stringify([search, sort, deviceOnly, onlyMarks, onlyStars, baseUrl, !!detail.artistAlbumOnly]), rowWindows, shown.length);
 
   // プレーヤーの曲名が押されたら、その曲を見せる。今の一覧に無ければ、検索を消して「曲」の一覧で探す
   useEffect(() => {
@@ -412,16 +419,14 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       detailTitle.current?.focus({ preventScroll: true });
       // 検索や端末フィルターで再生中の曲が隠れているときだけ絞り込みを解除する。
       if (!shown.some((t) => t.id === reveal.id)) {
-        setQuery("");
-        setSettledQuery("");
+        setSearch(searchKey, "", true);
         setLibraryScope("all");
       }
       return;
     }
     pendingReveal.current = reveal.id;
     if (!isShell && shown.some((t) => t.id === reveal.id) && !showGrid) return;
-    setQuery("");
-    setSettledQuery("");
+    setSearch(searchKeyOf("songs"), "", true);
     setSource("songs");
     // 合図（reveal）が変わったときだけ動かす。一覧が変わるたびには動かさない
   }, [reveal]);
@@ -436,7 +441,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     pendingReveal.current = null;
     // 表が描かれてから動かす
     window.requestAnimationFrame(() => scrollToRow(id));
-  }, [reveal, shown, showGrid, rowLimit, source]);
+  }, [reveal, shown, showGrid, rows.start, rows.end, source]);
 
   // タイルで見せている一覧の種類（アルバム・アーティスト・ジャンルのタイル、または「曲」のタイル表示）
   const groupKind: GridKind | null = gridKind === "home" ? null : gridKind;
@@ -720,8 +725,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         event.preventDefault();
         const term = searchInput.trim();
         if (!term || playlistIndex) return;
-        setSettledQuery(term);
-        if (source === "home") setSource("songs");
+        if (source !== "home") return setSearch(searchKey, searchInput, true);
+        // ホームには絞り込む一覧が無いので、「曲」で探す
+        setSearch(searchKey, "", true);
+        setSearch(searchKeyOf("songs"), searchInput, true);
+        setSource("songs");
       }}>
         <button type="submit" className="lib-search-submit" aria-label={t("lib.search")} title={t("lib.search")} disabled={!searchInput.trim()}>
           <SearchIcon />
@@ -732,7 +740,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           placeholder={t(playlistIndex ? "lib.searchPlaylists" : shortSearchHint ? "lib.search" : "lib.searchPlaceholder")}
           aria-label={t(playlistIndex ? "lib.searchPlaylists" : "lib.searchSongs")}
           value={searchInput}
-          onChange={(e) => (playlistIndex ? setPlaylistQuery : setQuery)(e.target.value)}
+          onChange={(e) => (playlistIndex ? setPlaylistQuery(e.target.value) : setSearch(searchKey, e.target.value))}
         />
       </form>
     </div>
@@ -1013,7 +1021,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         </div>
       ) : (
         shown.length > 0 && (
-          <TrackTable key={source} tracks={shown} rowLimit={rowLimit} onMoreEl={setMoreEl}
+          <TrackTable key={source} tracks={shown} drawn={rows} onTable={setTable}
             frameRef={setTableFrame} width={tableWidth} thumbSize={source === "songs" ? thumbSize.songs : undefined}
             inAlbum={album !== null} composedFrom={composedFrom} headInto={browseTitle ? colHead : null} sort={sortable ? { value: sort, set: setSort } : undefined}
             listedMarks={listedMarks} flashId={flashId} menuId={menu?.id ?? null}
@@ -1034,7 +1042,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {/* 読み込みに失敗したときは「空」と誤解させないよう、出さない */}
       {/* 検索ページで、まだ何も入れていないとき：最近の検索と、ジャンルから探す */}
       {searchStart && (
-        <SearchStart recents={recents} onRecents={rememberRecents} onPick={(term) => { setQuery(term); setSettledQuery(term); }}
+        <SearchStart recents={recents} onRecents={rememberRecents} onPick={(term) => setSearch(searchKey, term, true)}
           genres={startGenres} artOf={artOf} onOpenGenre={(genre) => onView("genres", { detail: { genre } })} />
       )}
       {!searchStart && !loading && (!error || (playlistIndex && !noServerAndNothing) || (deviceOnly && !deviceError)) && (showGrid ? gridCount === 0 : shown.length === 0) && (
