@@ -1,6 +1,6 @@
 // 曲の表。「曲」の一覧と、プレイリスト・アルバム・アーティスト・ジャンル・季節の曲のページで共通。
 // 行のクリック・長押し・払う・ドラッグの受け取りと、列の出し方はここで決め、何をするかは呼ぶ側（Library.tsx）が渡す
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { TOUCH } from "../device";
@@ -60,7 +60,8 @@ type Props = {
   selected: ReadonlySet<string>;
   selectedIds: string[]; // 選んだ曲（表の並びの順）
   selecting: boolean; // 指の端末で、押すと選ぶ・外す状態か
-  onRowClick: (e: MouseEvent, id: string) => void;
+  onRowClick: (e: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">, id: string) => void;
+  onShowRow: (index: number) => boolean; // その行を描く（長い表では、見えている所の近くだけを描いているため）
   onToggle: (id: string) => void;
   onHold: (at: HoldPoint, id: string) => void;
   // 動かす
@@ -78,7 +79,7 @@ type Props = {
 
 export function TrackTable({
   tracks, drawn, onTable, frameRef, width, thumbSize, inAlbum, composedFrom, headInto, sort, listedMarks, flashId, menuId, artOf, playable, onPlay, onMenu, onAlbum, onArtist, swipeActions, notify,
-  selected, selectedIds, selecting, onRowClick, onToggle, onHold, active, locked, draggable, onDragging, orderable, onReorder, downloads, bulkDownload, deviceOnly,
+  selected, selectedIds, selecting, onRowClick, onShowRow, onToggle, onHold, active, locked, draggable, onDragging, orderable, onReorder, downloads, bulkDownload, deviceOnly,
 }: Props) {
   const player = usePlayer();
   const { byId, canMark, marks, stars } = useLibrary();
@@ -112,6 +113,34 @@ export function TrackTable({
   function drag(ids: string[]) {
     setDragIds(ids);
     onDragging(ids.length > 0);
+  }
+
+  // ===== キーボード =====
+  // Tab では表に 1 回だけ止まり、行の間は ↑↓・Home・End で移る。Tab で止まるのは、最後に使った行（描いていなければ、描いている先頭の行）
+  const [rowId, setRowId] = useState<string | null>(null);
+  const moveTo = useRef<string | null>(null); // これからフォーカスを移す行（描かれるのを待つことがある）
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const shown = tracks.slice(drawn.start, drawn.end);
+  const tabRow = shown.some((track) => track.id === rowId) ? rowId : shown[0]?.id;
+  useLayoutEffect(() => {
+    if (moveTo.current === null) return;
+    const row = bodyRef.current?.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(moveTo.current)}"]`);
+    if (!row) return;
+    moveTo.current = null;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  }, [rowId, drawn.start, drawn.end]);
+  function onRowKey(e: ReactKeyboardEvent, i: number) {
+    if (e.target !== e.currentTarget || e.altKey) return;
+    if (e.key === "Enter") onPlay(i);
+    const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: tracks.length - 1 }[e.key];
+    if (to === undefined || e.metaKey || e.ctrlKey) return;
+    e.preventDefault(); // 画面を動かす代わりに、行を移る
+    if (to === i || !tracks[to]) return;
+    moveTo.current = tracks[to].id;
+    setRowId(tracks[to].id);
+    onShowRow(to);
+    onRowClick(e, tracks[to].id); // 移った行を選ぶ。Shift なら、そこまでをまとめて選ぶ
   }
 
   function tapRow(e: MouseEvent, id: string, i: number) {
@@ -198,7 +227,7 @@ export function TrackTable({
     // 高さが無いと、スクロールの位置が先頭へ戻ってしまう
     <div className="lib-table-frame" ref={frameRef} style={windowed ? { minHeight: rowsIn(0, tracks.length) * drawn.rowHeight } : undefined}>
       {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-      <table key={[...Object.values(cols), gripShown].join()} ref={tableRef} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} style={tableStyle}>
+      <table key={[...Object.values(cols), gripShown].join()} ref={tableRef} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} role={TOUCH ? undefined : "grid"} aria-multiselectable={TOUCH ? undefined : true} style={tableStyle}>
         {headInto
           // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
           ? createPortal(
@@ -208,13 +237,14 @@ export function TrackTable({
             headInto,
           )
           : head}
-        <tbody>
+        <tbody ref={bodyRef}>
           {gapRow(0, drawn.start)}
-          {tracks.slice(drawn.start, drawn.end).map((track, at) => {
+          {shown.map((track, at) => {
             const i = drawn.start + at;
             const playing = currentId === track.id;
             const sounding = playing && player.isPlaying;
             const isSelected = selected.has(track.id);
+            const tab = TOUCH || track.id === tabRow ? 0 : -1;
             const marked = selecting || (isSelected && selected.size > 1); // 選択の印は、パソコンでは 2 曲以上を選んでいるときだけ出す
             const art = inAlbum ? null : artOf(track.id, track.hasCover);
             const artist = formatArtists(track.artist);
@@ -230,7 +260,9 @@ export function TrackTable({
                 <tr
                   data-id={track.id}
                   aria-current={playing || undefined}
-                  tabIndex={0}
+                  aria-selected={TOUCH ? undefined : isSelected}
+                  tabIndex={tab}
+                  onFocus={() => setRowId(track.id)}
                   draggable={draggable}
                   data-reorder-id={orderable ? track.id : undefined}
                   {...(gripShown ? grip.rowProps(i) : undefined)}
@@ -269,9 +301,7 @@ export function TrackTable({
                   onDoubleClick={(e) => {
                     if (!TOUCH && !e.metaKey && !e.ctrlKey && !e.shiftKey) onPlay(i);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && e.target === e.currentTarget) onPlay(i);
-                  }}
+                  onKeyDown={(e) => onRowKey(e, i)}
                   onContextMenu={(e) => (TOUCH ? e.preventDefault() : onMenu(e, track.id))}
                 >
                   {cols.num && (
@@ -285,7 +315,7 @@ export function TrackTable({
                       {/* 小さなジャケット。無い曲・端末の曲は ♪ の枠で、高さと操作をそろえる。
                           ホバーで ▶ が重なり、押すと再生（再生中の曲なら一時停止）。どの一覧でも同じ場所・同じ操作にする */}
                       {!inAlbum && (
-                        <button type="button" className="row-art" disabled={!playable(track)}
+                        <button type="button" tabIndex={tab} className="row-art" disabled={!playable(track)}
                           data-dopa={sounding ? "pause" : "play"} aria-label={`${t(sounding ? "player.pause" : "player.play")} ${track.title}`}
                           onClick={(e) => playButton(e, track.id, i)} onDoubleClick={(e) => e.stopPropagation()}>
                           {art ? <img src={coverAt(art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
@@ -312,14 +342,14 @@ export function TrackTable({
                   {cols.stars && <td className="c-stars"><StarsView count={stars.get(track.id) ?? 0} /></td>}
                   {cols.time && <td className="c-time">{formatTime(track.durationSec)}</td>}
                   <td className={moreClass}>
-                    {!TOUCH && rowMarks.length > 0 && byId.has(track.id) && <TrackMarks trackId={track.id} choices={rowMarks} className="row-marks" onNotice={notify} />}
+                    {!TOUCH && rowMarks.length > 0 && byId.has(track.id) && <TrackMarks trackId={track.id} choices={rowMarks} tabIndex={tab} className="row-marks" onNotice={notify} />}
                     {/* 指の端末：いいね（イマイチの曲ではイマイチ）とハートを、その場で付け外しする（ほかの評価は「…」から） */}
                     {touchMarks.map((mark) => <MarkButton key={mark} mark={mark === "like" && marks.dislike.has(track.id) ? "dislike" : mark} trackId={track.id} className="row-mark" onNotice={notify} />)}
-                    <button type="button" className="row-more" aria-label={t("lib.trackActions", { name: track.title })} title={t("lib.colActions")} onClick={(e) => onMenu(e, track.id)}>
+                    <button type="button" tabIndex={tab} className="row-more" aria-label={t("lib.trackActions", { name: track.title })} title={t("lib.colActions")} onClick={(e) => onMenu(e, track.id)}>
                       <MoreIcon />
                     </button>
                   </td>
-                  {showDownload && <td className="c-download"><DownloadCell track={track} downloads={downloads} onMenu={onMenu} /></td>}
+                  {showDownload && <td className="c-download"><DownloadCell track={track} downloads={downloads} tabIndex={tab} onMenu={onMenu} /></td>}
                   {gripShown && <td className="c-grip"><QueueGrip id={i} title={track.title} sort={grip} /></td>}
                 </tr>
               </Fragment>

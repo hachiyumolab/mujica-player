@@ -72,11 +72,12 @@ export function DownloadAllCell({ ids, deviceOnly, downloads }: { ids: string[];
 type CellProps = {
   track: Track;
   downloads: LibraryDownloads;
+  tabIndex: number;
   onMenu: (event: MouseEvent, id: string) => void; // 指の端末で、削除の代わりに曲のメニューを開く（押し間違いで消さないため）
 };
 
 // 端末のライブラリに追加した曲。サーバーに無ければ ↑、あれば ✓（ホバーでごみ箱）
-function LocalCell({ track, downloads, onMenu }: CellProps) {
+function LocalCell({ track, downloads, tabIndex, onMenu }: CellProps) {
   const { byId, online } = useLibrary();
   const entry = byId.get(track.id);
   if (!downloads.hasServer || !entry?.device) {
@@ -90,6 +91,7 @@ function LocalCell({ track, downloads, onMenu }: CellProps) {
       aria-label={`「${track.title}」：${action}`}
       title={sent ? t("lib.removeLocalHint") : online ? action : t("lib.uploadOffline")}
       disabled={working || (!sent && !online)}
+      tabIndex={tabIndex}
       {...INSIDE_ROW}
       onClick={(event) => {
         event.stopPropagation();
@@ -104,7 +106,7 @@ function LocalCell({ track, downloads, onMenu }: CellProps) {
 
 // 曲の行の「保存」列
 export function DownloadCell(props: CellProps) {
-  const { track, downloads, onMenu } = props;
+  const { track, downloads, tabIndex, onMenu } = props;
   const { localPaths, downloadedIds, downloadSources, offlineMeta, offlineWork } = downloads;
   const downloaded = downloadedIds.has(track.id);
   const working = offlineWork?.ids.has(track.id);
@@ -118,6 +120,7 @@ export function DownloadCell(props: CellProps) {
       aria-label={`「${track.title}」：${action}`}
       title={auto ? t("lib.autoSavedHint") : downloaded ? t("lib.deleteDownloadHint") : action}
       disabled={downloaded ? !!offlineWork : downloads.savingNow([track.id])}
+      tabIndex={tabIndex}
       {...INSIDE_ROW}
       onClick={(event) => {
         event.stopPropagation();

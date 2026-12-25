@@ -1076,7 +1076,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             inAlbum={album !== null} composedFrom={composedFrom} headInto={browseTitle && !hits ? colHead : null} sort={sortable ? { value: sort, set: setSort } : undefined}
             listedMarks={listedMarks} flashId={flashId} menuId={menu?.id ?? null}
             artOf={artOf} playable={playable} onPlay={(i) => playFrom(shown, i)} onMenu={openMenu} onAlbum={openAlbumOf} onArtist={openArtist} swipeActions={swipeActions} notify={setNotice}
-            selected={selected} selectedIds={selectedIds} selecting={selecting} onRowClick={selection.clickRow} onToggle={selection.toggle}
+            selected={selected} selectedIds={selectedIds} selecting={selecting} onRowClick={selection.clickRow} onShowRow={showRow} onToggle={selection.toggle}
             onHold={(at, id) => (selecting ? selection.toggle(id) : setMenu({ id, ...at }))}
             active={active} locked={busy || loading} draggable={!busy && !TOUCH} onDragging={setDragging} orderable={orderable} onReorder={moveTracks}
             downloads={downloads} bulkDownload={bulkDownloadable} deviceOnly={deviceOnly} />

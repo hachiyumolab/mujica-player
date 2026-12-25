@@ -832,6 +832,10 @@
   background: var(--accent-soft);
   outline: none;
 }
+.menu-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 @media (hover: hover) {
   .menu-item:hover:not(:disabled) {
     background: var(--accent-soft);

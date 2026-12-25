@@ -17,10 +17,11 @@ export const MARK_LABELS = {
 export const MARK_ICONS = { like: ThumbsUpIcon, dislike: ThumbsDownIcon, star: HeartIcon } as const;
 export const MARK_CHOICES = ["like", "dislike", "star"] as const;
 
-export function MarkButton({ mark, trackId, className, onNotice }: {
+export function MarkButton({ mark, trackId, className, tabIndex, onNotice }: {
   mark: TrackMark;
   trackId: string;
   className?: string;
+  tabIndex?: number;
   onNotice?: (text: string) => void;
 }) {
   const { byId, marks, canMark, toggleMark } = useLibrary();
@@ -30,7 +31,7 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
   const label = t(on ? MARK_LABELS[mark].on : MARK_LABELS[mark].off);
   const Icon = MARK_ICONS[mark];
   return (
-    <button type="button" className={["mark", `mark-${mark}`, on && "on", className].filter(Boolean).join(" ")}
+    <button type="button" tabIndex={tabIndex} className={["mark", `mark-${mark}`, on && "on", className].filter(Boolean).join(" ")}
       data-dopa={mark} aria-pressed={on} aria-label={label} title={label} disabled={!canMark || busy || !byId.has(trackId)}
       // 曲の行の中に置くので、押したことを行の選択・再生に伝えない（触れたことは伝える。ここからも、行のスワイプや長押しを始められるように）
       onDoubleClick={(event) => event.stopPropagation()}
@@ -51,15 +52,16 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
 }
 
 // 印を並べる（choices を渡さなければ 3 つとも）
-export function TrackMarks({ trackId, choices = MARK_CHOICES, className, onNotice }: {
+export function TrackMarks({ trackId, choices = MARK_CHOICES, className, tabIndex, onNotice }: {
   trackId: string;
   choices?: readonly TrackMark[];
   className?: string;
+  tabIndex?: number;
   onNotice?: (text: string) => void;
 }) {
   return (
     <span className={className ? `marks ${className}` : "marks"}>
-      {choices.map((mark) => <MarkButton key={mark} mark={mark} trackId={trackId} onNotice={onNotice} />)}
+      {choices.map((mark) => <MarkButton key={mark} mark={mark} trackId={trackId} tabIndex={tabIndex} onNotice={onNotice} />)}
     </span>
   );
 }
