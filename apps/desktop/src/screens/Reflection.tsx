@@ -1,3 +1,4 @@
+import { TOUCH } from "../device";
 import { useMemo, useRef, useState } from "react";
 import { useScrollTopOnFilter } from "./listScroll";
 import { createPortal } from "react-dom";
@@ -77,11 +78,18 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
       if (!groups.has(day)) groups.set(day, group);
       group.push(listen);
     }
-    return [...groups].map(([day, group]) => ({ day, group: group.reverse() }));
+    return [...groups].map(([day, group]) => ({ day, group }));
   }, [date, listens, tab]);
   const rankings = useMemo(() => tab === "rankings" ? rankedListens(listens, period, kind) : [], [kind, listens, period, tab]);
   const rediscover = useMemo(() => tab === "rankings" ? rediscoverTracks(listens) : [], [listens, tab]);
   const oldFavorites = rediscover.filter(({ track }) => available(track)).slice(0, 5);
+
+  // 行の操作は、曲の一覧と同じにする（指では 1 回、パソコンではダブルクリックで再生）
+  const rowPlay = (track: TrackMemory) => {
+    if (!available(track)) return {};
+    const play = (event: MouseEvent) => { if (!(event.target as Element).closest("button")) onPlay([track]); };
+    return { className: "playable", ...(TOUCH ? { onClick: play } : { onDoubleClick: play }) };
+  };
 
   // ページ名とタブは、スクロールする本文の外（上部のバーのすぐ下）に描く（設定・一覧のページと同じ）
   const head = (
@@ -118,11 +126,11 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
               <header>
                 <h2>{dateFormat.format(group[0].startedAt)}</h2>
                 <button className="btn" type="button" disabled={!group.some(({ track }) => available(track))}
-                  onClick={() => onPlay(group.map(({ track }) => track))}><PlayIcon />{t("ref.playDay")}</button>
+                  onClick={() => onPlay(group.map(({ track }) => track).reverse() /* 表示は新しい順、再生は聴いた順 */)}><PlayIcon />{t("ref.playDay")}</button>
               </header>
               <ul className="reflection-rows">
                 {group.map(({ id, track, startedAt }) => (
-                  <li key={id}>
+                  <li key={id} {...rowPlay(track)}>
                     <time dateTime={new Date(startedAt).toISOString()}>{timeFormat.format(startedAt)}</time>
                     <TrackLabel track={track} />
                     <button type="button" className="btn" disabled={!available(track)}
@@ -146,7 +154,7 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
             <section className="reflection-card" aria-label={t("ref.rankingLabel")}>
               <ol className="reflection-rows">
                 {rankings.slice(0, 50).map(({ key, label, detail, count, track }, index) => (
-                  <li key={key}>
+                  <li key={key} {...(track && rowPlay(track))}>
                     <span className="reflection-rank">{index + 1}</span>
                     <span className="reflection-track"><strong>{label}</strong>{detail && <span>{detail}</span>}</span>
                     <span className="reflection-count">{t("ref.times", { count })}</span>
@@ -162,7 +170,7 @@ export function Reflection({ headSlot, tab, onTab, listens, past, ready, failed,
               <header><h2>{t("ref.overdue")}</h2></header>
               <ul className="reflection-rows">
                 {oldFavorites.map(({ track, last }) => (
-                  <li key={trackKey(track)}>
+                  <li key={trackKey(track)} {...rowPlay(track)}>
                     <TrackLabel track={track} />
                     <time dateTime={new Date(last).toISOString()}>{t("ref.lastPlayed", { date: dateFormat.format(last) })}</time>
                     <button type="button" className="btn" data-dopa="play" aria-label={t("lib.playNamed", { name: track.title })} onClick={() => onPlay([track])}><PlayIcon /></button>

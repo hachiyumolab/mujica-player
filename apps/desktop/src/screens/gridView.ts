@@ -94,6 +94,12 @@ export const isGroupSortFor = (kind: GridKind) => (v: unknown): v is GroupSort =
   GROUP_SORTS[kind].some((o) => o.key === (v as GroupSort).key) &&
   ((v as GroupSort).dir === "asc" || (v as GroupSort).dir === "desc");
 
+// 覚えておいた、曲の表の並べ替えが読めるか
+const SORT_KEYS: readonly SortKey[] = ["title", "artist", "album", "genre", "time", "added", "plays", "stars"];
+export const isSort = (v: unknown): v is NonNullable<Sort> =>
+  typeof v === "object" && v !== null && SORT_KEYS.includes((v as NonNullable<Sort>).key) &&
+  ((v as NonNullable<Sort>).dir === "asc" || (v as NonNullable<Sort>).dir === "desc");
+
 // ページのはじめの並び順
 export function firstGroupSort(kind: GridKind): GroupSort {
   const key = GROUP_SORTS[kind][0].key;

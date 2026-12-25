@@ -14,6 +14,7 @@ mod legacy;
 #[cfg(target_os = "macos")]
 mod trackpad;
 mod window_presence;
+mod window_state;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -893,6 +894,9 @@ pub fn run() {
             // 保存先を選んでいれば、そこの曲も読めるようにする（見つからなくても、つながったときのために許可しておく）
             let custom = offline_folder::resolve(&data_dir, &data_dir.join("offline_folder.txt"));
             app.asset_protocol_scope().allow_directory(offline_folder::offline_in(custom.path()), true)?;
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::install(&window, &data_dir);
+            }
             app.manage(DataDirectory(data_dir));
             app.manage(OfflineGate::default());
             #[cfg(target_os = "macos")]
@@ -974,6 +978,11 @@ pub fn run() {
             choose_offline_folder,
             reset_offline_folder
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let (tauri::RunEvent::ExitRequested { .. }, Some(window)) = (event, app.get_webview_window("main")) {
+                window_state::save_in(&window, &app.state::<DataDirectory>().0);
+            }
+        });
 }

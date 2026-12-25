@@ -1,5 +1,5 @@
 // 開いたプレイリストの見出し。再生・ダウンロード・曲の追加のボタンと、「…」のメニュー（名前の変更・削除）
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { MoreIcon, NoteIcon, PlusIcon } from "../icons";
@@ -39,6 +39,11 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
   const entries: MenuEntry[] = [];
   // 前の「新しいリストに切り替える」で残した過去の選曲は、振り返りで見られる
   if (playlist.id === "personal-current" && listening.profile.past.length) entries.push({ kind: "item", label: t("lib.viewPast"), onSelect: onPast });
+  const failedName = useRef<string | null>(null); // 保存できなかった名前
+  async function save(next: string) {
+    if (await edits.rename(playlist, next)) setName(null);
+    else failedName.current = next;
+  }
   const edit = playlistEditEntries(playlist, busy || loading, {
     onRename: () => setName(playlist.name), onDuplicate: () => void edits.duplicate(playlist), onDelete: () => setConfirmDelete(true),
   });
@@ -73,8 +78,9 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
             className="lib-rename"
             onSubmit={(e) => {
               e.preventDefault();
-              void edits.rename(playlist, name).then((ok) => { if (ok) setName(null); });
+              void save(name);
             }}
+            onMouseDown={(e) => { if (e.target instanceof HTMLButtonElement) e.preventDefault(); }} // 「キャンセル」を押したときに、下の onBlur で先に保存しない
           >
             <input
               autoFocus
@@ -87,6 +93,8 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
                 e.preventDefault(); // 名前の変更だけをやめる（選択などは外さない）
                 setName(null);
               }}
+              // ほかを押したら確定（空なら取り消し）。保存できなかった名前は、直すか「保存」を押すまで送らない
+              onBlur={() => { if (!name.trim()) setName(null); else if (failedName.current !== name) void save(name); }}
             />
             <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{t("lib.save")}</button>
             <button type="button" className="btn" onClick={() => setName(null)}>{t("lib.stop")}</button>

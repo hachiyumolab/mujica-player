@@ -2,6 +2,7 @@
 // 手前の画面と、戻る操作の間だけ後ろに見せる 1 つ前の画面が、同じ値を読むので、ライブラリの外（App）で持つ。
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import type { TrackMark } from "../listening/listeningData";
+import { isSort, readPref, writePref } from "./gridView";
 import type { Sort } from "./libraryData";
 import type { RowWindow } from "./rowWindow";
 
@@ -13,10 +14,12 @@ export type StarFilter = { count: number; exact: boolean };
 export type Search = { input: string; settled: string }; // 入力中の検索語と、一覧で表示に使う検索語（入力が止まってから）
 const isSettled = ({ input, settled }: Search) => input.trim() === settled;
 
+const isSorts = (value: unknown): value is Record<string, Sort> => typeof value === "object" && value !== null && Object.values(value).every(isSort);
+
 export type BrowseState = ReturnType<typeof useBrowseState>;
 
 export function useBrowseState() {
-  const [sorts, setSorts] = useState<Readonly<Record<string, Sort>>>({}); // 曲の表の並べ替え。ページごとに持つ（無ければ、元の並び）
+  const [sorts, setSorts] = useState<Readonly<Record<string, Sort>>>(() => readPref("songSorts", {}, isSorts)); // 曲の表の並べ替え。ページごとに持ち、端末にも覚える（無ければ、元の並び）
   const [searches, setSearches] = useState<Readonly<Record<string, Search>>>({}); // 検索語。ページごとに持つ（ほかのページの一覧まで絞り込まないように）
   const [playlistQuery, setPlaylistQuery] = useState(""); // プレイリスト名の検索語は、開いた先の曲の絞り込みには使わない
   const [libraryScope, setLibraryScope] = useState<"all" | "device">("all");
@@ -27,6 +30,8 @@ export function useBrowseState() {
   const setSort = useCallback((page: string, next: SetStateAction<Sort>) => setSorts((all) => (
     { ...all, [page]: typeof next === "function" ? next(all[page] ?? null) : next }
   )), []);
+
+  useEffect(() => writePref("songSorts", Object.fromEntries(Object.entries(sorts).filter(([, sort]) => sort))), [sorts]);
 
   // 検索語は入力が止まってから送る
   useEffect(() => {

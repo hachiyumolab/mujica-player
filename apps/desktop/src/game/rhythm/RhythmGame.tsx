@@ -11,7 +11,8 @@ import { attachAudioContext } from "../../player/audioOutput";
 import { LEVELS, loadChart, type Chart, type Level } from "./prepare";
 import { rankOf, type createPlay } from "./judge";
 import { rhythmBest, rhythmBests, rhythmBoard, saveRhythmResult } from "./records";
-import { RhythmSession } from "./RhythmSession";
+import { KEYS, RhythmSession } from "./RhythmSession";
+import { TOUCH } from "../../device";
 import { TimingCalibration } from "./TimingCalibration";
 import "./RhythmGame.css";
 
@@ -224,7 +225,8 @@ export function RhythmGame({ tracks, scope, baseUrl, loading, records, onBack }:
           }} />
         </label>
         {!calibrated && <p className="game-sub">{t("rhythm.calibrationFirst")}</p>}
-        <p className="game-sub rhythm-landscape-hint">{t("rhythm.landscape")}</p>
+        {TOUCH ? <p className="game-sub rhythm-landscape-hint">{t("rhythm.landscape")}</p>
+          : <p className="game-sub">{t("rhythm.keys", { keys: KEYS.map((key) => key.slice(3)).join("・") })}</p>}
         <div className="rhythm-actions rhythm-setup-actions">
           <button className="btn" onClick={() => { player.pause(); setCalibrating(true); }}>{t("rhythm.calibration")} · {offset} ms</button>
           <button className="btn primary" onClick={start}>{t("rhythm.start")}</button>

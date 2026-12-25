@@ -1,9 +1,11 @@
 // 表示の大きさ（⌘＋ / ⌘− / ⌘0 で、アプリ全体を拡大・縮小する）。
 // 文字の大きさを px で決めているため、OS の「文字を大きく」が効かない。見やすさのために、アプリ側で大きさを変えられるようにする。
+import { TOUCH } from "./device";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 export const ZOOM_MIN = 0.8;
-export const ZOOM_MAX = 1.5;
+// スマホでは、画面の実質の幅が 300px を下回らないところまで（それより狭いと、ボタンの文字が途中で折れる）
+export const ZOOM_MAX = TOUCH ? Math.min(1.5, Math.floor(Math.min(window.screen.width, window.screen.height) / 30) / 10) : 1.5;
 export const ZOOM_STEP = 0.1;
 export const ZOOM_DEFAULT = 1;
 const ZOOM_KEY = "mujica.zoom";
@@ -49,9 +51,26 @@ export function saveZoom(factor: number): void {
   }
 }
 
-// アプリの画面（WebView）に倍率を反映する。ブラウザで開いているとき（Tauri の外）は、ブラウザ自身の拡大に任せる
+// スマホで開いているとき：画面の幅を倍率で割って伝え、ページ全体を画面いっぱいに拡大させる。
+// CSS で拡大すると、メニューを開く位置と指の位置がずれるため、使わない
+const viewport = typeof document === "undefined" ? null : document.querySelector<HTMLMetaElement>("meta[name=viewport]");
+const plainViewport = viewport?.content ?? "";
+
+function applyViewport(factor: number): void {
+  if (!viewport) return;
+  const sides = [window.screen.width, window.screen.height];
+  const landscape = window.screen.orientation?.type.startsWith("landscape") ?? window.matchMedia("(orientation: landscape)").matches;
+  const width = landscape ? Math.max(...sides) : Math.min(...sides); // 横に持っても、縦のときの幅を返す端末がある
+  const fit = plainViewport.includes("viewport-fit=cover") ? ", viewport-fit=cover" : "";
+  viewport.content = factor === ZOOM_DEFAULT ? plainViewport : `width=${Math.round(width / factor)}, user-scalable=no${fit}`;
+}
+
+// 倍率を反映する。パソコンのブラウザで開いているときは、ブラウザ自身の拡大に任せる
 export async function applyZoom(factor: number): Promise<boolean> {
-  if (!("__TAURI_INTERNALS__" in window)) return false;
+  if (!("__TAURI_INTERNALS__" in window)) {
+    if (TOUCH) applyViewport(factor);
+    return TOUCH;
+  }
   try {
     await getCurrentWebview().setZoom(factor);
     return true;

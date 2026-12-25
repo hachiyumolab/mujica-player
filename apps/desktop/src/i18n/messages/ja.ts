@@ -235,6 +235,7 @@ export const ja = {
   "rhythm.calibrationFirst": "初めて遊ぶときは、タイミング調整をおすすめします。",
   "rhythm.irregular": "テンポが変わる曲です。",
   "rhythm.landscape": "スマートフォンは横向きに持って遊びます。",
+  "rhythm.keys": "キーボードでは {keys} で叩きます。",
   "rhythm.start": "スタート",
   "rhythm.chartLoading": "譜面を作成しています",
   "rhythm.audioLoading": "曲を読み込んでいます",

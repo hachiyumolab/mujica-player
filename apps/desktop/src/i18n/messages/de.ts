@@ -225,6 +225,7 @@ export const de: Messages = {
   "rhythm.calibrationFirst": "Vor dem ersten Spiel empfehlen wir eine Timing-Kalibrierung.",
   "rhythm.irregular": "Das Tempo dieses Songs ändert sich.",
   "rhythm.landscape": "Halte dein Smartphone zum Spielen quer.",
+  "rhythm.keys": "Auf der Tastatur spielst du mit {keys}.",
   "rhythm.start": "Starten",
   "rhythm.chartLoading": "Notenfolge wird erstellt",
   "rhythm.audioLoading": "Song wird geladen",

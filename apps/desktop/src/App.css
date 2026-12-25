@@ -1387,11 +1387,13 @@
   font-size: var(--text-sm);
 }
 
-/* 下端の設定も、ライブラリと同じ高さ・角丸・文字サイズでそろえる */
-.nav-settings {
-  margin-top: var(--space-2);
+/* 下端の「曲を追加」と設定も、ライブラリと同じ高さ・角丸・文字サイズでそろえる */
+.nav-foot {
   height: 40px;
   font-size: var(--text-base);
+}
+:not(.nav-foot) + .nav-foot {
+  margin-top: var(--space-2);
 }
 .nav-ic-wrap {
   position: relative;

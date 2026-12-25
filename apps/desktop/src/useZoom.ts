@@ -1,5 +1,6 @@
 // ⌘＋ / ⌘− / ⌘0 での拡大・縮小を受け付ける（倍率は覚えておき、次に開いたときも同じ大きさにする）。
 import { useEffect, useRef } from "react";
+import { TOUCH } from "./device";
 import { t } from "./i18n";
 import { applyZoom, loadZoom, saveZoom, stepZoom, ZOOM_DEFAULT, zoomActionOf } from "./zoom";
 
@@ -8,9 +9,14 @@ export function useZoom(notify: (text: string) => void) {
   notifyRef.current = notify;
 
   useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return; // ブラウザで開いているときは、ブラウザ自身の拡大に任せる
     const first = loadZoom();
     if (first !== ZOOM_DEFAULT) void applyZoom(first);
+    if (!("__TAURI_INTERNALS__" in window)) {
+      if (!TOUCH) return; // パソコンのブラウザでは、ブラウザ自身の拡大に任せる
+      const turned = () => void applyZoom(loadZoom()); // 縦と横で、画面の幅が変わる
+      window.addEventListener("orientationchange", turned);
+      return () => window.removeEventListener("orientationchange", turned);
+    }
 
     const onKey = (e: KeyboardEvent) => {
       const action = zoomActionOf(e);
