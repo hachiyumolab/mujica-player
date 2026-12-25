@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyProfile, leavesList, normalizeProfile, ratedLists, withMark, type ListeningProfile, type TrackMemory } from "./listeningData";
+import { emptyProfile, leavesList, normalizeProfile, ratedLists, restoreMarks, trackKey, withMark, type ListeningProfile, type TrackMemory } from "./listeningData";
 import { applyRemote, detectChanges, emptySyncState, pendingChanges, recordRatingChanges } from "./syncData";
 
 const song: TrackMemory = { id: "a", contentHash: "h", title: "曲", artist: "歌手", album: "アルバム" };
@@ -60,4 +60,14 @@ test("押すと一覧から曲が消える印を見分ける", () => {
   assert.equal(leavesList("star", ["star"]), true);
   assert.equal(leavesList("like", ["star"]), false);
   assert.equal(leavesList("like", []), false);
+});
+
+test("まとめて付けた評価を元に戻すと、いいねが元の順番で戻り、あとから付けたほかの曲の評価は残る", () => {
+  const [a, b, c, later] = ["a", "b", "c", "later"].map((id) => ({ ...song, id, contentHash: id }));
+  const before = { ...emptyProfile(), lists: { ...emptyProfile().lists, "personal-current": [a, b, c], "personal-dislikes": [] } };
+  const changed = withMark(withMark(before, [a, b], "dislike", true, resolve), [later], "like", true, resolve);
+  const { profile, changes } = restoreMarks(changed, before, [a, b], "dislike", resolve);
+  assert.deepEqual(profile.lists, { "personal-current": [a, b, c, later], "personal-favorites": [], "personal-dislikes": [] });
+  const sent = recordRatingChanges(emptySyncState(), changes, 1).entries;
+  assert.deepEqual([sent[`like\n${trackKey(a)}`]?.sig, sent[`dislike\n${trackKey(a)}`]?.sig], ["1", null]);
 });

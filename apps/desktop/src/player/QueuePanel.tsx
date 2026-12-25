@@ -41,7 +41,7 @@ export function QueuePanel({ onClose, notify }: Props) {
     <li key={id} data-queue-delete-label={t("common.delete")} {...sort.rowProps(id)} {...sort.rowEvents(id, false)}
       {...menu.events(() => sort.groupOf(id).map((r) => r.item as QueueItem), swipeRemove.cancel)}>
       <button type="button" className="queue-row" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}
-        {...swipeRemove.props(waiting ? () => p.removeFromQueue([item]) : undefined)}>
+        {...swipeRemove.props(waiting ? () => menu.drop(1, () => p.removeFromQueue([item])) : undefined)}>
         <span className="queue-art" aria-hidden="true">
           {item.art ? <img src={coverAt(item.art, 160)} alt="" loading="lazy" /> : <NoteIcon />}
         </span>
@@ -61,7 +61,7 @@ export function QueuePanel({ onClose, notify }: Props) {
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!hasModal() && el !== scrim.current && !ref.current?.contains(el) && !el.closest(".pl-queue-btn")) onClose();
+      if (!hasModal() && el !== scrim.current && !ref.current?.contains(el) && !el.closest(".pl-queue-btn, .toast")) onClose();
     };
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);
@@ -129,7 +129,7 @@ export function QueuePanel({ onClose, notify }: Props) {
 
         <div className="queue-label" data-queue-anchor="label">
           {t("now.upNext")}{upcoming.length > 0 && <span className="queue-count">{t("common.songCount", { count: upcoming.length })}</span>}
-          {upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>}
+          {upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={() => menu.drop(upcoming.length, p.clearUpcoming)}>{t("queue.clear")}</button>}
         </div>
         {upcoming.length === 0 ? (
           <p className="queue-empty" data-queue-anchor="note">

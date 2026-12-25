@@ -173,7 +173,9 @@ export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed
             data-dopa={entry.dopa}
             className={entry.danger ? "menu-item danger" : "menu-item"}
             disabled={entry.disabled}
-            onClick={() => {
+            onClick={(e) => {
+              // ダブルクリックの 2 回目では選ばない（1 回目で切り替わったメニューの、同じ場所の項目を押してしまうため）
+              if (e.detail > 1 && !entry.keepOpen) return;
               entry.onSelect();
               if (!entry.keepOpen) onClose();
             }}

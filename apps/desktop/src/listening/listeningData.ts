@@ -99,6 +99,26 @@ export function withMark(profile: ListeningProfile, memories: TrackMemory[], mar
   return changed ? { ...profile, lists } : profile;
 }
 
+// memories の評価を、before のときの状態に戻す（いいねの並び順も戻る）。ほかの曲の評価は、今のまま残す。
+// changes は、同期に記録する変更
+export function restoreMarks(current: ListeningProfile, before: ListeningProfile, memories: TrackMemory[], mark: TrackMark,
+  resolve: (track: TrackMemory) => string | undefined): { profile: ListeningProfile; changes: { memories: TrackMemory[]; mark: TrackMark; on: boolean }[] } {
+  const keysOf = (tracks: TrackMemory[]) => new Set(tracks.flatMap((track) => memoryKeys(track, resolve)));
+  const within = (keys: Set<string>) => (track: TrackMemory) => memoryKeys(track, resolve).some((key) => keys.has(key));
+  const targeted = within(keysOf(memories));
+  const lists = { ...current.lists };
+  const changes = [{ memories, mark, on: false }];
+  for (const kind of exclusiveMarks(mark)) {
+    const id = MARK_LISTS[kind];
+    const others = current.lists[id].filter((track) => !targeted(track));
+    const isOther = within(keysOf(others));
+    const isOld = within(keysOf(before.lists[id]));
+    lists[id] = [...before.lists[id].filter((track) => targeted(track) || isOther(track)), ...others.filter((track) => !isOld(track))];
+    changes.push({ memories: memories.filter(isOld), mark: kind, on: true });
+  }
+  return { profile: { ...current, lists }, changes };
+}
+
 // 個人リストから、1 曲を外す（同じ音源として扱うものは、すべて外す）
 export function withoutTrack(tracks: TrackMemory[], memory: TrackMemory, resolve: (track: TrackMemory) => string | undefined): TrackMemory[] {
   const key = trackKey(memory);

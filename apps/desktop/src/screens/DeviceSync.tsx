@@ -2,17 +2,24 @@ import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useLibrary } from "../library/LibraryContext";
-import { fetchSyncManifest, importFromServer, importLocalFiles, listLocalTracks, uploadFile } from "../qiDrive/client";
-import { AUDIO_EXTENSIONS } from "../qiDrive/paths";
+import { fetchSyncManifest, importFromServer, importLocalFiles, listLocalTracks, uploadFile, type SyncManifest } from "../qiDrive/client";
+import { AUDIO_EXTENSIONS, formatSize } from "../qiDrive/paths";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { runEach, stopSyncJob, updateSyncJob, useSyncJob } from "./deviceSyncJob";
 import { previewPlaylistSync, syncPlaylists } from "./playlistSync";
 import { planSync } from "./syncPlan";
 import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 
+type ServerTrack = SyncManifest["tracks"][number] & { content_hash: string };
+
+const setBusy = (busy: boolean) => updateSyncJob({ busy });
+const setNotice = (notice: string | null) => updateSyncJob({ notice });
+
 export function DeviceSync({ baseUrl, onOpenSettings }: { baseUrl: string; onOpenSettings: () => void }) {
   const { reload } = useLibrary();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { busy, notice, stoppable, stopping } = useSyncJob();
+  const [receive, setReceive] = useState<{ tracks: ServerTrack[]; size: number | null } | null>(null); // 取り込む前の確認
   const [pendingSync, setPendingSync] = useState<number | null>(null);
 
   // ===== 端末とサーバーのやりとり =====
@@ -68,23 +75,27 @@ export function DeviceSync({ baseUrl, onOpenSettings }: { baseUrl: string; onOpe
       const wanted = new Set(plan.onlyServer);
       // 同じ内容は一度だけ取り込む
       const targets = manifest.tracks
-        .filter((t): t is typeof t & { content_hash: string } => t.content_hash !== null && wanted.has(t.content_hash))
+        .filter((t): t is ServerTrack => t.content_hash !== null && wanted.has(t.content_hash))
         .filter((t, i, all) => all.findIndex((x) => x.content_hash === t.content_hash) === i);
-      let got = 0;
-      let failed = 0;
-      for (const [i, track] of targets.entries()) {
-        setNotice(t("dsync.importing", { i: i + 1, n: targets.length }));
-        try {
-          await importFromServer(baseUrl, track.id, track.content_hash);
-          got += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-      setNotice(failed > 0 ? t("dsync.importedPartial", { got, failed }) : t("dsync.imported", { got }));
-      reload();
+      if (targets.length === 0) setNotice(t("dsync.nothingToReceive"));
+      else setReceive({ tracks: targets, size: targets.every((x) => x.file_size !== undefined) ? targets.reduce((sum, x) => sum + x.file_size!, 0) : null });
     } catch (e) {
       setNotice(t("dsync.importFailed", { error: describeError(String(e)) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // 曲数と大きさを確認したあとの取り込み
+  async function runReceive(tracks: ServerTrack[]) {
+    setReceive(null);
+    setBusy(true);
+    try {
+      await runEach(tracks, (track) => importFromServer(baseUrl, track.id, track.content_hash), {
+        progress: (i, n) => t("dsync.importing", { i, n }),
+        finished: (got, failed) => failed > 0 ? t("dsync.importedPartial", { got, failed }) : t("dsync.imported", { got }),
+      });
+      reload();
     } finally {
       setBusy(false);
     }
@@ -106,20 +117,10 @@ export function DeviceSync({ baseUrl, onOpenSettings }: { baseUrl: string; onOpe
       const targets = local
         .filter((t) => pending.has(t.content_hash))
         .filter((t, i, all) => all.findIndex((x) => x.content_hash === t.content_hash) === i);
-      let sent = 0;
-      let failed = 0;
-      for (const [i, track] of targets.entries()) {
-        setNotice(t("dsync.sending", { i: i + 1, n: targets.length }));
-        try {
-          await uploadFile(baseUrl, "", track.path);
-          sent += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-      setNotice(
-        failed > 0 ? t("dsync.sentPartial", { sent, failed }) : t("dsync.sent", { sent }),
-      );
+      await runEach(targets, (track) => uploadFile(baseUrl, "", track.path), {
+        progress: (i, n) => t("dsync.sending", { i, n }),
+        finished: (sent, failed) => failed > 0 ? t("dsync.sentPartial", { sent, failed }) : t("dsync.sent", { sent }),
+      });
       reload();
     } catch (e) {
       setNotice(t("dsync.sendFailed", { error: describeError(String(e)) }));
@@ -214,7 +215,17 @@ export function DeviceSync({ baseUrl, onOpenSettings }: { baseUrl: string; onOpe
           </div>
         )}
       </section>
-      {notice && <p className="set-msg" role="status">{notice}</p>}
+      {notice && (
+        <div className="set-pref-row">
+          <p className="set-msg" role="status">{notice}</p>
+          {stoppable && <button type="button" className="btn" disabled={stopping} onClick={stopSyncJob}>{t("dp.cancel")}</button>}
+        </div>
+      )}
+      {receive && (
+        <ConfirmDialog tone="primary" title={t("dsync.receiveTitle", { count: receive.tracks.length })}
+          message={t("dsync.receiveMsg", { size: formatSize(receive.size) })} confirmLabel={t("dsync.receiveConfirm")}
+          onConfirm={() => void runReceive(receive.tracks)} onCancel={() => setReceive(null)} />
+      )}
     </div>
   );
 }

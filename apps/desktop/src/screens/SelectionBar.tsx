@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { CloseIcon, DownloadedIcon, MoreIcon, PlaylistIcon, QueueIcon, ThumbsUpIcon } from "../icons";
 import { useLibrary } from "../library/LibraryContext";
-import type { Notify } from "../NoticeToast";
+import { undoWith, type Notify } from "../NoticeToast";
 import { MARK_CHOICES, MARK_LABELS } from "../player/TrackMarks";
 import { describeError } from "../qiDrive/errors";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
@@ -66,7 +66,7 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
     ];
     return MARK_CHOICES.map((mark) => ({
       kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
-      onSelect: () => void setMark(mark, ids).then((result) => notify(result.message, result.playlistId),
+      onSelect: () => void setMark(mark, ids).then((result) => notify(result.message, result.playlistId, undoWith(result.undo, notify)),
         (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) }))),
     }));
   };

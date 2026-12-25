@@ -9,7 +9,10 @@ export type Notice = { text: string; playlistId?: string; undo?: () => void };
 export type Notify = (text: string, playlistId?: string, undo?: () => void) => void;
 
 // 元に戻す処理を、続けて押されても 1 回だけ動かし、結果を通知する。失敗したら、もう一度押せるようにする
-export function undoWith(restore: () => Promise<void>, notify: Notify): () => void {
+export function undoWith(restore: () => Promise<void>, notify: Notify): () => void;
+export function undoWith(restore: (() => Promise<void>) | undefined, notify: Notify): (() => void) | undefined;
+export function undoWith(restore: (() => Promise<void>) | undefined, notify: Notify): (() => void) | undefined {
+  if (!restore) return undefined;
   let used = false;
   return () => {
     if (used) return;
@@ -21,10 +24,11 @@ export function undoWith(restore: () => Promise<void>, notify: Notify): () => vo
   };
 }
 
-export function NoticeToast({ notice, openId, onOpen, className = "" }: {
+export function NoticeToast({ notice, openId, onOpen, onClose, className = "" }: {
   notice: Notice;
   openId: string | null; // いま開いているプレイリスト（同じものなら「表示」は出さない）
   onOpen: (playlistId: string) => void;
+  onClose: () => void; // 「元に戻す」を押したら、先に閉じる（結果は、次の通知で知らせる）
   className?: string;
 }) {
   const target = useLibrary().playlists.find(({ id }) => id === notice.playlistId);
@@ -36,7 +40,7 @@ export function NoticeToast({ notice, openId, onOpen, className = "" }: {
           {t("notice.show")}
         </button>
       )}
-      {notice.undo && <button type="button" className="link" onClick={notice.undo}>{t("season.undo")}</button>}
+      {notice.undo && <button type="button" className="link" onClick={() => { onClose(); notice.undo?.(); }}>{t("season.undo")}</button>}
     </div>
   );
 }

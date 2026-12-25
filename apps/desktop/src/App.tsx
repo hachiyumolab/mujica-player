@@ -726,7 +726,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />
         {notice && (
-          <NoticeToast className="app-toast" notice={notice} openId={!nowOpen && screen.startsWith("pl:") ? screen.slice(3) : null}
+          <NoticeToast className="app-toast" notice={notice} onClose={() => setNotice(null)} openId={!nowOpen && screen.startsWith("pl:") ? screen.slice(3) : null}
             onOpen={(id) => {
               setNotice(null);
               setNowOpen(false);

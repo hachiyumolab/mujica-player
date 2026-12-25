@@ -74,6 +74,7 @@ pub struct SyncTrack {
     pub album_artist: Option<String>,
     pub album: Option<String>,
     pub updated_at: String,
+    pub file_size: i64,
 }
 
 // 同期の一覧のプレイリスト（track_ids は並び順どおり）。
