@@ -78,7 +78,7 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
       data-queue-delete-label={t("common.delete")} {...sort.rowProps(id)} {...sort.rowEvents(id, true)}
       {...menu.events(() => sort.groupOf(id).map((r) => r.item as QueueItem), swipeRemove.cancel)}>
       <button type="button" onClick={() => { scroll.follow(); p.playAt(pos); }} title={t("queue.jump")}
-        {...swipeRemove.props(waiting ? () => p.removeFromQueue([item]) : undefined)}>
+        {...swipeRemove.props(waiting ? () => menu.drop(1, () => p.removeFromQueue([item])) : undefined)}>
         <span className="now-next-title">{item.title}</span>
         <span className="now-next-artist">{formatArtists(item.artist)}</span>
         <span className="now-next-time">{formatTime(item.durationSec)}</span>
@@ -86,7 +86,7 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
       <QueueGrip id={id} title={item.title} sort={sort} />
     </li>
   );
-  const clear = upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={p.clearUpcoming}>{t("queue.clear")}</button>;
+  const clear = upcoming.length > 0 && <button type="button" className="queue-clear" data-dopa="remove" onClick={() => menu.drop(upcoming.length, p.clearUpcoming)}>{t("queue.clear")}</button>;
   return (
     <div className="now-next">
       {/* この一覧だけがスクロールする。見出しは動かず、再生済みの曲が見えている間だけ「再生済み」に変わる */}

@@ -1,10 +1,10 @@
 // 音楽の一覧と、サイドバーから使うプレイリスト操作を共有する。
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { appendTrackIds, toTrack } from "../screens/libraryData";
 import { useCatalog } from "./useCatalog";
 import type { LibraryPlaylist } from "./catalog";
-import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, shownIds, withMark, withUnseen, withoutTrack, type TrackMark, type TrackMemory } from "../listening/listeningData";
+import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, restoreMarks, shownIds, withMark, withUnseen, withoutTrack, type ListeningProfile, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
 import type { RatingChange } from "../listening/syncData";
 import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
@@ -17,7 +17,8 @@ import { t } from "../i18n";
 
 // ライブラリで見ている一覧。`pl:` の後ろはプレイリストの ID。
 // プレイリストや評価に曲を足した結果。added は、実際に増えた曲の数（すでに入っていた曲は数えない）
-export type AddResult = { message: string; added: number; playlistId?: string }; // playlistId：曲を足したプレイリスト（足した曲が無ければ付けない）
+export type Restore = () => Promise<void>; // 直前の変更を元に戻す処理
+export type AddResult = { message: string; added: number; playlistId?: string; undo?: Restore }; // playlistId：曲を足したプレイリスト（足した曲が無ければ付けない）
 
 export type View = "home" | "season" | "reflection" | "game" | "search" | "songs" | "albums" | "artists" | "genres" | "playlists" | `pl:${string}`;
 
@@ -52,7 +53,9 @@ export function readTrackDrag(data: Pick<DataTransfer, "getData">): { ids: strin
   }
 }
 
-type Library = ReturnType<typeof useCatalog> & {
+type Library = Omit<ReturnType<typeof useCatalog>, "api"> & {
+  // 曲の入れ替えは、元に戻す処理を返す
+  api: Omit<ReturnType<typeof useCatalog>["api"], "setPlaylistTracks"> & { setPlaylistTracks: (target: LibraryPlaylist, ids: string[]) => Promise<Restore> };
   reload: () => void;
   addToPlaylist: (id: string, trackIds: string[]) => Promise<AddResult>;
   listening: ReturnType<typeof useListening>;
@@ -61,7 +64,7 @@ type Library = ReturnType<typeof useCatalog> & {
   marks: Record<TrackMark, Set<string>>; // 印の付いた曲の ID
   canMark: boolean; // 印を付け外しできる（記録を読み込めた）
   setMark: (mark: TrackMark, trackIds: string[]) => Promise<AddResult>; // 複数曲を同じ評価にする
-  toggleMark: (mark: TrackMark, trackId: string) => Promise<boolean>; // 付けたら true、外したら false
+  toggleMark: (mark: TrackMark, trackId: string) => Promise<{ on: boolean; undo: Restore }>; // on は、付けたら true、外したら false
   stars: ReadonlyMap<string, number>; // スター（1〜5）の付いた曲の ID → スターの数
   setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
   seasonPins: SeasonPins; // 季節の曲への調整（利用者が足した曲・外した曲）
@@ -111,11 +114,23 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     return [...personal, ...library.playlists];
   }, [library.playlists, profile.revision, ratings, ready, resolveMemory]);
 
+  // 元に戻すのは、通知が出てから数秒後。そのときの最新のプレイリストに対して保存する
+  const latest = useRef<Pick<Library, "api" | "playlists">>(null);
+  const restorePlaylist = (id: string, ids: string[]): Restore => async () => {
+    const target = latest.current?.playlists.find((p) => p.id === id);
+    if (!target) throw new Error(t("err.playlistNotFound"));
+    await latest.current!.api.setPlaylistTracks(target, ids);
+  };
+
   // 個人リストは既存の編集入口を通し、保存先だけをローカルに切り替える。
-  const api: typeof library.api = {
+  const api: Library["api"] = {
     ...library.api,
     async setPlaylistTracks(target, ids) {
-      if (target.scope !== "personal" || !isPersonalList(target.id)) return library.api.setPlaylistTracks(target, ids);
+      const restore = restorePlaylist(target.id, target.track_ids);
+      if (target.scope !== "personal" || !isPersonalList(target.id)) {
+        await library.api.setPlaylistTracks(target, ids);
+        return restore;
+      }
       const id = target.id;
       let operations: RatingChange[] = [];
       await updateProfile(listeningScope, (current) => {
@@ -143,8 +158,10 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
           lists: { ...updated.lists, [id]: [...withUnseen(next, displayed, resolveMemory), ...hidden] },
         };
       }, () => operations);
+      return restore;
     },
   };
+  latest.current = { api, playlists };
 
   async function addToPlaylist(id: string, trackIds: string[]): Promise<AddResult> {
     const target = playlists.find((p) => p.id === id);
@@ -152,9 +169,9 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     if (isPersonalList(id)) return setMark(id === "personal-current" ? "like" : "star", trackIds);
     const next = appendTrackIds(target.track_ids, trackIds);
     if (!next) return { message: t("lib.alreadyInSelected", { name: target.name }), added: 0 };
-    await library.api.setPlaylistTracks(target, next);
+    const undo = await api.setPlaylistTracks(target, next);
     const added = next.length - target.track_ids.length;
-    return { message: t("lib.addedCount", { name: target.name, count: added }), added, playlistId: target.id };
+    return { message: t("lib.addedCount", { name: target.name, count: added }), added, playlistId: target.id, undo };
   }
 
   // 曲の評価。イマイチは一覧にせず、評価とシャッフルの除外に利用する。
@@ -164,12 +181,23 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     star: new Set(shownIds(ratings[MARK_LISTS.star], resolveMemory)),
   }), [ratings, resolveMemory]);
 
+  const restoreMarksOf = (before: ListeningProfile, memories: TrackMemory[], mark: TrackMark): Restore => async () => {
+    let changes: RatingChange[] = [];
+    await updateProfile(listeningScope, (current) => {
+      const restored = restoreMarks(current, before, memories, mark, resolveMemory);
+      changes = restored.changes;
+      return restored.profile;
+    }, () => changes);
+  };
+
   async function setMark(mark: TrackMark, trackIds: string[]): Promise<AddResult> {
     if (!ready) throw new Error(t("err.deviceListFailed"));
     const memories = [...new Set(trackIds)].flatMap((id) => memoryOf(id) ?? []);
     const id = MARK_LISTS[mark];
     let added = 0;
+    let before = profile;
     await updateProfile(listeningScope, (current) => {
+      before = current;
       const rated = ratedLists(current, resolveMemory)[id];
       const existing = new Set(shownIds(rated, resolveMemory));
       added = memories.filter((track) => !existing.has(track.id)).length;
@@ -177,20 +205,22 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
       return mark === "like" && added && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
     }, () => [{ memories, mark, on: true }]);
     const name = PERSONAL_LISTS[id];
-    return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added, playlistId: added ? id : undefined };
+    return { message: added ? t("lib.addedCount", { name, count: added }) : t("lib.alreadyInSelected", { name }), added, playlistId: added ? id : undefined, undo: added ? restoreMarksOf(before, memories, mark) : undefined };
   }
 
   async function toggleMark(mark: TrackMark, trackId: string) {
     const memory = memoryOf(trackId);
     if (!memory) throw new Error(t("err.playlistNotFound"));
     let on = false;
+    let before = profile;
     await updateProfile(listeningScope, (current) => {
+      before = current;
       const tracks = ratedLists(current, resolveMemory)[MARK_LISTS[mark]];
       on = withoutTrack(tracks, memory, resolveMemory).length === tracks.length;
       const next = withMark(current, [memory], mark, on, resolveMemory);
       return on && mark === "like" && next.currentSince === null ? { ...next, currentSince: Date.now() } : next;
     }, () => [{ memories: [memory], mark, on }]);
-    return on;
+    return { on, undo: restoreMarksOf(before, [memory], mark) };
   }
 
   const stars = useMemo(() => new Map(starsOf(profile).flatMap((point) => {

@@ -280,7 +280,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
     const point = { x: e.clientX, y: e.clientY }; // 待っている間に出来事の中身は変わるので、先に控える
     try {
       const result = await addToPlaylist(id, dragged.ids);
-      notify(result.message, result.playlistId);
+      notify(result.message, result.playlistId, undoWith(result.undo, notify));
       setBurst({ kind: "add", id, label: dragged.label, count: result.added, ...point });
     } catch (err) {
       notify(t("sidebar.addFailed", { error: describeError(String(err)) }));

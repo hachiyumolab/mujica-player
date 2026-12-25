@@ -2,7 +2,7 @@
 // 並び：左＝今の曲／中央＝操作ボタンと再生位置／右＝音量（一般的な音楽アプリと同じ配置）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import type { Notify } from "../NoticeToast";
+import { undoWith, type Notify } from "../NoticeToast";
 import type { CSSProperties } from "react";
 import { hasModal } from "../escapeStack";
 import "./PlayerBar.css";
@@ -82,22 +82,26 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
   }
 
   // 画面を切り替えても、文字キーは再生中の曲に対して働く。
-  const letterActions = useRef<Record<string, (() => void) | undefined>>({});
+  const letterActions = useRef<Record<string, ((rowId?: string) => void) | undefined>>({});
   const currentId = p.current?.id;
   const hasEntry = !!currentId && byId.has(currentId);
-  function mark(kind: TrackMark) {
-    if (!currentId) return;
+  function mark(kind: TrackMark, id: string) {
+    const title = byId.get(id)?.track.title || t("unset.title");
     // 付けたか外したかは、画面のボタンが見えないページでも分かるように知らせる
-    void toggleMark(kind, currentId).then(
-      (on) => notify(t(on ? "lib.addedTo" : "lib.removedFrom", { name: PERSONAL_LISTS[MARK_LISTS[kind]] }), on ? MARK_LISTS[kind] : undefined),
+    void toggleMark(kind, id).then(
+      ({ on, undo }) => notify(t(on ? "lib.trackAddedTo" : "lib.trackRemovedFrom", { title, name: PERSONAL_LISTS[MARK_LISTS[kind]] }), on ? MARK_LISTS[kind] : undefined, undoWith(undo, notify)),
       (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) })));
   }
+  const markKey = (kind: TrackMark) => canMark ? (rowId?: string) => {
+    const id = rowId ?? (hasEntry ? currentId : undefined);
+    if (id) mark(kind, id);
+  } : undefined;
   letterActions.current = {
-    s: hasEntry && canMark ? () => mark("star") : undefined,
-    l: hasEntry && canMark ? () => mark("like") : undefined,
-    d: hasEntry && canMark ? () => mark("dislike") : undefined,
-    p: hasEntry && !loading ? onOpenPlaylist : undefined,
-    n: currentId ? onToggleNow : undefined,
+    s: markKey("star"),
+    l: markKey("like"),
+    d: markKey("dislike"),
+    p: hasEntry && !loading ? () => onOpenPlaylist() : undefined,
+    n: currentId ? () => onToggleNow() : undefined,
     r: p.cycleRepeat,
     m: toggleMute,
   };
@@ -111,7 +115,8 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
       const action = letterActions.current[key];
       if (action) {
         event.preventDefault();
-        action();
+        // 矢印キーなどで曲の行に移っているときは、その曲に効かせる。クリックしただけの行は、再生中の曲と取り違えるので含めない
+        action(target instanceof HTMLElement && target.matches("tr[data-id]:focus-visible") ? target.dataset.id : undefined);
       }
     };
     window.addEventListener("keydown", onKey);

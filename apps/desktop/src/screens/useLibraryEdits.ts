@@ -37,15 +37,15 @@ export function useLibraryEdits(setNotice: Notify) {
   async function saveTracks(plist: LibraryPlaylist, trackIds: string[], done: string, added = false): Promise<boolean> {
     if (loading || !plist.writable) return false;
     return attempt("lib.changeFailed", async () => {
-      await api.setPlaylistTracks(plist, trackIds);
-      setNotice(done, added ? plist.id : undefined);
+      const restore = await api.setPlaylistTracks(plist, trackIds);
+      setNotice(done, added ? plist.id : undefined, undoWith(restore, setNotice));
     });
   }
 
   async function addToPersonalList(id: string, ids: string[]): Promise<number> {
     try {
-      const { message, added, playlistId } = await addToPlaylist(id, ids);
-      setNotice(message, playlistId);
+      const { message, added, playlistId, undo } = await addToPlaylist(id, ids);
+      setNotice(message, playlistId, undoWith(undo, setNotice));
       return added;
     } catch (error) {
       failed("sidebar.addFailed", error);

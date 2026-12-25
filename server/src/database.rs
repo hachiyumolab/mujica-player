@@ -725,7 +725,7 @@ pub fn sync_manifest_page(path: &Path, after: Option<&str>, limit: u32) -> Resul
     let fetch = i64::from(limit) + 1;
     let mut statement = connection
         .prepare(
-            "SELECT id, source_path, content_hash, title, artist, album_artist, album, updated_at
+            "SELECT id, source_path, content_hash, title, artist, album_artist, album, updated_at, file_size
              FROM tracks WHERE (?1 IS NULL OR id > ?1) ORDER BY id LIMIT ?2",
         )
         .map_err(err)?;
@@ -740,6 +740,7 @@ pub fn sync_manifest_page(path: &Path, after: Option<&str>, limit: u32) -> Resul
                 album_artist: row.get(5)?,
                 album: row.get(6)?,
                 updated_at: row.get(7)?,
+                file_size: row.get(8)?,
             })
         })
         .map_err(err)?
@@ -800,7 +801,7 @@ pub fn sync_manifest(path: &Path) -> Result<SyncManifest, ApiError> {
     let err = |e: rusqlite::Error| ApiError::internal(format!("同期の一覧を作れません: {e}"));
     let mut tracks_statement = connection
         .prepare(
-            "SELECT id, source_path, content_hash, title, artist, album_artist, album, updated_at
+            "SELECT id, source_path, content_hash, title, artist, album_artist, album, updated_at, file_size
              FROM tracks ORDER BY id",
         )
         .map_err(err)?;
@@ -815,6 +816,7 @@ pub fn sync_manifest(path: &Path) -> Result<SyncManifest, ApiError> {
                 album_artist: row.get(5)?,
                 album: row.get(6)?,
                 updated_at: row.get(7)?,
+                file_size: row.get(8)?,
             })
         })
         .map_err(err)?

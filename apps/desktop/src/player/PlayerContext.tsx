@@ -72,9 +72,9 @@ type Player = {
   cycleRepeat: () => void; // オフ → すべて → 1 曲 → オフ
   upcoming: () => { item: QueueItem; pos: number; id: number }[]; // これから流れる曲（今の曲の次から、順番どおり）。id は並び替えても変わらない番号
   played: () => { item: QueueItem; pos: number; id: number }[]; // 今の曲より前で、実際に再生した曲（順番どおり）
-  clearUpcoming: () => void; // 「次に再生」の曲を、すべてキューから外す
+  clearUpcoming: () => () => void; // 「次に再生」の曲を、すべてキューから外す。返すのは、元に戻す処理
   currentId: number; // 今の曲の番号（upcoming・played の id と同じ種類。何も読み込んでいなければ -1）
-  removeFromQueue: (items: QueueItem[]) => void; // 次に再生から外す（再生済みの曲と今の曲は、そのまま残る）
+  removeFromQueue: (items: QueueItem[]) => () => void; // 次に再生から外す（再生済みの曲と今の曲は、そのまま残る）。返すのは、元に戻す処理
   move: (ids: number[], target: number, after: boolean) => void; // ids の曲を、まとめて target の曲の前か後ろへ動かす（今の曲は target にできる。再生済みと次に再生のあいだも動かせる）
   playAt: (pos: number) => void; // 順番の pos 番目へ飛ぶ（キューの一覧から選んだとき）
   playNext: (items: QueueItem[]) => void; // 今の曲のすぐ後に、並べた順に差し込む（何も流れていなければ、すぐ流す）
@@ -740,8 +740,39 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
 
   const cycleRepeat = useCallback(() => setMode((m) => ({ ...m, repeat: nextRepeat(m.repeat) })), []);
 
+  // 曲を外す処理を行い、元に戻す処理を返す。外したあとにキューが変わっていなければ、前の並びにそのまま戻す。
+  // 曲を足したり並べ替えたりしていれば、その並びを残して、外した曲を最後に足す
+  const undoable = useCallback((drop: () => void) => {
+    const queue = queueRef.current;
+    const order = orderRef.current;
+    const at = posRef.current;
+    const picked = new Set(pickedRef.current);
+    const wasPlayed = new Set(playedRef.current);
+    drop();
+    const rest = orderRef.current;
+    const restQueue = queueRef.current;
+    return () => {
+      const kept = new Set(restQueue);
+      const removed = order.slice(at + 1).map((i) => queue[i]).filter((item) => !kept.has(item));
+      if (orderRef.current === rest && queueRef.current === restQueue) {
+        queueRef.current = queue;
+        orderRef.current = order;
+      } else {
+        const base = queueRef.current.length;
+        queueRef.current = [...queueRef.current, ...removed];
+        orderRef.current = [...orderRef.current, ...removed.map((_, k) => base + k)];
+      }
+      for (const item of removed) {
+        if (picked.has(item)) pickedRef.current.add(item);
+        if (wasPlayed.has(item)) playedRef.current.add(item);
+      }
+      setQueueLength(orderRef.current.length);
+      setOrderVersion((version) => version + 1);
+    };
+  }, []);
+
   // 番号ではなく曲で指定する。外すたびに番号が詰まっても、別の曲を外さない
-  const removeFromQueue = useCallback((items: QueueItem[]) => {
+  const removeFromQueue = useCallback((items: QueueItem[]) => undoable(() => {
     for (const item of items) {
       const rest = dropUpcomingItem(queueRef.current, orderRef.current, posRef.current, queueRef.current.indexOf(item));
       if (!rest) continue;
@@ -752,7 +783,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     }
     setQueueLength(orderRef.current.length);
     setOrderVersion((version) => version + 1);
-  }, []);
+  }), [undoable]);
 
   // これから流れる曲（今の曲の次から、順番どおり）
   const upcoming = useCallback(() => {
@@ -782,14 +813,14 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     setOrderVersion((version) => version + 1);
   }, []);
 
-  const clearUpcoming = useCallback(() => {
+  const clearUpcoming = useCallback(() => undoable(() => {
     if (posRef.current < 0 || posRef.current >= orderRef.current.length - 1) return;
     const rest = dropUpcoming(queueRef.current, orderRef.current, posRef.current);
     queueRef.current = rest.queue;
     orderRef.current = rest.order;
     setQueueLength(rest.order.length);
     setOrderVersion((version) => version + 1);
-  }, []);
+  }), [undoable]);
 
   // キューに曲を足す。next が真なら今の曲のすぐ後（並べた順のまま）、偽なら最後。
   // 何も流れていなければ、足した曲だけで流し始める

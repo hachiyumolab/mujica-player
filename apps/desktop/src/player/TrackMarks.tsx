@@ -38,7 +38,7 @@ export function MarkButton({ mark, trackId, className, onNotice }: {
         event.stopPropagation();
         setBusy(true);
         try {
-          if (await toggleMark(mark, trackId)) setPop((n) => n + 1);
+          if ((await toggleMark(mark, trackId)).on) setPop((n) => n + 1);
         } catch (error) {
           onNotice?.(t("lib.changeFailed", { error: describeError(String(error)) }));
         } finally {

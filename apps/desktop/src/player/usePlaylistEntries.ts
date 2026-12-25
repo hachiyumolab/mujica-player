@@ -1,6 +1,6 @@
 // 「プレイリストに追加」のメニューの項目（新規プレイリスト、線、今あるプレイリスト）。再生画面のボタンと、キューの右クリックで共通。
 import { t } from "../i18n";
-import type { Notify } from "../NoticeToast";
+import { undoWith, type Notify } from "../NoticeToast";
 import { useLibrary } from "../library/LibraryContext";
 import { isPersonalList } from "../listening/listeningData";
 import { describeError } from "../qiDrive/errors";
@@ -12,7 +12,7 @@ export function usePlaylistEntries(notify: Notify) {
   async function add(playlistId: string, ids: string[]) {
     try {
       const result = await addToPlaylist(playlistId, ids);
-      notify(result.message, result.playlistId);
+      notify(result.message, result.playlistId, undoWith(result.undo, notify));
     } catch (error) {
       notify(t("now.addFailed", { error: describeError(String(error)) }));
     }

@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { useLibrary } from "../library/LibraryContext";
 import { SmartDownloader } from "../library/SmartDownloader";
 import { useDownloadPreferences, type SavedEntry } from "../library/smartDownload";
+import { useNoticeTimeout } from "../useNoticeTimeout";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DownloadPanel } from "./DownloadPanel";
 import type { LibraryDownloads as Downloads } from "./useLibraryDownloads";
@@ -22,6 +23,8 @@ export function LibraryDownloads({ active, baseUrl, downloads, heardAt }: {
     () => [...offlineMeta.values()].map((e) => ({ id: e.id, origin: e.origin, savedAt: e.saved_at, bytes: e.bytes })),
     [offlineMeta],
   );
+  // 全部保存できたら、ほかの通知と同じように自動で消す。失敗や中止があったとき、一覧を開いて見ているときは残す
+  useNoticeTimeout(batch, downloads.setBatch, !batch?.finished || open || batch.items.some((item) => item.state !== "done"));
   return (
     <>
       {/* スマートダウンロード（F26）。設定でオンのときだけ動く */}

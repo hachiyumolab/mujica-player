@@ -208,7 +208,9 @@ export function useLibraryDownloads({ active, preview, baseUrl, setNotice }: {
       for (const trackId of targets) {
         for (const id of downloadedIds.get(trackId) ?? []) await deleteOffline(id);
       }
-      setNotice(targets.length === 1 ? t("lib.dlDeletedOne") : t("lib.dlDeletedMany", { count: targets.length }));
+      // 元に戻すときは、同じ曲をもう一度保存する（進み具合は右下のパネル）
+      setNotice(targets.length === 1 ? t("lib.dlDeletedOne") : t("lib.dlDeletedMany", { count: targets.length }), undefined,
+        online && baseUrl ? () => void saveOffline(targets, { force: true }) : undefined);
     } catch (e) {
       setNotice(t("lib.deleteFailed", { error: describeError(String(e)) }));
     } finally {

@@ -1134,7 +1134,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <>
           {/* 操作の結果（少しすると消える） */}
           {notice && (
-            <NoticeToast notice={notice} openId={playlist?.id ?? null} onOpen={(id) => {
+            <NoticeToast notice={notice} onClose={() => setNotice(null)} openId={playlist?.id ?? null} onOpen={(id) => {
               setNotice(null);
               openPlaylist(id);
             }} />

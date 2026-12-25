@@ -480,6 +480,7 @@ export type SyncManifest = {
     artist: string | null;
     album_artist: string | null;
     album: string | null;
+    file_size?: number; // 古いサーバーは返さない
   }[];
   // プレイリスト（track_ids はサーバーの曲 ID の並び）
   playlists: { id: string; name: string; updated_at: string; track_ids: string[] }[];
