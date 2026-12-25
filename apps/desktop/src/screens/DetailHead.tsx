@@ -1,15 +1,12 @@
 // プレイリスト・季節の曲・アルバム・アーティスト・ジャンルを開いたページの見出し。
-// 左から、戻る・大きな絵・名前と曲数・操作のボタン。絵はドラッグして、サイドバーのプレイリストに追加できる
+// 左から、大きな絵・名前と曲数・操作のボタン。絵はドラッグして、サイドバーのプレイリストに追加できる
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../i18n";
 import { TOUCH } from "../device";
-import { BackIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 
-export function DetailHead({ className = "", backLabel, onBack, artClass, artStyle, art, trackIds, dragLabel, kind, title, sub, children }: {
+export function DetailHead({ className = "", artClass, artStyle, art, trackIds, dragLabel, kind, title, sub, children }: {
   className?: string;
-  backLabel: string;
-  onBack: () => void;
   artClass: string; // 絵の形（"pl"・"round"・"stack" など。無ければ空）
   artStyle?: CSSProperties;
   art: ReactNode;
@@ -22,9 +19,6 @@ export function DetailHead({ className = "", backLabel, onBack, artClass, artSty
 }) {
   return (
     <header className={`lib-head lib-head-with-playback${className && ` ${className}`}`}>
-      <button type="button" className="lib-back" onClick={onBack} aria-label={backLabel} title={backLabel}>
-        <BackIcon />
-      </button>
       <div
         className={`lib-head-art${artClass && ` ${artClass}`}`}
         style={artStyle}

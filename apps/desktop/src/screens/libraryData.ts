@@ -205,6 +205,20 @@ export function matchTracks(tracks: Track[], query: string): Track[] {
     .some((text) => text.normalize("NFKC").toLocaleLowerCase().includes(needle)));
 }
 
+// 名前の一致の強さ。ぴったり同じ → 先頭から一致 → 途中で一致 → 名前では一致しない の順に小さい
+export function nameRank(name: string, query: string): number {
+  const text = name.trim().normalize("NFKC").toLocaleLowerCase();
+  const needle = query.trim().normalize("NFKC").toLocaleLowerCase();
+  if (text === needle) return 0;
+  if (text.startsWith(needle)) return 1;
+  return text.includes(needle) ? 2 : 3;
+}
+
+// 名前の一致が強い順に並べる。同じ強さのものは、元の順のまま
+export function byNameRank<T>(list: T[], nameOf: (item: T) => string, query: string): T[] {
+  return list.map((item) => ({ item, rank: nameRank(nameOf(item), query) })).sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+}
+
 export function playlistTracks(all: Track[], trackIds: string[]): Track[] {
   const byId = new Map(all.map((t) => [t.id, t] as const));
   return trackIds.flatMap((id) => {

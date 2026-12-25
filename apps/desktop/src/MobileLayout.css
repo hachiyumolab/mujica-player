@@ -69,10 +69,6 @@
 .app.mobile .at-tab-root .topbar {
   display: none;
 }
-/* 一覧へ戻るボタンは、上のバーの戻るボタンと同じ役目なので出さない */
-.app.mobile .lib-back {
-  display: none;
-}
 
 /* ページ名と、その右のボタン（スマホのホーム・ライブラリの設定） */
 .page-title-row {

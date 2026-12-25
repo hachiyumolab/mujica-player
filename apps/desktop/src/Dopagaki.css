@@ -248,13 +248,13 @@
   --control-bg-hover: var(--dpgk-control-hover);
 }
 /* 上のバーのメニューのボタン・一覧へ戻るボタン・表示の切り替え・サイドバーの選んでいる項目も、背後の演出を透かす */
-:root:has(.app[data-dpgk="on"]) :is(.hamburger, .lib-back, .lib-status-mode button.on, .seg button.on, .nav.active) {
+:root:has(.app[data-dpgk="on"]) :is(.hamburger, .lib-status-mode button.on, .seg button.on, .nav.active) {
   background-color: var(--dpgk-control-surface);
 }
 :root:has(.app[data-dpgk="on"]) .hamburger {
   border-color: var(--dpgk-popup-border);
 }
-:root:has(.app[data-dpgk="on"]) :is(.hamburger, .lib-back):hover {
+:root:has(.app[data-dpgk="on"]) .hamburger:hover {
   background-color: var(--dpgk-control-hover);
 }
 .app[data-dpgk="on"] .set-panel {
