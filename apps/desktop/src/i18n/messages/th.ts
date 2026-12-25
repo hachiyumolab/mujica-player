@@ -665,6 +665,7 @@ export const th: Messages = {
   "lib.deleteDownloadsMenu": "ลบการดาวน์โหลด ({count} เพลง)",
   "lib.deletePlaylistsMenu": "ลบเพลย์ลิสต์… ({count})",
   "lib.select": "เลือก",
+  "lib.selectAll": "เลือกทั้งหมด",
   "lib.selectionToolbar": "การดำเนินการกับที่เลือก",
   "lib.clearSelection": "ยกเลิกการเลือก",
   "lib.clearSelectionHint": "ยกเลิกการเลือก (Esc)",

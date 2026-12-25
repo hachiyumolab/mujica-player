@@ -12,11 +12,13 @@ export function usePlayerSwipe(
   player: SwipePlayer,
   onCommit?: (dir: SwipeDir, before: SwipeProgress | null) => void,
   reserveLeftEdge = false,
+  onSwipeUp?: () => void,
 ) {
   return useSwipe(ref, {
     enabled: player.current !== null,
     player: true,
     reserveLeftEdge,
+    onSwipeUp,
     canSwipe: (dir) => dir === "left" ? player.hasNext : player.hasPreviousTrack,
     onSwipe: (dir, before) => {
       onCommit?.(dir, before);

@@ -62,7 +62,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
     if (p.current && !reducedMotion()) {
       setSlide({ dir, previous: p.current, previousError: p.error, before });
     }
-  });
+  }, false, onToggleNow); // ミニプレーヤーを上へ払うと、再生画面を開く
   const { elapsed, duration, volume } = usePlayerLive();
   // 再生位置のバーを動かしている間の位置
   const { dragAt, props: seekProps } = useSeekDrag(p.seek);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampPlayerSwipe, playerSwipeAtRelease, playerSwipeAxis, swipeDirection } from "./swipe";
+import { addSwipeSample, clampPlayerSwipe, isSwipeUp, playerSwipeAtRelease, playerSwipeAxis, releaseSpeed, swipeDirection, type SwipeSample } from "./swipe";
 
 test("スワイプ：指を右へ（deltaX が負）は right、左へ（正）は left", () => {
   assert.equal(swipeDirection(-150), "right");
@@ -36,4 +36,20 @@ test("曲送り：表示より先へ動いた距離は積み残さず、反対�
   assert.equal(clampPlayerSwipe(left - 265, "left"), 0);
   assert.equal(clampPlayerSwipe(right + 265, "right"), 0);
   assert.equal(playerSwipeAtRelease(clampPlayerSwipe(116 + 12, "left")), "left");
+});
+
+test("曲送り：短くても、速く払って離せば確定する。止めてから離す・戻しながら離すと確定しない", () => {
+  const samples = [[0, 0], [20, 20], [45, 40], [70, 60]].reduce<SwipeSample[]>((list, [x, at]) => addSwipeSample(list, { x, at }), []);
+  assert.equal(playerSwipeAtRelease(70, releaseSpeed(samples, 64)), "left");
+  assert.equal(playerSwipeAtRelease(70, releaseSpeed(samples, 400)), null);
+  assert.equal(playerSwipeAtRelease(70, -1), null);
+  assert.equal(playerSwipeAtRelease(20, 2), null);
+  assert.equal(playerSwipeAtRelease(-60, -0.9), "right");
+});
+
+test("上へのスワイプ：短い動きと斜めの動きでは開かない", () => {
+  assert.equal(isSwipeUp(60, 10), true);
+  assert.equal(isSwipeUp(30, 0), false);
+  assert.equal(isSwipeUp(60, 50), false);
+  assert.equal(isSwipeUp(-60, 0), false);
 });

@@ -58,6 +58,18 @@ export function setBackGuard(next: (() => boolean) | null): void {
   guard = next;
 }
 
+// 遊んでいる最中に、タブやサイドバーからほかの画面へ移ろうとしたときも、「やめますか？」を出す。やめると決めたら then で移る
+let leaveGuard: ((then: () => void) => void) | null = null;
+
+export function setLeaveGuard(next: ((then: () => void) => void) | null): void {
+  leaveGuard = next;
+}
+
+export function leaveGame(then: () => void): void {
+  if (leaveGuard) leaveGuard(then);
+  else then();
+}
+
 // 「戻る」を横取りする画面が出ているか
 export const hasBackGuard = () => guard !== null;
 

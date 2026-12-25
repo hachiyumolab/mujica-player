@@ -680,6 +680,7 @@ export const ru: Messages = {
   "lib.deleteDownloadsMenu": { one: "Удалить загрузки: {count}", few: "Удалить загрузки: {count}", many: "Удалить загрузки: {count}", other: "Удалить загрузки: {count}" },
   "lib.deletePlaylistsMenu": { one: "Удалить плейлисты… ({count})", few: "Удалить плейлисты… ({count})", many: "Удалить плейлисты… ({count})", other: "Удалить плейлисты… ({count})" },
   "lib.select": "Выбрать",
+  "lib.selectAll": "Выбрать все",
   "lib.selectionToolbar": "Действия с выбранным",
   "lib.clearSelection": "Снять выбор",
   "lib.clearSelectionHint": "Снять выбор (Esc)",
