@@ -62,7 +62,7 @@ export function useSelection({ active, rootRef, shownIds, tileTracks, resetKey, 
 
   // クリックで選ぶ：⌘ なら選ぶ／外す、Shift なら起点からここまでを選ぶ、何も押していなければその 1 つだけを選ぶ。
   // 曲の再生はダブルクリック（か Enter、行頭の再生ボタン）。曲の一覧の定番の操作に合わせている
-  function clickRow(e: MouseEvent, id: string) {
+  function clickRow(e: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">, id: string) {
     setSelected((cur) => clickSelection(shownIds, cur, anchor.current, id, e));
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey) onReset();
     if (!e.shiftKey || !anchor.current) anchor.current = id;

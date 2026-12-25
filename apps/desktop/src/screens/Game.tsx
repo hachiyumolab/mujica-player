@@ -646,7 +646,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
           event.preventDefault();
           answer(choice.id, document.querySelector(`[data-choice="${choice.id}"]`));
         }
-      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ") && !(event.target as Element).closest(".game-add, .dopa-quick")) {
+      } else if (phase === "reveal" && (event.key === "Enter" || event.key === " ") && !(event.target as Element).closest("button:not([data-choice]), .game-add, .dopa-quick")) { // ほかのボタンに移っているときは、そのボタンを押す
         event.preventDefault();
         next();
       }

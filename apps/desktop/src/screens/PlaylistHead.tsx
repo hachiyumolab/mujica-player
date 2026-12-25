@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { MoreIcon, NoteIcon, PlusIcon } from "../icons";
+import { isComposingKey } from "../keyboard";
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
@@ -82,7 +83,7 @@ export function PlaylistHead({ playlist, renaming, cover, trackIds, length, empt
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
+                if (e.key !== "Escape" || isComposingKey(e.nativeEvent)) return;
                 e.preventDefault(); // 名前の変更だけをやめる（選択などは外さない）
                 setName(null);
               }}

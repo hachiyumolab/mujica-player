@@ -18,12 +18,13 @@ import { useLibraryEdits } from "./screens/useLibraryEdits";
 import { ConfirmDialog } from "./screens/ConfirmDialog";
 import type { ImportJob } from "./qiDrive/client";
 import { jobTarget, progressRatio, progressText } from "./screens/jobs";
-import { appendTrackIds, moveBefore, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
+import { appendTrackIds, moveBefore, moveTrackId, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
 import { MarqueeLabel } from "./MarqueeLabel";
 import { TOUCH } from "./device";
+import { isComposingKey } from "./keyboard";
 import "./player/QueueGrip.css";
 import { useGripHold } from "./player/useGripHold";
-import { AlbumIcon, ArtistIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
+import { AlbumIcon, ArtistIcon, ChevronRightIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
 import { undoWith, type Notify } from "./NoticeToast";
@@ -352,12 +353,18 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
     }
   }
 
-  // メニューの中身（並べ替えはドラッグで行うので、ここには入れない）
+  // 1 つ上か下へ動かす項目。ドラッグの代わり
+  function moveEntry(p: LibraryPlaylist, dir: -1 | 1): MenuEntry {
+    const next = moveTrackId(orderIds, p.id, dir);
+    return { kind: "item", label: t(dir < 0 ? "lib.moveUp" : "lib.moveDown"), icon: <ChevronRightIcon className={dir < 0 ? "sort-ind up" : "sort-ind down"} />, disabled: !next, onSelect: () => { if (next) void saveOrder(next); } };
+  }
+
   function menuEntries(p: LibraryPlaylist): MenuEntry[] {
     return [
       { kind: "heading", label: p.name },
       ...playEntries(p.track_ids.length, (action) => onPlay(p.id, action)),
       { kind: "divider" },
+      ...(orderable(p) ? [moveEntry(p, -1), moveEntry(p, 1)] : []),
       ...playlistEditEntries(p, loading || edits.busy, { onRename: () => startRename(p), onDuplicate: () => void edits.duplicate(p), onDelete: () => setConfirmDelete(p) }),
     ];
   }
@@ -482,7 +489,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
                     onFocus={(e) => e.currentTarget.select()}
                     onChange={(e) => setRenameText(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Escape") {
+                      if (e.key === "Escape" && !isComposingKey(e.nativeEvent)) {
                         e.preventDefault();
                         cancelRename();
                       }
@@ -585,7 +592,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
                 onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") {
+                  if (e.key === "Escape" && !isComposingKey(e.nativeEvent)) {
                     e.preventDefault(); // 新しいプレイリストの入力だけをやめる
                     setCreating(false);
                     setNewName("");
