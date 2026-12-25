@@ -490,6 +490,59 @@
   --skin-star: #f1eeff;
 }
 
+/* --- プリンセス：ライトは昼のお城（ミルク色と桜色に、濃いめのローズ）、ダークは夜の舞踏会（ベリー色にキャンディピンク）。印は skins.css --- */
+[data-theme="princess"][data-tone="light"] {
+  --bg: #fff7fa;
+  --canvas: #f3d3e0;
+  --surface: #fdecf3;
+  --surface-raised: #fffdfe;
+  --field: #f9e1eb;
+  --border: #ecc0d1;
+  --control-border: #b97a93;
+  --hover: rgba(150, 30, 85, 0.06);
+  --scrim: rgba(60, 20, 40, 0.42);
+  --text: #43172c;
+  --text-muted: #6d3b53;
+  --text-faint: #85506a;
+  --text-on-accent-button: #ffffff;
+  --accent: #bd2567;
+  --accent-hover: #a51d58;
+  --accent-active: #8a164a;
+  --accent-soft: rgba(189, 37, 103, 0.11);
+  --focus: var(--accent);
+  --link: #ab2260;
+  --link-hover: #8a164a;
+  --shadow-control: 0 2px 5px rgba(150, 40, 90, 0.18);
+  --skin-lace: #f2a9c6; /* カードの上の縁のレース */
+  --skin-heart-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23e0558f'%3E%3Cpath transform='translate(30 32) rotate(-12)' opacity='0.1' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(90 88) rotate(14) scale(.7)' opacity='0.1' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(88 26) scale(.36)' opacity='0.16' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(34 92) rotate(8) scale(.42)' opacity='0.16' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3C/svg%3E"); /* 地に敷くハートの柄 */
+  --skin-heart-cover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23d23f7f'%3E%3Cpath transform='translate(30 32) rotate(-12)' opacity='0.34' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(90 88) rotate(14) scale(.7)' opacity='0.34' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(88 26) scale(.36)' opacity='0.5' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(34 92) rotate(8) scale(.42)' opacity='0.5' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3C/svg%3E"); /* ジャケットの無い曲の柄 */
+}
+[data-theme="princess"][data-tone="dark"] {
+  --bg: #24101d;
+  --canvas: #170912;
+  --surface: #301728;
+  --surface-raised: #3f2035;
+  --field: #381b2f;
+  --border: #5c3350;
+  --control-border: #935a7d;
+  --hover: rgba(255, 200, 225, 0.08);
+  --text: #ffeaf3;
+  --text-muted: #e9bfd2;
+  --text-faint: #c997af;
+  --text-on-accent-button: #3a0a20;
+  --accent: #ff8fbe;
+  --accent-hover: #ffabcf;
+  --accent-active: #ffc6df;
+  --accent-soft: rgba(255, 143, 190, 0.18);
+  --focus: var(--accent);
+  --link: #ffabcf;
+  --link-hover: #ffc6df;
+  --info: var(--link);
+  --skin-lace: #b8648f;
+  --skin-heart-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23ff8fbe'%3E%3Cpath transform='translate(30 32) rotate(-12)' opacity='0.07' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(90 88) rotate(14) scale(.7)' opacity='0.07' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(88 26) scale(.36)' opacity='0.13' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(34 92) rotate(8) scale(.42)' opacity='0.13' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3C/svg%3E");
+  --skin-heart-cover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23ff8fbe'%3E%3Cpath transform='translate(30 32) rotate(-12)' opacity='0.3' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(90 88) rotate(14) scale(.7)' opacity='0.3' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(88 26) scale(.36)' opacity='0.48' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3Cpath transform='translate(34 92) rotate(8) scale(.42)' opacity='0.48' d='M0 -5C-3 -11 -12 -9 -11 -2C-10 4 -4 7 0 11C4 7 10 4 11 -2C12 -9 3 -11 0 -5Z'/%3E%3C/svg%3E");
+}
+
 /* --- D.P.G.K.モードの着せ替えの色：1 が主役、2 が星雲などの広い光、3 が差し色 --- */
 [data-theme="ocean"][data-tone="light"] { --dopa-1: #1495b3; --dopa-2: #2fc4d8; --dopa-3: #ff9a6b; } /* 昼のビーチ：浅瀬の水色と、珊瑚・夕日の橙 */
 [data-theme="ocean"][data-tone="dark"] { --dopa-1: #3fd6e8; --dopa-2: #2167d6; --dopa-3: #5ef2d0; } /* 夜の海：深い青と、夜光虫の青緑 */
@@ -499,6 +552,8 @@
 [data-theme="latte"][data-tone="dark"] { --dopa-1: #e6a467; --dopa-2: #b0643a; --dopa-3: #f3e3c9; } /* エスプレッソの湯気と泡 */
 [data-theme="terminal"][data-tone="light"] { --dopa-1: #1d6b39; --dopa-2: #2e9e58; --dopa-3: #b57b00; } /* 緑のインクと、琥珀の燐光 */
 [data-theme="terminal"][data-tone="dark"] { --dopa-1: #39ff6a; --dopa-2: #12b84a; --dopa-3: #ffb000; } /* 緑の燐光と、琥珀の燐光 */
+[data-theme="princess"][data-tone="light"] { --dopa-1: #e0558f; --dopa-2: #a582dd; --dopa-3: #df7680; } /* ローズと、ラベンダー、ローズゴールド */
+[data-theme="princess"][data-tone="dark"] { --dopa-1: #ff8fbe; --dopa-2: #b58cf5; --dopa-3: #ffb9a8; } /* キャンディピンクと、ラベンダー、ローズゴールド */
 
 /* テロップ（MarqueeLabel）の左端のフェードの幅。登録しておくと、WAAPI でなめらかに動かせる */
 @property --marquee-fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -542,6 +597,8 @@
 [data-theme="forest"][data-tone="dark"] { --dpgk-btn-2: #5f9c48; --dpgk-btn-3: #f2e27a; } /* 琥珀から、苔の緑、蛍の黄へ */
 [data-theme="nebula"][data-tone="light"] { --dpgk-btn-2: #207e9b; --dpgk-btn-3: #c34783; } /* 紫から、水色、桃色へ */
 [data-theme="nebula"][data-tone="dark"] { --dpgk-btn-2: #9b5cff; --dpgk-btn-3: #ff4fb8; } /* 水色から、紫、桃色へ */
+[data-theme="princess"][data-tone="light"] { --dpgk-btn-2: #8a4fc4; --dpgk-btn-3: #b04650; } /* ローズから、ラベンダー、ローズゴールドへ */
+[data-theme="princess"][data-tone="dark"] { --dpgk-btn-2: #c79bff; --dpgk-btn-3: #ffc9b0; } /* ピンクから、ラベンダー、ローズゴールドへ */
 
 /* テーマ切り替えの間だけ、旧画面と新画面をクロスフェードする */
 ::view-transition-group(root),

@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
@@ -46,7 +48,8 @@ internal enum class MujicaSkin(
     LATTE("latte", "ラテ", R.style.MujicaSkinLatteLight, R.style.MujicaSkinLatteDark),
     TERMINAL("terminal", "Terminal", R.style.MujicaSkinTerminalLight, R.style.MujicaSkinTerminalDark),
     OCEAN("ocean", "オーシャン", R.style.MujicaSkinOceanLight, R.style.MujicaSkinOceanDark),
-    FOREST("forest", "フォレスト", R.style.MujicaSkinForestLight, R.style.MujicaSkinForestDark);
+    FOREST("forest", "フォレスト", R.style.MujicaSkinForestLight, R.style.MujicaSkinForestDark),
+    PRINCESS("princess", "プリンセス", R.style.MujicaSkinPrincessLight, R.style.MujicaSkinPrincessDark);
 
     companion object {
         fun fromPreference(value: String?) = entries.firstOrNull { it.preferenceKey == value } ?: STANDARD
@@ -169,7 +172,7 @@ private val latteShapes = Shapes(
     large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(20.dp),
 )
-private val forestShapes = Shapes(
+private val roundShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -205,7 +208,7 @@ internal fun MujicaTheme(skin: MujicaSkin, dark: Boolean, content: @Composable (
     val shapes = when (skin) {
         MujicaSkin.LATTE -> latteShapes
         MujicaSkin.TERMINAL -> terminalShapes
-        MujicaSkin.FOREST -> forestShapes
+        MujicaSkin.FOREST, MujicaSkin.PRINCESS -> roundShapes
         else -> standardShapes
     }
     val typography = if (skin == MujicaSkin.TERMINAL) terminalTypography else standardTypography
@@ -304,6 +307,26 @@ internal fun SkinBackdrop(modifier: Modifier = Modifier, animated: Boolean = fal
                     ),
                 )
             }
+            MujicaSkin.PRINCESS -> {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(signature.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(size.width * 0.92f, 0f),
+                        radius = size.width * 0.9f,
+                    ),
+                )
+                // PWA の地に敷くハートの柄（120dp の区画に 4 つ）と同じ並び
+                val tile = 120.dp.toPx()
+                for (row in 0..(size.height / tile).toInt()) {
+                    for (column in 0..(size.width / tile).toInt()) {
+                        princessHearts.forEach { (x, y, scale) ->
+                            translate((column + x) * tile, (row + y) * tile) {
+                                drawPath(heartPath(11.dp.toPx() * scale), signature.copy(alpha = if (dark) 0.08f else 0.11f))
+                            }
+                        }
+                    }
+                }
+            }
             MujicaSkin.NEBULA -> {
                 drawRect(
                     Brush.radialGradient(
@@ -335,6 +358,18 @@ internal fun SkinBackdrop(modifier: Modifier = Modifier, animated: Boolean = fal
             }
         }
     }
+}
+
+private val princessHearts = listOf(
+    Triple(0.25f, 0.27f, 1f), Triple(0.75f, 0.73f, 0.7f), Triple(0.73f, 0.22f, 0.36f), Triple(0.28f, 0.77f, 0.42f),
+)
+
+// ハートの形（原点が中心。大きさ size）
+private fun heartPath(size: Float) = Path().apply {
+    moveTo(0f, size * 0.95f)
+    cubicTo(-size * 1.5f, -size * 0.1f, -size * 0.8f, -size * 1.25f, 0f, -size * 0.45f)
+    cubicTo(size * 0.8f, -size * 1.25f, size * 1.5f, -size * 0.1f, 0f, size * 0.95f)
+    close()
 }
 
 private val nebulaStars = listOf(

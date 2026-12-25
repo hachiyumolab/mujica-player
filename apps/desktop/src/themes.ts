@@ -8,6 +8,7 @@ export const THEMES = {
   terminal: "Terminal",
   ocean: "オーシャン",
   forest: "フォレスト",
+  princess: "プリンセス",
 } as const;
 
 export type Theme = keyof typeof THEMES;

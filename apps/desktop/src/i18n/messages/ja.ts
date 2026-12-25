@@ -44,12 +44,14 @@ export const ja = {
   "theme.terminal": "Terminal",
   "theme.ocean": "オーシャン",
   "theme.forest": "フォレスト",
+  "theme.princess": "プリンセス",
   "theme.standard.description": "白を基調に、青をアクセントにした配色。",
   "theme.nebula.description": "藍と紫を基調に、水色とピンクを差した配色。",
   "theme.latte.description": "コーヒーのブラウンとミルクのクリーム色。",
   "theme.terminal.description": "ターミナルのような、黒地に緑の文字。",
   "theme.ocean.description": "ライトは浅瀬の青緑、ダークは夜の深い海。",
   "theme.forest.description": "苔の緑と木の茶色に、木漏れ日の金色。",
+  "theme.princess.description": "桜色とローズピンクに、ハートの飾り。",
 
   // 再生
   "settings.normalize": "音量ノーマライズ",

@@ -2,8 +2,8 @@
 // 動きの仕組み（拍で弾む・盛り上がりの入りで光る・限界突破）は共通で、ここは「何を描くか」だけを受け持つ。
 // 色は呼び出し側がデザイントークン（--dopa-1〜3）から読んで渡す。
 
-/** 着せ替えの種類。標準は宇宙、オーシャンはビーチ（夜は夜光虫の海）、フォレストは森、ラテはカフェ、Terminal は端末 */
-export type Motif = "galaxy" | "ocean" | "forest" | "latte" | "terminal";
+/** 着せ替えの種類。標準は宇宙、オーシャンはビーチ（夜は夜光虫の海）、フォレストは森、ラテはカフェ、Terminal は端末、プリンセスはお城 */
+export type Motif = "galaxy" | "ocean" | "forest" | "latte" | "terminal" | "princess";
 
 /** スキンの名前（<html data-theme>）から、着せ替えの種類を決める。知らない名前は宇宙 */
 export function motifOf(theme: string | undefined): Motif {
@@ -12,6 +12,7 @@ export function motifOf(theme: string | undefined): Motif {
     case "forest":
     case "latte":
     case "terminal":
+    case "princess":
       return theme;
     default:
       return "galaxy";
@@ -65,6 +66,8 @@ export function drawBackdrop(motif: Motif, b: Backdrop): void {
       return latte(b);
     case "terminal":
       return terminal(b);
+    case "princess":
+      return princess(b);
     default:
       return galaxy(b);
   }
@@ -274,6 +277,92 @@ function terminal({ g, width, height, clock, yaw, bass, power, dark, colors, see
   g.restore();
 }
 
+// お城：ライトは風になびくリボン、ダークは揺れるシャンデリア。どちらも、ハートがゆっくり昇り、星形のきらめきがまたたく
+function princess({ g, width, height, clock, yaw, pitch, bass, high, power, dark, colors, seeds }: Backdrop) {
+  if (dark) {
+    // 上から下がる、ビーズの連なり。下の段ほど深くたれる
+    for (let k = 0; k < 3; k += 1) {
+      const span = width / (2 + k);
+      const drop = height * (0.09 + k * 0.05) * (1 + bass * power * 0.25);
+      const sway = Math.sin(clock / 2600 + k) * 6 - yaw * (10 + k * 8);
+      g.fillStyle = colors[2];
+      for (let start = -span / 2; start < width + span / 2; start += span) {
+        const beads = Math.max(8, Math.round(span / 22));
+        for (let i = 0; i < beads; i += 1) {
+          const t = i / beads;
+          const sag = 4 * t * (1 - t);
+          g.globalAlpha = (0.16 + 0.24 * sag) * (0.8 + 0.2 * Math.sin(clock / 1300 + i * 1.9 + k));
+          g.beginPath();
+          g.arc(start + span * t + sway * sag, k * 14 + drop * sag, 1.1 + sag * 1.1, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+  } else {
+    // 上下の縁が別々にうねる、幅のあるリボン
+    for (let k = 0; k < 2; k += 1) {
+      const middle = height * (0.26 + k * 0.46) - pitch * 12;
+      const edge = (x: number, side: number) =>
+        middle + Math.sin(x / (210 + k * 60) + clock / (2600 + k * 700) + k * 2) * 44 + side * (17 + 13 * Math.sin(x / 130 - clock / 2100 + k)) * (1 + bass * power * 0.6);
+      g.beginPath();
+      for (let x = -20; x <= width + 20; x += 20) g.lineTo(x, edge(x, -1));
+      for (let x = width + 20; x >= -20; x -= 20) g.lineTo(x, edge(x, 1));
+      g.closePath();
+      g.globalAlpha = 0.13;
+      g.fillStyle = g.strokeStyle = colors[k];
+      g.fill();
+      g.globalAlpha = 0.3;
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
+  }
+  // ハート：左右に揺れながら昇る
+  for (let i = 0; i < Math.min(46, seeds.length); i += 1) {
+    const s = seeds[i];
+    const x = wrap(s.x + 0.018 * Math.sin(clock / 1900 + s.phase * 3) - yaw * 0.02 * s.z) * width;
+    const y = wrap(s.y - clock * 0.000008 * (0.5 + s.z) - pitch * 0.02 * s.z) * height;
+    g.save();
+    g.translate(x, y);
+    g.rotate(0.3 * Math.sin(clock / 1700 + s.phase * 5));
+    heartPath(g, (3 + s.z * 7) * (1 + bass * power * 0.25));
+    g.globalAlpha = (0.14 + 0.32 * s.z) * (dark ? 1 : 0.85);
+    g.fillStyle = g.strokeStyle = colors[i % 3 === 0 ? 1 : 0];
+    if (i % 2) g.fill();
+    else {
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
+    g.restore();
+  }
+  // きらめき：1 つずつ別の速さで、ゆっくりまたたく（画面全体は明滅しない）
+  g.fillStyle = colors[2];
+  for (let i = 46; i < Math.min(86, seeds.length); i += 1) {
+    const s = seeds[i];
+    const twinkle = Math.max(0, Math.sin(clock / (1000 + s.phase * 220) + s.phase * 9)) ** 2;
+    if (twinkle < 0.03) continue;
+    const x = wrap(s.x - yaw * 0.02 * s.z) * width;
+    const y = wrap(s.y - pitch * 0.02 * s.z) * height;
+    const r = (2.5 + s.z * 5) * (0.6 + 0.4 * twinkle) * (1 + high * power * 0.4);
+    g.globalAlpha = twinkle * (dark ? 0.85 : 0.7);
+    g.beginPath();
+    g.moveTo(x, y - r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.quadraticCurveTo(x, y, x, y + r);
+    g.quadraticCurveTo(x, y, x - r, y);
+    g.quadraticCurveTo(x, y, x, y - r);
+    g.fill();
+  }
+}
+
+// ハートの形（原点が中心。大きさ size）
+function heartPath(g: CanvasRenderingContext2D, size: number) {
+  g.beginPath();
+  g.moveTo(0, size * 0.95);
+  g.bezierCurveTo(-size * 1.5, -size * 0.1, -size * 0.8, -size * 1.25, 0, -size * 0.45);
+  g.bezierCurveTo(size * 0.8, -size * 1.25, size * 1.5, -size * 0.1, 0, size * 0.95);
+  g.closePath();
+}
+
 // 葉の形（原点が中心。大きさ size）
 function leaf(g: CanvasRenderingContext2D, size: number) {
   g.beginPath();
@@ -283,7 +372,7 @@ function leaf(g: CanvasRenderingContext2D, size: number) {
 
 /**
  * 球体のまわりを回る破片を 1 つ描く（原点が破片の中心。色は fillStyle に入れておく）。
- * 宇宙はひし形、ビーチは泡、森は葉、カフェはコーヒー豆、端末は文字。
+ * 宇宙はひし形、ビーチは泡、森は葉、カフェはコーヒー豆、端末は文字、お城はハート。
  */
 export function drawShard(g: CanvasRenderingContext2D, motif: Motif, size: number, index: number): void {
   switch (motif) {
@@ -318,6 +407,10 @@ export function drawShard(g: CanvasRenderingContext2D, motif: Motif, size: numbe
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(glyphOf(index * 5), 0, 0);
+      return;
+    case "princess":
+      heartPath(g, size * 0.85);
+      g.fill();
       return;
     default:
       g.beginPath();
