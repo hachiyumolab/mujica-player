@@ -317,6 +317,12 @@ test("並べ替えの切り替え：昇順 → 降順 → 元の並び、別の�
   assert.deepEqual(nextSort({ key: "title", dir: "desc" }, "artist"), { key: "artist", dir: "asc" });
 });
 
+test("並べ替えの切り替え：スターは、多い順 → 少ない順 → 元の並び", () => {
+  assert.deepEqual(nextSort(null, "stars"), { key: "stars", dir: "desc" });
+  assert.deepEqual(nextSort({ key: "stars", dir: "desc" }, "stars"), { key: "stars", dir: "asc" });
+  assert.equal(nextSort({ key: "stars", dir: "asc" }, "stars"), null);
+});
+
 test("ドラッグで並べ替え：曲の前や後ろへ動かす", () => {
   const ids = ["a", "b", "c", "d"];
   assert.deepEqual(moveTrackIdsTo(ids, ["d"], "b", false), ["a", "d", "b", "c"]);

@@ -5,10 +5,10 @@
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import "./Home.css";
 import { CoverStack, albumStackOf } from "./AlbumStack";
-import { NoteIcon, PauseIcon, PlayIcon } from "../icons";
+import { BackIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
@@ -44,7 +44,7 @@ type Props = {
   onPlayTrack: (list: Track[], index: number) => void; // 曲の並びと、その何番目から流すか
 };
 
-export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onOpenSeason, likes, artOf, playable, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props) {
+export function Home({ onMenu, onHold, albums, tracks, recentIds, lastHeard, season, seasonCurrent, onToggle, onPlaySeason, onOpenSeason, likes, artOf, playable, coverSeed, onOpenAlbum, onPlayAlbum, currentId, playing, onPlayTrack }: Props & AlbumMenu) {
   // 続きから：プレーヤーの曲。無ければ、最近聴いた曲のうち、いまもライブラリにある最新の曲（そのアルバムの順で、続けて流す）
   const resume = useMemo(() => {
     const byId = new Map(tracks.map((t) => [t.id, t]));
@@ -130,12 +130,18 @@ export function Home({ albums, tracks, recentIds, lastHeard, season, seasonCurre
         )}
       </section>
 
-      {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
-      {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />}
-      <AlbumRow title={t("home.recent")} albums={recent} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} />
+      {fresh.length > 0 && <AlbumRow title={t("home.newest")} albums={fresh} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} onMenu={onMenu} onHold={onHold} />}
+      {rediscover.length > 0 && <AlbumRow title={t("home.rediscover")} albums={rediscover} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} onMenu={onMenu} onHold={onHold} />}
+      <AlbumRow title={t("home.recent")} albums={recent} tracks={tracks} cover={cover} onOpen={onOpenAlbum} onPlay={onPlayAlbum} onMenu={onMenu} onHold={onHold} />
     </div>
   );
 }
+
+// アルバムのメニューを開く操作（右クリックと長押し）
+export type AlbumMenu = {
+  onMenu: (e: MouseEvent, trackIds: string[], label: string) => void;
+  onHold: (e: PointerEvent<HTMLElement>, trackIds: string[], label: string) => void;
+};
 
 // アルバムのタイルを横に並べた帯（はみ出す分は横にスクロール）。タイルはアルバムの一覧と同じ見た目・同じ操作
 function AlbumRow({
@@ -145,6 +151,8 @@ function AlbumRow({
   cover,
   onOpen,
   onPlay,
+  onMenu,
+  onHold,
 }: {
   title: string;
   albums: Album[];
@@ -152,20 +160,50 @@ function AlbumRow({
   cover: (album: Album) => { stacked: boolean; node: React.ReactNode };
   onOpen: (key: string) => void;
   onPlay: (key: string) => void;
+  onMenu: AlbumMenu["onMenu"];
+  onHold: AlbumMenu["onHold"];
 }) {
+  const idsOf = (a: Album) => tracks.filter((t) => albumKeyOf(t) === a.key).map((t) => t.id);
+  // 左右に続きがあるか（パソコンで、前後へ動かす矢印を出す）
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ prev: false, next: false });
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    const prev = el.scrollLeft > 1;
+    const next = el.scrollLeft < el.scrollWidth - el.clientWidth - 1;
+    setMore((cur) => (cur.prev === prev && cur.next === next ? cur : { prev, next }));
+  }, []);
+  useEffect(() => {
+    if (!row.current) return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(row.current);
+    return () => watch.disconnect();
+  }, [measure, albums.length]);
+  // 端で切れているアルバムが次に見えるように、1 枚分だけ重ねて動かす
+  const move = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * Math.max(172, row.current.clientWidth - 172), behavior: "smooth" });
+
   if (albums.length === 0) return null;
   return (
     <section className="home-section">
-      <h2 className="home-h">{title}</h2>
-      <div className="home-row">
+      <div className="home-shelf-head">
+        <h2 className="home-h">{title}</h2>
+        {!TOUCH && (more.prev || more.next) && (
+          <div className="nav-hist home-shelf-moves">
+            <button type="button" disabled={!more.prev} aria-label={t("home.shelfPrev")} title={t("home.shelfPrev")} onClick={() => move(-1)}><BackIcon /></button>
+            <button type="button" disabled={!more.next} aria-label={t("home.shelfNext")} title={t("home.shelfNext")} onClick={() => move(1)}><BackIcon className="flip" /></button>
+          </div>
+        )}
+      </div>
+      <div className="home-row" ref={row} onScroll={measure}>
         {albums.map((a) => {
           const art = cover(a);
           return (
-            <div key={a.key} className="lib-album">
+            <div key={a.key} className="lib-album" onContextMenu={(e) => (TOUCH ? e.preventDefault() : onMenu(e, idsOf(a), a.title))} onPointerDown={(e) => onHold(e, idsOf(a), a.title)}>
               <div
                 className="lib-album-art"
                 draggable={!TOUCH}
-                onDragStart={(e) => startTrackDrag(e, tracks.filter((t) => albumKeyOf(t) === a.key).map((t) => t.id), a.title)}
+                onDragStart={(e) => startTrackDrag(e, idsOf(a), a.title)}
               >
                 <button type="button" className={art.stacked ? "lib-album-cover stack" : "lib-album-cover"}
                   aria-label={art.stacked ? t("lib.openStack", { name: a.title, kinds: a.coverTrackIds.length }) : t("lib.open", { name: a.title })}

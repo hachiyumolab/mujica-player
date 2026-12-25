@@ -9,10 +9,10 @@ import { undoWith, type Notify } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
 import type { RelinkCandidates } from "../qiDrive/client";
 import { describeError } from "../qiDrive/errors";
-import { appendTrackIds, moveTrackId, playlistNameError, withoutTrackIds } from "./libraryData";
+import { appendTrackIds, moveTrackId, playlistNameError, uniquePlaylistName, withoutTrackIds } from "./libraryData";
 
 export function useLibraryEdits(setNotice: Notify) {
-  const { api, addToPlaylist, loading } = useLibrary();
+  const { api, addToPlaylist, loading, playlists } = useLibrary();
   const player = usePlayer();
   const [busy, setBusy] = useState(false); // サーバーとのやりとり中（同時に操作させない）
 
@@ -98,6 +98,13 @@ export function useLibraryEdits(setNotice: Notify) {
     });
   }
 
+  // 同じ曲のプレイリストを、もう 1 つ作る
+  const duplicate = (plist: LibraryPlaylist) => attempt("sidebar.duplicateFailed", async () => {
+    const name = uniquePlaylistName(t("sidebar.copyName", { name: plist.name }), playlists.map((x) => x.name));
+    const created = await api.createPlaylist(name, plist.track_ids);
+    setNotice(t("sidebar.duplicated", { name: created.name, count: plist.track_ids.length }), created.id);
+  });
+
   // 開いているプレイリストを削除する（曲そのものは消えない）
   const deleteOpen = (plist: LibraryPlaylist) => attempt("sidebar.deleteFailed", async () => {
     const snapshot = snapshotForDopa(document.querySelector(".lib-head")); // D.P.G.K.モード：消える前の見出しを写し取る
@@ -155,5 +162,5 @@ export function useLibraryEdits(setNotice: Notify) {
     setNotice(t("lib.unregistered"), undefined, undoWith(restore, setNotice));
   });
 
-  return { busy, saveTracks, addToPersonalList, addTo, removeFrom, moveIn, rename, deleteOpen, deleteMany, rescan, findCandidates, relinkTo, unregister };
+  return { busy, saveTracks, addToPersonalList, addTo, removeFrom, moveIn, rename, duplicate, deleteOpen, deleteMany, rescan, findCandidates, relinkTo, unregister };
 }

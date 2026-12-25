@@ -82,10 +82,15 @@ export function useLibraryPlayback({ baseUrl, artOf, playable, localPaths, seaso
   }
 
   // 一覧やまとまりを、まるごと流す・キューに入れる。全曲のシャッフルだけは、イマイチの曲から始めない
-  function playCollection(action: CollectionAction, list: Track[]) {
+  // outside：サイドバーなど、今のページの外からの操作。季節の印は付けず、結果は渡された通知で知らせる
+  function playCollection(action: CollectionAction, list: Track[], outside?: Notify) {
+    const say = outside ?? notify;
     const all = list === allSongs;
-    const items = toPageQueue(list);
-    if (items.length === 0) return;
+    const items = outside ? toQueue(list) : toPageQueue(list);
+    if (items.length === 0) {
+      outside?.(t("lib.nothingPlayable"));
+      return;
+    }
     if (action === "shuffle") {
       const candidates = items.flatMap((item, index) => !all || !marks.dislike.has(item.id) ? [index] : []);
       if (candidates.length === 0) return;
@@ -94,10 +99,10 @@ export function useLibraryPlayback({ baseUrl, artOf, playable, localPaths, seaso
       player.requestQueue(items, 0, "straight", action === "play" && all);
     } else if (action === "next") {
       player.playNext(items);
-      notify(t("lib.queuedNext", { count: items.length }));
+      say(t("lib.queuedNext", { count: items.length }));
     } else {
       player.addToQueue(items);
-      notify(t("lib.queuedEnd", { count: items.length }));
+      say(t("lib.queuedEnd", { count: items.length }));
     }
   }
 

@@ -10,17 +10,18 @@ type Props = {
   text: string;
   className?: string;
   auto?: boolean;
+  cell?: boolean; // 曲の表の欄。Tab キーでは止まらない（行の数だけ増えるため。キーボードでは「…」のメニューから開ける）
   inline?: boolean; // 文章の中のリンクにする（行の終わりを「…」1 つでまとめるため。自動で流す表示はしない）
   onOpen?: () => void;
 };
 
-export function TrackMetadataLink({ kind, text, className = "", auto, inline, onOpen }: Props) {
+export function TrackMetadataLink({ kind, text, className = "", auto, cell, inline, onOpen }: Props) {
   const linkLabel = t(kind === "artist" ? "player.openArtist" : "player.openAlbum", { name: text });
   if (inline) {
     // ボタンは 1 つの箱になって文字の途中で省略できないので、リンクにする
     if (!onOpen) return <span>{text}</span>;
     return (
-      <a href="#" draggable={false} className="track-metadata-link" aria-label={linkLabel}
+      <a href="#" draggable={false} tabIndex={cell ? -1 : undefined} className="track-metadata-link" aria-label={linkLabel}
         onClick={(event) => { event.preventDefault(); onOpen(); }}>
         {text}
       </a>
@@ -30,15 +31,16 @@ export function TrackMetadataLink({ kind, text, className = "", auto, inline, on
   const valueClass = `track-metadata-value ${className}`;
   if (!onOpen) return <span className={valueClass}>{label}</span>;
   return (
-    <button type="button" className={`${valueClass} track-metadata-link`} onClick={onOpen}
+    <button type="button" className={`${valueClass} track-metadata-link`} tabIndex={cell ? -1 : undefined} onClick={onOpen}
       aria-label={linkLabel}>
       {label}
     </button>
   );
 }
 
-export function TrackArtistLinks({ text, className = "", oneLine, onOpen }: {
+export function TrackArtistLinks({ text, className = "", oneLine, cell, onOpen }: {
   text: string;
+  cell?: boolean;
   className?: string;
   oneLine?: boolean; // 1 行の欄。何人もいて入りきらないときは、後ろをまとめて「…」にする
   onOpen?: (artist: string) => void;
@@ -54,12 +56,12 @@ export function TrackArtistLinks({ text, className = "", oneLine, onOpen }: {
       {credits.map((credit, i) => (
         <Fragment key={creditName(credit)}>
           {i > 0 && <span className="track-artist-sep" aria-hidden="true">、</span>}
-          <TrackMetadataLink kind="artist" text={credit.name} inline={inline}
+          <TrackMetadataLink kind="artist" text={credit.name} inline={inline} cell={cell}
             onOpen={onOpen && (() => onOpen(creditName(credit)))} />
           {credit.actor && (
             <>
               <span className="track-artist-sep">{"（CV:\u00a0"}</span>
-              <TrackMetadataLink kind="artist" text={credit.actor} inline={inline}
+              <TrackMetadataLink kind="artist" text={credit.actor} inline={inline} cell={cell}
                 onOpen={onOpen && (() => onOpen(credit.actor!))} />
               <span className="track-artist-sep">）</span>
             </>

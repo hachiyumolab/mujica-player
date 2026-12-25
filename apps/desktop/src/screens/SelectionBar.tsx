@@ -12,21 +12,19 @@ import { describeError } from "../qiDrive/errors";
 import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import type { LibraryDownloads } from "./useLibraryDownloads";
 
-export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, onQueue, onPick, removals, notify }: {
+type Common = {
   ids: string[]; // 選んだ曲（タイルを選んだときは、その中の曲）
-  label: string; // 選んだ数の表示
-  tabSlot: HTMLElement | null; // スマホの下のタブ。あれば、タブの場所に、タブより高いパネルを出す（一覧は隠さない）
   busy: boolean;
   downloads: LibraryDownloads;
   onClear: () => void;
   onQueue: (next: boolean) => void;
-  onPick: (at: { x: number; y: number; opener: HTMLElement }) => void; // 足すプレイリストの選択肢を開く・閉じる
   removals: MenuEntry[]; // 「…」に足す、外す・削除の操作
   notify: Notify;
-}) {
-  const { byId, canMark, setMark } = useLibrary();
-  const [menu, setMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number; opener: HTMLElement } | null>(null);
-  const toDownload = ids.filter((id) => downloads.downloadSources.has(id)).length;
+};
+
+// 選んだ曲への操作の項目。下の帯と、右クリックのメニューで共通
+function useSelectionEntries({ ids, downloads, onClear, onQueue, removals, notify }: Common) {
+  const { byId, setMark } = useLibrary();
 
   const downloaded = ids.filter((id) => downloads.downloadedIds.get(id)?.length).length;
   const more: MenuEntry[] = [];
@@ -47,6 +45,43 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
     }
   }
   more.push(...removals);
+  const queue: MenuEntry[] = [
+    { kind: "item", label: t("queueChoice.next"), onSelect: () => onQueue(true) },
+    { kind: "item", label: t("lib.queueAppend"), onSelect: () => onQueue(false) },
+  ];
+  const rate = MARK_CHOICES.map((mark): MenuEntry => ({
+    kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
+    onSelect: () => void setMark(mark, ids).then((result) => notify(result.message, result.playlistId, undoWith(result.undo, notify)),
+      (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) }))),
+  }));
+  return { queue, rate, more };
+}
+
+// 選んだ曲の上で右クリックしたときのメニュー
+export function SelectionMenu({ at, onPick, onClose, ...common }: Common & { at: { x: number; y: number }; onPick: () => void; onClose: () => void }) {
+  const { canMark } = useLibrary();
+  const { ids, busy } = common;
+  const { queue, rate, more } = useSelectionEntries(common);
+  return <TrackMenu x={at.x} y={at.y} onClose={onClose} entries={[
+    { kind: "heading", label: t("common.songCount", { count: ids.length }) },
+    ...queue,
+    { kind: "item", label: t("lib.addToPlaylistMenu"), disabled: busy, onSelect: onPick },
+    ...(canMark ? [{ kind: "divider" } as const, ...rate] : []),
+    ...(more.length ? [{ kind: "divider" } as const, ...more] : []),
+  ]} />;
+}
+
+export function SelectionBar({ label, tabSlot, onPick, ...common }: Common & {
+  label: string; // 選んだ数の表示
+  tabSlot: HTMLElement | null; // スマホの下のタブ。あれば、タブの場所に、タブより高いパネルを出す（一覧は隠さない）
+  onPick: (at: { x: number; y: number; opener: HTMLElement }) => void; // 足すプレイリストの選択肢を開く・閉じる
+}) {
+  const { ids, busy, downloads, onClear } = common;
+  const { canMark } = useLibrary();
+  const [menu, setMenu] = useState<{ kind: "queue" | "rate" | "more"; x: number; y: number; opener: HTMLElement } | null>(null);
+  const toDownload = ids.filter((id) => downloads.downloadSources.has(id)).length;
+  const entries = useSelectionEntries(common);
+  const { more } = entries;
 
   // ボタンの上にメニューを開く（帯は画面の下にあるため）
   const above = (e: MouseEvent<HTMLButtonElement>) => {
@@ -58,19 +93,6 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
     const at = above(e);
     setMenu((cur) => (cur?.kind === kind ? null : { kind, ...at }));
   };
-  const entries = (kind: "queue" | "rate" | "more"): MenuEntry[] => {
-    if (kind === "more") return more;
-    if (kind === "queue") return [
-      { kind: "item", label: t("queueChoice.next"), onSelect: () => onQueue(true) },
-      { kind: "item", label: t("lib.queueAppend"), onSelect: () => onQueue(false) },
-    ];
-    return MARK_CHOICES.map((mark) => ({
-      kind: "item", label: t(MARK_LABELS[mark].off), dopa: mark,
-      onSelect: () => void setMark(mark, ids).then((result) => notify(result.message, result.playlistId, undoWith(result.undo, notify)),
-        (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) }))),
-    }));
-  };
-
   const bar = (
     <div className="selbar" role="toolbar" aria-label={t("lib.selectionToolbar")}>
       <button type="button" className="selbar-clear" onClick={onClear} aria-label={t("lib.clearSelection")} title={t("lib.clearSelectionHint")}>
@@ -103,7 +125,7 @@ export function SelectionBar({ ids, label, tabSlot, busy, downloads, onClear, on
           <MoreIcon />
         </button>
       )}
-      {menu && <TrackMenu x={menu.x} y={menu.y} opener={menu.opener} above anchor onClose={() => setMenu(null)} entries={entries(menu.kind)} />}
+      {menu && <TrackMenu x={menu.x} y={menu.y} opener={menu.opener} above anchor onClose={() => setMenu(null)} entries={entries[menu.kind]} />}
     </div>
   );
   return tabSlot ? createPortal(bar, tabSlot) : bar;
