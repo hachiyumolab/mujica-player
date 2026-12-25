@@ -2,7 +2,7 @@
 // 曲や再生の有無とは関係なく、いつも出る。数と間隔は、D.P.G.K. の強さのゲージに合わせて増える。
 import { DEFAULT_DOPAGAKI_INTENSITY, MAX_DOPAGAKI_INTENSITY, intensityRatio } from "./dopagakiSpace";
 
-export type DrifterKind = "fish" | "bird" | "leaf" | "rocket" | "ufo" | "meteor" | "quarter" | "eighth" | "beamed" | "clef" | "bean" | "biscuit" | "heart" | "steam" | "jellyfish" | "brace" | "tilde" | "prompt";
+export type DrifterKind = "fish" | "bird" | "leaf" | "rocket" | "ufo" | "meteor" | "quarter" | "eighth" | "beamed" | "clef" | "bean" | "biscuit" | "heart" | "steam" | "jellyfish" | "brace" | "tilde" | "prompt" | "ribbon" | "tiara" | "slipper";
 export type Drifter = {
   kind: DrifterKind;
   start: number;
@@ -20,14 +20,15 @@ const KINDS = {
   forest: ["bird", "leaf"],
   terminal: ["brace", "tilde", "prompt"], // 波括弧・チルダ・プロンプト（>_）
   latte: ["bean", "biscuit", "heart", "steam"], // コーヒー豆・ビスケット・ラテアートのハート・湯気
+  princess: ["heart", "ribbon", "tiara", "slipper"], // ハート・リボン・ティアラ・ガラスの靴
   nebula: ["rocket", "meteor", "ufo", "meteor"], // ロケットは UFO と半分ずつ。流れ星は、これまでどおりの頻度
 } as const;
 const DURATION: Record<DrifterKind, number> = {
   fish: 5200, bird: 3600, leaf: 4800, rocket: 4000, ufo: 5200, meteor: 1700,
-  quarter: 4600, eighth: 4600, beamed: 4800, clef: 5200, bean: 4800, biscuit: 5000, heart: 5000, steam: 5400, jellyfish: 6200, brace: 4800, tilde: 5000, prompt: 5200,
+  quarter: 4600, eighth: 4600, beamed: 4800, clef: 5200, bean: 4800, biscuit: 5000, heart: 5000, steam: 5400, jellyfish: 6200, brace: 4800, tilde: 5000, prompt: 5200, ribbon: 5000, tiara: 5200, slipper: 5200,
 };
-// 下からふわっと昇りながら揺れて消えるもの（音符・ラテのもの・クラゲ・ターミナルのもの）
-const FLOATING: readonly DrifterKind[] = ["quarter", "eighth", "beamed", "clef", "bean", "biscuit", "heart", "steam", "jellyfish", "brace", "tilde", "prompt"];
+// 下からふわっと昇りながら揺れて消えるもの（音符・ラテのもの・クラゲ・ターミナルのもの・プリンセスのもの）
+const FLOATING: readonly DrifterKind[] = ["quarter", "eighth", "beamed", "clef", "bean", "biscuit", "heart", "steam", "jellyfish", "brace", "tilde", "prompt", "ribbon", "tiara", "slipper"];
 
 // ゲージに合わせた出方。強いほど、同時に出る数が増え、次が出るまでの間が短くなる。
 // 35 で 1 つずつ約 2.6 秒おき、100 で 4 つまで約 0.65 秒おき、限界突破で 6 つまで約 0.4 秒おき。
@@ -188,6 +189,59 @@ function drawNote(
         g.bezierCurveTo(0.5 * k, -0.7 * k, 0.95 * k, -0.05 * k, 0, 0.55 * k);
         g.stroke();
       }
+      break;
+    }
+    case "ribbon": {
+      // リボン：左右の輪と結び目、下へ流れる 2 本の端
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(side * 0.1, -0.08);
+        g.bezierCurveTo(side * 0.4, -0.62, side * 1.02, -0.62, side * 0.9, -0.1);
+        g.bezierCurveTo(side * 0.98, 0.34, side * 0.42, 0.3, side * 0.1, 0.08);
+        g.moveTo(side * 0.2, 0);
+        g.quadraticCurveTo(side * 0.45, -0.16, side * 0.64, -0.14); // 輪の内側のしわ
+        g.moveTo(side * 0.06, 0.12);
+        g.bezierCurveTo(side * 0.16, 0.5, side * 0.52, 0.56, side * 0.46, 0.94);
+        g.stroke();
+      }
+      g.beginPath();
+      g.ellipse(0, 0, 0.13, 0.15, 0, 0, Math.PI * 2);
+      g.stroke();
+      break;
+    }
+    case "tiara": {
+      // ティアラ：反った 2 本の台と、中央が高い 5 つの弧。先に小さな玉
+      const base = (x: number) => 0.42 - 0.2 * (1 - x * x);
+      g.beginPath();
+      for (const gap of [0, 0.13]) {
+        g.moveTo(-0.95, base(1) - gap);
+        g.quadraticCurveTo(0, base(1) - 0.4 - gap, 0.95, base(1) - gap);
+      }
+      for (const [x, tall] of [[-0.7, 0.26], [-0.37, 0.42], [0, 0.7], [0.37, 0.42], [0.7, 0.26]]) {
+        const foot = base(x) - 0.13;
+        g.moveTo(x - 0.18, foot);
+        g.quadraticCurveTo(x - 0.03, foot - tall * 0.35, x, foot - tall);
+        g.quadraticCurveTo(x + 0.03, foot - tall * 0.35, x + 0.18, foot);
+        g.moveTo(x + 0.05, foot - tall - 0.06);
+        g.arc(x, foot - tall - 0.06, 0.05, 0, Math.PI * 2);
+      }
+      g.stroke();
+      break;
+    }
+    case "slipper": {
+      // ガラスの靴：つま先・甲・かかとをつなぐ 1 本の線と、履き口、光の反射
+      g.beginPath();
+      g.moveTo(-0.72, -0.5);
+      g.bezierCurveTo(-0.5, -0.16, -0.2, 0.12, 0.2, 0.14);
+      g.bezierCurveTo(0.62, 0.16, 1.02, 0.26, 0.98, 0.46);
+      g.quadraticCurveTo(0.6, 0.56, 0.22, 0.46);
+      g.bezierCurveTo(-0.12, 0.36, -0.3, 0.06, -0.56, 0.02);
+      g.quadraticCurveTo(-0.6, 0.3, -0.62, 0.56); // かかと
+      g.lineTo(-0.72, 0.56);
+      g.bezierCurveTo(-0.74, 0.2, -0.88, -0.2, -0.72, -0.5);
+      g.moveTo(0.5, 0.28);
+      g.quadraticCurveTo(0.7, 0.29, 0.82, 0.37);
+      g.stroke();
       break;
     }
     case "jellyfish": {

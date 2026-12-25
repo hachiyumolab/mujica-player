@@ -120,6 +120,35 @@ export function themedCenter(theme: string | undefined, clock: number, bass: num
       }
       break;
     }
+    case "princess": {
+      // ティアラを載せたハート。輪郭の内側を、向きの違うハートがゆっくり回り、低音で鼓動のようにふくらむ。
+      const heart = (t: number, across: number, size: number): Point => {
+        const a = t * TAU;
+        return [
+          Math.sin(a) ** 3 * across * size * swell,
+          (0.12 - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17) * size * swell,
+        ];
+      };
+      trace(front, 64, (t) => heart(t, 1.02, 1));
+      trace(front, 64, (t) => heart(t, 1.02, 0.93));
+      for (let i = 0; i < 6; i += 1) {
+        const turn = Math.cos(clock / 5200 + view.yaw * 0.6 + i * Math.PI / 6);
+        trace(i % 2 ? back : front, 48, (t) => heart(t, turn, 0.93));
+      }
+      // ティアラ：反った 2 本の台と、中央が高い 5 つの山。先に小さな玉が付く
+      const lift = -0.78 * swell + view.pitch * 0.05;
+      const base = (x: number) => lift - 0.16 * (1 - (x / 0.6) ** 2);
+      for (const gap of [0, 0.07]) trace(front, 16, (t) => [(t - 0.5) * 1.2, base((t - 0.5) * 1.2) - gap]);
+      for (let i = 0; i < 5; i += 1) {
+        const x = (i - 2) * 0.24;
+        const tip = base(x) - 0.07 - [0.17, 0.27, 0.42, 0.27, 0.17][i];
+        trace(front, 2, (t) => [x + (t - 0.5) * 0.24, t === 0.5 ? tip : base(x + (t - 0.5) * 0.24) - 0.07]);
+        const r = i === 2 ? 0.045 : 0.03;
+        front.moveTo(x + r, tip - r);
+        front.arc(x, tip - r, r, 0, TAU);
+      }
+      break;
+    }
     default:
       return null;
   }

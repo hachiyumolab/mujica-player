@@ -45,6 +45,7 @@
 :root[data-theme="ocean"] { --rg-backdrop: #102637; --rg-stage-1: #3fd6e8; --rg-stage-2: #2167d6; --rg-stage-3: #5ef2d0; --rg-glow: #a3e9f4; }
 :root[data-theme="forest"] { --rg-backdrop: #202b1c; --rg-stage-1: #e3b964; --rg-stage-2: #5f9c48; --rg-stage-3: #f2e27a; --rg-glow: #e9e7a7; }
 :root[data-theme="nebula"] { --rg-backdrop: #21162e; --rg-glow: #e5c0fc; }
+:root[data-theme="princess"] { --rg-backdrop: #2e1626; --rg-stage-1: #ff8fbe; --rg-stage-2: #b58cf5; --rg-stage-3: #ffb9a8; --rg-glow: #ffcfe3; }
 
 .rhythm-picker .game-sub,
 .rhythm-setup .game-sub {

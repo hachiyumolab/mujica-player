@@ -117,6 +117,10 @@ D.P.G.K. は *Dancing Patterns of a Glass Kaleidoscope* の略称である。
 | オーシャン | フォレスト |
 |---|---|
 | ![オーシャン](images/dpgk-ocean.jpg) | ![フォレスト](images/dpgk-forest.jpg) |
+
+| プリンセス |
+|---|
+| ![プリンセス](images/dpgk-princess.jpg) |
 | 波と泡、魚、クラゲ | 若葉と木漏れ日、鳥、蛍 |
 
 ### 強さ
@@ -141,7 +145,7 @@ D.P.G.K. は *Dancing Patterns of a Glass Kaleidoscope* の略称である。
 
 ## 3. テーマ
 
-配色テーマは 6 種類。各テーマにライトとダークがあり、OS の設定への追従も選択できる。
+配色テーマは 7 種類。各テーマにライトとダークがあり、OS の設定への追従も選択できる。
 
 | 標準 | Nebula | ラテ |
 |---|---|---|
@@ -150,6 +154,10 @@ D.P.G.K. は *Dancing Patterns of a Glass Kaleidoscope* の略称である。
 | Terminal | オーシャン | フォレスト |
 |---|---|---|
 | ![Terminal](images/theme-terminal.jpg) | ![オーシャン](images/theme-ocean.jpg) | ![フォレスト](images/theme-forest.jpg) |
+
+| プリンセス |
+|---|
+| ![プリンセス](images/theme-princess.jpg) |
 
 ## 対応端末
 

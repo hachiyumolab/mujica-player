@@ -232,4 +232,42 @@
         <item name="skinEffectAccent">#f2e27a</item>
         <item name="skinSignature">#e3b964</item>
     </style>
+
+    <style name="MujicaSkinPrincessLight">
+        <item name="skinBackground">#fff7fa</item>
+        <item name="skinSurface">#fdecf3</item>
+        <item name="skinSurfaceRaised">#fffdfe</item>
+        <item name="skinField">#f9e1eb</item>
+        <item name="skinBorder">#ecc0d1</item>
+        <item name="skinControlBorder">#b97a93</item>
+        <item name="skinText">#43172c</item>
+        <item name="skinTextMuted">#6d3b53</item>
+        <item name="skinAccent">#bd2567</item>
+        <item name="skinAccentText">#ffffff</item>
+        <item name="skinDanger">#bd2b30</item>
+        <item name="skinEffectPrimary">#e0558f</item>
+        <item name="skinEffectSecondary">#a582dd</item>
+        <item name="skinEffectAccent">#df7680</item>
+        <item name="skinSignature">#e0558f</item>
+        <item name="skinSignatureAlternate">#f2a9c6</item>
+    </style>
+
+    <style name="MujicaSkinPrincessDark">
+        <item name="skinBackground">#24101d</item>
+        <item name="skinSurface">#301728</item>
+        <item name="skinSurfaceRaised">#3f2035</item>
+        <item name="skinField">#381b2f</item>
+        <item name="skinBorder">#5c3350</item>
+        <item name="skinControlBorder">#935a7d</item>
+        <item name="skinText">#ffeaf3</item>
+        <item name="skinTextMuted">#e9bfd2</item>
+        <item name="skinAccent">#ff8fbe</item>
+        <item name="skinAccentText">#3a0a20</item>
+        <item name="skinDanger">#ff6469</item>
+        <item name="skinEffectPrimary">#ff8fbe</item>
+        <item name="skinEffectSecondary">#b58cf5</item>
+        <item name="skinEffectAccent">#ffb9a8</item>
+        <item name="skinSignature">#ff8fbe</item>
+        <item name="skinSignatureAlternate">#b8648f</item>
+    </style>
 </resources>

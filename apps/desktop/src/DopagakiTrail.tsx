@@ -32,7 +32,7 @@ type Glitter = {
 const MAX_GLITTER = 1400;
 const RAINBOW = [0, 4, 5, 2, 1]; // 限界突破の軌跡は、ピンク → 黄 → 緑 → 水色 → 紫の順に並べる // 噴き上げのときも含めた上限
 // 粒の上下の動きの向きと強さ（1 は落ちる。負なら上がる）。泡は浮かび、湯気はゆっくり上がり、蛍はほとんど落ちない
-const LIFT: Record<Motif, number> = { galaxy: 1, terminal: 1, ocean: -1.4, latte: -0.7, forest: -0.15 };
+const LIFT: Record<Motif, number> = { galaxy: 1, terminal: 1, ocean: -1.4, latte: -0.7, forest: -0.15, princess: -0.6 };
 const GRAVITY = 70; // 軌跡の粒が落ちる加速（1 秒あたり px）
 const RING_MS = 900;
 const SCAN_MS = 520;
@@ -69,7 +69,7 @@ export function DopagakiTrail() {
     let frame = 0;
 
     // 4 本の光が伸びる星（真ん中が太く、先がとがる）
-    // 着せ替えの粒：ビーチは泡、森は蛍、カフェはミルクの泡、端末は文字（色は fillStyle に入れておく）
+    // 着せ替えの粒：ビーチは泡、森は蛍、カフェはミルクの泡、端末は文字、お城はハートときらめき（色は fillStyle に入れておく）
     function speck(motif: Motif, x: number, y: number, size: number, bit: Glitter, seconds: number) {
       if (motif === "ocean") {
         g.strokeStyle = g.fillStyle;
@@ -102,6 +102,9 @@ export function DopagakiTrail() {
         g.arc(x, y, size * 1.05, 0, Math.PI * 2);
         g.fill();
         g.globalAlpha = alpha;
+      } else if (motif === "princess") {
+        if (bit.star) sparkle(x, y, size, bit.phase);
+        else heartShape(x, y, size * 1.3);
       } else {
         g.font = `${Math.round(size * 4.2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
         g.textAlign = "center";

@@ -117,6 +117,36 @@
   color: transparent;
 }
 
+/* ===== プリンセス：角を大きく丸め、カードの上の縁に小さなレース。地とジャケットの無い曲はハートの柄 ===== */
+:root[data-theme="princess"] {
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+}
+:root[data-theme="princess"] :is(.home-card, .myboom, .card) {
+  background-image: radial-gradient(circle at 50% 0, var(--skin-lace) 4px, transparent 4.6px);
+  background-size: 12px 6px;
+  background-repeat: repeat-x;
+}
+:root[data-theme="princess"] :is(.home-card-art, .lib-album-cover:not(.genre-tile)):not(:has(img)) {
+  background: var(--skin-heart-cover) center / 90px, linear-gradient(150deg, var(--field), color-mix(in srgb, var(--dopa-2) 32%, var(--field)));
+  color: var(--accent);
+}
+/* ハートの柄は本文の奥に敷く。D.P.G.K.モードがオンのときは、動く背景に任せて消す */
+:root[data-theme="princess"] .app:not(:has(> .dopa-space)) > .main {
+  background-image:
+    var(--skin-heart-tile),
+    radial-gradient(620px 380px at 92% 0%, color-mix(in srgb, var(--dopa-1) 16%, transparent), transparent 70%),
+    radial-gradient(560px 360px at 4% 96%, color-mix(in srgb, var(--dopa-2) 14%, transparent), transparent 70%);
+}
+/* 曲の一覧では、「お気に入り」のハートと紛れないように、柄は上端の 1 段だけにする */
+:root[data-theme="princess"] .app:not(:has(> .dopa-space)) > .main:has(.screen-keep:not([hidden]) .lib-table) {
+  background-repeat: repeat-x, no-repeat, no-repeat;
+}
+:root[data-theme="princess"] :is(.topbar, .lib-browse-head, .lib-table th) {
+  background-color: transparent;
+}
+
 /* 「視差効果を減らす」がオンなら、カーソルは点滅させない */
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme="terminal"] .page-title::after {
