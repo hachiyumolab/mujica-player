@@ -1,7 +1,9 @@
 // 再生位置のバーの操作。動かしている間はつまみの位置だけを変え、指を離したときに初めて飛ぶ（ドラッグ中に何度も読み直さない）。
 import { useRef, useState } from "react";
-import type { ChangeEvent, PointerEvent } from "react";
+import type { ChangeEvent, KeyboardEvent, PointerEvent } from "react";
 import { seekPositionAt } from "./seekPosition";
+
+const SEEK_STEP = 5; // 秒
 
 export function useSeekDrag(seek: (seconds: number) => void) {
   const [dragAt, setDragAt] = useState<number | null>(null);
@@ -44,6 +46,14 @@ export function useSeekDrag(seek: (seconds: number) => void) {
       // 指の操作がブラウザーに打ち切られると pointerup は来ないので、ほかの「終わり」でも確定する
       onPointerCancel: commit,
       onTouchEnd: commit,
+      // 矢印は 5 秒ずつ（ほかの場所の ← → と同じ）
+      onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+        const step = event.key === "ArrowLeft" || event.key === "ArrowDown" ? -SEEK_STEP : event.key === "ArrowRight" || event.key === "ArrowUp" ? SEEK_STEP : 0;
+        if (!step || event.altKey || event.metaKey || event.ctrlKey) return;
+        event.preventDefault();
+        const input = event.currentTarget;
+        preview(Math.min(Number(input.max), Math.max(0, Number(input.value) + step)));
+      },
       onKeyUp: commit,
       onBlur: commit,
       "data-swipe-ignore": "", // 横に動かしても、曲送りやサイドバーの操作にしない

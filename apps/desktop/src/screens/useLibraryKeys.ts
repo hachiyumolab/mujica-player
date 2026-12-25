@@ -2,7 +2,7 @@
 // 文字の入力中と、小さな窓が開いている間は受け取らない
 import { useEffect, useRef, type RefObject } from "react";
 import { hasModal } from "../escapeStack";
-import { IS_MAC, isTyping } from "../keyboard";
+import { IS_MAC, isFindKey, isTyping } from "../keyboard";
 
 export function useLibraryKeys({ enabled, searchRef, ...actions }: {
   enabled: boolean;
@@ -18,9 +18,9 @@ export function useLibraryKeys({ enabled, searchRef, ...actions }: {
     const onKey = (e: KeyboardEvent) => {
       const typing = isTyping(e.target);
       const command = e.metaKey || e.ctrlKey;
-      const find = (e.key === "f" || e.key === "F") && command; // 入力欄にいるときも、検索欄へ移る
+      const find = isFindKey(e); // ⌘F は、入力欄にいるときも効く
       if ((typing && !find) || hasModal()) return;
-      if (find || e.key === "/") {
+      if (find) {
         e.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();

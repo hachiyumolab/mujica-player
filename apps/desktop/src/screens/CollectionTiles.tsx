@@ -11,7 +11,7 @@ import { MARK_LISTS } from "../listening/listeningData";
 import { MARK_CHOICES, MARK_ICONS } from "../player/TrackMarks";
 import { CoverStack, albumStackOf } from "./AlbumStack";
 import { DownloadSpinner } from "./DownloadCells";
-import { formatArtists, type Album, type ArtistGroup, type GenreGroup } from "./libraryData";
+import { formatArtists, isUnsetLabel, type Album, type ArtistGroup, type GenreGroup } from "./libraryData";
 import { genreHue, genreName } from "./genreStyle";
 import type { LibraryDownloads } from "./useLibraryDownloads";
 
@@ -116,7 +116,7 @@ export function ArtistTile({ artist: a, artOf, actions, onOpen }: { artist: Arti
     <CollectionTile id={a.name} name={a.name} trackIds={a.trackIds} actions={actions}
       cover={
         <button type="button" className="lib-album-cover round" aria-label={t("lib.open", { name: a.name })} onClick={() => onOpen(a.name)}>
-          {art ? <img src={art} alt="" loading="lazy" /> : <span className="lib-initial">{[...a.name][0]}</span>}
+          {art ? <img src={art} alt="" loading="lazy" /> : <span className="lib-initial">{isUnsetLabel(a.name) ? "?" : [...a.name][0]}</span>}
         </button>
       }>
       <TileText className="lib-album-text center" title={t("lib.artistTileTitle", { name: a.name, ...counts })} name={a.name} onOpen={() => onOpen(a.name)}>

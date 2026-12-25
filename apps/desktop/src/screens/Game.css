@@ -1216,7 +1216,7 @@
 .game-rule[data-on] {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--text-on-accent);
+  color: var(--text-on-accent-button);
 }
 .game-rule-desc {
   max-width: 460px;

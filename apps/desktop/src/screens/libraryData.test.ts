@@ -539,3 +539,9 @@ test("検索の結果：曲名がぴったり同じ曲、先頭から一致す�
   const names = ["別の曲", "Harbor Lights", "New Harbor", "ＨＡＲＢＯＲ", "Harbor Town"];
   assert.deepEqual(byNameRank(names, (name) => name, " harbor "), ["ＨＡＲＢＯＲ", "Harbor Lights", "Harbor Town", "New Harbor", "別の曲"]);
 });
+
+test("名前の分からないアーティストは、どちらの向きでも最後", () => {
+  const list = [{ ...track("a"), artist: "（不明）" }, { ...track("b"), artist: "い" }, { ...track("c"), artist: "あ" }];
+  assert.deepEqual(sortTracks(list, { key: "artist", dir: "asc" }).map((t) => t.id), ["c", "b", "a"]);
+  assert.deepEqual(sortTracks(list, { key: "artist", dir: "desc" }).map((t) => t.id), ["b", "c", "a"]);
+});

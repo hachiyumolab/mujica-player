@@ -330,6 +330,9 @@ const collator = { compare: compareText };
 // 曲を並べ替えた新しい配列を返す（元の配列は変えない）。sort が null なら元の並びのまま。
 // 同じ値どうしは、アーティスト → アルバム → 元の並び の順で決める（毎回同じ結果になるように）。
 // plays は曲の再生回数、stars は曲のスターの数（それぞれ「再生回数」「スター」で並べるときに使う。渡さなければ 0 とみなす）
+// 名前の分からないもの（空・「（不明）」）は、どちらの向きでも最後に置く
+export const unsetLast = (x: string, y: string) => Number(x === "" || isUnsetLabel(x)) - Number(y === "" || isUnsetLabel(y));
+
 export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => number, stars?: (t: Track) => number): Track[] {
   if (sort === null) return tracks;
   const sign = sort.dir === "asc" ? 1 : -1;
@@ -358,6 +361,7 @@ export function sortTracks(tracks: Track[], sort: Sort, plays?: (t: Track) => nu
     .map((t, i) => ({ t, i }))
     .sort(
       (x, y) =>
+        (sort.key === "artist" || sort.key === "album" || sort.key === "genre" ? unsetLast(x.t[sort.key], y.t[sort.key]) : 0) ||
         sign * primary(x.t, y.t) ||
         collator.compare(x.t.artist, y.t.artist) ||
         collator.compare(x.t.album, y.t.album) ||
@@ -480,7 +484,7 @@ export function groupArtists(tracks: Track[], albumOnly = false, query = ""): Ar
   const order = { compare: compareText };
   return [...byName.values()]
     .map(({ albums, ...g }) => ({ ...g, albumCount: albums.size }))
-    .sort((a, b) => order.compare(a.name, b.name));
+    .sort((a, b) => unsetLast(a.name, b.name) || order.compare(a.name, b.name));
 }
 
 // ジャンルの一覧の 1 項目。genre は 1 つのジャンルの名前（ジャンルの無い曲は空文字）。
