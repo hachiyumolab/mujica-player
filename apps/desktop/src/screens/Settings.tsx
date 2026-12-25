@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { hasModal } from "../escapeStack";
 import { createPortal } from "react-dom";
 import { getVersion } from "@tauri-apps/api/app";
+import packageInfo from "../../package.json";
 import "./Settings.css";
 import { saveDopagaki, useDopagaki } from "../Dopagaki";
 import { DopagakiSlider } from "../DopagakiSlider";
@@ -462,7 +463,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
   const [draft, setDraft] = useState(saved); // 入力欄の値（保存前）
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [version, setVersion] = useState<string | null>(null); // アプリのバージョン（Tauri の外では分からない）
+  const [version, setVersion] = useState<string | null>(IS_PWA ? packageInfo.version : null); // アプリのバージョン
   const [copied, setCopied] = useState<string | null>(null); // 診断情報のコピーの結果
 
   // アプリのバージョンを読む
@@ -608,7 +609,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
       <footer className="set-about">
         <div>
           <span className="set-label">Muj¡c@</span>
-          <span className="set-note">{version ? t("settings.version", { version }) : t("settings.inBrowser")}</span>
+          <span className="set-note">{version ? t("settings.version", { version }) : ""}</span>
         </div>
         <div>
           <button type="button" className="link" onClick={() => void copyDiagnostics()}>

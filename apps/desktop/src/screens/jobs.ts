@@ -1,6 +1,6 @@
 // 取り込みジョブの状態から、表示と操作の可否を決める小さな関数。
 import type { ImportJob } from "../qiDrive/client";
-import { t } from "../i18n";
+import { dateFormat, t } from "../i18n";
 
 // 状態の表示名。
 export function statusLabel(status: ImportJob["status"]): string {
@@ -50,11 +50,11 @@ export function serverDate(text: string): Date {
   return new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(text) ? `${text.replace(" ", "T")}Z` : text);
 }
 
-// サーバーの日時を、端末の日付で表す（「2026/11/26」）。読めない値は空文字
+// サーバーの日時を、端末の日付で表す（「2026年11月26日」）。読めない値は空文字
 export function formatServerDay(text: string): string {
   const d = serverDate(text);
   if (Number.isNaN(d.getTime())) return "";
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("/");
+  return dateFormat({ year: "numeric", month: "short", day: "numeric" }).format(d);
 }
 
 // 開始時刻の表示（例：「11/25 12:05」）。今年でなければ年も付ける。読めない値は空文字。

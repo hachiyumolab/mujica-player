@@ -57,11 +57,12 @@ type Props = {
   loading?: boolean; // ライブラリの曲をまだ読み込んでいる最中か（読み込み中は「曲がありません」と出さない）
   preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
   page: GamePage; // 今のページ（アプリの戻る・進むの履歴が持つ）
+  offline?: boolean; // サーバーに接続できないか
   onPage: (page: GamePage, up?: boolean) => void; // ページを移る（up：1 つ上へ戻る）
   notify: Notify; // 結果の画面での操作の結果
 };
 
-export function Game({ tracks, scope, baseUrl, headSlot, loading = false, preview = false, page, onPage, notify }: Props) {
+export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offline = false, preview = false, page, onPage, notify }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -199,7 +200,7 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, previe
       {/* ページ名「ゲーム」は、ホームだけに出す（下の画面は、戻るボタンと見出しがあるので、二重に出さない） */}
       {stage.name === "home" ? (headSlot ? createPortal(head, headSlot) : head) : null}
       {notice && <p className="game-notice" role="status">{notice}</p>}
-      {tracks.length === 0 && stage.name === "home" ? <p className="game-notice" role="status">{loading ? t("game.loading") : t("game.empty")}</p> : body}
+      {tracks.length === 0 && stage.name === "home" ? <p className="game-notice" role="status">{t(loading ? "game.loading" : offline ? "srv.unreachable" : "game.empty")}</p> : body}
     </div>
   );
 }
@@ -287,7 +288,7 @@ function Board({ rule, scope, artist, initialLevel }: { rule: Rule; scope: strin
   const { t } = useI18n();
   const [level, setLevel] = useState<Difficulty>(initialLevel);
   const rows = loadBoard(recordKey(scope, rule, level, artist));
-  const date = (at: number) => new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "numeric", day: "numeric" });
+  const date = (at: number) => dateFormat({ year: "numeric", month: "short", day: "numeric" }).format(at);
   return (
     <div className="game-board">
       <div className="game-setup-label">{t("game.board.title")}</div>

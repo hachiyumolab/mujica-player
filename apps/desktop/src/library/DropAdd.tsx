@@ -5,6 +5,8 @@ import "./DropAdd.css";
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
+import { notifyFailure, type Notify } from "../NoticeToast";
+import { describeError, failureList } from "../qiDrive/errors";
 import { UploadIcon } from "../icons";
 import { IS_PWA } from "../pwa";
 import { addLocalFile, uploadWebFile } from "../qiDrive/client";
@@ -13,7 +15,7 @@ import { droppedAudioFiles } from "./fileIntake";
 import { useLibrary } from "./LibraryContext";
 import { enqueueWork, isWorking } from "./workQueue";
 
-export function DropAdd({ notify }: { notify: (text: string) => void }) {
+export function DropAdd({ notify }: { notify: Notify }) {
   const { reload, online } = useLibrary();
   const [over, setOver] = useState(false); // ファイルを持って、画面の上にいる
   const [waiting, setWaiting] = useState<File[] | null>(null); // 送る前の確認を待っている曲（ブラウザ版）
@@ -24,19 +26,19 @@ export function DropAdd({ notify }: { notify: (text: string) => void }) {
     if (isWorking()) notify(t("work.queued", { count: files.length }));
     await enqueueWork(async () => {
       let done = 0;
-      let failed = 0;
+      const failed: string[] = [];
       for (const [i, file] of files.entries()) {
         notify(t(IS_PWA ? "qd.uploading" : "add.adding", { i: i + 1, n: files.length }));
         try {
           await (IS_PWA ? uploadWebFile("", file) : addLocalFile(file));
           done += 1;
-        } catch {
-          failed += 1;
+        } catch (e) {
+          failed.push(`${file.name}（${describeError(String(e))}）`);
         }
       }
-      notify(failed === 0
-        ? t(IS_PWA ? "qd.uploaded" : "add.added", { count: done })
-        : t(IS_PWA ? "add.uploadedPartial" : "add.addedPartial", { count: done, failed }));
+      if (failed.length === 0) notify(t(IS_PWA ? "qd.uploaded" : "add.added", { count: done }));
+      else if (done === 0) notifyFailure(notify, t(IS_PWA ? "add.uploadFailed" : "add.addFailed", { count: failed.length, failed: failureList(failed) }));
+      else notifyFailure(notify, t(IS_PWA ? "add.uploadedPartial" : "add.addedPartial", { count: done, failed: failureList(failed) }));
       if (done > 0) reload();
     });
   }, [notify, reload]);

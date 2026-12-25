@@ -57,10 +57,10 @@ test("ダウンロード：中止の待ち中は、見出しで知らせる", ()
 test("ダウンロード：終わったときの見出し（全部成功・一部失敗・1 曲）", () => {
   let ok = three();
   for (const id of ["a", "b", "c"]) ok = finishItem(startItem(ok, id), id, "done");
-  assert.equal(headline({ ...ok, finished: true }), "3 曲をこの端末に保存しました");
+  assert.equal(headline({ ...ok, finished: true }), "3 曲をダウンロードしました");
   const partial = finishItem(ok, "b", "failed", "通信できません");
   assert.equal(headline({ ...partial, finished: true }), "2 曲を保存、1 曲は保存できませんでした");
   assert.deepEqual(counts(partial), { total: 3, done: 2, failed: 1, cancelled: 0, active: 0 });
   const one = finishItem(startItem(newBatch([{ id: "x", remoteId: "rx", title: "X", artist: "" }]), "x"), "x", "done");
-  assert.equal(headline({ ...one, finished: true }), "1 曲をこの端末に保存しました");
+  assert.equal(headline({ ...one, finished: true }), "1 曲をダウンロードしました");
 });

@@ -14,7 +14,7 @@ import {
   setOfflineOrigin,
   type OfflineEntry,
 } from "../qiDrive/client";
-import { describeError } from "../qiDrive/errors";
+import { describeError, failureList } from "../qiDrive/errors";
 import { t } from "../i18n";
 import { IS_PWA } from "../pwa";
 import { notifyFailure, type Notify } from "../NoticeToast";
@@ -224,7 +224,7 @@ export function useLibraryDownloads({ active, preview, baseUrl, setNotice }: {
   async function uploadTracks(trackIds: string[]) {
     const targets = trackIds.flatMap((id) => {
       const entry = byId.get(id);
-      return entry?.device && !entry.server && !uploadingIds.current.has(id) ? [{ id, path: entry.device.path }] : [];
+      return entry?.device && !entry.server && !uploadingIds.current.has(id) ? [{ id, path: entry.device.path, title: entry.track.title ?? "" }] : [];
     });
     if (!online || !baseUrl || !targets.length) return;
     const url = baseUrl;
@@ -234,17 +234,17 @@ export function useLibraryDownloads({ active, preview, baseUrl, setNotice }: {
     if (isWorking()) setNotice(t("work.queued", { count: targets.length }));
     await enqueueWork(async () => {
       let sent = 0;
-      let failed = 0;
+      const failed: string[] = [];
       for (const [i, target] of targets.entries()) {
         setNotice(t("qd.uploading", { i: i + 1, n: targets.length }));
         try {
           await uploadFile(url, "", target.path);
           sent += 1;
-        } catch {
-          failed += 1;
+        } catch (e) {
+          failed.push(`${target.title}（${describeError(String(e))}）`);
         }
       }
-      setNotice(failed === 0 ? t("qd.uploaded", { count: sent }) : t("add.uploadedPartial", { count: sent, failed }));
+      setNotice(failed.length === 0 ? t("qd.uploaded", { count: sent }) : t(sent === 0 ? "add.uploadFailed" : "add.uploadedPartial", { count: sent || failed.length, failed: failureList(failed) }));
       for (const { id } of targets) uploadingIds.current.delete(id);
       setUploading(new Set(uploadingIds.current));
       if (sent > 0) reload();

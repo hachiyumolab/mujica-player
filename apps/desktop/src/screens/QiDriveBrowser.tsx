@@ -1,7 +1,7 @@
 // 音楽フォルダの閲覧画面。
 // 音楽フォルダの中のフォルダを閲覧し、選んだ音声ファイルを Mujica のライブラリに登録する。
 // フォルダはまとめて取り込める（進みは「取り込み状況」の画面で見る）。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./QiDriveBrowser.css";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listFolder, registerTrack, startImportJob, uploadFile, uploadWebFile, type FolderListing, type ImportJob } from "../qiDrive/client";
@@ -9,7 +9,6 @@ import { isAddable } from "../library/fileIntake";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { AUDIO_EXTENSIONS, breadcrumbs, formatSize, isAudioFile, joinPath } from "../qiDrive/paths";
 import { loadBaseUrl } from "../qiDrive/settings";
-import { isConnectionError } from "../qiDrive/errors";
 import { ServerConnectionRequired, ServerUnreachable } from "./ServerUnreachable";
 import { useLibrary } from "../library/LibraryContext";
 import {
@@ -24,7 +23,7 @@ import {
 } from "../icons";
 import { t } from "../i18n";
 import { enqueueWork, isWorking } from "../library/workQueue";
-import { describeError } from "../qiDrive/errors";
+import { describeError, failureList, isConnectionError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
 import { useNoticeTimeout } from "../useNoticeTimeout";
 
@@ -49,7 +48,8 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
   const [sending, setSending] = useState(0); // 送っている、または送る順番を待っているアップロードの数
   const [reload, setReload] = useState(0); // 増えると、一覧を読み直す
   const [registered, setRegistered] = useState<Set<string>>(new Set()); // この画面で登録したファイル（パス）
-  const { reload: reloadLibrary } = useLibrary(); // 登録・アップロードのあと、ライブラリに新しい曲を出す
+  const { reload: reloadLibrary, tracks } = useLibrary(); // 登録・アップロードのあと、ライブラリに新しい曲を出す
+  const inLibrary = useMemo(() => new Set(tracks.map((track) => track.server?.source_path)), [tracks]);
   const fileInput = useRef<HTMLInputElement>(null); // ブラウザ版のファイル選択
   const [chosen, setChosen] = useState<File[] | null>(null); // 送る前の確認を待っている曲（ブラウザ版）
 
@@ -103,14 +103,16 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
         try {
           await file.send();
         } catch (e) {
-          failed.push(`${file.name}：${describeError(String(e))}`);
+          failed.push(`${file.name}（${describeError(String(e))}）`);
         }
       }
       setNotice({
         text:
           failed.length === 0
             ? t("qd.uploaded", { count: files.length })
-            : t("qd.savedSome", { count: files.length - failed.length, failed: failed.join("/") }),
+            : failed.length === files.length
+              ? t("add.uploadFailed", { count: failed.length, failed: failureList(failed) })
+              : t("add.uploadedPartial", { count: files.length - failed.length, failed: failureList(failed) }),
       });
       setReload((r) => r + 1); // 新しいファイルを一覧に出すため、読み直す
       // アップロードした曲はサーバーに登録されるので、ライブラリにも出す
@@ -279,7 +281,7 @@ export function QiDriveBrowser({ onOpenSettings, onOpenJobs, onJobStarted }: Pro
               );
             }
             const audio = isAudioFile(entry.name);
-            const done = registered.has(full);
+            const done = registered.has(full) || inLibrary.has(full);
             return (
               <li key={entry.name} className={audio ? "qi-item" : "qi-item other"}>
                 <span className="qi-open static">

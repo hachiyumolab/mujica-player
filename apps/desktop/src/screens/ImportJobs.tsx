@@ -102,6 +102,7 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
   const [jobs, setJobs] = useState<ImportJob[]>([]);
   const [loaded, setLoaded] = useState(false); // 一度でも読めたか（読む前に「まだありません」を出さない）
   const [error, setError] = useState<string | null>(null);
+  const [failKey, setFailKey] = useState<"ij.readFailed" | "ij.stopFailed" | "ij.resumeFailed">("ij.readFailed"); // 何に失敗したか
   const [busyId, setBusyId] = useState<string | null>(null); // 操作中のジョブ
 
   const latest = useRef(0); // 読み直しが重なったときは、最後に始めたものだけを使う（遅れて届いた古い一覧で、表示が戻らないように）
@@ -113,7 +114,8 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
       setJobs(list);
       setError(null);
     } catch (e) {
-      if (mine === latest.current) setError(String(e));
+      if (mine === latest.current) setFailKey("ij.readFailed");
+      setError(String(e));
     } finally {
       setLoaded(true);
     }
@@ -140,6 +142,7 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
       await importJobAction(baseUrl, job.id, action);
       await load();
     } catch (e) {
+      setFailKey(action === "cancel" ? "ij.stopFailed" : "ij.resumeFailed");
       setError(String(e));
     } finally {
       setBusyId(null);
@@ -165,7 +168,7 @@ export function ImportJobs({ onOpenSettings, onOpenQiDrive }: Props) {
       {error && !isConnectionError(error) && (
         <div className="banner danger" role="alert">
           <WarningIcon />
-          <span>{t("ij.readFailed", { error: describeError(error) })}</span>
+          <span>{t(failKey, { error: describeError(error) })}</span>
         </div>
       )}
 

@@ -67,13 +67,13 @@ export function useLibraryEdits(setNotice: Notify) {
     return (await saveTracks(plist, next, done, true)) ? count : 0;
   }
 
-  // プレイリストから曲を外す（曲そのものはライブラリに残る）
-  function removeFrom(plist: LibraryPlaylist, ids: string[], many = false) {
+  // プレイリストから曲を外す（曲そのものはライブラリに残る）。title は、1 曲だけ外すときの曲名
+  function removeFrom(plist: LibraryPlaylist, ids: string[], title?: string) {
     const next = withoutTrackIds(plist.track_ids, ids);
     if (next === null) return;
-    void saveTracks(plist, next, many
-      ? t("lib.removedCount", { name: plist.name, count: plist.track_ids.length - next.length })
-      : t("lib.removedFrom", { name: plist.name }));
+    void saveTracks(plist, next, title
+      ? t("lib.trackRemovedFrom", { title, name: plist.name })
+      : t("lib.removedCount", { name: plist.name, count: plist.track_ids.length - next.length }));
   }
 
   // プレイリストの曲を 1 つ上（-1）か下（+1）に動かす

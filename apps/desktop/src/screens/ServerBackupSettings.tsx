@@ -5,7 +5,7 @@ import { isEncryptedBackup, passphraseProblem } from "../deviceBackup/serverBack
 import { readAutoState, readExportedAt, rememberExportedAt, runAutoServerBackup, type AutoState } from "../deviceBackup/serverBackupAuto";
 import { useLibrary } from "../library/LibraryContext";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { currentLocale, t } from "../i18n";
+import { dateFormat, t } from "../i18n";
 
 // 読み込めるバックアップの大きさの上限（サーバーの受け付ける上限と同じ）
 const LIMIT_BYTES = 128 * 1024 * 1024;
@@ -240,7 +240,7 @@ export function ServerBackupSettings() {
         <p className="set-msg ng">{t("sbk.neverExported")}</p>
       ) : (
         <p className={staleDays !== null && staleDays >= STALE_DAYS ? "set-msg ng" : "set-note"}>
-          {t("sbk.lastExport", { date: new Date(exportedAt).toLocaleDateString(currentLocale()) })}
+          {t("sbk.lastExport", { date: dateFormat({ year: "numeric", month: "short", day: "numeric" }).format(new Date(exportedAt)) })}
           {staleDays !== null && staleDays >= STALE_DAYS ? ` ${t("sbk.staleExport", { days: staleDays })}` : ""}
         </p>
       )}
