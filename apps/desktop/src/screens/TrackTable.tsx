@@ -101,6 +101,7 @@ export function TrackTable({
   const gripShown = orderable && TOUCH; // 指の端末は、行の右端の ≡ で並べ替える
   const columnClasses = [cols.num && "c-num", "c-title", cols.artist && "c-artist", showAlbum && "c-album", cols.genre && "c-genre", cols.stars && "c-stars",
     cols.time && "c-time", moreClass, showDownload && "c-download", gripShown && "c-grip"].filter((name) => name !== false);
+  const tableClass = inAlbum ? "lib-table lib-track-table no-art" : "lib-table lib-track-table"; // アルバムの中では、行にジャケットを出さない
   const tableStyle = thumbSize === undefined ? undefined : ({ "--thumb": `${thumbSize}px` } as CSSProperties);
 
   // ===== 並べ替え =====
@@ -227,12 +228,12 @@ export function TrackTable({
     // 高さが無いと、スクロールの位置が先頭へ戻ってしまう
     <div className="lib-table-frame" ref={frameRef} style={windowed ? { minHeight: rowsIn(0, tracks.length) * drawn.rowHeight } : undefined}>
       {/* key：出す列が変わったら表を作り直す。Safari は、列を減らしても幅を計算し直さず、表が画面からはみ出す */}
-      <table key={[...Object.values(cols), gripShown].join()} ref={tableRef} className={selecting ? "lib-table lib-track-table selecting" : "lib-table lib-track-table"} role={TOUCH ? undefined : "grid"} aria-multiselectable={TOUCH ? undefined : true} style={tableStyle}>
+      <table key={[...Object.values(cols), gripShown].join()} ref={tableRef} className={selecting ? `${tableClass} selecting` : tableClass} role={TOUCH ? undefined : "grid"} aria-multiselectable={TOUCH ? undefined : true} style={tableStyle}>
         {headInto
           // 一覧のページ：列見出しは、スクロールする本文の外に、同じ幅の枠で描く（列の幅がそろう）
           ? createPortal(
             <div className="lib-table-frame lib-table-head" style={{ width }}>
-              <table className="lib-table lib-track-table" style={tableStyle}>{head}</table>
+              <table className={tableClass} style={tableStyle}>{head}</table>
             </div>,
             headInto,
           )

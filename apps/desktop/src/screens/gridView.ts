@@ -1,7 +1,7 @@
 // 一覧の見せ方（並び順・タイルの大きさ・表かタイルか）と、ドラッグでの範囲選択の計算。
 // 画面から切り離して、テストできるようにしている。
 
-import type { Sort, SortKey } from "./libraryData";
+import { unsetLast, type Sort, type SortKey } from "./libraryData";
 import { compareText, t } from "../i18n";
 import type { MessageKey } from "../i18n/messages";
 
@@ -114,9 +114,6 @@ export function selectedTilesLabel(kind: GridKind, count: number): string {
 // 文字の比べ方（数字は数として比べる）
 const collator = { compare: compareText };
 
-// 空の値（名前の無いジャンル、追加日の分からない曲など）は、どちらの向きでも最後に置く
-const emptyLast = (x: string, y: string) => ((x === "") !== (y === "") ? (x === "" ? 1 : -1) : 0);
-
 // まとまり（アルバム・アーティスト・ジャンル）を並べ替えた新しい配列を返す。同じ値どうしは名前の昇順
 export function sortGroups<G>(
   groups: G[],
@@ -124,16 +121,16 @@ export function sortGroups<G>(
   get: { name: (g: G) => string; artist?: (g: G) => string; added: (g: G) => string; count: (g: G) => number; plays?: (g: G) => number },
 ): G[] {
   const sign = sort.dir === "asc" ? 1 : -1;
-  const byName = (a: G, b: G) => emptyLast(get.name(a), get.name(b)) || collator.compare(get.name(a), get.name(b));
+  const byName = (a: G, b: G) => unsetLast(get.name(a), get.name(b)) || collator.compare(get.name(a), get.name(b));
   const primary = (a: G, b: G): number => {
     switch (sort.key) {
       case "artist":
-        return sign * collator.compare(get.artist?.(a) ?? "", get.artist?.(b) ?? "");
+        return unsetLast(get.artist?.(a) ?? "", get.artist?.(b) ?? "") || sign * collator.compare(get.artist?.(a) ?? "", get.artist?.(b) ?? "");
       case "name":
-        return emptyLast(get.name(a), get.name(b)) || sign * collator.compare(get.name(a), get.name(b));
+        return unsetLast(get.name(a), get.name(b)) || sign * collator.compare(get.name(a), get.name(b));
       case "added":
         // 日時は「2026-11-26 15:52:13」の形なので、文字のまま比べられる
-        return emptyLast(get.added(a), get.added(b)) || sign * get.added(a).localeCompare(get.added(b));
+        return unsetLast(get.added(a), get.added(b)) || sign * get.added(a).localeCompare(get.added(b));
       case "count":
         return sign * (get.count(a) - get.count(b));
       case "plays":

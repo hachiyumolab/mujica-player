@@ -7,7 +7,7 @@ import type { GroupColumn, GroupRow } from "./GroupTable";
 import { genreHue, genreName } from "./genreStyle";
 import type { GridKind } from "./gridView";
 import { formatServerDay } from "./jobs";
-import { coverAt, type Album, type ArtistGroup, type GenreGroup, type Track } from "./libraryData";
+import { isUnsetLabel, coverAt, type Album, type ArtistGroup, type GenreGroup, type Track } from "./libraryData";
 import { formatTotal } from "./playback";
 
 type Source = {
@@ -74,7 +74,7 @@ export function groupTableModel(kind: GridKind, { albums, artists, genres, playl
       rows: artists.map((a) => {
         const art = a.coverTrackId ? artOf(a.coverTrackId, true) : null;
         return { key: a.name, title: a.name, trackIds: a.trackIds,
-          thumb: art ? <img src={coverAt(art, 160)} alt="" loading="lazy" draggable={false} /> : <span className="group-initial">{[...a.name][0]}</span>,
+          thumb: art ? <img src={coverAt(art, 160)} alt="" loading="lazy" draggable={false} /> : <span className="group-initial">{isUnsetLabel(a.name) ? "?" : [...a.name][0]}</span>,
           cells: { albums: t("lib.albumCountCell", { count: a.albumCount }), ...common(a.trackIds) } };
       }),
     };

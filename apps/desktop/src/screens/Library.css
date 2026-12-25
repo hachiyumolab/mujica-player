@@ -35,13 +35,13 @@
 }
 /* 外に描く列見出しは、もうスクロールしないので、固定しない */
 .lib-table-head th {
-  position: static;
+  position: relative;
 }
 /* 狭い幅でも再生操作が余計に折り返さないよう、ボタンの横余白を詰める。 */
-.app.mobile .lib-browse-head .lib-collection-playback {
+.app.mobile .lib-collection-playback {
   column-gap: var(--space-1);
 }
-.app.mobile .lib-browse-head .lib-collection-playback > .btn {
+.app.mobile .lib-collection-playback > .btn {
   padding-inline: var(--space-2);
   font-size: var(--text-xs);
 }
@@ -520,6 +520,9 @@
   /* 同じ列の行でジャケットの横に始まる曲名と、文字の左端をそろえる。 */
   padding-inline-start: calc(var(--table-cell-inset) + var(--thumb, 32px) + var(--title-art-gap));
 }
+.lib-table.no-art th.c-title {
+  padding-inline-start: var(--table-cell-inset);
+}
 .title-cell {
   display: flex;
   align-items: center;
@@ -567,19 +570,16 @@
   background: var(--scrim);
   color: var(--text-on-accent);
 }
-.lib-table tbody tr:hover .row-art:not(:disabled) .art-play,
 .row-art:focus-visible .art-play {
   display: block;
 }
 .row-art:disabled {
   cursor: default;
 }
-@media (hover: none) {
-  :root[data-pwa] .row-art:not(:disabled) .art-play {
+/* 指の端末では、行を押すと再生するので、印を重ねずにジャケットを見せる */
+@media (hover: hover) {
+  .lib-table tbody tr:hover .row-art:not(:disabled) .art-play {
     display: block;
-  }
-  :root[data-pwa] .lib-track-table:not(.selecting) .row-art:not(:disabled) > svg:not(.art-play) {
-    visibility: hidden;
   }
 }
 .title-line {
@@ -975,6 +975,11 @@
   font: inherit;
   cursor: pointer;
 }
+.th-sort::after { /* 文字の上だけでなく、見出しのマス全体で押せるようにする */
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 .th-sort:hover,
 .th-sort.on {
   color: var(--text);
@@ -1241,6 +1246,12 @@
   background: transparent;
   color: var(--text-faint);
   cursor: pointer;
+}
+@media (hover: none) {
+  .lib-status-mode button {
+    width: 44px;
+    height: 30px; /* 下の帯の高さいっぱい */
+  }
 }
 .lib-status-mode button:hover {
   color: var(--text);

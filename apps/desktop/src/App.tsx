@@ -3,10 +3,11 @@ import { useI18n } from "./i18n";
 import "./App.css";
 import { Library, type PlayPlaylist } from "./screens/Library";
 import { readPref, writePref } from "./screens/gridView";
+import { useEscape } from "./useEscape";
 import { useBrowseState } from "./screens/useBrowseState";
 import { Settings, type SettingsTab } from "./screens/Settings";
 import { PlayerProvider } from "./player/PlayerContext";
-import { IS_MAC, isTyping } from "./keyboard";
+import { IS_MAC, isFindKey, isTyping } from "./keyboard";
 import { PlayerBar } from "./player/PlayerBar";
 import "./MobileLayout.css";
 import {
@@ -27,7 +28,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
-import { OS_BACK_SWIPE } from "./device";
+import { OS_BACK_SWIPE, TOUCH } from "./device";
 import { closeRhythmEntry, hasBackGuard, isRhythmEntry, leaveGame, runBackGuard } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
@@ -471,6 +472,25 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     pageKey,
   });
 
+  // 検索欄の無い画面（設定・振り返り・ゲーム）で検索のキーを押したら、「曲」を開いて検索欄へ移る
+  const [searchAsk, setSearchAsk] = useState(0);
+  const openSearch = useRef<() => void>(() => {});
+  openSearch.current = () => leaveGame(() => { go("songs"); setSearchAsk((n) => n + 1); });
+  const noSearch = screen === "settings" || screen === "reflection" || screen === "game";
+  useEffect(() => {
+    if (!noSearch) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!isFindKey(e) || hasModal()) return;
+      e.preventDefault();
+      openSearch.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [noSearch]);
+
+  // 画面の上に重ねて開いたサイドバーは、Esc でも閉じる（指の端末は、戻る操作で閉じる）
+  useEscape(() => setDrawerOpen(false), { active: overlayOpen && !TOUCH, modal: false });
+
   // キー（Mac は ⌘[ ⌘]、Windows は Alt＋← →）とマウスの「戻る」「進む」ボタン
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -626,6 +646,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               searchSlot={slots.search}
               searchInHead={isMobile}
               searchReset={searchReset}
+              searchAsk={behind ? 0 : searchAsk}
               headSlot={slots.head}
               footSlot={slots.foot}
               selectSlot={slots.select}

@@ -439,6 +439,18 @@
   opacity: 0;
   transition: opacity 0.12s;
 }
+/* 色を絞って表示する設定（Windows のハイコントラストなど）では、地の色が消えるので、その設定の色で描く */
+@media (forced-colors: active) {
+  .pl-range {
+    forced-color-adjust: none;
+  }
+  .pl-range::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, Highlight var(--pct, 0%), GrayText var(--pct, 0%));
+  }
+  .pl-range::-moz-range-track {
+    background: linear-gradient(to right, Highlight var(--pct, 0%), GrayText var(--pct, 0%));
+  }
+}
 .pl-range:hover:not(:disabled)::-webkit-slider-thumb,
 .pl-range:focus-visible::-webkit-slider-thumb {
   opacity: 1;
@@ -517,6 +529,7 @@
   margin: 0;
   margin-right: auto;
   font-size: var(--text-md);
+  white-space: nowrap;
 }
 .queue-tag {
   padding: 1px 8px;

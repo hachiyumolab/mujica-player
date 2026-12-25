@@ -157,7 +157,13 @@
   opacity: 1;
 }
 
-/* レール時はナビのはみ出しを許可（ツールチップを右に表示させるため） */
+/* レール時はナビのはみ出しを許可（ツールチップを右に表示させるため）。内容のジャケットより手前に出す */
+.app.collapsed:not(.mobile) .side {
+  z-index: 50;
+}
+.app.medium.collapsed:not(.mobile) .side {
+  overflow: visible;
+}
 .app.collapsed .navscroll {
   overflow: visible;
 }

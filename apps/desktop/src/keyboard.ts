@@ -14,6 +14,11 @@ export function isComposingKey(event: { isComposing: boolean; keyCode: number })
 }
 
 // 文字を入力する欄や、選択肢の欄の中か（中なら、一覧や再生のキー操作として受け取らない）
+// 検索欄へ移るキー（/ か ⌘F）
+export function isFindKey(e: KeyboardEvent): boolean {
+  return (e.metaKey || e.ctrlKey) ? e.key === "f" || e.key === "F" : e.key === "/" && !isTyping(e.target);
+}
+
 export function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement &&
     (target.isContentEditable || !!target.closest(TYPING));

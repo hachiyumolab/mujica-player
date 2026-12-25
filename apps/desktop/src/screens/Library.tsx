@@ -113,6 +113,7 @@ type Props = {
   overlaySlot: HTMLElement | null; // 本文の切り抜きの外で、アプリの寸法や配色を引き継ぐ場所
   footSlot: HTMLElement | null; // ステータスバーを置く場所（本文の下。スクロールする本文の外）
   reveal: { id: string; n: number; detail?: true } | null; // プレーヤーから曲やその詳細を開く
+  searchAsk?: number; // 増えたら、検索欄へ移る（検索欄の無い画面で、検索のキーを押したとき）
   searchReset?: number; // 増えたら、検索語を消す（スマホで、今いるタブをもう一度押したとき）
   onOpenSettings: () => void;
   onOpenQiDrive: () => void;
@@ -122,7 +123,7 @@ type Props = {
 // 検索語を分けるページ（一覧の種類と、開いているアルバムなど）
 const searchKeyOf = (view: View, ...detail: (string | null)[]) => JSON.stringify([view, ...detail.filter((key) => key !== null)]);
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onSelecting, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchAsk = 0, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onSelecting, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -341,6 +342,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setPlaylistQuery("");
     if (searchPage && searchInHead) searchRef.current?.focus();
   }, [searchReset]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (searchAsk) searchRef.current?.focus(); }, [searchAsk]);
   // スマホ：検索ページを開いたら、すぐ入力できるように、検索欄を選んでおく（結果を見ているときは、キーボードで隠さない）
   useLayoutEffect(() => {
     if (active && searchPage && searchInHead && !search) searchRef.current?.focus();
