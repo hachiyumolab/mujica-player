@@ -26,7 +26,7 @@ import { formatArtists } from "./libraryData";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
-import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, RIZM, type GamePage } from "../game/gamePage";
+import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, setLeaveGuard, RIZM, type GamePage } from "../game/gamePage";
 import { RhythmGame } from "../game/rhythm/RhythmGame";
 import "./Game.css";
 import { reducedMotion } from "../device";
@@ -419,13 +419,22 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
   const [remaining, setRemaining] = useState(limit);
   const [confirming, setConfirming] = useState(false);
   const [attempt, setAttempt] = useState(0); // 一時停止から、同じ問題をやり直した回数
+  const leaveTo = useRef<(() => void) | null>(null); // やめたあとに移る画面（タブなどを押したとき）
+  const ask = (then: (() => void) | null = null) => {
+    leaveTo.current = then;
+    setConfirming(true);
+  };
   // 遊んでいる最中にアプリの「戻る」を押したら、いきなりやめずに「やめますか？」を出す
   useEffect(() => {
     setBackGuard(() => {
-      setConfirming(true);
+      ask();
       return true;
     });
-    return () => setBackGuard(null);
+    setLeaveGuard(ask);
+    return () => {
+      setBackGuard(null);
+      setLeaveGuard(null);
+    };
   }, []);
   const [lastAnswer, setLastAnswer] = useState<Answer | null>(null);
   const [added, setAdded] = useState<string | null>(null); // プレイリストに追加した結果。次の問題へ進むと消える
@@ -625,7 +634,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
   }, [covered, next, phase]);
 
   // Esc（とスマホの戻る操作）で「やめますか？」を出す
-  useEscape(() => setConfirming(true), { active: !confirming, modal: false });
+  useEscape(() => ask(), { active: !confirming, modal: false });
   // キーボード：1〜4 で答える、Enter・スペースで次へ
   useEffect(() => {
     if (covered) return;
@@ -656,7 +665,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
         <span className="game-count">{index + 1} / {questions.length}</span>
         {/* 遊んでいる間は再生バーを隠すので、D.P.G.K. の強さはここで変える */}
         <DopagakiQuick className="game-back" modal />
-        <button type="button" className="game-back game-quit" onClick={() => setConfirming(true)} aria-label={t("game.quit")} title={t("game.quit")}>
+        <button type="button" className="game-back game-quit" onClick={() => ask()} aria-label={t("game.quit")} title={t("game.quit")}>
           <CloseIcon />
         </button>
       </div>
@@ -725,7 +734,7 @@ function Play({ mode, rule, difficulty, questions, byId, volume, onDone, onQuit 
       {creating && <NewPlaylistDialog tracks={creating} notify={setAdded} onClose={() => setCreating(null)} />}
       {confirming && (
         <ConfirmDialog title={t("game.quitTitle")} message={t("game.quitBody")} confirmLabel={t("game.quit")} cancelLabel={t("game.continue")}
-          onConfirm={onQuit} onCancel={() => setConfirming(false)} />
+          onConfirm={() => (leaveTo.current ?? onQuit)()} onCancel={() => setConfirming(false)} />
       )}
     </section>
   );

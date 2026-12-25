@@ -103,6 +103,7 @@ type Props = {
   view: View; // 見ている一覧（サイドバーで選ぶ）
   detail: { album: string | null; artist: string | null; artistAlbumOnly?: true; genre: string | null; reflectionTab?: ReflectionTab; game?: GamePage };
   playRef?: Ref<PlayPlaylist>; // サイドバーのメニューから、プレイリストを再生する・キューに入れる
+  onSelecting?: (selecting: boolean) => void; // 指の端末で、選び始めた・終えたことを知らせる
   onView: (view: View, options?: ViewOptions) => void; // 一覧や詳細を移る（アルバムを開く・プレイリストを消したときなど）
   searchSlot: HTMLElement | null; // 検索欄を置く場所（上部のバーの右）
   searchInHead?: boolean; // 検索欄を、上部のバーではなく一覧の見出し（ページ名の下）に置く（スマホ）
@@ -121,7 +122,7 @@ type Props = {
 // 検索語を分けるページ（一覧の種類と、開いているアルバムなど）
 const searchKeyOf = (view: View, ...detail: (string | null)[]) => JSON.stringify([view, ...detail.filter((key) => key !== null)]);
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onSelecting, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -548,6 +549,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const { selected, selectedIds, selectedTiles, selecting, clear: clearSelection, toggleTile, selectTiles } = selection;
   // 指の端末：1 回押すと再生・開く、長押しでメニュー。メニューの「選択」で選び始めると、押すたびに追加・解除
   const longPress = useLongPress();
+  const selectAll = () => (groupKind !== null ? selection.selectTiles(tileTracks.keys()) : selection.selectAll());
+  useEffect(() => onSelecting?.(active && selecting), [active, selecting, onSelecting]);
 
   // ⌘・Ctrl・Shift を押しながらタイルを押すと、開かずに選ぶ（選び方は表と同じ）。指の端末で選んでいるあいだは、押すと追加・解除
   function selectTile(e: MouseEvent, key: string) {
@@ -803,6 +806,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const sortModel = groupKind ? groupSortModel(groupKind, groupSort[groupKind], (next) => gridPrefs.setGroupSort(groupKind, next))
     : sortable ? songSortModel(sort, setSort) : null;
   const sortControl = sortModel && <SortControl key={`sort ${pageKey}`} model={sortModel} />;
+  const albumArtistsChip = (
+    <button type="button" className={albumArtistsOnly ? "lib-filter-chip on" : "lib-filter-chip"} aria-pressed={albumArtistsOnly} onClick={toggleAlbumArtists}>
+      {t("lib.albumArtistsOnly")}
+    </button>
+  );
   const clearFilter = () => {
     setMarkFilter([]);
     setStarFilter(null);
@@ -868,7 +876,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <>
           {searchInHead && playlist && <div className="page-tools" ref={setToolSlot} hidden={selecting} />}
           {TOUCH && !isShell && !(searchPage && !search) && (groupKind !== null ? gridCount > 0 : !showGrid && shown.length > 0) && (
-            <button type="button" className="select-start" onClick={selecting ? clearSelection : selection.start}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>
+            <>
+              {selecting && <button type="button" className="select-start" onClick={selectAll}>{t("lib.selectAll")}</button>}
+              <button type="button" className="select-start" onClick={selecting ? clearSelection : selection.start}>{t(selecting ? "lib.clearSelection" : "lib.select")}</button>
+            </>
           )}
         </>,
         selectSlot,
@@ -878,19 +889,17 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {visiblePage && browseTitle && headSlot && createPortal(
         <>
           <header className={gridKind && gridKind !== "home" ? "lib-browse-head over-grid" : "lib-browse-head"}>
-            <div className={gridKind === "artists" ? "lib-browse-title lib-artist-browse-title" : "lib-browse-title"}>
+            <div className={gridKind === "artists" && !searchInHead ? "lib-browse-title lib-artist-browse-title" : "lib-browse-title"}>
               <h1 className="page-title">{browseTitle}</h1>
-              {gridKind === "artists" ? (
+              {gridKind === "artists" && !searchInHead ? (
                 <div className="lib-artist-tools">
                   {sortControl}
-                  <button type="button" className={albumArtistsOnly ? "lib-filter-chip on" : "lib-filter-chip"}
-                    aria-pressed={albumArtistsOnly} onClick={toggleAlbumArtists}>
-                    {t("lib.albumArtistsOnly")}
-                  </button>
+                  {albumArtistsChip}
                 </div>
-              ) : !playlistIndex && !(searchPage && !search) && <>{filterControl}{sortControl}</>}
+              ) : playlistIndex ? searchInHead && madePlaylists.length > 0 && sortControl : !(searchPage && !search) && <>{filterControl}{sortControl}</>}
             </div>
             {!playlistIndex && !(searchPage && !search) && collectionPlayback}
+            {gridKind === "artists" && searchInHead && <div>{albumArtistsChip}</div>}
             {searchInHead && <div className="lib-head-search">{searchTools}</div>}
           </header>
           <div className="lib-col-head" ref={setColHead} />
@@ -979,7 +988,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         // 並び順が効くのは、この下だけなので、ページ名の横ではなく、ここに置く
         <div className="lib-pl-made-head">
           <h2 className="lib-pl-made-title">{madePlaylistsLabel()}</h2>
-          {madePlaylists.length > 0 && sortControl}
+          {!searchInHead && madePlaylists.length > 0 && sortControl}
           <button type="button" className="btn lib-pl-create" aria-label={t("now.newPlaylist")} title={t("now.newPlaylist")}
             disabled={busy || loading} onClick={() => setNewPlaylistFor("empty")}>
             <PlusIcon />{t("common.create")}

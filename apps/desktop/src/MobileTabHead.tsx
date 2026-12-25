@@ -28,11 +28,12 @@ export const TAB_SECTIONS: Record<TabHeadKind, { view: View; label: MessageKey }
 type Props = {
   kind: TabHeadKind;
   current: View; // 今開いている切り替え
+  locked: boolean; // 一覧で選んでいる最中か。ページを移ると選択が消えるので、切り替えを押せなくする
   onChoose: (view: View) => void;
   action: ReactNode; // 1 段目の右に置くボタン（選択・設定）
 };
 
-export function MobileTabHead({ kind, current, onChoose, action }: Props) {
+export function MobileTabHead({ kind, current, locked, onChoose, action }: Props) {
   // 選んでいる切り替えが端に隠れていたら、見える位置まで横に送る（ほかのタブから「曲」などへ戻ったとき）
   const chipsRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -47,7 +48,7 @@ export function MobileTabHead({ kind, current, onChoose, action }: Props) {
             <span className="tab-head-wordmark">Muj¡c@</span>
           </div>
         ) : (
-          <div className="tab-head-title">{t("nav.library")}</div>
+          <div className="tab-head-title">{!locked && t("nav.library")}</div>
         )}
         {action}
       </div>
@@ -58,6 +59,7 @@ export function MobileTabHead({ kind, current, onChoose, action }: Props) {
             type="button"
             className={view === current ? "tab-chip on" : "tab-chip"}
             aria-current={view === current ? "page" : undefined}
+            disabled={locked}
             onClick={() => onChoose(view)}
           >
             {t(label)}

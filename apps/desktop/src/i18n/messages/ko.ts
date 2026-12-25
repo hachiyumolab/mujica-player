@@ -665,6 +665,7 @@ export const ko: Messages = {
   "lib.deleteDownloadsMenu": "다운로드 삭제({count}곡)",
   "lib.deletePlaylistsMenu": "플레이리스트 삭제…({count}개)",
   "lib.select": "선택",
+  "lib.selectAll": "모두 선택",
   "lib.selectionToolbar": "선택한 항목 작업",
   "lib.clearSelection": "선택 해제",
   "lib.clearSelectionHint": "선택 해제 (Esc)",

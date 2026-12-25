@@ -114,6 +114,12 @@
   gap: var(--space-3);
   min-height: 44px;
 }
+.tab-chips:has(.tab-chip:disabled) {
+  opacity: 0.4;
+}
+.select-tools {
+  display: flex;
+}
 .tab-head-tools {
   display: flex;
   align-items: center;
@@ -302,13 +308,12 @@
   pointer-events: none;
 }
 /* 一覧の見出しは、検索欄と並べ替えを 1 段にまとめ、その下に再生の操作を置く（中身が始まるまでを短くする）。
-   並べ替えは、検索欄の右にアイコンだけのボタンで置く（今の並び順は、押して開くメニューで分かる。読み上げには名前で伝える）。
-   アーティストは、並べ替えと「アルバムアーティストだけ」の切り替えを並べるので、今のまま検索欄の上に置く */
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-head-search {
+   並べ替えは、検索欄の右にアイコンだけのボタンで置く（今の並び順は、押して開くメニューで分かる。読み上げには名前で伝える） */
+.app.mobile .tab-head-on .lib-browse-head .lib-head-search {
   flex: 1 1 160px;
   order: 1;
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-browse-title {
+.app.mobile .tab-head-on .lib-browse-head .lib-browse-title {
   order: 2;
   margin-inline-end: 0;
 }
@@ -316,11 +321,11 @@
 .app.mobile .tab-head-on .lib-browse-title:not(:has(button)) {
   position: absolute;
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) > :not(.lib-browse-title, .lib-head-search) {
+.app.mobile .tab-head-on .lib-browse-head > :not(.lib-browse-title, .lib-head-search) {
   order: 3;
   flex-basis: 100%;
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort {
+.app.mobile .tab-head-on .lib-browse-head .lib-sort {
   justify-content: center;
   width: 40px;
   height: 40px;
@@ -331,21 +336,17 @@
   background: var(--control-bg);
   color: var(--text);
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-filter.on {
+.app.mobile .tab-head-on .lib-browse-head .lib-filter.on {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--link-hover);
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) .lib-sort svg {
+.app.mobile .tab-head-on .lib-browse-head .lib-sort svg {
   width: 20px;
   height: 20px;
 }
-.app.mobile .tab-head-on .lib-browse-head:not(:has(.lib-artist-tools)) :is(.lib-sort-label, .lib-sort-chevron) {
+.app.mobile .tab-head-on .lib-browse-head :is(.lib-sort-label, .lib-sort-chevron) {
   display: none;
-}
-/* アーティストの一覧は、ページ名を隠したぶん、並べ替えの文字の左端を本文の左端にそろえる */
-.app.mobile .tab-head-on .lib-artist-tools .lib-sort {
-  margin-left: calc(var(--space-2) * -1);
 }
 
 /* ===== 一覧の検索欄：ページ名のすぐ下に、幅いっぱいで置く ===== */

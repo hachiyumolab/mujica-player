@@ -16,6 +16,9 @@ type Drag = {
   horizontal: boolean;
 };
 
+// 離すと消える所まで動かしたか
+const reaches = (dx: number, button: HTMLElement) => dx >= Math.min(REMOVE_PX, button.clientWidth * 0.45);
+
 export function useQueueSwipeRemove() {
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
@@ -54,9 +57,9 @@ export function useQueueSwipeRemove() {
           return;
         }
         current.horizontal = true;
-        current.row.setAttribute("data-queue-swiping", "");
         suppressClick.current = true;
       }
+      current.row.setAttribute("data-queue-swiping", reaches(dx, current.button) ? "remove" : ""); // 離すと消える所まで届いたら、色を変える
       current.row.style.setProperty("--queue-swipe-distance", `${Math.min(Math.max(0, dx), current.button.clientWidth)}px`);
     },
     onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
@@ -67,7 +70,7 @@ export function useQueueSwipeRemove() {
       reset();
       if (!current.horizontal) return;
       event.preventDefault();
-      if (dx >= Math.min(REMOVE_PX, current.button.clientWidth * 0.45) && dy <= dx * DIAGONAL_RATIO) current.remove();
+      if (reaches(dx, current.button) && dy <= dx * DIAGONAL_RATIO) current.remove();
     },
     onPointerCancel: reset,
     onLostPointerCapture: reset,

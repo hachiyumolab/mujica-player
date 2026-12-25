@@ -139,11 +139,17 @@ li[data-queue-swiping]::before {
   place-items: center;
   overflow: hidden;
   white-space: nowrap;
-  background: color-mix(in oklab, var(--danger) 17%, var(--surface-raised));
-  color: var(--danger);
+  background: var(--field);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
   pointer-events: none;
+  transition: background-color 0.12s, color 0.12s;
+}
+/* 離すと消える所まで届いたら、赤くする（曲の一覧のスワイプと同じ） */
+li[data-queue-swiping="remove"]::before {
+  background: color-mix(in oklab, var(--danger) 24%, var(--surface-raised));
+  color: var(--danger);
 }
 li[data-queue-swiping] > button:first-child {
   transform: translateX(calc(-1 * var(--queue-swipe-distance, 0px)));

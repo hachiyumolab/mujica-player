@@ -675,6 +675,7 @@ export const ja = {
   "lib.deleteDownloadsMenu": "ダウンロードを削除（{count} 曲）",
   "lib.deletePlaylistsMenu": "プレイリストを削除…（{count} 件）",
   "lib.select": "選択",
+  "lib.selectAll": "すべて選択",
   "lib.selectionToolbar": "選んだ曲の操作",
   "lib.clearSelection": "選択を解除",
   "lib.clearSelectionHint": "選択を解除（Esc）",

@@ -665,6 +665,7 @@ export const id: Messages = {
   "lib.deleteDownloadsMenu": "Hapus Unduhan ({count} lagu)",
   "lib.deletePlaylistsMenu": "Hapus Playlist… ({count})",
   "lib.select": "Pilih",
+  "lib.selectAll": "Pilih Semua",
   "lib.selectionToolbar": "Aksi untuk pilihan",
   "lib.clearSelection": "Batalkan pilihan",
   "lib.clearSelectionHint": "Batalkan pilihan (Esc)",

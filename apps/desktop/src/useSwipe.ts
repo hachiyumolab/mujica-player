@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { BACK_SWIPE_EDGE_PX } from "./backSwipe";
-import { clampPlayerSwipe, playerSwipeAtRelease, playerSwipeAxis, swipeDirection, PLAYER_SWIPE_TRIGGER_PX, SWIPE_TRIGGER_PX, type SwipeDir, type SwipeProgress } from "./swipe";
+import { addSwipeSample, clampPlayerSwipe, isSwipeUp, playerSwipeAtRelease, playerSwipeAxis, swipeDirection, PLAYER_SWIPE_TRIGGER_PX, releaseSpeed, SWIPE_TRIGGER_PX, type SwipeDir, type SwipeProgress, type SwipeSample } from "./swipe";
 
 const IDLE_MS = 180; // この間 wheel が来なければ、ひとつのスワイプ（慣性の動きを含む）が終わったとみなす
 const MAC_TRACKPAD_EVENT = "mujica-mac-trackpad";
@@ -30,6 +30,7 @@ type Options = {
   player?: boolean; // 曲送りは離した時点で確定し、方向が決まるまで斜め入力を待つ
   canSwipe: (dir: SwipeDir) => boolean; // その向きに実行できるか（戻る先が無い、など）
   onSwipe: (dir: SwipeDir, before: SwipeProgress | null) => void;
+  onSwipeUp?: () => void; // 指で上へ払ったとき
 };
 
 export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
@@ -70,8 +71,8 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
       setProgress(null);
     };
 
-    const finishPlayerSwipe = () => {
-      const dir = horizontal && !blocked ? playerSwipeAtRelease(dx) : null;
+    const finishPlayerSwipe = (speed = 0) => {
+      const dir = horizontal && !blocked ? playerSwipeAtRelease(dx, speed) : null;
       const lastProgress = before;
       reset();
       if (dir && latest.current.canSwipe(dir)) latest.current.onSwipe(dir, lastProgress);
@@ -132,7 +133,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
         return;
       }
       window.clearTimeout(timer);
-      timer = window.setTimeout(player ? finishPlayerSwipe : reset, IDLE_MS);
+      timer = window.setTimeout(player ? () => finishPlayerSwipe() : reset, IDLE_MS);
       const unit = player ? e.deltaMode : 0;
       move(e.deltaX * (unit === 2 ? el.clientWidth : unit === 1 ? 16 : 1),
         e.deltaY * (unit === 2 ? el.clientHeight : unit === 1 ? 16 : 1), e.target, () => e.preventDefault());
@@ -159,6 +160,8 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
     // 向きはトラックパッドにそろえる（指を右へ動かすと、移動量は負＝前の曲）。
     // 縦にはっきり動いたら、スクロールや「下に払って閉じる」に任せる（move が止める）
     let touch: { x: number; y: number } | null = null;
+    let from = { x: 0, y: 0 }; // 触れた位置
+    let samples: SwipeSample[] = [];
     const onTouchStart = (e: TouchEvent) => {
       reset();
       const target = e.target as Element | null;
@@ -166,6 +169,8 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
       touch = player && e.touches.length === 1 &&
         (!latest.current.reserveLeftEdge || e.touches[0].clientX > BACK_SWIPE_EDGE_PX) && !target?.closest("input, ol, .menu, [data-swipe-ignore]")
         ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      if (touch) from = touch;
+      samples = touch ? [{ x: 0, at: e.timeStamp }] : [];
     };
     const onTouchMove = (e: TouchEvent) => {
       if (!touch || e.touches.length !== 1) return;
@@ -173,12 +178,17 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: Options) {
       const deltaX = touch.x - clientX;
       const deltaY = touch.y - clientY;
       touch = { x: clientX, y: clientY };
+      samples = addSwipeSample(samples, { x: from.x - clientX, at: e.timeStamp });
+      // 上へ払う操作を受け取るときは、画面のスクロールに取られないようにする
+      if (latest.current.onSwipeUp && Math.abs(from.y - clientY) > Math.abs(from.x - clientX) && e.cancelable) e.preventDefault();
       move(deltaX, deltaY, e.target, () => e.preventDefault());
     };
-    const onTouchEnd = () => {
+    const onTouchEnd = (e: TouchEvent) => {
       if (!touch) return;
+      const up = !horizontal && isSwipeUp(from.y - touch.y, from.x - touch.x);
       touch = null;
-      finishPlayerSwipe();
+      finishPlayerSwipe(releaseSpeed(samples, e.timeStamp));
+      if (up) latest.current.onSwipeUp?.();
     };
     const onTouchCancel = () => {
       touch = null;

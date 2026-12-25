@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasBackGuard, parentOf, runBackGuard, sameGamePage, setBackGuard } from "./gamePage";
+import { hasBackGuard, leaveGame, parentOf, runBackGuard, sameGamePage, setBackGuard, setLeaveGuard } from "./gamePage";
 
 test("同じページか：無いときはゲームのホーム。形式と難易度は、アーティストと形式まで比べる", () => {
   assert.equal(sameGamePage(undefined, { name: "home" }), true);
@@ -29,4 +29,16 @@ test("戻るの横取り：登録した間だけ効く", () => {
   assert.equal(hasBackGuard(), false);
   assert.equal(runBackGuard(), false);
   assert.equal(asked, 1);
+});
+
+test("ほかの画面へ移る：遊んでいる最中は先に確認し、やめると決めてから移る", () => {
+  const log: string[] = [];
+  leaveGame(() => log.push("すぐ移る"));
+  let confirm = () => {};
+  setLeaveGuard((then) => { confirm = then; });
+  leaveGame(() => log.push("確認のあと移る"));
+  assert.deepEqual(log, ["すぐ移る"]);
+  confirm();
+  assert.deepEqual(log, ["すぐ移る", "確認のあと移る"]);
+  setLeaveGuard(null);
 });

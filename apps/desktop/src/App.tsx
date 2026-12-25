@@ -27,7 +27,7 @@ import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { OS_BACK_SWIPE } from "./device";
-import { closeRhythmEntry, hasBackGuard, isRhythmEntry, runBackGuard } from "./game/gamePage";
+import { closeRhythmEntry, hasBackGuard, isRhythmEntry, leaveGame, runBackGuard } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
@@ -116,6 +116,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [notice, setNotice] = useState<Notice | null>(null); // 全体の通知（取り込みの完了など）
   // プレーヤーの曲名を押したときの合図（同じ曲を続けて押しても伝わるよう、毎回 n を変える）
   const playPlaylist = useRef<PlayPlaylist>(null); // サイドバーのメニューから、プレイリストを再生する（中身は Library が持つ）
+  const [selecting, setSelecting] = useState(false); // 指の端末で、一覧の曲などを選んでいる最中か
   const [reveal, setReveal] = useState<{ id: string; n: number; detail?: true } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false); // モバイルのドロワー開閉
   const [sidebarDragOpen, setSidebarDragOpen] = useState(false); // 曲を落とす間だけレールを開く
@@ -588,7 +589,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
 
         {/* スマホのホーム・ライブラリのタブのいちばん上：ロゴ（またはタブの名前）と設定、その下にタブの中の切り替え */}
         {isMobile && tabHead && (
-          <MobileTabHead kind={tabHead} current={screen as View} onChoose={(v) => go(v)} action={<div className="tab-head-tools"><div ref={slots.setSelect} />{settingsButton}</div>} />
+          <MobileTabHead kind={tabHead} current={screen as View} locked={selecting} onChoose={(v) => leaveGame(() => go(v))} action={<div className="tab-head-tools"><div className="select-tools" ref={slots.setSelect} />{!selecting && settingsButton}</div>} />
         )}
         <div className="content-head" ref={slots.setHead} />
         <div className="content" data-queue-scope="" ref={behind ? behindContentRef : contentRef}>
@@ -622,6 +623,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
               overlaySlot={appRoot}
               reveal={behind ? null : reveal}
               playRef={behind ? undefined : playPlaylist}
+              onSelecting={behind ? undefined : setSelecting}
               onOpenSettings={() => go("settings", "general")}
               onOpenQiDrive={() => go("settings", "add")}
               onOpenDeviceSync={() => go("settings", "sync")}
@@ -663,8 +665,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         {/* ===== サイドバー（音楽だけ。管理は設定の中） ===== */}
         <Sidebar
           screen={screen}
-          onView={(v) => go(v)}
-          onSettings={() => go("settings")}
+          onView={(v) => leaveGame(() => go(v))}
+          onSettings={() => leaveGame(() => go("settings"))}
           onImportJobs={() => go("settings", "jobs")}
           onPlay={(id, action) => playPlaylist.current?.(id, action, notify)}
           serverDown={!!baseUrl && health === "ng"}
@@ -729,7 +731,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           }}
         />
         {/* 再生画面を開いている間も置いたままにする（シートの動きに合わせて、薄くしたり戻したりする） */}
-        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(place)} onTab={chooseTab} />}
+        {isMobile && <MobileTabs slot={setTabSlot} current={tabOf(place)} onTab={(tab) => leaveGame(() => chooseTab(tab))} />}
         {overlayOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} />}
         {/* 全体の通知（取り込みの完了・サイドバーでの操作の結果など） */}
         <DropAdd notify={notify} />
