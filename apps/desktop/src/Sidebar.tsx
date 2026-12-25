@@ -46,6 +46,8 @@ type Props = {
   screen: View | "settings"; // 表示中の画面
   onView: (view: View) => void;
   onSettings: () => void;
+  onAddSongs: () => void; // 曲を追加する画面を開く
+  adding: boolean; // その画面を開いているか
   onPlay: (id: string, action: CollectionAction) => void; // プレイリストを再生する・キューに入れる
   onImportJobs: () => void; // 取り込みの進み具合から「取り込み状況を開く」
   serverDown: boolean; // 接続先につながらないか
@@ -56,7 +58,7 @@ type Props = {
   brand: ReactNode; // 上端のロゴと開閉ボタン（App が持つ）
 };
 
-export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onDragReveal, brand }: Props) {
+export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onDragReveal, brand }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const settingsLabel = t(serverDown ? "nav.settingsServerDown" : "nav.settings");
   const { api, playlists, addToPlaylist, loading } = useLibrary();
@@ -144,10 +146,12 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
   }
 
   // 新しいプレイリストを作って、そのプレイリストを開く
-  async function create() {
+  // stay：入力欄の外を押して作ったとき。押した先のページへ移れるように、作ったプレイリストは開かない
+  async function create(stay = false) {
     const problem = playlistNameError(newName);
     if (problem || busy || loading) {
-      if (problem && newName.trim()) notify(problem);
+      if (problem && newName.trim()) notifyFailure(notify, problem);
+      failedName.current = newName;
       return;
     }
     setBusy(true);
@@ -164,10 +168,11 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
         // 曲を運んで作ったときは、今のページのまま（作業を中断させないため）
         notify(t("sidebar.createdWith", { name: created.name, count: ids.length }), created.id);
       } else {
-        onView(`pl:${created.id}`);
+        if (!stay) onView(`pl:${created.id}`);
         notify(t("sidebar.created", { name: created.name }), created.id);
       }
     } catch (e) {
+      failedName.current = newName;
       notifyFailure(notify, t("sidebar.createFailed", { error: describeError(String(e)) }));
     } finally {
       setBusy(false);
@@ -611,7 +616,9 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
                   }
                 }}
                 onBlur={() => {
+                  // ほかを押したら確定（名前が空なら取り消し）。作れなかった名前は、直すか Enter を押すまで送らない
                   if (!newName.trim()) setCreating(false);
+                  else if (failedName.current !== newName) void create(true);
                 }}
               />
             </form>
@@ -683,13 +690,18 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
         </div>
       )}
 
-      {/* 設定（接続先・曲の追加・取り込み状況・表示）。つながらないときは赤い点 */}
+      <button type="button" className={adding ? "nav nav-foot active" : "nav nav-foot"} data-label={t("settings.tab.add")} aria-label={t("settings.tab.add")}
+        aria-current={adding ? "page" : undefined} onClick={onAddSongs}>
+        <ImportIcon className="ic" />
+        <span className="lbl">{t("settings.tab.add")}</span>
+      </button>
+      {/* 設定（接続先・取り込み状況・表示）。つながらないときは赤い点 */}
       <button
         type="button"
-        className={screen === "settings" ? "nav nav-settings active" : "nav nav-settings"}
+        className={screen === "settings" && !adding ? "nav nav-foot active" : "nav nav-foot"}
         data-label={settingsLabel}
         aria-label={settingsLabel}
-        aria-current={screen === "settings" ? "page" : undefined}
+        aria-current={screen === "settings" && !adding ? "page" : undefined}
         onClick={onSettings}
       >
         <span className="nav-ic-wrap">

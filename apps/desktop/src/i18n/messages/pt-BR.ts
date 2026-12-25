@@ -225,6 +225,7 @@ export const ptBR: Messages = {
   "rhythm.calibrationFirst": "Recomendamos calibrar o tempo antes de jogar pela primeira vez.",
   "rhythm.irregular": "O andamento desta faixa muda.",
   "rhythm.landscape": "Segure o celular na horizontal para jogar.",
+  "rhythm.keys": "No teclado, toque com {keys}.",
   "rhythm.start": "Iniciar",
   "rhythm.chartLoading": "Criando a sequência de notas",
   "rhythm.audioLoading": "Carregando faixa",

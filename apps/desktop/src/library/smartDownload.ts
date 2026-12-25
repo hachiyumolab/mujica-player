@@ -13,6 +13,7 @@ export type DownloadPreferences = {
 };
 
 // 読むたびに、今の言語の名前にする
+export const DOWNLOAD_QUALITIES: DownloadQuality[] = ["original", "standard", "saver"]; // 選択肢に並べる順
 export const QUALITY_LABELS: Record<DownloadQuality, string> = {
   get original() { return t("quality.original"); },
   get standard() { return t("quality.standard"); },

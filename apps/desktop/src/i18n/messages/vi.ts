@@ -225,6 +225,7 @@ export const vi: Messages = {
   "rhythm.calibrationFirst": "Bạn nên hiệu chỉnh thời điểm trước khi chơi lần đầu.",
   "rhythm.irregular": "Bài hát này có thay đổi nhịp độ.",
   "rhythm.landscape": "Cầm điện thoại theo chiều ngang để chơi.",
+  "rhythm.keys": "Trên bàn phím, gõ bằng {keys}.",
   "rhythm.start": "Bắt đầu",
   "rhythm.chartLoading": "Đang tạo bản nốt",
   "rhythm.audioLoading": "Đang tải bài hát",

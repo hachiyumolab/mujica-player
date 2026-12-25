@@ -225,6 +225,7 @@ export const id: Messages = {
   "rhythm.calibrationFirst": "Sebaiknya kalibrasikan timing sebelum bermain untuk pertama kali.",
   "rhythm.irregular": "Tempo lagu ini berubah.",
   "rhythm.landscape": "Pegang ponsel secara horizontal untuk bermain.",
+  "rhythm.keys": "Di keyboard, ketuk dengan {keys}.",
   "rhythm.start": "Mulai",
   "rhythm.chartLoading": "Membuat susunan not",
   "rhythm.audioLoading": "Memuat lagu",

@@ -1,4 +1,5 @@
 // 音声の時計を基準に、判定と描画を進める全画面のプレイ画面。
+import { TOUCH } from "../../device";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { coverApp } from "../../appVisibility";
@@ -21,7 +22,8 @@ type Props = {
 };
 type Phase = "loading" | "countdown" | "playing" | "paused" | "celebrating" | "error";
 const CELEBRATION_MS = 1600;
-const KEYS = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"];
+// パソコンで叩くキー。左のレーンから順に
+export const KEYS = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"];
 
 export function RhythmSession(props: Props) {
   const { context, chart, level, source, art, speed, offset } = props;
@@ -363,6 +365,7 @@ export function RhythmSession(props: Props) {
       <canvas ref={canvasRef} aria-label={RIZM} />
       {(phase === "playing" || phase === "countdown") && <button className="rhythm-pause" aria-label={t("rhythm.pause")} onClick={() => commands.current.pause()}><PauseIcon /></button>}
       {phase === "countdown" && <span className="rhythm-countdown" role="status">{countdown}</span>}
+      {phase === "countdown" && !TOUCH && <span className="rhythm-keys" aria-hidden="true">{KEYS.map((key) => <kbd key={key}>{key.slice(3)}</kbd>)}</span>}
       {(phase === "loading" || phase === "paused" || phase === "error") && <div className="rhythm-shade">
         <div className="rhythm-modal">
           {phase === "loading" && <>

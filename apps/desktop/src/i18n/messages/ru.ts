@@ -225,6 +225,7 @@ export const ru: Messages = {
   "rhythm.calibrationFirst": "Перед первой игрой рекомендуем настроить синхронизацию.",
   "rhythm.irregular": "Темп этой композиции меняется.",
   "rhythm.landscape": "Для игры держите телефон горизонтально.",
+  "rhythm.keys": "На клавиатуре играйте клавишами {keys}.",
   "rhythm.start": "Начать",
   "rhythm.chartLoading": "Создание карты нот",
   "rhythm.audioLoading": "Загрузка композиции",

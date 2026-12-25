@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useI18n } from "./i18n";
 import "./App.css";
 import { Library, type PlayPlaylist } from "./screens/Library";
+import { readPref, writePref } from "./screens/gridView";
 import { useBrowseState } from "./screens/useBrowseState";
 import { Settings, type SettingsTab } from "./screens/Settings";
 import { PlayerProvider } from "./player/PlayerContext";
@@ -97,7 +98,7 @@ function App() {
 
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
   const { reload, synced, playlists, loading, byId, serverError, playlistsFailed, marks } = useLibrary();
-  const [collapsed, setCollapsed] = useState(false); // サイドバー：全開↔レール（その場で切替）
+  const [collapsed, setCollapsed] = useState(() => readPref("sidebar.collapsed", false, (v): v is boolean => typeof v === "boolean")); // サイドバー：全開↔レール（その場で切替）
   const rhythmEntry = isRhythmEntry();
   const [nav, setNav] = useState(() => newHistory<Place>(rhythmEntry ? { ...START, screen: "game", game: { name: "rhythm" } } : START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
@@ -192,11 +193,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const isMedium = width >= 640 && width < 1024;
   const isWide = width >= 1024;
 
-  // 段階が変わったら既定に戻す（広い=全開／中間=レール、オーバーレイは閉じる）
+  // 段階が変わったら既定に戻す（広い=前回の開閉／中間=レール、オーバーレイは閉じる）
   useEffect(() => {
     setDrawerOpen(false);
     setSidebarDragOpen(false);
-    if (isWide) setCollapsed(false);
   }, [isMobile, isMedium, isWide]);
 
   const railCollapsed = (isWide && collapsed) || (isMedium && !drawerOpen);
@@ -677,6 +677,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           screen={screen}
           onView={(v) => leaveGame(() => go(v))}
           onSettings={() => leaveGame(() => go("settings"))}
+          onAddSongs={() => leaveGame(() => go("settings", "add"))}
+          adding={screen === "settings" && place.tab === "add"}
           onImportJobs={() => go("settings", "jobs")}
           onPlay={(id, action) => playPlaylist.current?.(id, action, notify)}
           serverDown={!!baseUrl && health === "ng"}
@@ -698,7 +700,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
                     return;
                   }
                   if (isMobile || isMedium) setDrawerOpen((open) => !open);
-                  else setCollapsed((closed) => !closed);
+                  else {
+                    setCollapsed(!collapsed);
+                    writePref("sidebar.collapsed", !collapsed);
+                  }
                 }}
               >
                 <span className="mark" aria-hidden="true"><span className="mark-symbol" /></span>

@@ -225,6 +225,7 @@ export const zhHans: Messages = {
   "rhythm.calibrationFirst": "建议在首次游玩前校准判定时机。",
   "rhythm.irregular": "这首歌的速度会变化。",
   "rhythm.landscape": "请横屏游玩。",
+  "rhythm.keys": "使用键盘时，按 {keys} 键演奏。",
   "rhythm.start": "开始",
   "rhythm.chartLoading": "正在生成谱面",
   "rhythm.audioLoading": "正在加载歌曲",

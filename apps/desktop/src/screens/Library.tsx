@@ -686,7 +686,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading}
           page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={setNotice} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
-        {active && overlaySlot && notice && createPortal(<div className="toast" role="status">{notice.text}</div>, overlaySlot)}
+        {active && overlaySlot && notice && createPortal(<NoticeToast notice={{ ...notice, playlistId: undefined }} openId={null} onOpen={openPlaylist} onClose={() => setNotice(null)} />, overlaySlot)}
       </>
     );
   }
@@ -713,7 +713,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             if (track) void edits.addToPersonalList("personal-current", [track.id]);
           }}
         />
-        {active && overlaySlot && notice && createPortal(<div className="toast" role="status">{notice.text}</div>, overlaySlot)}
+        {active && overlaySlot && notice && createPortal(<NoticeToast notice={{ ...notice, playlistId: undefined }} openId={null} onOpen={openPlaylist} onClose={() => setNotice(null)} />, overlaySlot)}
       </>
     );
   }

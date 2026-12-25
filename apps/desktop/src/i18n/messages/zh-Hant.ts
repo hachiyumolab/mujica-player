@@ -225,6 +225,7 @@ export const zhHant: Messages = {
   "rhythm.calibrationFirst": "建議在首次遊玩前校準判定時機。",
   "rhythm.irregular": "這首歌的速度會變化。",
   "rhythm.landscape": "請將手機橫向遊玩。",
+  "rhythm.keys": "使用鍵盤時，按 {keys} 鍵演奏。",
   "rhythm.start": "開始",
   "rhythm.chartLoading": "正在產生譜面",
   "rhythm.audioLoading": "正在載入歌曲",

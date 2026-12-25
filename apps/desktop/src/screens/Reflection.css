@@ -68,6 +68,15 @@
   padding: var(--space-2) 0;
 }
 
+@media (hover: hover) {
+  .reflection-rows li.playable:hover {
+    background: var(--hover);
+  }
+}
+.reflection-rows li.playable {
+  user-select: none; /* ダブルクリックで文字を選ばない */
+}
+
 .reflection-rows li + li {
   border-top: 1px solid var(--border);
 }

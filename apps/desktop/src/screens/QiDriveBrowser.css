@@ -137,16 +137,10 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* 行の操作：ふだんは隠し、ホバー中の行だけ出す（登録済みの印は常に出す） */
+/* 行の操作 */
 .qi-act {
   display: flex;
   justify-content: flex-end;
-  opacity: 0;
-}
-.qi-item:hover .qi-act,
-.qi-act:focus-within,
-.qi-act.shown {
-  opacity: 1;
 }
 .qi-act .btn {
   height: 30px;

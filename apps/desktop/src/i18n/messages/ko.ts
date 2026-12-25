@@ -225,6 +225,7 @@ export const ko: Messages = {
   "rhythm.calibrationFirst": "처음 플레이하기 전에 타이밍을 조정하는 것이 좋습니다.",
   "rhythm.irregular": "이 곡은 템포가 바뀝니다.",
   "rhythm.landscape": "스마트폰을 가로로 돌려 플레이하세요.",
+  "rhythm.keys": "키보드에서는 {keys} 키로 연주합니다.",
   "rhythm.start": "시작",
   "rhythm.chartLoading": "채보 생성 중",
   "rhythm.audioLoading": "곡 불러오는 중",

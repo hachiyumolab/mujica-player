@@ -19,6 +19,7 @@ import { DeviceSync } from "./DeviceSync";
 import { useLibrary } from "../library/LibraryContext";
 import { checkHealth, type ImportJob } from "../qiDrive/client";
 import { DataSettings } from "./DataSettings";
+import { StreamQualitySettings } from "./StreamQualitySettings";
 import { UpdateSettings } from "./UpdateSettings";
 import { loadBaseUrl, saveBaseUrl } from "../qiDrive/settings";
 import { diagnosticsText } from "../qiDrive/diagnostics";
@@ -164,18 +165,21 @@ export function Settings({
       />
     ),
     playback: (
-      <div className="set-pref-list">
-        <MixModeChoice preferences={playbackPreferences} onChoose={onChoosePlaybackPreferences} />
-        <SettingSwitch
-          label={t("settings.normalize")}
-          description={t("settings.normalize.description")}
-          enabled={playbackPreferences.normalize}
-          onChange={(normalize) => onChoosePlaybackPreferences({ ...playbackPreferences, normalize })}
-        />
-        <SettingSwitch label={t("eq.title")} description={t("eq.description")} enabled={equalizer.enabled}
-          onChange={(enabled) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: { ...equalizer, enabled } })} />
-        {equalizer.enabled && <EqualizerControls value={equalizer}
-          onChange={(next) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: next })} />}
+      <div className="set-stack">
+        <StreamQualitySettings />
+        <div className="set-pref-list">
+          <MixModeChoice preferences={playbackPreferences} onChoose={onChoosePlaybackPreferences} />
+          <SettingSwitch
+            label={t("settings.normalize")}
+            description={t("settings.normalize.description")}
+            enabled={playbackPreferences.normalize}
+            onChange={(normalize) => onChoosePlaybackPreferences({ ...playbackPreferences, normalize })}
+          />
+          <SettingSwitch label={t("eq.title")} description={t("eq.description")} enabled={equalizer.enabled}
+            onChange={(enabled) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: { ...equalizer, enabled } })} />
+          {equalizer.enabled && <EqualizerControls value={equalizer}
+            onChange={(next) => onChoosePlaybackPreferences({ ...playbackPreferences, equalizer: next })} />}
+        </div>
       </div>
     ),
     data: <DataSettings />,
@@ -360,7 +364,7 @@ function DisplaySettings({
             <SettingChoices label={t("settings.brightness")} items={APPEARANCES.map(({ key, label }) => ({ key, label: t(label) }))} value={themePref.appearance}
               onChange={(appearance) => onChooseTheme({ ...themePref, appearance })} />
           </div>
-          {!IS_PWA && <div className="set-pref-row">
+          {(!IS_PWA || TOUCH) && <div className="set-pref-row">
             <span className="set-label">{t("settings.zoom")}</span>
             <div className="set-zoom" role="group" aria-label={t("settings.zoom")}>
               <div className="set-stepper">

@@ -225,6 +225,7 @@ export const th: Messages = {
   "rhythm.calibrationFirst": "แนะนำให้ปรับจังหวะก่อนเล่นครั้งแรก",
   "rhythm.irregular": "เพลงนี้มีการเปลี่ยนความเร็วของจังหวะ",
   "rhythm.landscape": "ถือโทรศัพท์ในแนวนอนเพื่อเล่น",
+  "rhythm.keys": "บนคีย์บอร์ด ใช้ปุ่ม {keys}",
   "rhythm.start": "เริ่ม",
   "rhythm.chartLoading": "กำลังสร้างโน้ต",
   "rhythm.audioLoading": "กำลังโหลดเพลง",
