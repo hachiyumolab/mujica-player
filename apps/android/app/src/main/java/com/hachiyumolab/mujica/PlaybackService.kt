@@ -94,6 +94,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         // 音声の種類を「音楽」にして、通話などほかの音との取り合いを正しく扱う
         PlaybackAudioSettings.load(this)
+        NetworkStatus.watch(this)
         val player = ExoPlayer.Builder(this, PlaybackRenderers(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(PlaybackRetry))
             .setAudioAttributes(
@@ -116,7 +117,11 @@ class PlaybackService : MediaLibraryService() {
                 error: IOException,
                 wasCanceled: Boolean,
             ) {
-                PlaybackRetry.reconnecting.value = player.playbackState == Player.STATE_BUFFERING
+                // 前の曲の失敗が遅れて届いたときに、端末にある曲を飛ばさない
+                if (player.playbackState != Player.STATE_BUFFERING || player.currentMediaItem?.onDevice == true) return
+                // 圏外なら、端末にある次の曲へ進む。1 曲も無ければ、つながるまで待つ
+                val next = if (NetworkStatus.offline.value) player.nextOnDevice() else null
+                if (next != null) player.seekToDefaultPosition(next) else PlaybackRetry.reconnecting.value = true
             }
 
             override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {

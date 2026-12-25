@@ -1,5 +1,10 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.foundation.layout.widthIn
@@ -210,6 +215,7 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
                                     screen is Screen.AddSongs -> AddSongsScreen(model, screen, body)
                                     else -> DetailScreen(model, screen, body)
                                 }
+                                if (bars) model.downloading?.let { DownloadBar(model, it) }
                                 if (bars && !typing) {
                                     // 横向きなど背の低い画面では、1 段にまとめて一覧を広く見せる
                                     if (short) {
@@ -279,6 +285,21 @@ private fun PlayChoiceDialog(actions: Actions, request: PlaybackRequest, onDismi
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
+}
+
+// ダウンロードの進み具合。どの画面でも、ミニプレーヤーの上に出す
+@Composable
+private fun DownloadBar(model: AppModel, queue: DownloadQueue) {
+    // 通知を出せない設定でも、ダウンロードは続く。最初の 1 回だけ、通知を出してよいかを尋ねる
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("ダウンロード中　${queue.finished} / ${queue.total} 曲", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { model.cancelDownloads() }) { Text("中止") }
+        }
+        LinearProgressIndicator({ queue.finished.toFloat() / queue.total }, Modifier.fillMaxWidth().padding(end = 8.dp))
+    }
 }
 
 private val TABS = listOf(

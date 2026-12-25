@@ -1,5 +1,6 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
@@ -84,6 +85,10 @@ internal class Actions(
     // 一覧の曲を押したとき。利用者がキューに曲を足していれば、置き換える前に聞く
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, allSongs: Boolean = false) {
         val player = player() ?: return
+        if (model.offline && !shuffle && tracks.getOrNull(index)?.let(model::unreachable) == true) {
+            model.notify("オフラインのため、この曲は再生できません。ダウンロードした曲は再生できます。")
+            return
+        }
         val usable = model.savedIds
         val start = if (shuffle) tracks.indexOfFirst { !it.sourceMissing || it.id in usable } else index
         val request = PlaybackRequest.from(tracks, start, usable, allSongs)
@@ -378,6 +383,8 @@ internal fun TrackRow(
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
                 .background(if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                // つながらないときは、ダウンロードしていない曲を薄くする
+                .alpha(if (model.unreachable(track)) 0.45f else 1f)
                 .combinedClickable(role = Role.Button, onClickLabel = "再生", onLongClick = { menu = true }, onClick = onClick)
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

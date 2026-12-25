@@ -92,6 +92,15 @@ internal fun Player.hasQueuedByUser(): Boolean {
         .any { getMediaItemAt(it).mediaMetadata.extras?.getBoolean(QUEUED_BY_USER) == true }
 }
 
+internal val MediaItem.onDevice: Boolean get() = localConfiguration?.uri?.scheme?.startsWith("http") == false
+
+// 今の曲より後ろにあって、通信しなくても聴ける最初の曲
+internal fun Player.nextOnDevice(): Int? {
+    fun after(index: Int) = currentTimeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
+    return generateSequence(after(currentMediaItemIndex), ::after)
+        .firstOrNull { getMediaItemAt(it).onDevice }
+}
+
 internal fun Player.addToQueue(context: Context, baseUrl: String, tracks: List<Track>, next: Boolean) {
     if (tracks.isEmpty()) return
     val items = tracks.map { mediaItem(context, baseUrl, it, queued = true, next = next) }

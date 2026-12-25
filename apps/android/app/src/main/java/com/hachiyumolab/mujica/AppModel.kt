@@ -266,6 +266,8 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
 
     fun onForeground() {
         today = LocalDate.now()
+        Downloads.onScreen = ::notify
+        Downloads.resume(context)
         if (foregroundJob?.isActive == true) return
         if (System.currentTimeMillis() - loadedAt > 60_000 && loadJob?.isActive != true) refresh()
         foregroundJob = viewModelScope.launch {
@@ -283,6 +285,7 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
     }
 
     fun onBackground() {
+        Downloads.onScreen = null
         foregroundJob?.cancel()
         foregroundJob = null
     }
@@ -472,35 +475,36 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
     }
 
     // ---- 端末の曲と、端末への保存 ----
-    var savingIds by mutableStateOf<Set<String>>(emptySet())
+    var downloading by mutableStateOf<DownloadQueue?>(null)
         private set
+    val savingIds: Set<String> by derivedStateOf { downloading?.tracks?.mapTo(HashSet()) { it.id }.orEmpty() }
+    var offline by mutableStateOf(false) // 端末が圏外か
+        private set
+
+    // 今は再生できない曲か（サーバーにあり、ダウンロードしていない曲を、つながらないときに見分ける）
+    fun unreachable(track: Track): Boolean =
+        (offline || loadError != null) && track.deviceUri == null && track.id !in savedIds
+
+    init {
+        NetworkStatus.watch(application)
+        viewModelScope.launch { NetworkStatus.offline.collect { offline = it } }
+        viewModelScope.launch {
+            Downloads.queue.collect { queue ->
+                val finished = downloading?.saved != queue?.saved
+                downloading = queue
+                if (finished) saved = OfflineStore.savedTracks(context) + DeviceMusic.list(context)
+            }
+        }
+    }
 
     fun save(tracks: List<Track>) {
         val endpoint = baseUrl
         val targets = tracks.distinctBy { it.id }.filter { it.deviceUri == null && it.id !in savedIds && it.id !in savingIds && !it.sourceMissing }
         if (targets.isEmpty()) return
-        savingIds = savingIds + targets.map { it.id }
-        viewModelScope.launch {
-            var done = 0
-            var failure: String? = null
-            for (track in targets) {
-                try {
-                    OfflineStore.save(context, endpoint, track)
-                    done++
-                    saved = OfflineStore.savedTracks(context) + DeviceMusic.list(context)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failure = friendlyError(e)
-                }
-                savingIds = savingIds - track.id
-            }
-            notify(
-                if (failure == null) "$done 曲をダウンロードしました"
-                else "${targets.size - done} 曲をダウンロードできませんでした：$failure",
-            )
-        }
+        Downloads.add(context, endpoint, targets)
     }
+
+    fun cancelDownloads() = Downloads.cancel(context)
 
     fun removeSaved(tracks: List<Track>) {
         viewModelScope.launch {

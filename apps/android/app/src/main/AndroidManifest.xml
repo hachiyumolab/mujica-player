@@ -6,6 +6,11 @@
     <!-- 再生をバックグラウンドで続けるための前面サービス（Android 14 以降は種類の指定が要る） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- ダウンロードを、アプリを閉じても続け、進み具合を通知に出すため -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 圏外かどうかを見分けるため -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- 音が途切れて読み込みを待つ間に、端末が眠らないようにする -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -46,6 +51,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- アプリを閉じたあとに、通知やイヤホンの「再生」で続きを流す -->
         <receiver
