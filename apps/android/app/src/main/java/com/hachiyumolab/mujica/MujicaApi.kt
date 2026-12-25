@@ -94,9 +94,12 @@ object MujicaApi {
 
     // 疎通確認。Mujica が応答すれば true。
     suspend fun health(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
-        getText(buildUrl(baseUrl, "/api/v1/health"))
-        true
+        isMujica(getText(buildUrl(baseUrl, "/api/v1/health")))
     }
+
+    // 返事をしたのが Mujica のサーバーか。同じ URL で動いている、別のサービスにはつながない
+    internal fun isMujica(text: String): Boolean =
+        runCatching { JSONObject(text).getString("service") == "mujica-server" }.getOrDefault(false)
 
     // 曲の一覧（q は検索語。空なら全部）
     suspend fun listTracks(baseUrl: String, q: String, limit: Int, offset: Int): TrackPage =

@@ -136,15 +136,17 @@ private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: M
 
 @Composable
 private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
-    var creating by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<Playlist?>(null) }
-    var deleting by remember { mutableStateOf<Playlist?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val renaming = model.playlists.firstOrNull { it.id == renamingId }
+    val deleting = model.playlists.firstOrNull { it.id == deletingId }
     if (creating) NameDialog("新しいプレイリスト", "", "作成", { creating = false }) { model.createPlaylist(it); creating = false }
     renaming?.let { target ->
-        NameDialog("名前を変更", target.name, "保存", { renaming = null }) { model.renamePlaylist(target.id, it); renaming = null }
+        NameDialog("名前を変更", target.name, "保存", { renamingId = null }) { model.renamePlaylist(target.id, it); renamingId = null }
     }
     deleting?.let { target ->
-        ConfirmDialog("プレイリストを削除しますか？", "「${target.name}」を削除します。曲はライブラリに残ります。", "削除", danger = true, { deleting = null }) {
+        ConfirmDialog("プレイリストを削除しますか？", "「${target.name}」を削除します。曲はライブラリに残ります。", "削除", danger = true, { deletingId = null }) {
             model.deletePlaylist(target)
         }
     }
@@ -196,8 +198,8 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
                         MenuEntry("後ろに移動", enabled = next != null && !model.movingPlaylist) {
                             next?.let { model.movePlaylist(item.id, it.id) }
                         },
-                        MenuEntry("名前を変更") { renaming = item },
-                        MenuEntry("削除", danger = true) { deleting = item },
+                        MenuEntry("名前を変更") { renamingId = item.id },
+                        MenuEntry("削除", danger = true) { deletingId = item.id },
                     )
                 },
             )
@@ -236,7 +238,7 @@ private fun DeviceTracks(model: AppModel, key: String, modifier: Modifier) {
             }
         }
         if (tracks.isEmpty()) {
-            item { EmptyState("端末の曲はありません", "端末の音声ファイルを追加するか、サーバーの曲を端末に保存すると、ここに並びます。") }
+            item { EmptyState("端末の曲はありません", "端末の音声ファイルを追加するか、サーバーの曲をダウンロードすると、ここに並びます。") }
         } else {
             item { SectionTitle("${tracks.size} 曲") }
             itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->

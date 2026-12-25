@@ -59,7 +59,8 @@ internal fun AddSongsScreen(model: AppModel, screen: Screen.AddSongs, modifier: 
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = cancel, enabled = !saving) { Icon(MujicaIcons.Close, "キャンセル") }
-            Text("曲を追加", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+            // 検索で行が隠れても、選んだ数が分かるようにする
+            Text(if (picked.isEmpty()) "曲を追加" else "${picked.size} 曲を選択中", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
             TextButton(
                 onClick = {
                     if (picked.isEmpty() || playlist == null) return@TextButton close()

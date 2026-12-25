@@ -1,5 +1,6 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,8 +100,8 @@ private fun PlaylistDetail(model: AppModel, screen: Screen.PlaylistPage, modifie
         Gone(model, modifier)
         return
     }
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     if (renaming) {
         NameDialog("名前を変更", playlist.name, "保存", { renaming = false }) { model.renamePlaylist(playlist.id, it); renaming = false }
     }
@@ -129,7 +130,7 @@ private fun PlaylistDetail(model: AppModel, screen: Screen.PlaylistPage, modifie
             listOf(
                 MenuEntry("上に移動", enabled = previous != null) { previous?.let { model.moveInPlaylist(playlist.id, track.id, it.id) } },
                 MenuEntry("下に移動", enabled = next != null) { next?.let { model.moveInPlaylist(playlist.id, track.id, it.id) } },
-                MenuEntry("プレイリストから削除") { model.removeFromPlaylist(playlist.id, track.id) },
+                MenuEntry("プレイリストから削除") { model.removeFromPlaylist(playlist, track) },
             )
         },
     )
@@ -233,9 +234,9 @@ private fun collectionMenu(actions: Actions, tracks: List<Track>): List<MenuEntr
     val kept = remote.filter { it.id in model.savedIds }
     return buildList {
         add(MenuEntry("次に再生") { actions.addToQueue(tracks, next = true) })
-        add(MenuEntry("キューの最後に追加") { actions.addToQueue(tracks, next = false) })
+        add(MenuEntry("キューに追加") { actions.addToQueue(tracks, next = false) })
         if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(remote) })
-        if (server && unsaved > 0) add(MenuEntry("端末に保存（$unsaved 曲）") { model.save(remote) })
+        if (server && unsaved > 0) add(MenuEntry("ダウンロード（$unsaved 曲）") { model.save(remote) })
         if (kept.isNotEmpty()) add(MenuEntry("ダウンロードを削除（${kept.size} 曲）") { model.removeSaved(kept) })
     }
 }

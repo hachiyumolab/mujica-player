@@ -1,5 +1,7 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import android.media.MediaRouter2
 import android.os.Build
 import androidx.compose.foundation.background
@@ -396,7 +398,9 @@ private fun Controls(model: AppModel, controller: MediaController, state: Playba
         IconButton(onClick = {
             controller.toggleShuffle { id -> model.byId[id]?.let { model.isMarked(TrackMark.DISLIKE, it) } == true }
         }, enabled = state.canShuffle) {
-            Icon(MujicaIcons.Shuffle, if (state.shuffled) "シャッフル：オン" else "シャッフル：オフ", tint = if (state.shuffled) accent else muted)
+            OnDot(state.shuffled) {
+                Icon(MujicaIcons.Shuffle, if (state.shuffled) "シャッフル：オン" else "シャッフル：オフ", tint = if (state.shuffled) accent else muted)
+            }
         }
         TrackTransportButton(controller, state, forward = false, modifier = Modifier.size(56.dp), iconSize = 34.dp)
         PlayPauseButton(controller, state, 68.dp)
@@ -411,17 +415,29 @@ private fun Controls(model: AppModel, controller: MediaController, state: Playba
             },
             enabled = state.canRepeat,
         ) {
-            Icon(
-                if (state.repeatMode == Player.REPEAT_MODE_ONE) MujicaIcons.RepeatOne else MujicaIcons.Repeat,
-                when (state.repeatMode) {
-                    Player.REPEAT_MODE_ONE -> "リピート：1 曲"
-                    Player.REPEAT_MODE_ALL -> "リピート：すべて"
-                    else -> "リピート：オフ"
-                },
-                tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) muted else accent,
-            )
+            OnDot(state.repeatMode != Player.REPEAT_MODE_OFF) {
+                Icon(
+                    if (state.repeatMode == Player.REPEAT_MODE_ONE) MujicaIcons.RepeatOne else MujicaIcons.Repeat,
+                    when (state.repeatMode) {
+                        Player.REPEAT_MODE_ONE -> "リピート：1 曲"
+                        Player.REPEAT_MODE_ALL -> "リピート：すべて"
+                        else -> "リピート：オフ"
+                    },
+                    tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) muted else accent,
+                )
+            }
         }
     }
+}
+
+// オンのときは、色だけに頼らず、下に点を付ける
+@Composable
+private fun OnDot(on: Boolean, icon: @Composable () -> Unit) {
+    val color = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(40.dp).drawBehind { if (on) drawCircle(color, 2.dp.toPx(), Offset(size.width / 2, size.height - 3.dp.toPx())) },
+        contentAlignment = Alignment.Center,
+    ) { icon() }
 }
 
 // 再生する順の一覧。再生中の曲は残し、手で並べ替えるのはシャッフルがオフのとき
@@ -429,6 +445,25 @@ private fun Controls(model: AppModel, controller: MediaController, state: Playba
 private fun Queue(model: AppModel, controller: MediaController, state: PlaybackState, modifier: Modifier) {
     val current = state.queue.indexOfFirst { it.index == state.index }
     val list = rememberLazyListState(current.coerceAtLeast(0))
+    val context = LocalContext.current
+    // 誤って消しても、元の場所に戻せるようにする
+    fun remove(index: Int, item: MediaItem, upcomingOnly: Boolean) {
+        if (!controller.removeQueuedTrack(index, item, upcomingOnly)) return
+        model.notify("「${item.title()}」をキューから削除しました", model.byId[item.mediaId]?.let { track ->
+            {
+                val extras = item.mediaMetadata.extras
+                controller.addMediaItem(
+                    index.coerceAtMost(controller.mediaItemCount),
+                    mediaItem(
+                        context.applicationContext, model.baseUrl, track,
+                        queued = extras?.getBoolean(QUEUED_BY_USER) == true,
+                        next = extras?.getBoolean(QUEUED_NEXT) == true,
+                        allSongs = extras?.getBoolean(QUEUED_ALL_SONGS) == true,
+                    ),
+                )
+            }
+        })
+    }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
         items(state.queue.size) { position ->
@@ -480,7 +515,7 @@ private fun Queue(model: AppModel, controller: MediaController, state: PlaybackS
                             ) { Icon(MujicaIcons.Down, "下に移動") }
                         }
                         IconButton(
-                            onClick = { controller.removeQueuedTrack(index, queued) },
+                            onClick = { remove(index, queued, false) },
                             modifier = Modifier.size(40.dp),
                         ) { Icon(MujicaIcons.Close, "キューから削除") }
                     }
@@ -490,7 +525,7 @@ private fun Queue(model: AppModel, controller: MediaController, state: PlaybackS
             if (state.canEditQueue && current >= 0 && position > current) {
                 key(controller, index, queued) {
                     SwipeToRemoveQueuedTrack(
-                        onRemove = { controller.removeQueuedTrack(index, queued, upcomingOnly = true) },
+                        onRemove = { remove(index, queued, true) },
                         content = row,
                     )
                 }
@@ -533,17 +568,18 @@ private fun SwipeToRemoveQueuedTrack(onRemove: () -> Unit, content: @Composable 
 }
 
 // 曲送りや別の端末の操作が払いと重なっても、現在の曲や違う行を削除しない。
-private fun Player.removeQueuedTrack(index: Int, item: MediaItem, upcomingOnly: Boolean = false) {
+private fun Player.removeQueuedTrack(index: Int, item: MediaItem, upcomingOnly: Boolean): Boolean {
     if (!isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) || currentMediaItemIndex == index ||
         index !in 0 until mediaItemCount || getMediaItemAt(index) != item
-    ) return
+    ) return false
     if (upcomingOnly) {
         val queue = playbackQueue()
         val current = queue.indexOfFirst { it.index == currentMediaItemIndex }
         val target = queue.indexOfFirst { it.index == index }
-        if (current < 0 || target <= current) return
+        if (current < 0 || target <= current) return false
     }
     removeMediaItem(index)
+    return true
 }
 
 private fun Player.moveQueuedTrack(index: Int, item: MediaItem, delta: Int) {

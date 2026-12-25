@@ -14,4 +14,12 @@ object PlaylistOrder {
             it[j] = a
         }
     }
+
+    // 外した曲を、外す前（before）に直前にあった曲の後ろへ戻す。直前の曲がどれも無ければ、先頭に入れる。
+    fun restore(ids: List<String>, before: List<String>, id: String): List<String> {
+        if (id in ids || id !in before) return ids
+        val previous = before.take(before.indexOf(id)).lastOrNull { it in ids }
+        val at = previous?.let { ids.indexOf(it) + 1 } ?: 0
+        return ids.take(at) + id + ids.drop(at)
+    }
 }

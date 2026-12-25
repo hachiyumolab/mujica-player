@@ -50,8 +50,30 @@ class PlaybackQueueTest {
         val second = track("b", duration = 32_000)
         val saved = ResumeQueue(listOf(second.id, first.id, second.id), 2, 45_000)
         assertEquals(saved, ResumeQueue.decode(saved.encode()))
-        assertEquals(RestoredPlayback(listOf(second, first, second), 32_000), saved.resolve(mapOf("a" to first, "b" to second)))
+        assertEquals(RestoredPlayback(listOf(second, first, second), 2, 32_000, emptySet()), saved.resolve(mapOf("a" to first, "b" to second)))
         assertNull(saved.resolve(mapOf("b" to second)))
+    }
+
+    @Test
+    fun resumingFromTheNotificationSkipsMissingTracks() {
+        val first = track("a", duration = 90_000)
+        val second = track("b", duration = 90_000)
+        val available = mapOf("a" to first, "b" to second)
+        // 前にある曲が消えても、同じ曲の同じ位置から続ける
+        assertEquals(
+            RestoredPlayback(listOf(first, second), 1, 45_000, setOf(1)),
+            ResumeQueue(listOf("gone", "a", "b"), 2, 45_000, setOf(0, 2)).resolveAvailable(available),
+        )
+        // 聴いていた曲が消えていたら、その次の曲の頭から始める。最後の曲だったら、先頭に戻る
+        assertEquals(
+            RestoredPlayback(listOf(first, second), 1, 0, emptySet()),
+            ResumeQueue(listOf("a", "gone", "b"), 1, 45_000).resolveAvailable(available),
+        )
+        assertEquals(
+            RestoredPlayback(listOf(first), 0, 0, emptySet()),
+            ResumeQueue(listOf("a", "gone"), 1, 45_000).resolveAvailable(available),
+        )
+        assertNull(ResumeQueue(listOf("gone"), 0, 0).resolveAvailable(available))
     }
 
     @Test

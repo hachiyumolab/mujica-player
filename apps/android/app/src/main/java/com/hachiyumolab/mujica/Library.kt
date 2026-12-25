@@ -25,7 +25,7 @@ internal val Track.albumOwner: String
 internal fun splitMissing(tracks: List<Track>, savedIds: Set<String>): Pair<List<Track>, List<Track>> =
     tracks.partition { !it.sourceMissing || it.id in savedIds }
 
-internal data class AlbumKey(val name: String, val artist: String)
+internal data class AlbumKey(val name: String, val artist: String) : java.io.Serializable
 
 internal data class Album(val key: AlbumKey, val tracks: List<Track>) {
     val title: String get() = key.name

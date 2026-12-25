@@ -1,5 +1,13 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -96,7 +104,7 @@ internal class Actions(
         }
         player.addToQueue(context, model.baseUrl, playable, next)
         val subject = if (playable.size == 1) "「${playable[0].displayTitle}」を" else "${playable.size} 曲を"
-        model.notify(if (next) "${subject}次に再生します" else "${subject}キューの最後に追加しました")
+        model.notify(if (next) "${subject}次に再生します" else "${subject}キューに追加しました")
     }
 }
 
@@ -283,7 +291,7 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
     return buildList {
         if (!device) add(MenuEntry("評価", content = { RatingMenuRow(model, track) }))
         add(MenuEntry("次に再生") { actions.addToQueue(listOf(track), next = true) })
-        add(MenuEntry("キューの最後に追加") { actions.addToQueue(listOf(track), next = false) })
+        add(MenuEntry("キューに追加") { actions.addToQueue(listOf(track), next = false) })
         if (!device) {
             if (server) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(listOf(track)) })
             add(MenuEntry("季節の曲に追加…") { actions.pickSeason(track) })
@@ -302,7 +310,7 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
                 add(MenuEntry("一覧から削除") { model.removeSaved(listOf(track)) })
             }
             saved -> add(MenuEntry("ダウンロードを削除") { model.removeSaved(listOf(track)) })
-            server -> add(MenuEntry("端末に保存", enabled = !track.sourceMissing && track.id !in model.savingIds) { model.save(listOf(track)) })
+            server -> add(MenuEntry("ダウンロード", enabled = !track.sourceMissing && track.id !in model.savingIds) { model.save(listOf(track)) })
         }
     }
 }
@@ -357,7 +365,7 @@ internal fun TrackRow(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (track.id in model.savedIds && track.deviceUri == null) {
-                    Icon(MujicaIcons.Saved, "端末に保存済み", Modifier.size(14.dp), accent)
+                    Icon(MujicaIcons.Saved, "ダウンロード済み", Modifier.size(14.dp), accent)
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
@@ -370,7 +378,9 @@ internal fun TrackRow(
             }
         }
         if (track.deviceUri == null) {
-            for (kind in model.marksOf(track)) {
+            // 「いいね」や「お気に入り」のページでは、全部の行に付く同じ印を出さない
+            val page = (model.screen as? Screen.MarkPage)?.kind
+            for (kind in model.marksOf(track).filter { it != page }) {
                 Icon(MujicaIcons.trackMark(kind), kind.label, Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.of(kind))
             }
         }
@@ -426,13 +436,26 @@ internal fun Tile(
 // 名前を入力する小窓
 @Composable
 internal fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
-    val valid = name.trim().length in 1..200
+    // 元の名前は全部選んでおき、そのまま打てば置き換わるようにする
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val valid = name.text.trim().length in 1..200
+    val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("プレイリスト名") }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onConfirm(name.trim()) }, enabled = valid) { Text(confirm) } },
+        text = {
+            OutlinedTextField(
+                name,
+                { name = it },
+                Modifier.focusRequester(focus),
+                label = { Text("プレイリスト名") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(name.text.trim()) }),
+            )
+            LaunchedEffect(focus) { focus.requestFocus() }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(name.text.trim()) }, enabled = valid) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
 }
@@ -463,7 +486,7 @@ internal fun ConfirmDialog(
 // 曲を足すプレイリストを選ぶ小窓。ここから新しく作ることもできる
 @Composable
 internal fun PlaylistPicker(model: AppModel, tracks: List<Track>, onDismiss: () -> Unit) {
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     if (creating) {
         NameDialog("新しいプレイリスト", "", "作成", onDismiss) { name ->
             model.createPlaylist(name, tracks.map { it.id })
