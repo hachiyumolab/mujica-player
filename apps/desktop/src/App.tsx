@@ -31,7 +31,7 @@ import { closeRhythmEntry, hasBackGuard, isRhythmEntry, leaveGame, runBackGuard 
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
-import { NoticeToast, type Notice, type Notify } from "./NoticeToast";
+import { NoticeToast, notifyFailure, type Notice, type Notify } from "./NoticeToast";
 import { BackIcon, GearIcon } from "./icons";
 import { MobileTabs, type MobileTab } from "./MobileTabs";
 import { MobileTabHead } from "./MobileTabHead";
@@ -77,6 +77,7 @@ export type ViewOptions = {
 };
 
 const HEALTH_MS = 60_000; // サーバーにつながるかを確かめ直す間隔
+const RETRY_MS = 10_000; // つながらないあいだと、一覧を読めなかったときに、確かめ直す間隔
 // macOS のアプリでは、タイトルバーを透明にして（tauri.conf.json の titleBarStyle: Overlay）、信号機のボタンを土台の上に置く
 const TITLEBAR_OVERLAY = IS_MAC && isTauri();
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -95,7 +96,7 @@ function App() {
 }
 
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
-  const { reload, synced, playlists, loading, byId, serverError, marks } = useLibrary();
+  const { reload, synced, playlists, loading, byId, serverError, playlistsFailed, marks } = useLibrary();
   const [collapsed, setCollapsed] = useState(false); // サイドバー：全開↔レール（その場で切替）
   const rhythmEntry = isRhythmEntry();
   const [nav, setNav] = useState(() => newHistory<Place>(rhythmEntry ? { ...START, screen: "game", game: { name: "rhythm" } } : START)); // 見たページの履歴（戻る・進む）
@@ -140,24 +141,33 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [health, setHealth] = useState<"checking" | "ok" | "ng">("checking");
 
   // 接続先があれば、開いたときと、そのあと一定の間隔で、つながるかを確かめる
+  const latestCheck = useRef(0); // 確認が重なったときは、最後に始めた確認の結果だけを使う（古い結果で状態が戻らないように）
+  const check = useCallback(() => {
+    const mine = ++latestCheck.current;
+    checkHealth(baseUrl)
+      .then(() => mine === latestCheck.current && setHealth("ok"))
+      .catch(() => mine === latestCheck.current && setHealth("ng"));
+  }, [baseUrl]);
   useEffect(() => {
     if (!baseUrl) return;
-    let live = true;
-    let latest = 0; // 確認が重なったときは、最後に始めた確認の結果だけを使う（古い結果で状態が戻らないように）
-    const check = () => {
-      const mine = ++latest;
-      checkHealth(baseUrl)
-        .then(() => live && mine === latest && setHealth("ok"))
-        .catch(() => live && mine === latest && setHealth("ng"));
-    };
     setHealth("checking");
     check();
-    const timer = window.setInterval(check, HEALTH_MS);
+    return () => { latestCheck.current++; };
+  }, [baseUrl, check]);
+  // つながらないあいだは間隔を短くし、通信が戻ったときと画面に戻ったときも、すぐ確かめる
+  const retryMs = health === "ng" || serverError ? RETRY_MS : HEALTH_MS;
+  useEffect(() => {
+    if (!baseUrl) return;
+    const wake = () => { if (document.visibilityState === "visible") check(); };
+    const timer = window.setInterval(check, retryMs);
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
     return () => {
-      live = false;
       window.clearInterval(timer);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake);
     };
-  }, [baseUrl]);
+  }, [baseUrl, check, retryMs]);
 
   const previousHealth = useRef(health);
   useEffect(() => {
@@ -166,10 +176,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   }, [baseUrl, health, reload]);
   // つながるのに一覧だけ取れなかったときは、つながり方が変わらず上の読み直しが起きないので、時間をおいて取り直す
   useEffect(() => {
-    if (health !== "ok" || !serverError) return;
-    const timer = window.setTimeout(reload, HEALTH_MS);
+    if (health !== "ok" || loading || !(serverError || playlistsFailed)) return;
+    const timer = window.setTimeout(reload, RETRY_MS);
     return () => window.clearTimeout(timer);
-  }, [health, serverError, reload]);
+  }, [health, serverError, playlistsFailed, loading, reload]);
 
   // ウィンドウ幅を監視（レスポンシブ判定）
   useEffect(() => {
@@ -498,7 +508,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   );
 
   // 全体の通知（少しすると消える）
-  const notify = useCallback<Notify>((text, playlistId, undo) => setNotice({ text, playlistId, undo }), []);
+  const notify = useCallback<Notify>((text, playlistId, undo, failed) => setNotice({ text, playlistId, undo, failed }), []);
   useZoom(notify); // ⌘＋ / ⌘− / ⌘0 で、アプリ全体の大きさを変える
 
   // F11 ではウィンドウの枠やタイトルバーも隠れる、OS の全画面表示を切り替える。
@@ -515,7 +525,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
         const appWindow = getCurrentWindow();
         await appWindow.setFullscreen(!(await appWindow.isFullscreen()));
       } catch {
-        notify(t("app.fullscreenFailed"));
+        notifyFailure(notify, t("app.fullscreenFailed"));
       } finally {
         switching = false;
       }
@@ -529,7 +539,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   useEffect(() => {
     if (synced) notify(synced.text);
   }, [synced, notify]);
-  useNoticeTimeout(notice, setNotice, false, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
+  useNoticeTimeout(notice, setNotice, notice?.failed, notice?.playlistId || notice?.undo ? LINK_NOTICE_MS : NOTICE_MS);
 
   // 取り込みを見張る。終わったら知らせて、ライブラリを読み直す（取り込んだ曲がすぐ一覧に出るように）
   const importing = useImportMonitor(baseUrl, health === "ok", (job) => {

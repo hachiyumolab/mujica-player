@@ -16,6 +16,7 @@ import { DEFAULT_EQ } from "../player/equalizer";
 import { QiDriveBrowser } from "./QiDriveBrowser";
 import { ImportJobs } from "./ImportJobs";
 import { DeviceSync } from "./DeviceSync";
+import { useLibrary } from "../library/LibraryContext";
 import { checkHealth, type ImportJob } from "../qiDrive/client";
 import { DataSettings } from "./DataSettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -452,6 +453,7 @@ function LanguageSettings() {
 
 // 「一般」のタブ
 function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUrl">) {
+  const { syncFailed } = useLibrary();
   const [saved, setSaved] = useState(loadBaseUrl()); // 今保存されている接続先
   const [draft, setDraft] = useState(saved); // 入力欄の値（保存前）
   const [busy, setBusy] = useState(false);
@@ -533,6 +535,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
         <p className="set-note">
           {t(saved ? "settings.server.noteSaved" : "settings.server.noteNone")}
         </p>
+        {syncFailed && health === "ok" && <p className="set-note" role="status">{t("settings.server.syncFailed")}</p>}
 
         {!IS_PWA && <form
           className="set-form"

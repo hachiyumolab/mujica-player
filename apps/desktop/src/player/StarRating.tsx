@@ -1,5 +1,6 @@
 // 曲のスター（1〜5 個）。いいね・イマイチ・お気に入りとは別に付ける。
 // 付いているスターの数をもう一度押すと外れる。マウスを乗せると、押したときのスターの数を先に見せる。
+import { notifyFailure, type Notify } from "../NoticeToast";
 import { useState } from "react";
 import { useLibrary } from "../library/LibraryContext";
 import { MAX_STARS } from "../listening/starPoints";
@@ -47,7 +48,7 @@ export function StarButtons({ value, owner, label, disabled, dopa, className, on
   );
 }
 
-export function StarRating({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: (text: string) => void }) {
+export function StarRating({ trackId, className, onNotice }: { trackId: string; className?: string; onNotice?: Notify }) {
   const { byId, stars, canMark, setStars } = useLibrary();
   const value = stars.get(trackId) ?? 0;
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export function StarRating({ trackId, className, onNotice }: { trackId: string; 
     try {
       await setStars(trackId, count === value ? null : count);
     } catch (error) {
-      onNotice?.(t("lib.changeFailed", { error: describeError(String(error)) }));
+      if (onNotice) notifyFailure(onNotice, t("lib.changeFailed", { error: describeError(String(error)) }));
     } finally {
       setBusy(false);
     }

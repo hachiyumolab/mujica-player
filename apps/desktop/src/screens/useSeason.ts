@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { t } from "../i18n";
 import { useLibrary } from "../library/LibraryContext";
-import type { Notify } from "../NoticeToast";
+import { notifyFailure, type Notify } from "../NoticeToast";
 import { describeError } from "../qiDrive/errors";
 import { LINK_NOTICE_MS, useNoticeTimeout } from "../useNoticeTimeout";
 import { todayKey } from "./homeData";
@@ -21,7 +21,7 @@ export function useSeason({ shown, candidates, notify }: {
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null); // 外したあと、元に戻すための通知
   useNoticeTimeout(undo, setUndo, false, LINK_NOTICE_MS);
 
-  const failed = (error: unknown) => notify(t("lib.changeFailed", { error: describeError(String(error)) }));
+  const failed = (error: unknown) => notifyFailure(notify, t("lib.changeFailed", { error: describeError(String(error)) }));
 
   // 1 曲を外す。手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する。通知から元に戻せる
   function remove(track: Track) {

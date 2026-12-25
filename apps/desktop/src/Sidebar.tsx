@@ -27,7 +27,7 @@ import { useGripHold } from "./player/useGripHold";
 import { AlbumIcon, ArtistIcon, ChevronRightIcon, GameIcon, GearIcon, GenreIcon, GridIcon, HeartIcon, ThumbsUpIcon, HistoryIcon, HomeIcon, ImportIcon, MoreIcon, NoteIcon, PlaylistIcon, PlusIcon } from "./icons";
 import { burstDopaGlitter, snapshotForDopa } from "./dopagakiBus";
 import { t, useI18n } from "./i18n";
-import { undoWith, type Notify } from "./NoticeToast";
+import { notifyFailure, undoWith, type Notify } from "./NoticeToast";
 import type { MessageKey } from "./i18n/messages";
 import { describeError } from "./qiDrive/errors";
 import { startDragReorder } from "./dragReorder";
@@ -168,7 +168,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
         notify(t("sidebar.created", { name: created.name }), created.id);
       }
     } catch (e) {
-      notify(t("sidebar.createFailed", { error: describeError(String(e)) }));
+      notifyFailure(notify, t("sidebar.createFailed", { error: describeError(String(e)) }));
     } finally {
       setBusy(false);
     }
@@ -246,7 +246,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
     try {
       await api.reorderPlaylists(ids);
     } catch (err) {
-      notify(t("sidebar.reorderFailed", { error: describeError(String(err)) }));
+      notifyFailure(notify, t("sidebar.reorderFailed", { error: describeError(String(err)) }));
     }
   }
 
@@ -289,7 +289,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
       notify(result.message, result.playlistId, undoWith(result.undo, notify));
       setBurst({ kind: "add", id, label: dragged.label, count: result.added, ...point });
     } catch (err) {
-      notify(t("sidebar.addFailed", { error: describeError(String(err)) }));
+      notifyFailure(notify, t("sidebar.addFailed", { error: describeError(String(err)) }));
     }
   }
 
@@ -312,7 +312,9 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
   }
 
   // 名前をその場で書き換える
+  const failedName = useRef<string | null>(null); // 保存できなかった名前。直すか Enter を押すまで、もう一度は送らない（ほかを押すたびに、同じ失敗を知らせないように）
   function startRename(p: LibraryPlaylist) {
+    failedName.current = null;
     setRenameText(p.name);
     setRenameId(p.id);
     renaming.current = p.id;
@@ -326,17 +328,26 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
     renaming.current = null;
     const name = renameText.trim();
     setRenameId(null); // 保存の結果を待たずに、入力欄は閉じる
+    // 保存できなかったら、入力した名前のまま、もう一度開く（打ち直さずに済むように）
+    const reopen = () => {
+      if (renaming.current !== null) return; // 別の名前を変えている
+      failedName.current = renameText;
+      renaming.current = p.id;
+      setRenameId(p.id);
+    };
     if (!name || name === p.name) return;
     const problem = playlistNameError(name);
     if (problem) {
-      notify(problem);
+      notifyFailure(notify, problem);
+      reopen();
       return;
     }
     try {
       await api.renamePlaylist(p, name);
       notify(t("sidebar.renamed", { name }));
     } catch (err) {
-      notify(t("sidebar.renameFailed", { error: describeError(String(err)) }));
+      notifyFailure(notify, t("sidebar.renameFailed", { error: describeError(String(err)) }));
+      reopen();
     }
   }
 
@@ -349,7 +360,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
       if (screen === `pl:${p.id}`) onView("playlists"); // 見ていたプレイリストを消したら、プレイリスト一覧へ
       notify(t("sidebar.deleted", { name: p.name }), undefined, undoWith(restore, notify));
     } catch (err) {
-      notify(t("sidebar.deleteFailed", { error: describeError(String(err)) }));
+      notifyFailure(notify, t("sidebar.deleteFailed", { error: describeError(String(err)) }));
     }
   }
 
@@ -494,7 +505,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
                         cancelRename();
                       }
                     }}
-                    onBlur={() => void commitRename(p)}
+                    onBlur={() => { if (failedName.current !== renameText) void commitRename(p); }}
                   />
                 </form>
               );

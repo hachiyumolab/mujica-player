@@ -17,7 +17,7 @@ import {
 import { describeError } from "../qiDrive/errors";
 import { t } from "../i18n";
 import { IS_PWA } from "../pwa";
-import type { Notify } from "../NoticeToast";
+import { notifyFailure, type Notify } from "../NoticeToast";
 import { useLibrary } from "../library/LibraryContext";
 import { isOwnerBusy, ownerKey } from "../library/downloadOwner";
 import { getDownloadPreferences } from "../library/smartDownload";
@@ -212,7 +212,7 @@ export function useLibraryDownloads({ active, preview, baseUrl, setNotice }: {
       setNotice(targets.length === 1 ? t("lib.dlDeletedOne") : t("lib.dlDeletedMany", { count: targets.length }), undefined,
         online && baseUrl ? () => void saveOffline(targets, { force: true }) : undefined);
     } catch (e) {
-      setNotice(t("lib.deleteFailed", { error: describeError(String(e)) }));
+      notifyFailure(setNotice, t("lib.deleteFailed", { error: describeError(String(e)) }));
     } finally {
       await refreshOffline();
       offlineLock.current = false;
@@ -266,7 +266,7 @@ export function useLibraryDownloads({ active, preview, baseUrl, setNotice }: {
         }
         setNotice(t("data.clearAllDone", { count: removed }));
       } catch (e) {
-        setNotice(t("lib.deleteFailed", { error: describeError(String(e)) }));
+        notifyFailure(setNotice, t("lib.deleteFailed", { error: describeError(String(e)) }));
       } finally {
         reload();
       }

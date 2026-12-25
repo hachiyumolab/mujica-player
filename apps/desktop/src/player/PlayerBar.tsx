@@ -2,7 +2,7 @@
 // 並び：左＝今の曲／中央＝操作ボタンと再生位置／右＝音量（一般的な音楽アプリと同じ配置）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import { undoWith, type Notify } from "../NoticeToast";
+import { notifyFailure, undoWith, type Notify } from "../NoticeToast";
 import type { CSSProperties } from "react";
 import { hasModal } from "../escapeStack";
 import "./PlayerBar.css";
@@ -90,7 +90,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
     // 付けたか外したかは、画面のボタンが見えないページでも分かるように知らせる
     void toggleMark(kind, id).then(
       ({ on, undo }) => notify(t(on ? "lib.trackAddedTo" : "lib.trackRemovedFrom", { title, name: PERSONAL_LISTS[MARK_LISTS[kind]] }), on ? MARK_LISTS[kind] : undefined, undoWith(undo, notify)),
-      (error) => notify(t("lib.changeFailed", { error: describeError(String(error)) })));
+      (error) => notifyFailure(notify, t("lib.changeFailed", { error: describeError(String(error)) })));
   }
   const markKey = (kind: TrackMark) => canMark ? (rowId?: string) => {
     const id = rowId ?? (hasEntry ? currentId : undefined);

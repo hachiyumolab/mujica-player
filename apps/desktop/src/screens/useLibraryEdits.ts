@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { burstDopaGlitter, snapshotForDopa } from "../dopagakiBus";
 import type { LibraryPlaylist } from "../library/catalog";
 import { useLibrary } from "../library/LibraryContext";
-import { undoWith, type Notify } from "../NoticeToast";
+import { notifyFailure, undoWith, type Notify } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
 import type { RelinkCandidates } from "../qiDrive/client";
 import { describeError } from "../qiDrive/errors";
@@ -16,7 +16,7 @@ export function useLibraryEdits(setNotice: Notify) {
   const player = usePlayer();
   const [busy, setBusy] = useState(false); // サーバーとのやりとり中（同時に操作させない）
 
-  const failed = (key: Parameters<typeof t>[0], error: unknown) => setNotice(t(key, { error: describeError(String(error)) }));
+  const failed = (key: Parameters<typeof t>[0], error: unknown) => notifyFailure(setNotice, t(key, { error: describeError(String(error)) }));
 
   // 1 つの書き換え。失敗したら failKey の通知を出して false を返す
   async function attempt(failKey: Parameters<typeof t>[0], work: () => Promise<void>): Promise<boolean> {
@@ -89,7 +89,7 @@ export function useLibraryEdits(setNotice: Notify) {
     if (name === plist.name) return true;
     const problem = playlistNameError(text);
     if (problem) {
-      setNotice(problem);
+      notifyFailure(setNotice, problem);
       return false;
     }
     return attempt("sidebar.renameFailed", async () => {
@@ -136,7 +136,7 @@ export function useLibraryEdits(setNotice: Notify) {
     };
     setNotice(firstError
       ? t("lib.deletedPartial", { done, rest: list.length - done, error: describeError(String(firstError)) })
-      : t("lib.deletedMany", { count: done }), undefined, done > 0 ? undoWith(restoreAll, setNotice) : undefined);
+      : t("lib.deletedMany", { count: done }), undefined, done > 0 ? undoWith(restoreAll, setNotice) : undefined, !!firstError);
   });
 
   // 曲の情報（タグなど）を、音楽フォルダのファイルから読み直す

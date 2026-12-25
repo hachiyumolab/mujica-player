@@ -945,8 +945,41 @@
 .toast .link {
   flex: none;
 }
+/* 失敗の通知。閉じるまで残す */
+.toast-warn {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--danger);
+}
+.toast-text {
+  flex: 1;
+}
+.toast-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.toast-close svg {
+  width: 16px;
+  height: 16px;
+}
 /* 指では、文字の周りまで押せるようにする（高さ 44px。通知の大きさは変えない） */
 @media (hover: none) {
+  .toast-close {
+    width: 44px;
+    height: 44px;
+    margin: -12px -14px -12px -10px;
+  }
   .toast .link {
     min-height: 44px;
     padding: 0 10px;
