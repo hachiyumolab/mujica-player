@@ -1,5 +1,8 @@
 package com.hachiyumolab.mujica
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
+    val actions = LocalActions.current
     Column(modifier.fillMaxSize()) {
         ScreenHeader("ライブラリ") {
             if (model.baseUrl.isNotBlank()) {
@@ -65,19 +69,26 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(model.albums, key = { it.key.toString() }) { album ->
-                    Tile(album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), { model.open(Screen.AlbumPage(album.key)) })
+                    Tile(
+                        album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), { model.open(Screen.AlbumPage(album.key)) },
+                        menu = { groupMenu(actions, album.tracks) },
+                    )
                 }
             }
-            tab == LibraryTab.ARTISTS -> LazyColumn(body, state = model.listState(key)) {
-                items(model.artists, key = { it.name }) { group ->
-                    GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), round = true) {
-                        model.open(Screen.ArtistPage(group.name))
+            tab == LibraryTab.ARTISTS -> Box(body) {
+                val state = model.listState(key)
+                LazyColumn(Modifier.fillMaxSize(), state = state) {
+                    items(model.artists, key = { it.name }) { group ->
+                        GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks, round = true) {
+                            model.open(Screen.ArtistPage(group.name))
+                        }
                     }
                 }
+                FastScroller(state)
             }
             tab == LibraryTab.GENRES -> LazyColumn(body, state = model.listState(key)) {
                 items(model.genres, key = { it.name }) { group ->
-                    GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160)) {
+                    GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks) {
                         model.open(Screen.GenrePage(group.name))
                     }
                 }
@@ -94,9 +105,14 @@ private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: M
     val marks = model.marks
     val filter = model.songFilter
     val allSongs = !filter.active
-    val shown = remember(tracks, filter, marks, marks.revision) {
-        if (allSongs) tracks else tracks.filter { filter.matches(marks.of(it), marks.stars(it)) }
+    val sort = model.songSort
+    val descending = model.songSortDescending
+    val shown = remember(tracks, filter, sort, descending, marks, marks.revision) {
+        val found = if (allSongs) tracks else tracks.filter { filter.matches(marks.of(it), marks.stars(it)) }
+        sortTracks(found, sort, descending, marks::stars)
     }
+    val state = model.listState(key)
+    val scope = rememberCoroutineScope()
     // 全曲をシャッフルするときは、イマイチの曲を流さない。絞り込んでいれば、見えている曲をそのまま流す
     val shuffled = remember(shown, marks.revision) {
         if (allSongs) shown.filterNot { marks.contains(TrackMark.DISLIKE, it) } else shown
@@ -104,38 +120,56 @@ private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: M
     var filtering by rememberSaveable { mutableStateOf(false) }
     if (filtering) SongFilterSheet(filter, shown.size, { model.songFilter = it }) { filtering = false }
     val clear = { model.songFilter = SongFilter() }
-    LazyColumn(modifier, state = model.listState(key)) {
-        item {
-            SectionTitle("${shown.size} 曲") {
-                TextButton(onClick = { actions.play(shuffled, 0, shuffle = true, allSongs = allSongs) }, enabled = shuffled.isNotEmpty()) {
-                    IconLabel(MujicaIcons.Shuffle, "シャッフルして再生")
+    Box(modifier) {
+        LazyColumn(Modifier.fillMaxSize(), state = state) {
+            item {
+                SectionTitle("${shown.size} 曲") {
+                    TextButton(onClick = { actions.play(shuffled, 0, shuffle = true, allSongs = allSongs) }, enabled = shuffled.isNotEmpty()) {
+                        IconLabel(MujicaIcons.Shuffle, "シャッフルして再生")
+                    }
+                    OverflowButton(
+                        if (sort == SongSort.DEFAULT) "並べ替え" else "並べ替え：${sort.label}（${sort.direction(descending)}）",
+                        icon = MujicaIcons.Sort,
+                        tint = if (sort == SongSort.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                    ) {
+                        SongSort.entries.map { option ->
+                            val chosen = option == sort
+                            val direction = if (chosen && option != SongSort.DEFAULT) "（${option.direction(descending)}）" else ""
+                            MenuEntry(option.label + direction, checked = chosen) {
+                                model.sortSongs(option)
+                                scope.launch { state.scrollToItem(0) } // 並びが変わるので、先頭から見せる
+                            }
+                        }
+                    }
+                    IconButton(onClick = { filtering = true }) {
+                        if (allSongs) Icon(MujicaIcons.FilterOutline, "絞り込み", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Icon(MujicaIcons.Filter, "絞り込み", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
-                IconButton(onClick = { filtering = true }) {
-                    if (allSongs) Icon(MujicaIcons.FilterOutline, "絞り込み", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else Icon(MujicaIcons.Filter, "絞り込み", tint = MaterialTheme.colorScheme.primary)
+                if (!allSongs) {
+                    InputChip(
+                        selected = true,
+                        onClick = clear,
+                        label = { Text(filter.label) },
+                        trailingIcon = { Icon(MujicaIcons.Close, "絞り込みを解除", Modifier.size(18.dp)) },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    if (shown.isEmpty()) EmptyState("見つかりませんでした", icon = MujicaIcons.Filter) {
+                        OutlinedButton(onClick = clear) { Text("絞り込みを解除") }
+                    }
                 }
             }
-            if (!allSongs) {
-                InputChip(
-                    selected = true,
-                    onClick = clear,
-                    label = { Text(filter.label) },
-                    trailingIcon = { Icon(MujicaIcons.Close, "絞り込みを解除", Modifier.size(18.dp)) },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                if (shown.isEmpty()) EmptyState("見つかりませんでした", icon = MujicaIcons.Filter) {
-                    OutlinedButton(onClick = clear) { Text("絞り込みを解除") }
-                }
+            itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
+                TrackRow(track, onClick = { actions.play(shown, index, allSongs = allSongs) })
             }
         }
-        itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
-            TrackRow(track, onClick = { actions.play(shown, index, allSongs = allSongs) })
-        }
+        FastScroller(state)
     }
 }
 
 @Composable
 private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
+    val actions = LocalActions.current
     var creating by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -160,7 +194,7 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(listOf(TrackMark.FAVORITE, TrackMark.STAR), key = { it.name }) { kind ->
-            Tile(kind.label, "${model.marked(kind).size} 曲", null, { model.open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) })
+            Tile(kind.label, "${model.marked(kind).size} 曲", null, { model.open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) }, menu = { groupMenu(actions, model.marked(kind)) })
         }
         if (model.baseUrl.isBlank()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -188,10 +222,11 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
                 Covers.of(model.baseUrl, cover, 480),
                 { model.open(Screen.PlaylistPage(item.id)) },
                 placeholder = MujicaIcons.Queue,
+                menuButton = true,
                 menu = {
                     val previous = model.playlists.getOrNull(index - 1)
                     val next = model.playlists.getOrNull(index + 1)
-                    listOf(
+                    groupMenu(actions, item.trackIds.distinct().mapNotNull { model.byId[it] }) + listOf(
                         MenuEntry("前に移動", enabled = previous != null && !model.movingPlaylist) {
                             previous?.let { model.movePlaylist(item.id, it.id) }
                         },

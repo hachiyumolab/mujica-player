@@ -111,6 +111,18 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
     var libraryTab by mutableStateOf(LibraryTab.PLAYLISTS)
     var query by mutableStateOf("")
     var songFilter by mutableStateOf(SongFilter())
+    private val preferences = application.getSharedPreferences("mujica", Application.MODE_PRIVATE)
+    var songSort by mutableStateOf(SongSort.entries.firstOrNull { it.name == preferences.getString("songs.sort", null) } ?: SongSort.DEFAULT)
+        private set
+    var songSortDescending by mutableStateOf(preferences.getBoolean("songs.sort.descending", false))
+        private set
+
+    // 選んである並び順をもう一度選ぶと、向きが逆になる
+    fun sortSongs(sort: SongSort) {
+        songSortDescending = if (sort == songSort) !songSortDescending else sort.descFirst
+        songSort = sort
+        preferences.edit().putString("songs.sort", sort.name).putBoolean("songs.sort.descending", songSortDescending).apply()
+    }
     var playerOpen by mutableStateOf(false)
     var lyricsOpen by mutableStateOf(false) // 再生画面で、ジャケットの代わりに歌詞を見せているか
     var picking by mutableStateOf<List<Track>?>(null) // 「プレイリストに追加」で選んでいる曲

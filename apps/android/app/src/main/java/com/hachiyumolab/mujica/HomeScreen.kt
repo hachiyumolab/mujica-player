@@ -251,6 +251,7 @@ private fun SeasonCard(model: AppModel, pick: SeasonPick) {
 
 @Composable
 private fun AlbumShelf(model: AppModel, title: String, albums: List<Album>) {
+    val actions = LocalActions.current
     Column(Modifier.padding(top = 8.dp)) {
         SectionTitle(title)
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -261,6 +262,7 @@ private fun AlbumShelf(model: AppModel, title: String, albums: List<Album>) {
                     Covers.of(model.baseUrl, album.cover, 480),
                     onClick = { model.open(Screen.AlbumPage(album.key)) },
                     modifier = Modifier.width(144.dp),
+                    menu = { groupMenu(actions, album.tracks) },
                 )
             }
         }

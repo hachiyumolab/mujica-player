@@ -1,5 +1,11 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import android.media.MediaRouter2
@@ -143,24 +149,39 @@ internal fun rememberPlaybackState(controller: MediaController?): PlaybackState 
     return state.copy(reconnecting = reconnecting && state.loading)
 }
 
+private const val OPEN_SWIPE_DP = 40f // ミニプレーヤーを、これだけ上へ払ったら再生画面を開く（PWA と同じ）
+
 // 画面の下の小さなプレーヤー。曲が無いときは出さない
 @Composable
 internal fun MiniPlayer(model: AppModel, controller: MediaController?, state: PlaybackState, modifier: Modifier = Modifier) {
     val item = state.item ?: return
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    val density = LocalDensity.current.density
+    var up by remember { mutableFloatStateOf(0f) }
+    // 横へ払うと曲送り、上へ払うと再生画面を開く
+    TrackSwipeArea(
+        controller,
+        modifier.fillMaxWidth().draggable(
+            rememberDraggableState { up -= it },
+            Orientation.Vertical,
+            onDragStarted = { up = 0f },
+            onDragStopped = { if (up >= OPEN_SWIPE_DP * density) model.playerOpen = true },
+        ),
     ) {
-        Row(
-            Modifier.clickable(onClickLabel = "再生画面を開く") { model.playerOpen = true }.padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-            TrackLabel(model, item, state)
-            TrackTransportButton(controller, state, forward = false)
-            PlayPauseButton(controller, state, 44.dp)
-            TrackTransportButton(controller, state, forward = true)
+            Row(
+                Modifier.clickable(onClickLabel = "再生画面を開く") { model.playerOpen = true }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TrackLabel(model, item, state)
+                TrackTransportButton(controller, state, forward = false)
+                PlayPauseButton(controller, state, 44.dp)
+                TrackTransportButton(controller, state, forward = true)
+            }
         }
     }
 }
@@ -190,7 +211,13 @@ private fun artworkOf(model: AppModel, item: MediaItem, size: Int): String? =
     Covers.of(model.baseUrl, model.byId[item.mediaId], size) ?: item.mediaMetadata.artworkUri?.toString()
 
 @Composable
-internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state: PlaybackState, modifier: Modifier = Modifier) {
+internal fun PlaybackScreen(
+    model: AppModel,
+    controller: MediaController?,
+    state: PlaybackState,
+    drag: Modifier, // 指で下げて閉じる操作。一覧や歌詞をスクロールする所では使わない
+    modifier: Modifier = Modifier,
+) {
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val item = state.item
     val context = LocalContext.current
@@ -203,7 +230,7 @@ internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state
     androidx.activity.compose.BackHandler(enabled = panel) { closePanel() }
 
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(drag.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (panel) closePanel() else model.playerOpen = false }) {
                 Icon(MujicaIcons.Down, if (showQueue) "再生キューを閉じる" else if (panel) "歌詞を閉じる" else "再生画面を閉じる")
             }
@@ -229,7 +256,9 @@ internal fun PlaybackScreen(model: AppModel, controller: MediaController?, state
         } else if (model.lyricsOpen) {
             LyricsPanel(model, controller, state, lyrics, Modifier.weight(1f))
         } else {
-            NowPlaying(model, controller, state, item, lyrics, Modifier.weight(1f)) { showQueue = true }
+            TrackSwipeArea(controller, Modifier.weight(1f).fillMaxWidth().then(drag)) {
+                NowPlaying(model, controller, state, item, lyrics, Modifier.fillMaxSize()) { showQueue = true }
+            }
         }
     }
 }
@@ -275,7 +304,7 @@ private fun NowPlaying(
         }
         val details = @Composable { detailModifier: Modifier ->
             Column(detailModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                TrackDetails(model, controller, state, item, lyrics, openQueue)
+                TrackDetails(model, controller, state, item, lyrics, wide, openQueue)
             }
         }
         if (wide) {
@@ -305,6 +334,7 @@ private fun TrackDetails(
     state: PlaybackState,
     item: MediaItem,
     lyrics: Lyrics?,
+    compact: Boolean, // 背の低い横画面。間を詰めて、1 画面に収める
     openQueue: () -> Unit,
 ) {
     val actions = LocalActions.current
@@ -317,7 +347,7 @@ private fun TrackDetails(
                 Modifier.padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (compact) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             item.mediaMetadata.artist?.toString()?.takeIf(String::isNotBlank)?.let { artist ->
@@ -327,8 +357,8 @@ private fun TrackDetails(
                         .clickable(enabled = track != null, onClickLabel = "アーティストを開く") {
                             track?.let { model.open(Screen.ArtistPage(artistNamesOf(it).first())) }
                         }
-                        .padding(horizontal = 24.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodyLarge,
+                        .padding(horizontal = 24.dp, vertical = if (compact) 0.dp else 4.dp),
+                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -364,12 +394,19 @@ private fun TrackDetails(
         )
     }
     if (track != null && track.deviceUri == null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { MarkButtons(model, track) }
-        TrackStars(model, track)
+        if (compact) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MarkButtons(model, track)
+                TrackStars(model, track)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { MarkButtons(model, track) }
+            TrackStars(model, track)
+        }
     }
     PlaybackSeekBar(controller, state)
     Controls(model, controller, state)
-    Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+    Row(Modifier.padding(vertical = if (compact) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         IconButton(onClick = openQueue) { Icon(MujicaIcons.Queue, "再生キュー", tint = muted) }
         if (lyrics != null) {
             // 歌詞の無い曲だと分かったら、押せなくする
@@ -465,9 +502,13 @@ private fun Queue(model: AppModel, controller: MediaController, state: PlaybackS
         })
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val sorting = rememberQueueDrag(state.queue, current, list) { from, to ->
+        val (index, item) = state.queue[from]
+        controller.moveQueuedTrack(index, item, state.queue[to].index)
+    }
     LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
-        items(state.queue.size) { position ->
-            val (index, queued) = state.queue[position]
+        itemsIndexed(sorting.order, key = { _, entry -> entry.index }) { position, entry ->
+            val (index, queued) = entry
             val playing = index == state.index
             val row: @Composable (Modifier) -> Unit = { rowModifier ->
                 Row(
@@ -502,35 +543,26 @@ private fun Queue(model: AppModel, controller: MediaController, state: PlaybackS
                         )
                     }
                     if (state.canEditQueue && !playing) {
-                        if (!state.shuffled) {
-                            IconButton(
-                                onClick = { controller.moveQueuedTrack(index, queued, -1) },
-                                enabled = index > 0 && index - 1 != state.index,
-                                modifier = Modifier.size(40.dp),
-                            ) { Icon(MujicaIcons.Up, "上に移動") }
-                            IconButton(
-                                onClick = { controller.moveQueuedTrack(index, queued, 1) },
-                                enabled = index + 1 < state.queue.size && index + 1 != state.index,
-                                modifier = Modifier.size(40.dp),
-                            ) { Icon(MujicaIcons.Down, "下に移動") }
-                        }
                         IconButton(
                             onClick = { remove(index, queued, false) },
                             modifier = Modifier.size(40.dp),
                         ) { Icon(MujicaIcons.Close, "キューから削除") }
+                        if (!state.shuffled) QueueGrip(sorting, entry, queued.title())
                     }
                 }
             }
-            // 次に再生する曲だけを左に払って取り除ける。今の曲・過去の曲は既存の操作に任せる。
-            if (state.canEditQueue && current >= 0 && position > current) {
-                key(controller, index, queued) {
-                    SwipeToRemoveQueuedTrack(
-                        onRemove = { remove(index, queued, true) },
-                        content = row,
-                    )
+            Box(Modifier.queueDragged(sorting, entry)) {
+                // 次に再生する曲だけを左に払って取り除ける。今の曲・過去の曲は既存の操作に任せる。
+                if (state.canEditQueue && current >= 0 && position > current) {
+                    key(controller, index, queued) {
+                        SwipeToRemoveQueuedTrack(
+                            onRemove = { remove(index, queued, true) },
+                            content = row,
+                        )
+                    }
+                } else {
+                    row(Modifier)
                 }
-            } else {
-                row(Modifier)
             }
         }
     }
@@ -582,10 +614,9 @@ private fun Player.removeQueuedTrack(index: Int, item: MediaItem, upcomingOnly: 
     return true
 }
 
-private fun Player.moveQueuedTrack(index: Int, item: MediaItem, delta: Int) {
-    val destination = index + delta
+private fun Player.moveQueuedTrack(index: Int, item: MediaItem, destination: Int) {
     if (shuffleModeEnabled || index !in 0 until mediaItemCount || destination !in 0 until mediaItemCount ||
-        currentMediaItemIndex == index || currentMediaItemIndex == destination || getMediaItemAt(index) != item
+        index == destination || currentMediaItemIndex == index || currentMediaItemIndex == destination || getMediaItemAt(index) != item
     ) return
     moveMediaItem(index, destination)
 }

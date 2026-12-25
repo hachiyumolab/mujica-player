@@ -1,5 +1,6 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -168,75 +169,62 @@ private fun Collection(
                 OverflowButton("${kind}の操作") { collectionMenu(actions, tracks) + menu }
             }
         }
-        LazyColumn(Modifier.weight(1f), state = model.listState(screen), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    art(Modifier.size(112.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(onClick = { actions.play(tracks, 0) }, enabled = tracks.isNotEmpty()) { IconLabel(MujicaIcons.Play, "再生") }
-                    OutlinedButton(onClick = { actions.play(tracks, 0, shuffle = true) }, enabled = tracks.isNotEmpty()) {
-                        IconLabel(MujicaIcons.Shuffle, "シャッフル")
-                    }
-                }
-                note?.let {
-                    Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (blank) EmptyState("まだ曲がありません", empty) {
-                    onAdd?.let { Button(onClick = it) { IconLabel(MujicaIcons.Add, "曲を追加") } }
-                }
-            }
-            itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
-                val disc = track.discNumber ?: 1
-                if (discs.size > 1 && (index == 0 || (tracks[index - 1].discNumber ?: 1) != disc)) {
-                    SectionTitle("ディスク $disc")
-                }
-                TrackRow(
-                    track,
-                    onClick = { actions.play(tracks, index) },
-                    showNumber = numbered,
-                    number = track.trackNumber,
-                    subtitle = subtitleOf?.invoke(track),
-                    extra = rowMenu(index, track),
-                )
-            }
-            if (tracks.isNotEmpty()) {
+        val state = model.listState(screen)
+        Box(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
-                    Text(
-                        "${tracks.size} 曲 ・ ${totalTime(tracks)}",
-                        Modifier.fillMaxWidth().padding(top = 20.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        art(Modifier.size(112.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { actions.play(tracks, 0) }, enabled = tracks.isNotEmpty()) { IconLabel(MujicaIcons.Play, "再生") }
+                        OutlinedButton(onClick = { actions.play(tracks, 0, shuffle = true) }, enabled = tracks.isNotEmpty()) {
+                            IconLabel(MujicaIcons.Shuffle, "シャッフル")
+                        }
+                    }
+                    note?.let {
+                        Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (blank) EmptyState("まだ曲がありません", empty) {
+                        onAdd?.let { Button(onClick = it) { IconLabel(MujicaIcons.Add, "曲を追加") } }
+                    }
+                }
+                itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+                    val disc = track.discNumber ?: 1
+                    if (discs.size > 1 && (index == 0 || (tracks[index - 1].discNumber ?: 1) != disc)) {
+                        SectionTitle("ディスク $disc")
+                    }
+                    TrackRow(
+                        track,
+                        onClick = { actions.play(tracks, index) },
+                        showNumber = numbered,
+                        number = track.trackNumber,
+                        subtitle = subtitleOf?.invoke(track),
+                        extra = rowMenu(index, track),
                     )
                 }
+                if (tracks.isNotEmpty()) {
+                    item {
+                        Text(
+                            "${tracks.size} 曲 ・ ${totalTime(tracks)}",
+                            Modifier.fillMaxWidth().padding(top = 20.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
+            FastScroller(state)
         }
-    }
-}
-
-// 一覧の全部の曲に対する操作
-private fun collectionMenu(actions: Actions, tracks: List<Track>): List<MenuEntry> {
-    if (tracks.isEmpty()) return emptyList()
-    val model = actions.model
-    val server = model.baseUrl.isNotBlank()
-    val remote = tracks.filter { it.deviceUri == null }
-    val unsaved = remote.count { it.id !in model.savedIds && !it.sourceMissing }
-    val kept = remote.filter { it.id in model.savedIds }
-    return buildList {
-        add(MenuEntry("次に再生") { actions.addToQueue(tracks, next = true) })
-        add(MenuEntry("キューに追加") { actions.addToQueue(tracks, next = false) })
-        if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(remote) })
-        if (server && unsaved > 0) add(MenuEntry("ダウンロード（$unsaved 曲）") { model.save(remote) })
-        if (kept.isNotEmpty()) add(MenuEntry("ダウンロードを削除（${kept.size} 曲）") { model.removeSaved(kept) })
     }
 }

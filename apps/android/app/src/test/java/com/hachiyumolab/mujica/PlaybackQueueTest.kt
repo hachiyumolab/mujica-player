@@ -77,6 +77,12 @@ class PlaybackQueueTest {
     }
 
     @Test
+    fun draggingInTheQueueNeverCrossesTheCurrentTrack() {
+        assertEquals(3..5, queueDropRange(4, 2, 6))
+        assertEquals(0..1, queueDropRange(1, 2, 6))
+    }
+
+    @Test
     fun invalidSnapshotCannotReplaceTheQueue() {
         assertNull(ResumeQueue.decode("""{"ids":["song"],"index":1,"position":0}"""))
         assertNull(ResumeQueue.decode("""{"ids":[null],"index":0,"position":0}"""))

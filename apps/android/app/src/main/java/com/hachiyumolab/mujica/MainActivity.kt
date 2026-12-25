@@ -1,8 +1,12 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import android.content.ComponentName
-import android.graphics.Color
+import androidx.compose.ui.graphics.Color
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -83,8 +87,8 @@ class MainActivity : ComponentActivity() {
             MujicaTheme(preferences.skin, dark || lyrics) {
                 val barColor = MaterialTheme.colorScheme.background.toArgb()
                 SideEffect {
-                    window.statusBarColor = Color.TRANSPARENT
-                    window.navigationBarColor = if (lyrics) Color.TRANSPARENT else barColor
+                    window.statusBarColor = android.graphics.Color.TRANSPARENT
+                    window.navigationBarColor = if (lyrics) android.graphics.Color.TRANSPARENT else barColor
                     WindowCompat.getInsetsController(window, window.decorView).apply {
                         isAppearanceLightStatusBars = !dark && !lyrics
                         isAppearanceLightNavigationBars = !dark && !lyrics
@@ -180,37 +184,52 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         }
 
         // 通知の帯・操作の帯・キーボードに重ならない範囲に、画面を置く
-        val bars = !model.needsConnection && !model.playerOpen && screen !is Screen.AddSongs
+        val bars = !model.needsConnection && screen !is Screen.AddSongs
+        val config = LocalConfiguration.current
+        val short = config.screenHeightDp < 500 // スマホの横向きなど
+        val rail = config.screenWidthDp >= 840 && !short // タブレットでは、下の帯の代わりに左にメニューを置く
+        // 文字を入力している間は、下の帯をしまって入力欄を広く使う
+        val typing = rememberKeyboardVisible()
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Column(Modifier.fillMaxSize()) {
-                val body = Modifier.weight(1f)
-                // 文字を入力している間は、下の帯をしまって入力欄を広く使う
-                val typing = rememberKeyboardVisible()
-                when {
-                    model.needsConnection -> WelcomeScreen(model, body)
-                    model.playerOpen -> PlaybackScreen(model, controller, playback, body)
-                    screen == Screen.Home -> HomeScreen(model, body)
-                    screen == Screen.Library -> LibraryScreen(model, body)
-                    screen == Screen.Search -> SearchScreen(model, body)
-                    screen == Screen.Settings -> SettingsScreen(model, preferences, stopPlayback, body)
-                    screen is Screen.AddSongs -> AddSongsScreen(model, screen, body)
-                    else -> DetailScreen(model, screen, body)
-                }
-                if (bars && !typing) {
-                    // 横向きなど背の低い画面では、1 段にまとめて一覧を広く見せる
-                    if (LocalConfiguration.current.screenHeightDp < 500) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (playback.item != null) MiniPlayer(model, controller, playback, Modifier.weight(1f))
-                            BottomBar(model, Modifier.weight(1f), divider = false)
+            PlayerSheet(
+                open = model.playerOpen && !model.needsConnection,
+                onClose = { model.playerOpen = false },
+                behind = {
+                    Row(Modifier.fillMaxSize()) {
+                        if (rail && bars) SideRail(model)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                            // 広い画面でも、曲名と右端のボタンが離れすぎないようにする
+                            Column(Modifier.fillMaxHeight().widthIn(max = 960.dp)) {
+                                val body = Modifier.weight(1f)
+                                when {
+                                    model.needsConnection -> WelcomeScreen(model, body)
+                                    screen == Screen.Home -> HomeScreen(model, body)
+                                    screen == Screen.Library -> LibraryScreen(model, body)
+                                    screen == Screen.Search -> SearchScreen(model, body)
+                                    screen == Screen.Settings -> SettingsScreen(model, preferences, stopPlayback, body)
+                                    screen is Screen.AddSongs -> AddSongsScreen(model, screen, body)
+                                    else -> DetailScreen(model, screen, body)
+                                }
+                                if (bars && !typing) {
+                                    // 横向きなど背の低い画面では、1 段にまとめて一覧を広く見せる
+                                    if (short) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (playback.item != null) MiniPlayer(model, controller, playback, Modifier.weight(1f))
+                                            BottomBar(model, Modifier.weight(1f), divider = false)
+                                        }
+                                    } else {
+                                        MiniPlayer(model, controller, playback)
+                                        if (!rail) BottomBar(model)
+                                    }
+                                }
+                            }
                         }
-                    } else {
-                        MiniPlayer(model, controller, playback)
-                        BottomBar(model)
                     }
-                }
-            }
-            val aboveBars = if (LocalConfiguration.current.screenHeightDp < 500) 72.dp else 128.dp
+                },
+                sheet = { drag -> PlaybackScreen(model, controller, playback, drag, Modifier.fillMaxSize()) },
+            )
+            val aboveBars = if (short || rail) 72.dp else 128.dp
             // 再生画面では、再生のボタンに重ならないように上に出す
             if (model.playerOpen) SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = 56.dp))
             else SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (bars) aboveBars else 8.dp))
@@ -262,6 +281,27 @@ private fun PlayChoiceDialog(actions: Actions, request: PlaybackRequest, onDismi
     )
 }
 
+private val TABS = listOf(
+    Triple(Screen.Home, "ホーム", MujicaIcons.Home),
+    Triple(Screen.Library, "ライブラリ", MujicaIcons.Library),
+    Triple(Screen.Search, "検索", MujicaIcons.Search),
+)
+
+// タブレットの左のメニュー
+@Composable
+private fun SideRail(model: AppModel) {
+    NavigationRail(containerColor = Color.Transparent) {
+        TABS.forEach { (target, label, icon) ->
+            NavigationRailItem(
+                selected = model.root == target,
+                onClick = { model.openRoot(target) },
+                icon = { Icon(icon, null) },
+                label = { Text(label) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun BottomBar(model: AppModel, modifier: Modifier = Modifier, divider: Boolean = true) {
     val root = model.root
@@ -269,11 +309,7 @@ private fun BottomBar(model: AppModel, modifier: Modifier = Modifier, divider: B
         Column {
             if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf(
-                    Triple(Screen.Home, "ホーム", MujicaIcons.Home),
-                    Triple(Screen.Library, "ライブラリ", MujicaIcons.Library),
-                    Triple(Screen.Search, "検索", MujicaIcons.Search),
-                ).forEach { (target, label, icon) ->
+                TABS.forEach { (target, label, icon) ->
                     val selected = root == target
                     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     Column(

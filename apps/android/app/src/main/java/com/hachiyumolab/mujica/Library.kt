@@ -150,6 +150,44 @@ internal fun genresOf(albums: List<Album>): List<TrackGroup> {
         }
 }
 
+// 「曲」のページの並び順。値の大きい順から始めるもの（追加日・スター）は、descFirst にする
+internal enum class SongSort(val label: String, val descFirst: Boolean = false, private val up: String = "昇順", private val down: String = "降順") {
+    DEFAULT("標準"),
+    TITLE("曲名"),
+    ARTIST("アーティスト"),
+    ALBUM("アルバム"),
+    GENRE("ジャンル"),
+    ADDED("追加日", true, "古い順", "新しい順"),
+    STARS("スター", true, "少ない順", "多い順"),
+    TIME("時間", up = "短い順", down = "長い順");
+
+    fun direction(descending: Boolean) = if (descending) down else up
+}
+
+// 同じ値どうしは、アーティスト → アルバム → 元の並びの順。名前の分からない曲は、どちらの向きでも最後に置く
+internal fun sortTracks(tracks: List<Track>, sort: SongSort, descending: Boolean, stars: (Track) -> Int): List<Track> {
+    fun text(of: (Track) -> String?): Comparator<Track> {
+        val names = Comparator<Track> { a, b -> NameOrder.compare(of(a).orEmpty(), of(b).orEmpty()) }
+        return compareBy<Track> { of(it).isNullOrBlank() }.then(if (descending) names.reversed() else names)
+    }
+    fun number(of: (Track) -> Comparable<*>): Comparator<Track> = compareBy(of).let { if (descending) it.reversed() else it }
+    val primary = when (sort) {
+        SongSort.DEFAULT -> return tracks
+        SongSort.TITLE -> text { it.title }
+        SongSort.ARTIST -> text { it.artist }
+        SongSort.ALBUM -> text { it.album }
+        SongSort.GENRE -> text { it.genre }
+        SongSort.ADDED -> number { it.addedAt.orEmpty() }
+        SongSort.STARS -> number(stars)
+        SongSort.TIME -> number { it.durationMs }
+    }
+    return tracks.sortedWith(
+        primary
+            .thenComparator { a, b -> NameOrder.compare(a.artist.orEmpty(), b.artist.orEmpty()) }
+            .thenComparator { a, b -> NameOrder.compare(a.album.orEmpty(), b.album.orEmpty()) },
+    )
+}
+
 // 全角・半角と大文字・小文字、ひらがな・カタカナの違いを気にせず探せるようにする
 internal fun searchKey(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().map { c -> if (c in 'ァ'..'ヶ') c - 0x60 else c }.joinToString("")
