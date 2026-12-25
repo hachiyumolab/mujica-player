@@ -1,5 +1,7 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -112,12 +114,16 @@ private fun Note(text: String) {
 
 @Composable
 private fun SettingSwitch(label: String, description: String, enabled: Boolean, onChanged: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // 右端のスイッチだけでなく、行のどこを押しても切り替わる
+    Row(
+        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChanged),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label)
             Note(description)
         }
-        Switch(enabled, onChanged, Modifier.semantics { contentDescription = label })
+        Switch(enabled, onCheckedChange = null)
     }
 }
 
@@ -175,7 +181,7 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
     if (confirmForget) {
         ConfirmDialog(
             "接続先を削除しますか？",
-            "この端末の曲と、保存した曲は引き続き聴けます。",
+            "この端末の曲と、ダウンロードした曲は引き続き聴けます。",
             "削除",
             danger = true,
             { confirmForget = false },

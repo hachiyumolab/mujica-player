@@ -20,6 +20,13 @@ class MujicaApiTest {
     }
 
     @Test
+    fun onlyTheMujicaServerIsAccepted() {
+        assertTrue(MujicaApi.isMujica("""{"service":"mujica-server","version":"1.0.0"}"""))
+        assertFalse(MujicaApi.isMujica("""{"service":"other"}"""))
+        assertFalse(MujicaApi.isMujica("<html>ログイン</html>"))
+    }
+
+    @Test
     fun buildUrlEncodesTheQueryValues() {
         // 空白や日本語の検索語も、そのまま URL に入れられる形にする
         val url = MujicaApi.buildUrl(

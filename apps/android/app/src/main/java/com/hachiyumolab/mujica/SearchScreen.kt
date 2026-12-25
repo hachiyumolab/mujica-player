@@ -71,7 +71,7 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier) {
                 if (artists.isNotEmpty()) {
                     item { SectionTitle("アーティスト") }
                     items(artists, key = { "artist:${it.name}" }) { group ->
-                        GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), round = true) {
+                        GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks, round = true) {
                             focus.clearFocus()
                             model.open(Screen.ArtistPage(group.name))
                         }
@@ -85,7 +85,7 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier) {
                                 Tile(album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), {
                                     focus.clearFocus()
                                     model.open(Screen.AlbumPage(album.key))
-                                }, Modifier.width(128.dp))
+                                }, Modifier.width(128.dp), menu = { groupMenu(actions, album.tracks) })
                             }
                         }
                     }

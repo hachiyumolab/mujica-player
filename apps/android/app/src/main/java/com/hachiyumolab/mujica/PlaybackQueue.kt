@@ -17,7 +17,7 @@ internal data class PlaybackRequest(val tracks: List<Track>, val index: Int, val
     }
 }
 
-internal data class RestoredPlayback(val tracks: List<Track>, val position: Long)
+internal data class RestoredPlayback(val tracks: List<Track>, val index: Int, val position: Long, val allSongs: Set<Int>)
 
 internal data class ResumeQueue(
     val ids: List<String>,
@@ -30,7 +30,20 @@ internal data class ResumeQueue(
         val tracks = ids.map { available[it] ?: return null }
         val current = tracks.getOrNull(index) ?: return null
         val maxPosition = current.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE
-        return RestoredPlayback(tracks, position.coerceIn(0L, maxPosition))
+        return RestoredPlayback(tracks, index, position.coerceIn(0L, maxPosition), allSongs)
+    }
+
+    // 通知やイヤホンの「再生」では、見つからない曲があっても、残りの曲で続きを流す
+    fun resolveAvailable(available: Map<String, Track>): RestoredPlayback? {
+        val kept = ids.indices.filter { ids[it] in available }
+        if (kept.isEmpty()) return null
+        val current = kept.indexOf(index)
+        return ResumeQueue(
+            kept.map(ids::get),
+            if (current >= 0) current else kept.count { it < index } % kept.size,
+            if (current >= 0) position else 0L,
+            kept.indices.filter { kept[it] in allSongs }.toSet(),
+        ).resolve(available)
     }
 
     fun encode(): String = JSONObject()

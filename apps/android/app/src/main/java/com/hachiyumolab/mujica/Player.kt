@@ -10,7 +10,7 @@ import androidx.media3.common.Player
 
 // 再生キューの作り方と、キューへの足し方。
 
-// 利用者が「次に再生」「キューの最後に追加」で足した曲の目印
+// 利用者が「次に再生」「キューに追加」で足した曲の目印
 internal const val QUEUED_BY_USER = "mujica.queue.user"
 // そのうち、「次に再生」で足した曲の目印（シャッフル中の順番を決めるため）
 internal const val QUEUED_NEXT = "mujica.queue.next"
@@ -48,6 +48,9 @@ internal fun mediaItem(
         )
         .build()
 }
+
+internal fun RestoredPlayback.mediaItems(context: Context, baseUrl: String): List<MediaItem> =
+    tracks.mapIndexed { index, track -> mediaItem(context, baseUrl, track, allSongs = index in allSongs) }
 
 // 表示中の一覧を、選んだ曲を開始位置にして再生する。
 internal fun Player.playList(
@@ -87,6 +90,15 @@ internal fun Player.hasQueuedByUser(): Boolean {
     fun after(index: Int) = currentTimeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
     return generateSequence(after(currentMediaItemIndex), ::after)
         .any { getMediaItemAt(it).mediaMetadata.extras?.getBoolean(QUEUED_BY_USER) == true }
+}
+
+internal val MediaItem.onDevice: Boolean get() = localConfiguration?.uri?.scheme?.startsWith("http") == false
+
+// 今の曲より後ろにあって、通信しなくても聴ける最初の曲
+internal fun Player.nextOnDevice(): Int? {
+    fun after(index: Int) = currentTimeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
+    return generateSequence(after(currentMediaItemIndex), ::after)
+        .firstOrNull { getMediaItemAt(it).onDevice }
 }
 
 internal fun Player.addToQueue(context: Context, baseUrl: String, tracks: List<Track>, next: Boolean) {

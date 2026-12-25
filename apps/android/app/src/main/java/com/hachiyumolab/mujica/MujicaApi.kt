@@ -1,5 +1,6 @@
 package com.hachiyumolab.mujica
 
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -94,9 +95,12 @@ object MujicaApi {
 
     // 疎通確認。Mujica が応答すれば true。
     suspend fun health(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
-        getText(buildUrl(baseUrl, "/api/v1/health"))
-        true
+        isMujica(getText(buildUrl(baseUrl, "/api/v1/health")))
     }
+
+    // 返事をしたのが Mujica のサーバーか。同じ URL で動いている、別のサービスにはつながない
+    internal fun isMujica(text: String): Boolean =
+        runCatching { JSONObject(text).getString("service") == "mujica-server" }.getOrDefault(false)
 
     // 曲の一覧（q は検索語。空なら全部）
     suspend fun listTracks(baseUrl: String, q: String, limit: Int, offset: Int): TrackPage =
@@ -319,7 +323,15 @@ object MujicaApi {
             val code = connection.responseCode
             if (code !in 200..299) throw IOException("音声を取得できません（HTTP $code）")
             connection.inputStream.use { input ->
-                temp.outputStream().use { output -> input.copyTo(output) }
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        ensureActive() // 中止したら、曲の途中でも止める
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                }
             }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {

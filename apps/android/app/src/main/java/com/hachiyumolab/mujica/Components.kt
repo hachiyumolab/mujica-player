@@ -1,5 +1,15 @@
 package com.hachiyumolab.mujica
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -75,6 +85,10 @@ internal class Actions(
     // 一覧の曲を押したとき。利用者がキューに曲を足していれば、置き換える前に聞く
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, allSongs: Boolean = false) {
         val player = player() ?: return
+        if (model.offline && !shuffle && tracks.getOrNull(index)?.let(model::unreachable) == true) {
+            model.notify("オフラインのため、この曲は再生できません。ダウンロードした曲は再生できます。")
+            return
+        }
         val usable = model.savedIds
         val start = if (shuffle) tracks.indexOfFirst { !it.sourceMissing || it.id in usable } else index
         val request = PlaybackRequest.from(tracks, start, usable, allSongs)
@@ -96,7 +110,7 @@ internal class Actions(
         }
         player.addToQueue(context, model.baseUrl, playable, next)
         val subject = if (playable.size == 1) "「${playable[0].displayTitle}」を" else "${playable.size} 曲を"
-        model.notify(if (next) "${subject}次に再生します" else "${subject}キューの最後に追加しました")
+        model.notify(if (next) "${subject}次に再生します" else "${subject}キューに追加しました")
     }
 }
 
@@ -233,16 +247,23 @@ internal data class MenuEntry(
     val label: String,
     val enabled: Boolean = true,
     val danger: Boolean = false,
+    val checked: Boolean = false, // いくつかの中から選ぶメニューで、選んであるもの
     val content: (@Composable () -> Unit)? = null,
     val onClick: () -> Unit = {},
 )
 
 // 「⋯」のボタンと、開くメニュー
 @Composable
-internal fun OverflowButton(description: String, modifier: Modifier = Modifier, entries: () -> List<MenuEntry>) {
+internal fun OverflowButton(
+    description: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = MujicaIcons.More,
+    tint: Color = LocalContentColor.current,
+    entries: () -> List<MenuEntry>,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconButton(onClick = { open = true }) { Icon(MujicaIcons.More, description) }
+        IconButton(onClick = { open = true }) { Icon(icon, description, tint = tint) }
         if (open) EntryMenu(entries()) { open = false }
     }
 }
@@ -256,6 +277,7 @@ private fun EntryMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
                     Text(entry.label, color = if (entry.danger) MaterialTheme.colorScheme.error else Color.Unspecified)
                 },
                 enabled = entry.enabled,
+                trailingIcon = if (entry.checked) ({ Icon(MujicaIcons.Check, "選択中", tint = MaterialTheme.colorScheme.primary) }) else null,
                 onClick = {
                     onDismiss()
                     entry.onClick()
@@ -283,7 +305,7 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
     return buildList {
         if (!device) add(MenuEntry("評価", content = { RatingMenuRow(model, track) }))
         add(MenuEntry("次に再生") { actions.addToQueue(listOf(track), next = true) })
-        add(MenuEntry("キューの最後に追加") { actions.addToQueue(listOf(track), next = false) })
+        add(MenuEntry("キューに追加") { actions.addToQueue(listOf(track), next = false) })
         if (!device) {
             if (server) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(listOf(track)) })
             add(MenuEntry("季節の曲に追加…") { actions.pickSeason(track) })
@@ -302,10 +324,34 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
                 add(MenuEntry("一覧から削除") { model.removeSaved(listOf(track)) })
             }
             saved -> add(MenuEntry("ダウンロードを削除") { model.removeSaved(listOf(track)) })
-            server -> add(MenuEntry("端末に保存", enabled = !track.sourceMissing && track.id !in model.savingIds) { model.save(listOf(track)) })
+            server -> add(MenuEntry("ダウンロード", enabled = !track.sourceMissing && track.id !in model.savingIds) { model.save(listOf(track)) })
         }
     }
 }
+
+// 一覧の全部の曲に対する操作
+internal fun collectionMenu(actions: Actions, tracks: List<Track>): List<MenuEntry> {
+    if (tracks.isEmpty()) return emptyList()
+    val model = actions.model
+    val server = model.baseUrl.isNotBlank()
+    val remote = tracks.filter { it.deviceUri == null }
+    val unsaved = remote.count { it.id !in model.savedIds && !it.sourceMissing }
+    val kept = remote.filter { it.id in model.savedIds }
+    return buildList {
+        add(MenuEntry("次に再生") { actions.addToQueue(tracks, next = true) })
+        add(MenuEntry("キューに追加") { actions.addToQueue(tracks, next = false) })
+        if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(remote) })
+        if (server && unsaved > 0) add(MenuEntry("ダウンロード（$unsaved 曲）") { model.save(remote) })
+        if (kept.isNotEmpty()) add(MenuEntry("ダウンロードを削除（${kept.size} 曲）") { model.removeSaved(kept) })
+    }
+}
+
+// 一覧の札や行を長押ししたときのメニュー
+internal fun groupMenu(actions: Actions, tracks: List<Track>): List<MenuEntry> =
+    if (tracks.isEmpty()) emptyList() else listOf(
+        MenuEntry("再生") { actions.play(tracks, 0) },
+        MenuEntry("シャッフル") { actions.play(tracks, 0, shuffle = true) },
+    ) + collectionMenu(actions, tracks)
 
 // 一曲分の行。左はジャケット（アルバムの中では曲番号）。長押しでもメニューを開く
 @OptIn(ExperimentalFoundationApi::class)
@@ -326,67 +372,83 @@ internal fun TrackRow(
     var menu by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .background(if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
-            .combinedClickable(role = Role.Button, onClickLabel = "再生", onLongClick = { menu = true }, onClick = onClick)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showNumber) {
-            Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
-                if (current) Icon(MujicaIcons.Note, "再生中", Modifier.size(18.dp), accent)
-                else Text(number?.toString() ?: "・", style = MaterialTheme.typography.bodyMedium, color = muted)
-            }
-        } else {
-            Cover(Covers.of(model.baseUrl, track, 160), Modifier.size(46.dp))
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(
-                track.displayTitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = when {
-                    current -> accent
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (track.id in model.savedIds && track.deviceUri == null) {
-                    Icon(MujicaIcons.Saved, "端末に保存済み", Modifier.size(14.dp), accent)
-                    Spacer(Modifier.width(4.dp))
+    val left = listOf(
+        RowAction("次に再生") { actions.addToQueue(listOf(track), next = true) },
+        RowAction("キューに追加") { actions.addToQueue(listOf(track), next = false) },
+    )
+    val right = if (track.deviceUri == null && model.baseUrl.isNotBlank()) listOf(RowAction("プレイリストに追加") { actions.pickPlaylist(listOf(track)) }) else emptyList()
+    RowSwipeArea(left, right) {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .background(if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                // つながらないときは、ダウンロードしていない曲を薄くする
+                .alpha(if (model.unreachable(track)) 0.45f else 1f)
+                .combinedClickable(role = Role.Button, onClickLabel = "再生", onLongClick = { menu = true }, onClick = onClick)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showNumber) {
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
+                    if (current) Icon(MujicaIcons.Note, "再生中", Modifier.size(18.dp), accent)
+                    else Text(number?.toString() ?: "・", style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
+            } else {
+                Cover(Covers.of(model.baseUrl, track, 160), Modifier.size(46.dp))
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(
-                    subtitle ?: track.displayArtist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
+                    track.displayTitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = when {
+                        current -> accent
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (track.id in model.savedIds && track.deviceUri == null) {
+                        Icon(MujicaIcons.Saved, "ダウンロード済み", Modifier.size(14.dp), accent)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        subtitle ?: track.displayArtist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        }
-        if (track.deviceUri == null) {
-            for (kind in model.marksOf(track)) {
-                Icon(MujicaIcons.trackMark(kind), kind.label, Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.of(kind))
+            if (track.deviceUri == null) {
+                // 「いいね」や「お気に入り」のページでは、全部の行に付く同じ印を出さない
+                val page = (model.screen as? Screen.MarkPage)?.kind
+                for (kind in model.marksOf(track).filter { it != page }) {
+                    Icon(MujicaIcons.trackMark(kind), kind.label, Modifier.padding(start = 6.dp).size(16.dp), LocalMarkColors.current.of(kind))
+                }
             }
-        }
-        trailing?.let { Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = muted) }
-        Box {
-            IconButton(onClick = { menu = true }) { Icon(MujicaIcons.More, "「${track.displayTitle}」の操作", tint = muted) }
-            if (menu) EntryMenu(trackMenu(actions, track, extra)) { menu = false }
+            trailing?.let { Text(it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = muted) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(MujicaIcons.More, "「${track.displayTitle}」の操作", tint = muted) }
+                if (menu) EntryMenu(trackMenu(actions, track, extra)) { menu = false }
+            }
         }
     }
 }
 
 // アーティストやジャンルなど、名前と件数の行
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun GroupRow(title: String, subtitle: String, cover: String?, round: Boolean = false, onClick: () -> Unit) {
+internal fun GroupRow(title: String, subtitle: String, cover: String?, tracks: List<Track>, round: Boolean = false, onClick: () -> Unit) {
+    val actions = LocalActions.current
+    var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .combinedClickable(onLongClickLabel = "メニューを開く", onLongClick = { open = true }, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(cover, Modifier.size(48.dp), corner = if (round) 24.dp else 6.dp)
@@ -396,9 +458,11 @@ internal fun GroupRow(title: String, subtitle: String, cover: String?, round: Bo
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
+    if (open) Box { EntryMenu(groupMenu(actions, tracks)) { open = false } }
 }
 
-// ジャケットと名前を縦に並べた札（アルバム・プレイリスト）
+// ジャケットと名前を縦に並べた札（アルバム・プレイリスト）。長押しでもメニューを開く
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Tile(
     title: String,
@@ -408,9 +472,17 @@ internal fun Tile(
     modifier: Modifier = Modifier,
     placeholder: ImageVector = MujicaIcons.Note,
     art: (@Composable (Modifier) -> Unit)? = null,
-    menu: (() -> List<MenuEntry>)? = null,
+    menuButton: Boolean = false,
+    menu: () -> List<MenuEntry> = { emptyList() },
 ) {
-    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp)) {
+    var open by remember { mutableStateOf(false) }
+    Column(
+        modifier.clip(MaterialTheme.shapes.medium)
+            .combinedClickable(onLongClickLabel = "メニューを開く", onLongClick = { open = true }, onClick = onClick)
+            .padding(4.dp),
+    ) {
+        // 曲の無い一覧では、開くものが無い
+        if (open) Box { menu().ifEmpty { open = false; null }?.let { EntryMenu(it) { open = false } } }
         val square = Modifier.fillMaxWidth().aspectRatio(1f)
         if (art != null) art(square) else Cover(cover, square, corner = 10.dp, placeholder = placeholder)
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -418,7 +490,7 @@ internal fun Tile(
                 Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            menu?.let { OverflowButton("「$title」の操作", entries = it) }
+            if (menuButton) OverflowButton("「$title」の操作", entries = menu)
         }
     }
 }
@@ -426,13 +498,26 @@ internal fun Tile(
 // 名前を入力する小窓
 @Composable
 internal fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
-    val valid = name.trim().length in 1..200
+    // 元の名前は全部選んでおき、そのまま打てば置き換わるようにする
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val valid = name.text.trim().length in 1..200
+    val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("プレイリスト名") }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onConfirm(name.trim()) }, enabled = valid) { Text(confirm) } },
+        text = {
+            OutlinedTextField(
+                name,
+                { name = it },
+                Modifier.focusRequester(focus),
+                label = { Text("プレイリスト名") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(name.text.trim()) }),
+            )
+            LaunchedEffect(focus) { focus.requestFocus() }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(name.text.trim()) }, enabled = valid) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
 }
@@ -463,7 +548,7 @@ internal fun ConfirmDialog(
 // 曲を足すプレイリストを選ぶ小窓。ここから新しく作ることもできる
 @Composable
 internal fun PlaylistPicker(model: AppModel, tracks: List<Track>, onDismiss: () -> Unit) {
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     if (creating) {
         NameDialog("新しいプレイリスト", "", "作成", onDismiss) { name ->
             model.createPlaylist(name, tracks.map { it.id })

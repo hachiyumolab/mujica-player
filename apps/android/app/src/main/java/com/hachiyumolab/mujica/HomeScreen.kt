@@ -57,9 +57,12 @@ internal fun HomeScreen(model: AppModel, modifier: Modifier = Modifier) {
             HomeTab.PICKS -> Picks(model, Modifier.weight(1f))
             HomeTab.REFLECTION -> {
                 val actions = LocalActions.current
-                ListeningReflection(model, Modifier.weight(1f)) { entry ->
-                    val song = model.resolve(entry)
-                    if (song != null) actions.play(listOf(song), 0) else model.notify("この曲はライブラリにありません")
+                ListeningReflection(model, Modifier.weight(1f)) { entries, index ->
+                    // ほかの一覧と同じように、続きの順位の曲もキューに入れる
+                    val songs = entries.map(model::resolve)
+                    val song = songs[index]
+                    if (song != null) actions.play(songs.filterNotNull(), songs.take(index).count { it != null })
+                    else model.notify("この曲はライブラリにありません")
                 }
             }
         }
@@ -75,7 +78,7 @@ internal fun ConnectionNotice(model: AppModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "サーバーに接続できません。端末に保存した曲は再生できます。",
+            "サーバーに接続できません。この端末にある曲は再生できます。",
             Modifier.weight(1f).padding(vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -248,6 +251,7 @@ private fun SeasonCard(model: AppModel, pick: SeasonPick) {
 
 @Composable
 private fun AlbumShelf(model: AppModel, title: String, albums: List<Album>) {
+    val actions = LocalActions.current
     Column(Modifier.padding(top = 8.dp)) {
         SectionTitle(title)
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -258,6 +262,7 @@ private fun AlbumShelf(model: AppModel, title: String, albums: List<Album>) {
                     Covers.of(model.baseUrl, album.cover, 480),
                     onClick = { model.open(Screen.AlbumPage(album.key)) },
                     modifier = Modifier.width(144.dp),
+                    menu = { groupMenu(actions, album.tracks) },
                 )
             }
         }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -73,14 +72,24 @@ internal fun rememberRecentTracks(scope: String): List<PlaybackHistoryEntry> {
 internal fun ListeningReflection(
     model: AppModel,
     modifier: Modifier = Modifier,
-    onPlay: (PlaybackHistoryEntry) -> Unit,
+    onPlay: (List<PlaybackHistoryEntry>, Int) -> Unit,
 ) {
     val history = rememberHistory(model.baseUrl.ifBlank { DEVICE_MUSIC_SCOPE })
     var period by rememberSaveable { mutableStateOf(HistoryPeriod.MONTH) }
     var kind by rememberSaveable { mutableStateOf(HistoryGroup.TRACK) }
     val today = LocalDate.now()
     val rankings = remember(history.entries, period, kind, today) { rankHistory(history.entries, period, kind, today) }
-    val rediscover = remember(history.entries, today) { rediscoverHistory(history.entries, today) }
+        .take(30)
+    val rediscover = remember(history.entries, today) { rediscoverHistory(history.entries, today) }.take(20)
+    // アーティストとアルバムは、そのページを開く
+    fun open(entry: PlaybackHistoryEntry) {
+        val track = model.resolve(entry)
+        when {
+            track == null -> model.notify("ライブラリにありません")
+            kind == HistoryGroup.ARTIST -> model.open(Screen.ArtistPage(artistNamesOf(track).first()))
+            else -> model.open(Screen.AlbumPage(track.albumKey))
+        }
+    }
 
     LazyColumn(modifier = modifier, state = model.listState("${Screen.Home}:reflection")) {
         item {
@@ -112,7 +121,7 @@ internal fun ListeningReflection(
                 if (history.failed || history.loading) null else "曲を聴くと、ここに順位が出ます。",
             )
         }
-        itemsIndexed(rankings.take(30)) { index, ranking ->
+        itemsIndexed(rankings) { index, ranking ->
             val entry = ranking.entry
             val label = when (kind) {
                 HistoryGroup.TRACK -> entry.title
@@ -126,27 +135,25 @@ internal fun ListeningReflection(
             }
             ReflectionRow(
                 index + 1, label, detail, ranking.count, Covers.of(model.baseUrl, model.resolve(entry), 160),
-                if (kind == HistoryGroup.TRACK) ({ onPlay(entry) }) else null,
-            )
+            ) { if (kind == HistoryGroup.TRACK) onPlay(rankings.map { it.entry }, index) else open(entry) }
         }
         if (rediscover.isNotEmpty()) {
             item { SectionTitle("もう一度聴く", Modifier.padding(top = 16.dp)) }
-            items(rediscover.take(20)) { ranking ->
+            itemsIndexed(rediscover) { index, ranking ->
                 ReflectionRow(
                     null, ranking.entry.title, formatArtists(ranking.entry.artist), ranking.count,
                     Covers.of(model.baseUrl, model.resolve(ranking.entry), 160),
-                ) { onPlay(ranking.entry) }
+                ) { onPlay(rediscover.map { it.entry }, index) }
             }
         }
     }
 }
 
 @Composable
-private fun ReflectionRow(rank: Int?, label: String, detail: String, count: Int, cover: String?, onPlay: (() -> Unit)?) {
-    val action = if (onPlay == null) Modifier else Modifier.clickable(onClick = onPlay)
+private fun ReflectionRow(rank: Int?, label: String, detail: String, count: Int, cover: String?, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier = Modifier.fillMaxWidth().then(action).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

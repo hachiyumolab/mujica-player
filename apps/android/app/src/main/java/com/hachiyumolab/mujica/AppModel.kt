@@ -1,5 +1,8 @@
 package com.hachiyumolab.mujica
 
+import java.io.Serializable
+import androidx.lifecycle.SavedStateHandle
+import android.os.Bundle
 import android.app.Application
 import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
@@ -30,7 +33,7 @@ import java.io.IOException
 import java.time.LocalDate
 
 // 画面の行き先
-internal sealed interface Screen {
+internal sealed interface Screen : Serializable {
     data object Home : Screen
     data object Library : Screen
     data object Search : Screen
@@ -59,7 +62,7 @@ internal fun friendlyError(error: Throwable): String =
 internal class Notice(val message: String, val undo: (() -> Unit)?)
 
 // アプリの状態と操作。画面を回転させても、別の画面に移っても、ここに残る。
-internal class AppModel(application: Application) : AndroidViewModel(application) {
+internal class AppModel(application: Application, state: SavedStateHandle) : AndroidViewModel(application) {
     private val context get() = getApplication<Application>()
 
     var baseUrl by mutableStateOf(ConnectionSettings.baseUrl(application))
@@ -98,14 +101,58 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     private fun newMarks(endpoint: String) = TrackMarks(context, endpoint) { syncWake.trySend(Unit) }
 
     // ---- 画面の行き来 ----
-    val stack = mutableStateListOf<Screen>(Screen.Home)
+    // 開いていたページは、下の帯のタブごとに残す
+    private val stacks = listOf(Screen.Home, Screen.Library, Screen.Search).associateWith { mutableStateListOf<Screen>(it) }
+    var root by mutableStateOf<Screen>(Screen.Home)
+        private set
+    val stack: MutableList<Screen> get() = stacks.getValue(root)
     val screen: Screen get() = stack.last()
     var homeTab by mutableStateOf(HomeTab.PICKS)
     var libraryTab by mutableStateOf(LibraryTab.PLAYLISTS)
     var query by mutableStateOf("")
     var songFilter by mutableStateOf(SongFilter())
+    private val preferences = application.getSharedPreferences("mujica", Application.MODE_PRIVATE)
+    var songSort by mutableStateOf(SongSort.entries.firstOrNull { it.name == preferences.getString("songs.sort", null) } ?: SongSort.DEFAULT)
+        private set
+    var songSortDescending by mutableStateOf(preferences.getBoolean("songs.sort.descending", false))
+        private set
+
+    // 選んである並び順をもう一度選ぶと、向きが逆になる
+    fun sortSongs(sort: SongSort) {
+        songSortDescending = if (sort == songSort) !songSortDescending else sort.descFirst
+        songSort = sort
+        preferences.edit().putString("songs.sort", sort.name).putBoolean("songs.sort.descending", songSortDescending).apply()
+    }
     var playerOpen by mutableStateOf(false)
     var lyricsOpen by mutableStateOf(false) // 再生画面で、ジャケットの代わりに歌詞を見せているか
+    var picking by mutableStateOf<List<Track>?>(null) // 「プレイリストに追加」で選んでいる曲
+
+    // アプリが裏で終わったあとに戻っても、同じページから続けられるようにする
+    init {
+        state.get<Bundle>("pages")?.let { saved ->
+            saved.classLoader = AppModel::class.java.classLoader
+            // 更新の前に保存した内容は読めないことがある。そのときは最初の画面から始める
+            runCatching {
+                @Suppress("DEPRECATION", "UNCHECKED_CAST")
+                val pages = saved.getSerializable("stacks") as List<List<Screen>>
+                val opened = pages.first { it.first().toString() == saved.getString("root") }.first()
+                pages.forEach { page -> stacks.getValue(page.first()).apply { clear(); addAll(page) } }
+                root = opened
+                homeTab = HomeTab.valueOf(saved.getString("homeTab")!!)
+                libraryTab = LibraryTab.valueOf(saved.getString("libraryTab")!!)
+                query = saved.getString("query")!!
+            }
+        }
+        state.setSavedStateProvider("pages") {
+            Bundle().apply {
+                putSerializable("stacks", ArrayList(stacks.values.map { ArrayList(it) }))
+                putString("root", root.toString())
+                putString("homeTab", homeTab.name)
+                putString("libraryTab", libraryTab.name)
+                putString("query", query)
+            }
+        }
+    }
 
     // 一覧の位置は画面ごとに覚えて、戻ったときに同じ場所を見せる
     private val listStates = HashMap<Any, LazyListState>()
@@ -122,15 +169,18 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     }
 
     fun openRoot(root: Screen) {
-        // 同じタブをもう一度押したら、先頭に戻る
-        if (stack.size == 1 && stack[0] == root) {
-            val shown = listOf(root, "$root:$libraryTab", "$root:reflection")
-            shown.forEach { listStates.remove(it); gridStates.remove(it) }
-            positionReset++
+        // 同じタブをもう一度押したら、最初の画面に戻る。最初の画面なら、一覧の先頭に戻る
+        if (this.root == root) {
+            if (stack.size > 1) {
+                stack.subList(1, stack.size).clear()
+            } else {
+                val shown = listOf(root, "$root:$libraryTab", "$root:reflection")
+                shown.forEach { listStates.remove(it); gridStates.remove(it) }
+                positionReset++
+            }
         }
         playerOpen = false
-        stack.clear()
-        stack.add(root)
+        this.root = root
     }
 
     fun back(): Boolean {
@@ -138,8 +188,8 @@ internal class AppModel(application: Application) : AndroidViewModel(application
             playerOpen = false
         } else if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
-        } else if (screen != Screen.Home) {
-            stack[0] = Screen.Home
+        } else if (root != Screen.Home) {
+            root = Screen.Home
         } else {
             return false
         }
@@ -216,6 +266,8 @@ internal class AppModel(application: Application) : AndroidViewModel(application
 
     fun onForeground() {
         today = LocalDate.now()
+        Downloads.onScreen = ::notify
+        Downloads.resume(context)
         if (foregroundJob?.isActive == true) return
         if (System.currentTimeMillis() - loadedAt > 60_000 && loadJob?.isActive != true) refresh()
         foregroundJob = viewModelScope.launch {
@@ -233,6 +285,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     }
 
     fun onBackground() {
+        Downloads.onScreen = null
         foregroundJob?.cancel()
         foregroundJob = null
     }
@@ -318,7 +371,10 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         connectError = null
         viewModelScope.launch {
             try {
-                MujicaApi.health(endpoint)
+                if (!MujicaApi.health(endpoint)) {
+                    connectError = "Muj¡c@ のサーバーではありません。URL を確認してください。"
+                    return@launch
+                }
                 ConnectionSettings.saveBaseUrl(context, endpoint)
                 if (endpoint != baseUrl) {
                     onChanged()
@@ -349,8 +405,7 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         loading = false
         loadedAt = 0
         loadError = null
-        stack.removeAll { it !is Screen.Home && it !is Screen.Library && it !is Screen.Search && it !is Screen.Settings }
-        if (stack.isEmpty()) stack.add(Screen.Home)
+        stacks.values.forEach { pages -> pages.removeAll { it !in stacks && it !is Screen.Settings } }
         refresh()
         syncWake.trySend(Unit)
     }
@@ -420,35 +475,36 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     }
 
     // ---- 端末の曲と、端末への保存 ----
-    var savingIds by mutableStateOf<Set<String>>(emptySet())
+    var downloading by mutableStateOf<DownloadQueue?>(null)
         private set
+    val savingIds: Set<String> by derivedStateOf { downloading?.tracks?.mapTo(HashSet()) { it.id }.orEmpty() }
+    var offline by mutableStateOf(false) // 端末が圏外か
+        private set
+
+    // 今は再生できない曲か（サーバーにあり、ダウンロードしていない曲を、つながらないときに見分ける）
+    fun unreachable(track: Track): Boolean =
+        (offline || loadError != null) && track.deviceUri == null && track.id !in savedIds
+
+    init {
+        NetworkStatus.watch(application)
+        viewModelScope.launch { NetworkStatus.offline.collect { offline = it } }
+        viewModelScope.launch {
+            Downloads.queue.collect { queue ->
+                val finished = downloading?.saved != queue?.saved
+                downloading = queue
+                if (finished) saved = OfflineStore.savedTracks(context) + DeviceMusic.list(context)
+            }
+        }
+    }
 
     fun save(tracks: List<Track>) {
         val endpoint = baseUrl
         val targets = tracks.distinctBy { it.id }.filter { it.deviceUri == null && it.id !in savedIds && it.id !in savingIds && !it.sourceMissing }
         if (targets.isEmpty()) return
-        savingIds = savingIds + targets.map { it.id }
-        viewModelScope.launch {
-            var done = 0
-            var failure: String? = null
-            for (track in targets) {
-                try {
-                    OfflineStore.save(context, endpoint, track)
-                    done++
-                    saved = OfflineStore.savedTracks(context) + DeviceMusic.list(context)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failure = friendlyError(e)
-                }
-                savingIds = savingIds - track.id
-            }
-            notify(
-                if (failure == null) "$done 曲をこの端末に保存しました"
-                else "${targets.size - done} 曲を保存できませんでした：$failure",
-            )
-        }
+        Downloads.add(context, endpoint, targets)
     }
+
+    fun cancelDownloads() = Downloads.cancel(context)
 
     fun removeSaved(tracks: List<Track>) {
         viewModelScope.launch {
@@ -548,10 +604,12 @@ internal class AppModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // 曲を選ばずに作ったときは、続けて曲を追加できるように、そのページを開く
     fun createPlaylist(name: String, trackIds: List<String> = emptyList()) = editPlaylists("作成できませんでした") { endpoint ->
         var created = MujicaApi.createPlaylist(endpoint, name)
         if (trackIds.isNotEmpty()) created = MujicaApi.setPlaylistTracks(endpoint, created.id, trackIds.distinct())
         applyPlaylists(endpoint, playlists + created)
+        if (trackIds.isEmpty()) open(Screen.PlaylistPage(created.id))
         notify("「${created.name}」を作成しました")
     }
 
@@ -563,28 +621,44 @@ internal class AppModel(application: Application) : AndroidViewModel(application
     fun deletePlaylist(target: Playlist) = editPlaylists("削除できませんでした") { endpoint ->
         MujicaApi.deletePlaylist(endpoint, target.id)
         applyPlaylists(endpoint, playlists.filterNot { it.id == target.id })
-        stack.remove(Screen.PlaylistPage(target.id))
+        stacks.values.forEach { it.remove(Screen.PlaylistPage(target.id)) }
         notify("「${target.name}」を削除しました", undoing {
             MujicaApi.restoreDeleted(endpoint, target.id)
             refreshPlaylists(endpoint)
         })
     }
 
-    private fun setTracks(id: String, done: String?, onResult: (Boolean) -> Unit = {}, edit: (List<String>) -> List<String>) =
+    private fun setTracks(
+        id: String,
+        onResult: (Boolean) -> Unit = {},
+        done: (before: List<String>, after: List<String>) -> Unit = { _, _ -> },
+        edit: (List<String>) -> List<String>,
+    ) =
         editPlaylists("プレイリストを変更できませんでした", onResult) { endpoint ->
             val latest = MujicaApi.readPlaylist(endpoint, id)
             val ids = edit(latest.trackIds)
             val result = if (ids == latest.trackIds) latest else MujicaApi.setPlaylistTracks(endpoint, id, ids)
             applyPlaylists(endpoint, playlists.map { if (it.id == id) result else it })
-            done?.let(::notify)
+            done(latest.trackIds, ids)
         }
 
     fun addToPlaylist(target: Playlist, trackIds: List<String>, onResult: (Boolean) -> Unit = {}) =
-        setTracks(target.id, "「${target.name}」に追加しました", onResult) { ids -> ids + trackIds.distinct().filterNot { it in ids } }
+        setTracks(target.id, onResult, { before, after ->
+            notify(
+                if (after.size > before.size) "「${target.name}」に追加しました"
+                else if (trackIds.size == 1) "この曲はすでに「${target.name}」に入っています"
+                else "選んだ曲はすでに「${target.name}」に入っています",
+            )
+        }) { ids -> ids + trackIds.distinct().filterNot { it in ids } }
 
-    fun removeFromPlaylist(id: String, trackId: String) = setTracks(id, null) { ids -> ids.filterNot { it == trackId } }
+    fun removeFromPlaylist(target: Playlist, track: Track) = setTracks(target.id, done = { before, after ->
+        if (after.size < before.size) notify("「${track.displayTitle}」を「${target.name}」から外しました") {
+            // 外す前と同じ位置に戻す。そのあいだに足された曲は残す
+            setTracks(target.id) { ids -> PlaylistOrder.restore(ids, before, track.id) }
+        }
+    }) { ids -> ids.filterNot { it == track.id } }
 
-    fun moveInPlaylist(id: String, first: String, second: String) = setTracks(id, null) { ids -> PlaylistOrder.swap(ids, first, second) }
+    fun moveInPlaylist(id: String, first: String, second: String) = setTracks(id) { ids -> PlaylistOrder.swap(ids, first, second) }
 
     fun movePlaylist(first: String, second: String) {
         if (movingPlaylist) return

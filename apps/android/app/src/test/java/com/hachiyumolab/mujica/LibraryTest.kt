@@ -6,6 +6,20 @@ import org.junit.Test
 
 // 曲の一覧の並べ方・分け方・探し方のテスト
 class LibraryTest {
+    @Test
+    fun songsAreSortedWithUnknownNamesLastInBothDirections() {
+        fun song(id: String, artist: String?, added: String, ms: Long) =
+            Track(id = id, title = id, artist = artist, album = null, durationMs = ms, hasCover = false, sourceMissing = false, addedAt = added)
+        val tracks = listOf(song("曲10", null, "2026-01-02", 3), song("曲2", "い", "2026-01-03", 1), song("曲1", "あ", "2026-01-01", 2))
+        fun ids(sort: SongSort, descending: Boolean) = sortTracks(tracks, sort, descending) { 0 }.map { it.id }
+        assertEquals(tracks.map { it.id }, ids(SongSort.DEFAULT, true))
+        assertEquals(listOf("曲1", "曲2", "曲10"), ids(SongSort.TITLE, false))
+        assertEquals(listOf("曲1", "曲2", "曲10"), ids(SongSort.ARTIST, false))
+        assertEquals(listOf("曲2", "曲1", "曲10"), ids(SongSort.ARTIST, true))
+        assertEquals(listOf("曲2", "曲10", "曲1"), ids(SongSort.ADDED, true))
+        assertEquals(listOf("曲2", "曲1", "曲10"), ids(SongSort.TIME, false))
+    }
+
 
     private fun song(
         id: String,
