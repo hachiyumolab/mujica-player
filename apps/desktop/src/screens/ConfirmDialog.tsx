@@ -2,8 +2,10 @@
 // macOS の確認と同じ形：問いかけの見出し、何が起きるかの説明、［キャンセル］と［実行（赤）］。
 //   ・はじめは［キャンセル］を選んでおく（Enter を勢いで押しても消えないように）
 //   ・Esc・窓の外を押すとキャンセル
+//   ・一覧の中から開いても、下のタブやプレーヤーまで覆うように body に描く
 // 「今後は表示しない」は付けない。取り消せない操作の確認は、慣れて読まずに押すようになったころに事故が起きるため。
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { sameWord } from "./confirmWord";
@@ -32,7 +34,7 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone 
   useEffect(() => (typeWord === undefined ? cancelRef : inputRef).current?.focus(), [typeWord]);
   useEscape(onCancel);
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
         <h2 id="confirm-title" className="modal-title">
@@ -66,6 +68,7 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, tone 
         </div>
         <OverlayScrollbar />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

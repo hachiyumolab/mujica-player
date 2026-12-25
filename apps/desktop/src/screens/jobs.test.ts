@@ -6,6 +6,8 @@ import {
   canResume,
   canRetryFailures,
   formatJobTime,
+  formatServerDay,
+  serverDate,
   isActive,
   jobTarget,
   progressRatio,
@@ -61,4 +63,9 @@ test("取り込み：開始時刻は「月/日 時:分」、今年でなけれ�
   assert.equal(formatJobTime(new Date(2026, 10, 25, 9, 5).toISOString(), now), "11/25 09:05");
   assert.equal(formatJobTime(new Date(2025, 0, 3, 23, 59).toISOString(), now), "2025/1/3 23:59");
   assert.equal(formatJobTime("まちがい", now), "");
+  // サーバーの日時は世界標準時。端末の時刻に直す
+  const local = new Date(Date.UTC(2026, 10, 25, 5, 10));
+  assert.equal(serverDate("2026-11-25 05:10:00").getTime(), local.getTime());
+  assert.equal(formatServerDay("2026-11-25 22:30:00"), formatServerDay(new Date(Date.UTC(2026, 10, 25, 22, 30)).toISOString()));
+  assert.equal(formatServerDay(""), "");
 });

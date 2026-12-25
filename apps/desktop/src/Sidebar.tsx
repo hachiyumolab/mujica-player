@@ -702,7 +702,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
         <TrackMenu key={menu.id ?? "new"} x={menu.x} y={menu.y} entries={entries} onClose={closeMenu} />,
         document.body,
       )}
-      {confirmDelete && createPortal(
+      {confirmDelete && (
         <ConfirmDialog
           title={t("sidebar.deleteConfirm", { name: confirmDelete.name })}
           message={t("sidebar.deleteConfirmMessage")}
@@ -714,8 +714,7 @@ export function Sidebar({ screen, onView, onSettings, onImportJobs, serverDown, 
             void remove(target);
           }}
           onCancel={() => setConfirmDelete(null)}
-        />,
-        document.body,
+        />
       )}
     </aside>
   );

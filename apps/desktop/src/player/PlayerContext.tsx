@@ -4,6 +4,7 @@
 // 流す順番は「順番」（キューの添字の並び）で持ち、シャッフルのときはこれを並べ替える。
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { hasModal } from "../escapeStack";
+import { isTyping } from "../keyboard";
 import { useEscape } from "../useEscape";
 import { t } from "../i18n";
 import type { AudioHTMLAttributes, ReactNode } from "react";
@@ -967,7 +968,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       if (e.repeat && (e.code === "Space" || e.metaKey || e.ctrlKey)) return; // 曲送りは、押し続けても 1 曲だけ
       if (e.altKey) return; // Alt＋← → は、ページの戻る・進むに使う
       const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || el.closest("input, textarea, select, [role='slider'], [role='menu'], [role='combobox']"))) return;
+      if (isTyping(el) || el?.closest("[role='menu']")) return;
       // 小さな窓（曲の情報など）が開いているあいだは、裏の操作をしない
       if (hasModal()) return;
       const k = keysRef.current;
@@ -976,7 +977,8 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
         e.preventDefault();
         k.toggle();
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        // 表の行など、矢印キーを使う場所にはフォーカスが無いので、ここで受け取ってよい
+        if (!mod && el?.closest("input[type='range']")) return; // スライダーの矢印は、その値を動かす
+        // 表の行など、ほかに矢印キーを使う場所にはフォーカスが無いので、ここで受け取ってよい
         e.preventDefault();
         const dir = e.key === "ArrowRight" ? 1 : -1;
         if (mod) {

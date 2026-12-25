@@ -19,7 +19,7 @@ import type { OpenTrackDetail } from "./TrackMetadataLink";
 import { useSeekDrag } from "./useSeekDrag";
 import { TrackStepButton } from "./TrackStepButton";
 import { REPEAT_LABEL, SeekRange } from "./SeekRange";
-import { playerLetterOf } from "../keyboard";
+import { isTyping, playerLetterOf } from "../keyboard";
 import { describeError } from "../qiDrive/errors";
 import { useLibrary } from "../library/LibraryContext";
 import { MARK_LISTS, PERSONAL_LISTS, type TrackMark } from "../listening/listeningData";
@@ -106,8 +106,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
       const key = playerLetterOf(event);
       if (!key || isGamePlaying()) return; // クイズの出題中は、文字キーも止める
       const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable ||
-          target.closest("input, textarea, select, [role='textbox'], [role='combobox'], [role='menu'], [role='slider']"))) return;
+      if (isTyping(target) || (target instanceof Element && target.closest("[role='menu']"))) return;
       if (hasModal()) return;
       const action = letterActions.current[key];
       if (action) {
@@ -205,7 +204,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
         <AudioOutputButton className="pl-btn pl-mode" />
         {/* iPhone・iPad のブラウザは、ページから音量を変えられない（本体のボタンで変える）。動かない部品は出さない */}
         {!VOLUME_FIXED && (
-          <>
+          <div className="pl-volume">
             <button
               type="button"
               className="pl-btn pl-mute"
@@ -226,7 +225,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
               onChange={(e) => p.setVolume(Number(e.target.value))}
               aria-label={t("player.volume")}
             />
-          </>
+          </div>
         )}
       </div>
       {queueOpen && <QueuePanel onClose={closeQueue} notify={notify} />}

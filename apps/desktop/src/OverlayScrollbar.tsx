@@ -1,11 +1,19 @@
 // OS 標準のスクロールバーを隠し、中身の上に細いつまみを浮かせて描く（別のアプリの同じ名前の部品を移したもの）。
 // 使い方は、スクロールする要素の最後の子として置くだけ。置いた場所の親が対象になる。レイアウトの幅は使わない。
-// スクロール中とドラッグ中だけ見せ、触れていないときは、マウスを乗せていても何も出さない。
+// スクロール中とドラッグ中、マウスを端に寄せたときに見せる。つまみは、指でもマウスでもつかんで動かせる。
 // 上の一部を、ほかの要素が覆っているときは、覆われた高さ（px）を host の data-covered-top に書いておく。つまみは、見えている範囲の中だけを動く。
-import { useEffect, useRef, useState } from "react";
+//
+// つまみは、スクロールする要素の中ではなく、隣に描く。中に置くと、指で速く送ったときに、位置の計算が届くまで中身と一緒に流れて、
+// 逆の向きへ跳ねて見える（iPhone は、画面のスクロールを JavaScript より先に進めるため）。
+// 画面に固定した窓（メニューなど）と dialog だけは、隣に置くと重なりや場所が合わないので、中に描く。
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { thumbMetrics, scrollForThumb } from "./scrollThumb";
 import "./OverlayScrollbar.css";
 
 const HIDE_MS = 900; // スクロールが止まってから隠すまで
+const HIDE_TOUCH_MS = 1600; // 指では、止まってからつかみに行く間を長めに取る
+const EDGE_PX = 16; // マウスがこの距離まで端に寄ったら、つまみを見せる
 
 type Props = {
   axis?: "x" | "y";
@@ -13,28 +21,34 @@ type Props = {
 };
 
 export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
-  const thumbRef = useRef<HTMLElement | null>(null);
+  const markerRef = useRef<HTMLElement | null>(null);
+  const [place, setPlace] = useState<{ host: HTMLElement; inside: boolean } | null>(null);
+  const [thumb, setThumb] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
 
+  useLayoutEffect(() => {
+    const host = markerRef.current?.parentElement;
+    if (host) setPlace({ host, inside: host instanceof HTMLDialogElement || getComputedStyle(host).position === "fixed" });
+  }, []);
+
   useEffect(() => {
-    const thumb = thumbRef.current;
-    const el = thumb?.parentElement;
-    if (!thumb || !el) return;
+    if (!place || !thumb) return;
+    const { host: el, inside } = place;
     const vertical = axis === "y";
     let dragging = false;
+    let hovering = false;
     let hideTimer: number | undefined;
     let endDrag: (() => void) | undefined;
 
     el.classList.add("overlay-scroll-host");
-    if (getComputedStyle(el).position === "static") el.style.position = "relative";
 
     const covered = () => (vertical ? Number(el.dataset.coveredTop) || 0 : 0);
-    const sizes = () => {
-      const view = vertical ? el.clientHeight - covered() : el.clientWidth;
-      const content = vertical ? el.scrollHeight : el.scrollWidth;
-      return { view, content, max: Math.max(0, content - view) };
-    };
     const position = () => (vertical ? el.scrollTop : el.scrollLeft);
+    const metrics = () => thumbMetrics({
+      view: vertical ? el.clientHeight - covered() : el.clientWidth,
+      content: vertical ? el.scrollHeight : el.scrollWidth,
+      scrolled: position(),
+    });
     const scrollToPosition = (value: number) => {
       if (vertical) el.scrollTop = value;
       else el.scrollLeft = value;
@@ -44,36 +58,49 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
     const update = (clamp: boolean) => {
       // 画面の幅によって、スクロールしない指定に戻る要素もある
       const overflow = vertical ? getComputedStyle(el).overflowY : getComputedStyle(el).overflowX;
-      // つまみも中身の高さに数えられるので、外して測る（中身が減ったときに、つまみの分だけ、何も無いところが残らないように）
-      if (clamp) thumb.style.display = "none";
-      const { view, content, max } = sizes();
-      if (overflow !== "auto" && overflow !== "scroll") {
+      // 中に描いたつまみは中身の高さに数えられるので、外して測る（中身が減ったときに、つまみの分だけ、何も無いところが残らないように）
+      if (clamp && inside) thumb.style.display = "none";
+      const m = metrics();
+      if ((!dragging && overflow !== "auto" && overflow !== "scroll") || !m.needed) {
         thumb.style.display = "none";
         return;
       }
       // 中身が減って、もう存在しない位置を指していたら、最後の位置まで詰める
-      if (clamp && position() > max) scrollToPosition(max);
-      if (content <= view + 1) {
-        thumb.style.display = "none";
-        return;
-      }
+      if (clamp && position() > m.max) scrollToPosition(m.max);
       thumb.style.display = "";
-      const length = Math.max(24, Math.round((view / content) * view));
-      const scrolled = Math.min(max, Math.max(0, position()));
-      // つまみは中身と一緒に流れるので、スクロールした分を足して、見えている範囲に留める
-      const offset = covered() + scrolled + (max > 0 ? (scrolled / max) * (view - length) : 0);
-      thumb.style[vertical ? "height" : "width"] = `${length}px`;
-      thumb.style.transform = vertical ? `translateY(${offset}px)` : `translateX(${offset}px)`;
+      thumb.style[vertical ? "height" : "width"] = `${m.length}px`;
+      const along = covered() + m.offset + (inside ? position() : 0);
+      const left = inside ? 0 : el.offsetLeft + el.clientLeft;
+      const top = inside ? 0 : el.offsetTop + el.clientTop;
+      thumb.style.transform = vertical
+        ? `translate(${left + el.clientWidth - thumb.offsetWidth}px, ${top + along}px)`
+        : `translate(${left + along}px, ${top + el.clientHeight - thumb.offsetHeight}px)`;
     };
 
-    const onScroll = () => {
-      update(false);
+    const show = (hideAfter: number) => {
       setActive(true);
       window.clearTimeout(hideTimer);
       hideTimer = window.setTimeout(() => {
-        if (!dragging) setActive(false);
-      }, HIDE_MS);
+        if (!dragging && !hovering) setActive(false);
+      }, hideAfter);
     };
+    const touch = window.matchMedia("(hover: none)").matches;
+    const onScroll = () => {
+      update(false);
+      show(touch ? HIDE_TOUCH_MS : HIDE_MS);
+    };
+    const hover = (near: boolean) => {
+      if (near === hovering) return;
+      hovering = near;
+      if (near) update(false);
+      show(HIDE_MS);
+    };
+    const onMouseMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || !vertical) return;
+      hover(el.getBoundingClientRect().right - event.clientX <= EDGE_PX);
+    };
+    const onEnter = (event: PointerEvent) => { if (event.pointerType === "mouse") hover(true); };
+    const onLeave = () => hover(false);
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
@@ -82,20 +109,25 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
       dragging = true;
       setActive(true);
       thumb.setPointerCapture(event.pointerId);
+      thumb.dataset.dragging = "";
+      // 指で払った勢いが残っていると、つまみの動きと取り合いになるので、つかんでいる間は、指のスクロールを止める
+      if (event.pointerType === "touch") el.style[vertical ? "overflowY" : "overflowX"] = "hidden";
       const start = vertical ? event.clientY : event.clientX;
-      const startScroll = position();
-      const { view, max } = sizes();
-      const room = view - (vertical ? thumb.offsetHeight : thumb.offsetWidth);
+      const startAt = covered() + metrics().offset;
       const move = (e: PointerEvent) => {
-        const delta = (vertical ? e.clientY : e.clientX) - start;
-        scrollToPosition(Math.min(max, Math.max(0, startScroll + (room > 0 ? (delta / room) * max : 0))));
+        if (e.pointerId !== event.pointerId) return;
+        // つかんでいる間に、上の行がたたまれたり、続きが届いたりするので、そのつど測る
+        scrollToPosition(scrollForThumb(metrics(), startAt + (vertical ? e.clientY : e.clientX) - start - covered()));
       };
       endDrag = () => {
         dragging = false;
+        delete thumb.dataset.dragging;
+        el.style.removeProperty(vertical ? "overflow-y" : "overflow-x");
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", endDrag!);
         window.removeEventListener("pointercancel", endDrag!);
-        setActive(false);
+        endDrag = undefined;
+        show(touch ? HIDE_TOUCH_MS : HIDE_MS);
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", endDrag);
@@ -107,6 +139,10 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
 
     refresh();
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("pointermove", onMouseMove, { passive: true });
+    el.addEventListener("pointerleave", onLeave);
+    thumb.addEventListener("pointerenter", onEnter);
+    thumb.addEventListener("pointerleave", onLeave);
     thumb.addEventListener("pointerdown", onPointerDown);
     thumb.addEventListener("click", onClick);
     window.addEventListener("resize", refresh);
@@ -129,6 +165,10 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
       endDrag?.();
       window.clearTimeout(hideTimer);
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("pointermove", onMouseMove);
+      el.removeEventListener("pointerleave", onLeave);
+      thumb.removeEventListener("pointerenter", onEnter);
+      thumb.removeEventListener("pointerleave", onLeave);
       thumb.removeEventListener("pointerdown", onPointerDown);
       thumb.removeEventListener("click", onClick);
       window.removeEventListener("resize", refresh);
@@ -136,14 +176,15 @@ export function OverlayScrollbar({ axis = "y", as: Tag = "div" }: Props) {
       contentWatch.disconnect();
       el.classList.remove("overlay-scroll-host");
     };
-  }, [axis]);
+  }, [axis, place, thumb]);
 
   return (
-    <Tag
-      ref={(node: HTMLElement | null) => { thumbRef.current = node; }}
-      className={`overlay-scrollbar overlay-scrollbar-${axis}`}
-      data-state={active ? "active" : "idle"}
-      aria-hidden="true"
-    />
+    <>
+      <Tag ref={(node: HTMLElement | null) => { markerRef.current = node; }} hidden />
+      {place?.host.parentElement && createPortal(
+        <div ref={setThumb} className={`overlay-scrollbar overlay-scrollbar-${axis}`} data-state={active ? "active" : "idle"} data-swipe-ignore="" aria-hidden="true" />,
+        place.inside ? place.host : place.host.parentElement,
+      )}
+    </>
   );
 }

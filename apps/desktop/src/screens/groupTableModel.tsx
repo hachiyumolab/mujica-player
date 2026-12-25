@@ -6,6 +6,7 @@ import type { LibraryPlaylist } from "../library/catalog";
 import type { GroupColumn, GroupRow } from "./GroupTable";
 import { genreHue, genreName } from "./genreStyle";
 import type { GridKind } from "./gridView";
+import { formatServerDay } from "./jobs";
 import { coverAt, type Album, type ArtistGroup, type GenreGroup, type Track } from "./libraryData";
 import { formatTotal } from "./playback";
 
@@ -25,7 +26,7 @@ type Source = {
 export function groupTableModel(kind: GridKind, { albums, artists, genres, playlists, playlistCover, artOf, trackById, addedOf, playsSum }: Source): { rows: GroupRow[]; titleLabel: string; columns: GroupColumn[]; thumbShape: "square" | "round" } {
   const secOf = (ids: string[]) => ids.reduce((sum, id) => sum + (trackById.get(id)?.durationSec ?? 0), 0);
   // 追加日は日付だけ（「2026/11/26」）
-  const dateOf = (ids: string[]) => addedOf(ids).slice(0, 10).replace(/-/g, "/");
+  const dateOf = (ids: string[]) => formatServerDay(addedOf(ids));
   const common = (ids: string[]) => ({
     count: t("common.songCount", { count: ids.length }),
     time: formatTotal(secOf(ids)),
@@ -48,7 +49,7 @@ export function groupTableModel(kind: GridKind, { albums, artists, genres, playl
       rows: playlists.map((p) => {
         return { key: p.id, title: p.name, trackIds: p.track_ids,
           thumb: playlistCover(p.id, p.track_ids, true)?.node ?? <PlaylistIcon />,
-          cells: { ...common(p.track_ids), added: p.created_at.slice(0, 10).replace(/-/g, "/") } };
+          cells: { ...common(p.track_ids), added: formatServerDay(p.created_at) } };
       }),
     };
   }

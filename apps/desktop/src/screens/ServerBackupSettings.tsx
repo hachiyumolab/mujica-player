@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { downloadServerBackup, restoreServerBackup, type ServerRestoreReport } from "../qiDrive/client";
 import { isEncryptedBackup, passphraseProblem } from "../deviceBackup/serverBackupCrypto";
@@ -369,7 +368,7 @@ export function ServerBackupSettings() {
           )}
         </div>
       )}
-      {confirming && preview && createPortal(
+      {confirming && preview && (
         <ConfirmDialog
           title={t("bk.confirmTitle")}
           message={t("sbk.confirmMsg", { target: host ? t("bk.confirmTarget", { server: host }) : "" })}
@@ -377,8 +376,7 @@ export function ServerBackupSettings() {
           tone="primary"
           onConfirm={() => void restore(preview)}
           onCancel={() => setConfirming(false)}
-        />,
-        document.body,
+        />
       )}
     </section>
   );

@@ -5,7 +5,7 @@ import { Library } from "./screens/Library";
 import { useBrowseState } from "./screens/useBrowseState";
 import { Settings, type SettingsTab } from "./screens/Settings";
 import { PlayerProvider } from "./player/PlayerContext";
-import { IS_MAC } from "./keyboard";
+import { IS_MAC, isTyping } from "./keyboard";
 import { PlayerBar } from "./player/PlayerBar";
 import "./MobileLayout.css";
 import {
@@ -460,7 +460,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       const action = historyActionOf(e);
       if (!action) return;
       // 入力欄の中の Alt＋← → は、文字の移動に使う。小さな窓が開いているあいだは、裏のページを動かさない
-      if (e.altKey && e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+      if (e.altKey && isTyping(e.target)) return;
       e.preventDefault();
       if (hasModal()) return;
       navigate(action);

@@ -3,7 +3,8 @@
 .player {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.6fr) minmax(150px, 1fr);
+  /* 右は、並んでいるボタンの幅を必ず取る（足りないと、中央のボタンの上に重なる） */
+  grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.6fr) minmax(min-content, 1fr);
   align-items: center;
   gap: var(--space-6);
   height: var(--player-h);
@@ -362,8 +363,28 @@
   justify-content: flex-end;
   gap: var(--space-1);
 }
+/* 幅が足りないときは、ボタンではなく、音量のバーの長さで調整する */
+.pl-vol .pl-btn {
+  flex: none;
+}
+.pl-volume {
+  position: relative;
+  display: flex;
+  flex: 0 1 148px;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
 .pl-vol .pl-range {
-  width: 110px;
+  flex: 1 1 56px;
+  width: 56px;
+  min-width: 0;
+}
+/* 評価まで並べると中央が窮屈になる幅では、評価を隠す（曲の「…」・再生画面・L D S のキーで付けられる） */
+@media (max-width: 1179px) {
+  .pl-vol .pl-marks {
+    display: none;
+  }
 }
 .pl-mute {
   color: var(--text-muted);
@@ -429,15 +450,31 @@
 
 /* ===== 中間の幅：サイドバーの右に収まるよう、曲情報と音量の幅を調整する ===== */
 .app.medium .player {
-  grid-template-columns: minmax(0, 1fr) minmax(224px, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(224px, 1.6fr) minmax(min-content, 1fr);
   gap: var(--space-3);
 }
-/* 中間の幅では、評価のボタンを置くと音量のスライダーが点のように潰れるので、音量はボタン（消音）だけにする */
-.app.medium .pl-vol .pl-range {
-  display: none;
-}
-.app.medium .pl-vol .pl-btn {
+/* 中間の幅では、音量のバーは、消音のボタンに乗せたとき（キーで選んだとき）だけ上に出す */
+.app.medium .pl-volume {
   flex: none;
+}
+.app.medium .pl-vol .pl-range {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: 148px;
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.app.medium .pl-volume:is(:hover, :focus-within) .pl-range {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* ===== 再生キューの一覧（プレーヤーの右上に浮かべる） ===== */

@@ -529,14 +529,14 @@
 /* ジャケットの置き場所は、曲の情報と操作を置いた残りの高さ。作曲者の行や 2 行の曲名で情報が増えても、
    ジャケットのほうが縮んで、再生画面がスクロールしないようにする。
    ジャケットは、置き場所の幅と高さの短いほうに合わせた正方形（最大 360px）。
-   置き場所は 140px より小さくしない（それでも収まらない小さな画面だけ、スクロールで見られる） */
+   置き場所は 88px より小さくしない（それでも収まらない小さな画面だけ、スクロールで見られる） */
 .app.mobile .now-art-slot {
   display: flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
   flex: 1 1 0;
-  min-height: 140px;
+  min-height: 88px;
   container-type: size;
 }
 .app.mobile .now-main .now-art {
@@ -563,6 +563,14 @@
 .app.mobile .now-track-details {
   align-items: center;
   text-align: center;
+}
+
+/* 長い曲名と、大勢のアーティスト名は 2 行まで。全部は、曲の「…」→「曲の情報」で読める */
+.app.mobile :is(.now-title, .now-artist) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* 操作のまとまり（再生位置・ボタン・キュー） */
