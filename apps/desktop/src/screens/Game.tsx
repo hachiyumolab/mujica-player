@@ -1,5 +1,5 @@
 // ゲーム（クイズ）の画面。仕様は docs/game-spec.md。
-// 流れ：ホーム（クイズ・アーティスト検定・ランナー・3D レーン・サークルタップ。後ろの 3 つは準備中）→（検定なら）アーティスト → 設定（形式と難易度）→ 問題 → 結果。
+// 流れ：ホーム（クイズ・アーティスト検定・ランナー・3D レーン・サークルタップ。後ろの 3 つは準備中）→（検定なら）アーティスト → 設定（出題する曲・形式・難易度）→ 問題 → 結果。
 // クイズと検定は、同じ設定の画面を使う（検定は、出題の範囲がそのアーティストの曲に固定される）。
 // 問題の間は、曲名・アーティスト・ジャケットを一切見せない（下のプレーヤーも隠し、OS の再生情報も、ゲームの名前に差し替える）。
 import { useEscape } from "../useEscape";
@@ -7,12 +7,11 @@ import { DopagakiQuick } from "../DopagakiQuick";
 import { hasModal, watchEscape } from "../escapeStack";
 import { ComboMark, makeComboLook, type ComboLook } from "../game/ComboMark";
 import type { Notify } from "../NoticeToast";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type CSSProperties } from "react";
-import { useScrollTopOnFilter } from "./listScroll";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { burstDopaGlitter } from "../dopagakiBus";
-import { compareText, dateFormat, useI18n } from "../i18n";
-import { BackIcon, CheckIcon, CloseIcon, GameIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
+import { dateFormat, useI18n } from "../i18n";
+import { CheckIcon, CloseIcon, GameIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
 import { findIntroStart, isServerUnreachable, prepareClip, startClip, type Clip } from "../game/gameClip";
 import { addToBoard, loadBoard, loadRecords, recordKey, saveIfBest, type GameRecord } from "../game/gameRecords";
 import { syncGame } from "../game/gameSync";
@@ -25,7 +24,9 @@ import { usePlayer, usePlayerLive } from "../player/PlayerContext";
 import { formatArtists } from "./libraryData";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
-import { ARTIST_SORTS, MIN_ARTIST_SONGS, artistEntries, type ArtistSort } from "../game/artistPicker";
+import { MIN_ARTIST_SONGS } from "../game/artistPicker";
+import { groupOf, tracksIn, useSavedRange, type GameRange, type RangeGroup, type RangeKind } from "../game/gameRange";
+import { Picker, RangeField, Section, type GameSearch } from "../game/Picker";
 import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, setLeaveGuard, RIZM, type GamePage } from "../game/gamePage";
 import { RhythmGame } from "../game/rhythm/RhythmGame";
 import "./Game.css";
@@ -37,7 +38,7 @@ export type GameTrack = QuizTrack & { artists: string[]; album: string; art: str
 
 // 遊んでいる最中と結果（ページの上に重なる一時的な画面。戻る・進むの履歴には積まない）
 type Run =
-  | { name: "play"; rule: Rule; difficulty: Difficulty; artist: string | null; questions: Question[]; round: number }
+  | { name: "play"; rule: Rule; difficulty: Difficulty; artist: string | null; range: GameRange; questions: Question[]; round: number }
   | { name: "result"; rule: Rule; difficulty: Difficulty; artist: string | null; questions: Question[]; answers: Answer[]; result: RunResult; record: boolean; rank: number | null };
 type Stage = GamePage | Run;
 
@@ -51,6 +52,8 @@ export function formatSeconds(sec: number): string {
 
 type Props = {
   tracks: GameTrack[]; // 出題できる曲（再生できるものだけ）
+  groups: RangeGroup[]; // 曲の範囲に選べる、プレイリスト・アルバム・ジャンル
+  search: GameSearch; // 選ぶ一覧の検索語
   scope: string; // 記録を分けるための、ライブラリの名前
   baseUrl: string; // 譜面の取得先
   headSlot?: HTMLElement | null; // ページ名を置く場所（スクロールする本文の外）
@@ -62,7 +65,7 @@ type Props = {
   notify: Notify; // 結果の画面での操作の結果
 };
 
-export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offline = false, preview = false, page, onPage, notify }: Props) {
+export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading = false, offline = false, preview = false, page, onPage, notify }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -101,8 +104,11 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
   const byId = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const live = usePlayerLive();
 
+  const [range, setRange] = useSavedRange("quiz"); // クイズに出題する曲の範囲
+  const chosen = useMemo(() => groupOf(groups, range), [groups, range]);
+
   const begin = useCallback((rule: Rule, difficulty: Difficulty, artist: string | null) => {
-    const pool = artist === null ? tracks : tracks.filter((track) => track.artists.includes(artist));
+    const pool = artist === null ? tracksIn(tracks, chosen) : tracks.filter((track) => track.artists.includes(artist));
     const built = buildQuiz(pool, tracks, rule, difficulty, Math.random);
     if ("error" in built) {
       setNotice(t("game.err.tooFew"));
@@ -110,17 +116,17 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
     }
     setNotice(null);
     setLastLevel(difficulty);
-    setStage({ name: "play", rule, difficulty, artist, questions: built.questions, round: Date.now() });
-  }, [t, tracks, setStage]);
+    setStage({ name: "play", rule, difficulty, artist, range: artist === null ? chosen && { kind: chosen.kind, id: chosen.id } : null, questions: built.questions, round: Date.now() });
+  }, [t, tracks, chosen, setStage]);
 
-  const finish = useCallback((rule: Rule, difficulty: Difficulty, artist: string | null, questions: Question[], answers: Answer[], planned: number) => {
+  const finish = useCallback(({ rule, difficulty, artist, range, questions }: Extract<Run, { name: "play" }>, answers: Answer[], planned: number) => {
     if (answers.length === 0) {
       setNotice(t("game.err.loadFailed"));
       setStage({ name: "setup", rule, artist });
       return;
     }
     const result = summarize(modeOf(artist), rule, difficulty, planned, answers);
-    const key = recordKey(scope, rule, difficulty, artist);
+    const key = recordKey(scope, rule, difficulty, artist, range);
     // 先にスコアボードへ入れる（自己ベストを先に保存すると、一覧が無い初回は、今回の記録が「旧い自己ベスト」として土台に入り、二重になる）
     const rank = addToBoard(key, result); // 入った順位（入らなければ null）
     const record = saveIfBest(key, result);
@@ -140,7 +146,7 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
   if (stage.name === "play") {
     body = (
       <Play key={stage.round} mode={modeOf(stage.artist)} rule={stage.rule} difficulty={stage.difficulty} questions={stage.questions} byId={byId} volume={live.volume}
-        onDone={(answers, planned) => finish(stage.rule, stage.difficulty, stage.artist, stage.questions, answers, planned)}
+        onDone={(answers, planned) => finish(stage, answers, planned)}
         onQuit={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })} />
     );
   } else if (stage.name === "result") {
@@ -150,11 +156,15 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
         onLevels={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })}
         onHome={() => setStage({ name: "home" })} />
     );
-  } else if (stage.name === "rhythm") {
-    body = <RhythmGame tracks={tracks} scope={scope} baseUrl={baseUrl} loading={loading} records={records}
-      onBack={isRhythmEntry() ? closeRhythmEntry : goUp} />;
+  } else if (stage.name === "rhythm" || stage.name === "song" || (stage.name === "range" && stage.rule === null)) {
+    body = <RhythmGame page={stage} tracks={tracks} groups={groups} search={search} scope={scope} baseUrl={baseUrl} loading={loading} records={records}
+      onPage={setStage} onBack={stage.name === "rhythm" && isRhythmEntry() ? closeRhythmEntry : goUp} />;
   } else if (stage.name === "artists") {
-    body = <ArtistPicker tracks={tracks} onBack={goUp} onPick={(artist) => setStage({ name: "form", artist })} />;
+    body = <Picker kind="artist" groups={groups} tracks={tracks} minSongs={MIN_ARTIST_SONGS} countOf={quizSongs} search={search}
+      onBack={goUp} onPick={(artist) => setStage({ name: "form", artist })} />;
+  } else if (stage.name === "range") {
+    body = <Picker key={stage.kind} kind={stage.kind} groups={groups} tracks={tracks} minSongs={MIN_ARTIST_SONGS} countOf={quizSongs} search={search}
+      onBack={goUp} onPick={(id) => { setRange({ kind: stage.kind, id }); goUp(); }} />;
   } else if (stage.name === "form") {
     // 形式を選ぶ（イントロクイズ／曲当てクイズ）。選ぶと、下の階層の難易度に進む
     body = (
@@ -170,8 +180,8 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
     );
   } else if (stage.name === "setup") {
     body = (
-      <Setup rule={stage.rule} artist={stage.artist} tracks={tracks} scope={scope} records={records} lastLevel={lastLevel}
-        onBack={goUp}
+      <Setup rule={stage.rule} artist={stage.artist} chosen={stage.artist === null ? chosen : null} tracks={tracks} scope={scope} records={records} lastLevel={lastLevel}
+        onBack={goUp} onAll={() => setRange(null)} onKind={(kind) => setStage({ name: "range", kind, rule: stage.rule })}
         onStart={(difficulty) => begin(stage.rule, difficulty, stage.artist)} />
     );
   } else {
@@ -207,24 +217,6 @@ export function Game({ tracks, scope, baseUrl, headSlot, loading = false, offlin
 
 // ---- 共通の部品 ----
 
-function Section({ title, sub, onBack, children }: { title?: string; sub?: string; onBack?: () => void; children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <section className="game-section">
-      {(title || onBack) && <div className="game-section-head">
-        {onBack && (
-          <button type="button" className="game-back" onClick={onBack} aria-label={t("game.back")}>
-            <BackIcon />
-          </button>
-        )}
-        {title && <h2>{title}</h2>}
-        {sub && <span className="game-sub">{sub}</span>}
-      </div>}
-      {children}
-    </section>
-  );
-}
-
 // label は、読み上げ用の名前（見た目の名前が記号だけのとき）
 function Card({ name, desc, onClick, soon, label }: { name: string; desc: string; onClick?: () => void; soon?: string; label?: string }) {
   return (
@@ -246,21 +238,28 @@ function bestText(mode: Mode, record: GameRecord | undefined, t: ReturnType<type
 
 const RULES: Rule[] = ["intro", "guess"];
 
+// 出題できる曲の数（同じ曲の別バージョンは 1 曲。どの形式でも出せる長さの曲だけ）
+const quizSongs = (songs: QuizTrack[]) => questionCount(songs, "guess", "extreme");
+
 type SetupProps = {
   rule: Rule;
   artist: string | null;
+  chosen: RangeGroup | null; // 選んだ範囲（null はすべての曲）
   tracks: GameTrack[];
   scope: string;
   records: Record<string, GameRecord>;
   lastLevel: Difficulty;
   onBack: () => void;
+  onAll: () => void;
+  onKind: (kind: RangeKind) => void;
   onStart: (difficulty: Difficulty) => void;
 };
 
-function Setup({ rule, artist, tracks, scope, records, lastLevel, onBack, onStart }: SetupProps) {
+function Setup({ rule, artist, chosen, tracks, scope, records, lastLevel, onBack, onAll, onKind, onStart }: SetupProps) {
   const { t } = useI18n();
-  // アーティスト検定は曲数が限られるので、難易度のボタンに、実際に出る問題数を出す
-  const pool = useMemo(() => (artist === null ? null : tracks.filter((track) => track.artists.includes(artist))), [artist, tracks]);
+  // 範囲を絞ると曲数が限られるので、難易度のボタンに、実際に出る問題数を出す
+  const pool = useMemo(() => (artist !== null ? tracks.filter((track) => track.artists.includes(artist)) : chosen && tracksIn(tracks, chosen)), [artist, chosen, tracks]);
+  const count = useMemo(() => (pool ? quizSongs(pool) : 0), [pool]);
   return (
     <Section title={t(rule === "intro" ? "game.intro.name" : "game.guess.name")} sub={artist ?? undefined} onBack={onBack}>
       <p className="game-rule-desc">
@@ -268,26 +267,30 @@ function Setup({ rule, artist, tracks, scope, records, lastLevel, onBack, onStar
         <br />
         {t(artist === null ? "game.quiz.rule" : "game.exam.rule")}
       </p>
+      {artist === null && <>
+        <div className="game-setup-label">{t("game.range.label")}</div>
+        <RangeField label={t("game.range.label")} chosen={chosen} count={count} onAll={onAll} onKind={onKind} />
+      </>}
       <div className="game-setup-label">{t("game.pickLevel")}</div>
       <div className="game-levels">
         {DIFFICULTIES.map((difficulty) => (
           <LevelButton key={difficulty} mode={modeOf(artist)} rule={rule} difficulty={difficulty}
-            record={records[recordKey(scope, rule, difficulty, artist)]}
+            record={records[recordKey(scope, rule, difficulty, artist, chosen)]}
             questions={pool ? questionCount(pool, rule, difficulty) : DIFFICULTY_TABLE[difficulty].count}
             onClick={() => onStart(difficulty)} />
         ))}
       </div>
-      <Board rule={rule} scope={scope} artist={artist} initialLevel={lastLevel} />
+      <Board rule={rule} scope={scope} artist={artist} range={chosen} initialLevel={lastLevel} />
     </Section>
   );
 }
 
 // ---- スコアボード：選んだ形式・難易度の、上位 10 件 ----
 
-function Board({ rule, scope, artist, initialLevel }: { rule: Rule; scope: string; artist: string | null; initialLevel: Difficulty }) {
+function Board({ rule, scope, artist, range, initialLevel }: { rule: Rule; scope: string; artist: string | null; range: GameRange; initialLevel: Difficulty }) {
   const { t } = useI18n();
   const [level, setLevel] = useState<Difficulty>(initialLevel);
-  const rows = loadBoard(recordKey(scope, rule, level, artist));
+  const rows = loadBoard(recordKey(scope, rule, level, artist, range));
   const date = (at: number) => dateFormat({ year: "numeric", month: "short", day: "numeric" }).format(at);
   return (
     <div className="game-board">
@@ -324,79 +327,6 @@ function LevelButton({ mode, rule, difficulty, record, questions, onClick }: { m
       <span className="game-level-meta">{t("game.level.time", { sec: limitSecOf(rule, difficulty) })}</span>
       <span className="game-level-best" data-empty={record ? undefined : ""}>{bestText(mode, record, t)}</span>
     </button>
-  );
-}
-
-// ---- アーティスト検定：アーティストを選ぶ ----
-
-// 並べ替えの選び方は、次に開いたときも同じにする
-const ARTIST_SORT_KEY = "mujica.game.artistSort";
-function loadArtistSort(): ArtistSort {
-  try {
-    const saved = localStorage.getItem(ARTIST_SORT_KEY);
-    return ARTIST_SORTS.includes(saved as ArtistSort) ? (saved as ArtistSort) : "count";
-  } catch {
-    return "count";
-  }
-}
-
-// 名前から決まる傾き（−4.5〜+4.5 度）。ジャケットを、きっちり並べず少し崩して置く。同じ名前なら、いつも同じ傾き
-function tiltOf(name: string): number {
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)!) % 9973;
-  return ((hash % 7) - 3) * 1.5;
-}
-
-function ArtistPicker({ tracks, onBack, onPick }: { tracks: GameTrack[]; onBack: () => void; onPick: (artist: string) => void }) {
-  const { t } = useI18n();
-  const [query, setQuery] = useState("");
-  const [sort, setSortState] = useState<ArtistSort>(loadArtistSort);
-  const setSort = (value: ArtistSort) => {
-    setSortState(value);
-    try { localStorage.setItem(ARTIST_SORT_KEY, value); } catch { /* 保存できなくても、並べ替えはできる */ }
-  };
-  const entries = useMemo(() => artistEntries(tracks, sort, query, compareText), [tracks, sort, query]);
-  // 検索・並べ替えで一覧が変わったら、一番上から見せる
-  const tools = useRef<HTMLDivElement>(null);
-  useScrollTopOnFilter(tools, "artist-picker", JSON.stringify([query.trim(), sort]));
-  const date = useMemo(() => dateFormat({ year: "numeric", month: "long", day: "numeric" }), []);
-  return (
-    <Section title={t("game.pickArtist")} onBack={onBack}>
-      <div className="game-artist-tools" ref={tools}>
-        <input className="game-search" type="search" value={query} placeholder={t("game.searchArtist")} aria-label={t("game.searchArtist")}
-          onChange={(event) => setQuery(event.target.value)} />
-        <div className="game-rules game-artist-sorts" role="radiogroup" aria-label={t("lib.sortHeading")}>
-          {ARTIST_SORTS.map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={value === sort} className="game-rule" data-on={value === sort ? "" : undefined} onClick={() => setSort(value)}>
-              {t(`game.sort.${value}`)}
-            </button>
-          ))}
-        </div>
-      </div>
-      {entries.length === 0 ? <p className="game-notice">{query.trim() ? t("game.noArtists") : t("game.noEligibleArtists", { count: MIN_ARTIST_SONGS })}</p> : (
-        <ul className="game-artists">
-          {entries.map((entry) => (
-            <li key={entry.name}>
-              <button type="button" disabled={!entry.playable} onClick={() => onPick(entry.name)}>
-                <span className="game-artist-art" aria-hidden="true" style={{ "--tilt": `${tiltOf(entry.name)}deg` } as CSSProperties}>
-                  {entry.arts.length > 0
-                    ? entry.arts.map((src, i) => <img key={src} data-i={i} src={src} alt="" loading="lazy" decoding="async" />)
-                    : <span className="game-artist-initial">{Array.from(entry.name)[0] ?? ""}</span>}
-                </span>
-                <span className="game-artist-text">
-                  <span className="game-artist-name">{entry.name}</span>
-                  <span className="game-artist-count">
-                    {t("game.songsCount", { count: entry.count })}
-                    {!entry.playable && <>・{t("game.needSongs", { count: MIN_ARTIST_SONGS })}</>}
-                    {sort === "recent" && entry.heardAt !== null && <>・{t("ref.lastPlayed", { date: date.format(entry.heardAt) })}</>}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
   );
 }
 

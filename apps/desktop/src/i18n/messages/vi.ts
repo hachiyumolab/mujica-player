@@ -150,6 +150,8 @@ export const vi: Messages = {
   "game.quiz.desc": "Nghe một bài hát và đoán tên bài. Chọn thể thức và độ khó.",
   "game.form": "Thể thức",
   "game.pickLevel": "Độ khó",
+  "game.range.label": "Bài hát ra đề",
+  "game.range.all": "Tất cả bài hát",
   "game.pickArtist": "Chọn nghệ sĩ",
   "game.searchArtist": "Tìm nghệ sĩ",
   "game.songsCount": "{count} bài",
@@ -216,6 +218,7 @@ export const vi: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "Trò chơi nhịp điệu. Chạm vào các nốt theo nhịp nhạc.",
   "rhythm.search": "Tìm theo tên bài hát hoặc nghệ sĩ",
+  "rhythm.searchAll": "Tìm trong tất cả bài hát",
   "rhythm.title": "Tên bài hát",
   "rhythm.artist": "Nghệ sĩ",
   "rhythm.best": "Điểm cao nhất",

@@ -150,6 +150,8 @@ export const fr: Messages = {
   "game.quiz.desc": "Écoutez un morceau et devinez son titre. Choisissez le format et la difficulté.",
   "game.form": "Format",
   "game.pickLevel": "Difficulté",
+  "game.range.label": "Morceaux du quiz",
+  "game.range.all": "Tous les morceaux",
   "game.pickArtist": "Choisir un artiste",
   "game.searchArtist": "Rechercher un artiste",
   "game.songsCount": "{count} morceaux",
@@ -216,6 +218,7 @@ export const fr: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "Un jeu de rythme. Tapez sur les notes en suivant la musique.",
   "rhythm.search": "Rechercher par titre ou artiste",
+  "rhythm.searchAll": "Rechercher dans tous les morceaux",
   "rhythm.title": "Titre",
   "rhythm.artist": "Artiste",
   "rhythm.best": "Meilleur score",

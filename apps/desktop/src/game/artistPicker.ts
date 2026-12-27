@@ -1,4 +1,5 @@
-// アーティスト検定で選ぶアーティストの一覧を作る（画面から切り離した計算だけ。テストしやすくするため）
+// アーティスト検定で選ぶアーティストの一覧を作る（画面から切り離した計算だけ。テストしやすくするため）。
+// 絞り込みと並べ替えは、曲の範囲の一覧（gameRange.ts）でも使う
 
 import { GUESS_CLIP_SECONDS, normalizeTitle } from "./quizCore";
 
@@ -17,6 +18,7 @@ export type ArtistSourceTrack = {
 
 /** 一覧の 1 行 */
 export type ArtistEntry = {
+  id: string; // 名前と同じ
   name: string;
   count: number; // 出題できる曲の数（同じ曲に見える題名は 1 曲。どの形式でも出せる長さの曲だけ）
   playable: boolean; // 最低の曲数に届いていて、挑戦できるか
@@ -27,6 +29,24 @@ export type ArtistEntry = {
 
 export type ArtistSort = "count" | "name" | "recent";
 export const ARTIST_SORTS: ArtistSort[] = ["count", "name", "recent"];
+
+/** 名前の比べ方：全角・半角と、大文字・小文字を区別しない */
+export const foldName = (name: string) => name.trim().normalize("NFKC").toLocaleLowerCase();
+
+/** 一覧の行を並べ替える（渡した配列を並べ替えて返す） */
+export function sortEntries<T extends { name: string; count: number; heardAt: number | null }>(entries: T[], sort: ArtistSort, compareName: (a: string, b: string) => number): T[] {
+  const byCount = (a: T, b: T) => b.count - a.count || compareName(a.name, b.name);
+  if (sort === "name") return entries.sort((a, b) => compareName(a.name, b.name));
+  if (sort === "recent") {
+    return entries.sort((a, b) => {
+      if (a.heardAt !== null && b.heardAt !== null) return b.heardAt - a.heardAt || byCount(a, b);
+      if (a.heardAt !== null) return -1;
+      if (b.heardAt !== null) return 1;
+      return byCount(a, b);
+    });
+  }
+  return entries.sort(byCount);
+}
 
 /**
  * アーティストごとにまとめて、並べ替え、検索で絞る。
@@ -60,10 +80,10 @@ export function artistEntries(
       group.albums.set(track.album, album);
     }
   }
-  const needle = query.trim().normalize("NFKC").toLocaleLowerCase();
+  const needle = foldName(query);
   const entries: ArtistEntry[] = [];
   for (const [name, group] of groups) {
-    if (needle && !name.normalize("NFKC").toLocaleLowerCase().includes(needle)) continue;
+    if (needle && !foldName(name).includes(needle)) continue;
     const count = group.titles.size;
     const playable = count >= minSongs;
     if (!playable && !needle) continue;
@@ -73,17 +93,7 @@ export function artistEntries(
       .sort((a, b) => b.count - a.count)
       .slice(0, 3)
       .map((album) => album.art as string);
-    entries.push({ name, count, playable, art: arts[0] ?? null, arts, heardAt: group.heardAt });
+    entries.push({ id: name, name, count, playable, art: arts[0] ?? null, arts, heardAt: group.heardAt });
   }
-  const byCount = (a: ArtistEntry, b: ArtistEntry) => b.count - a.count || compareName(a.name, b.name);
-  if (sort === "name") return entries.sort((a, b) => compareName(a.name, b.name));
-  if (sort === "recent") {
-    return entries.sort((a, b) => {
-      if (a.heardAt !== null && b.heardAt !== null) return b.heardAt - a.heardAt || byCount(a, b);
-      if (a.heardAt !== null) return -1;
-      if (b.heardAt !== null) return 1;
-      return byCount(a, b);
-    });
-  }
-  return entries.sort(byCount);
+  return sortEntries(entries, sort, compareName);
 }

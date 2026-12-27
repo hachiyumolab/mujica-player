@@ -150,6 +150,8 @@ export const zhHant: Messages = {
   "game.quiz.desc": "聽歌曲，猜出曲名。可選擇形式與難度。",
   "game.form": "形式",
   "game.pickLevel": "難度",
+  "game.range.label": "出題歌曲",
+  "game.range.all": "所有歌曲",
   "game.pickArtist": "選擇歌手",
   "game.searchArtist": "搜尋歌手",
   "game.songsCount": "{count} 首",
@@ -216,6 +218,7 @@ export const zhHant: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "跟隨音樂點擊音符的節奏遊戲。",
   "rhythm.search": "依曲名或演出者搜尋",
+  "rhythm.searchAll": "在所有歌曲中搜尋",
   "rhythm.title": "曲名",
   "rhythm.artist": "演出者",
   "rhythm.best": "最高分",

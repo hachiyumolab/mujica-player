@@ -150,6 +150,8 @@ export const ru: Messages = {
   "game.quiz.desc": "Послушайте песню и угадайте название. Выберите формат и сложность.",
   "game.form": "Формат",
   "game.pickLevel": "Сложность",
+  "game.range.label": "Треки для викторины",
+  "game.range.all": "Все треки",
   "game.pickArtist": "Выберите исполнителя",
   "game.searchArtist": "Поиск исполнителя",
   "game.songsCount": "Песен: {count}",
@@ -216,6 +218,7 @@ export const ru: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "Ритм-игра. Нажимайте на ноты в такт музыке.",
   "rhythm.search": "Поиск по названию или исполнителю",
+  "rhythm.searchAll": "Искать среди всех треков",
   "rhythm.title": "Название",
   "rhythm.artist": "Исполнитель",
   "rhythm.best": "Лучший результат",

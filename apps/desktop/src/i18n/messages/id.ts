@@ -150,6 +150,8 @@ export const id: Messages = {
   "game.quiz.desc": "Dengarkan lagu dan tebak judulnya. Pilih format dan tingkat kesulitan.",
   "game.form": "Format",
   "game.pickLevel": "Tingkat kesulitan",
+  "game.range.label": "Lagu untuk kuis",
+  "game.range.all": "Semua lagu",
   "game.pickArtist": "Pilih artis",
   "game.searchArtist": "Cari artis",
   "game.songsCount": "{count} lagu",
@@ -216,6 +218,7 @@ export const id: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "Gim ritme. Ketuk not sesuai irama musik.",
   "rhythm.search": "Cari berdasarkan judul atau artis",
+  "rhythm.searchAll": "Cari di semua lagu",
   "rhythm.title": "Judul",
   "rhythm.artist": "Artis",
   "rhythm.best": "Skor terbaik",

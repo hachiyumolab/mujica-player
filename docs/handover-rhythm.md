@@ -39,7 +39,7 @@ PWA と Android で、リズムゲームを遊べるようにする。要件 15 
 - 音声：サーバーのオリジナル音声を全部読んでから始める（読んだ量を進み具合にする）。Web Audio で鳴らし、時刻は `AudioContext.currentTime` を基準にする。入力の時刻は `currentTime - (performance.now() - event.timeStamp) / 1000`。
 - 判定：`createPlay(chart[難易度])` の `press` / `release` / `tick` を使う。返った `Hit` を `renderer.effect` に渡す。
 - 描画：`createRenderer(canvas, ジャケット, 視差効果を減らす設定)`、`resize(幅, 高さ)`、毎フレーム `draw(frame)`。横の位置からレーンは `laneX`。
-- 流れる速さ：難易度ごとの秒数（1.6 / 1.3 / 1.0 / 0.8）を、設定の倍率（0.7〜1.5）で割る。
+- 流れる速さ：難易度ごとの秒数（4 / 3.2 / 2.6 / 2.1）を、設定の倍率（0.5〜3.0）で割る。
 - 画面：`document.body` への全画面のポータル。縦持ちなら CSS で 90 度回し、座標も回して読む（x = clientY、y = 画面の幅 − clientX）。`touch-action: none`。
 - 遊ぶ前にプレーヤーを一時停止し、`document.documentElement.dataset.gamePlay` を付ける（`Game.tsx` の `Play` と同じ）。画面が隠れたら一時停止し、再開は 3 秒数えて 2 秒前から。戻る操作は `setBackGuard` で受ける。
 - タイミング調整：0.6 秒おきの音を鳴らして 12 回押してもらい、ずれの中央値を保存する。5 ミリ秒刻みの手動の調整も置く。

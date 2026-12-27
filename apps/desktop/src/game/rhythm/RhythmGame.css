@@ -70,6 +70,8 @@
   color: var(--text);
   font: inherit;
 }
+.rhythm-none { text-align: center; }
+.rhythm-none > button { display: block; margin: var(--space-3) auto 0; }
 .rhythm-list { min-width: 0; }
 .rhythm-list-label,
 .rhythm-track-row {
@@ -309,6 +311,14 @@
   .game-section.rhythm-setup, .game-section.rhythm-result { gap: var(--space-2); }
   .rhythm-setup .rhythm-track-heading .rhythm-cover { flex-basis: 44px; }
   .rhythm-setup .game-setup-label { margin-block: 0; }
+  /* 曲選び：範囲の欄を 1 段にまとめて、曲が見える高さを残す */
+  .game-section.rhythm-picker { gap: var(--space-2); }
+  .rhythm-picker .game-range { flex-direction: row; justify-content: center; }
+  .rhythm-picker .game-range .game-rules { flex-wrap: nowrap; white-space: nowrap; }
+  .rhythm-picker .game-range-chosen { flex: 0 1 300px; min-width: 0; padding-block: 0; }
+  .rhythm-picker .game-range-chosen .game-artist-art { width: 40px; height: 40px; }
+  .rhythm-picker .game-range-chosen .game-artist-text { gap: 0; }
+  .rhythm-picker > .game-sub { display: none; }
   .rhythm-setup .game-level { padding: var(--space-2); min-height: 0; }
   .rhythm-setup .rhythm-landscape-hint { display: none; }
   .rhythm-setup-actions { align-items: center; }
