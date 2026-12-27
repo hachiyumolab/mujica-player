@@ -150,6 +150,8 @@ export const th: Messages = {
   "game.quiz.desc": "ฟังเพลงแล้วทายชื่อเพลง เลือกรูปแบบและระดับความยากได้",
   "game.form": "รูปแบบ",
   "game.pickLevel": "ระดับความยาก",
+  "game.range.label": "เพลงที่ใช้ออกคำถาม",
+  "game.range.all": "เพลงทั้งหมด",
   "game.pickArtist": "เลือกศิลปิน",
   "game.searchArtist": "ค้นหาศิลปิน",
   "game.songsCount": "{count} เพลง",
@@ -216,6 +218,7 @@ export const th: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "เกมจับจังหวะ แตะโน้ตตามเสียงเพลง",
   "rhythm.search": "ค้นหาด้วยชื่อเพลงหรือศิลปิน",
+  "rhythm.searchAll": "ค้นหาจากเพลงทั้งหมด",
   "rhythm.title": "ชื่อเพลง",
   "rhythm.artist": "ศิลปิน",
   "rhythm.best": "คะแนนสูงสุด",

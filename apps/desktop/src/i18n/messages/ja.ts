@@ -160,6 +160,8 @@ export const ja = {
   "game.quiz.desc": "曲を聴いて曲名を当てるクイズです。",
   "game.form": "形式",
   "game.pickLevel": "難易度",
+  "game.range.label": "出題する曲",
+  "game.range.all": "すべての曲",
   "game.pickArtist": "アーティストを選ぶ",
   "game.searchArtist": "アーティストを検索",
   "game.songsCount": "{count} 曲",
@@ -226,6 +228,7 @@ export const ja = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "曲に合わせてノーツを叩くリズムゲームです。",
   "rhythm.search": "曲名・アーティストで検索",
+  "rhythm.searchAll": "すべての曲から探す",
   "rhythm.title": "曲名",
   "rhythm.artist": "アーティスト",
   "rhythm.best": "ベストスコア",

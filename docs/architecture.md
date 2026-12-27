@@ -197,6 +197,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 - ドラッグ＆ドロップは画面側で受ける（`library/DropAdd.tsx`）。Tauri の `dragDropEnabled` は、アプリ内のドラッグのために切ったままにする。
 - アップロードの置き場所は、サーバーがタグから決める（`server/src/uploads.rs`）。
 - Muj¡c@R¡ZM（リズムゲーム）は `game/rhythm/` 内で選曲・タイミング調整・音声の読み込み・描画・判定を扱う。音声の再生と判定時刻は Web Audio の時計に合わせる。サーバーの `rhythm/` が譜面を生成し、`charts` に保存する。ゲームが画面を覆っている間は、`appVisibility.ts` の `coverApp` でアプリ側の D.P.G.K. の描画を止める。Android は専用 Activity の WebView から PWA のゲーム画面を利用する。記録は曲 ID・難易度・譜面のバージョンをキーとして既存の同期 API に保存する。
+- ゲームの曲の範囲（プレイリスト・アルバム・ジャンル）は、クイズと Muj¡c@R¡ZM で同じ部品を使う（`game/gameRange.ts`、`game/Picker.tsx`）。選んだ範囲は端末に、検索の言葉は `useBrowseState` に持つ。Muj¡c@R¡ZM の曲選び・選んだ曲・範囲の一覧は、それぞれ別のページ（`gamePage.ts`）で、スクロール位置はアプリがページごとに戻す。
 - クイズの答え合わせと結果、再生画面にある「プレイリストに追加」は、同じ部品（`player/AddToPlaylistButton.tsx`）を使う。答え合わせから自動で次へ進む時計は、メニューか窓が開いている間は動かさない（`escapeStack.ts` の `watchEscape` と `hasModal` で調べる）。
 - 演出の強さのゲージ（`DopagakiQuick.tsx`）は、再生バー・再生画面・クイズで同じ部品を使う。クイズでは `modal` を付け、外を押した操作が回答にならないようにする。
 - クイズの「COMBO」（`game/ComboMark.tsx`）と Muj¡c@R¡ZM の文字は、同じ字の形（`game/rhythm/glyphs.ts`）から描く。

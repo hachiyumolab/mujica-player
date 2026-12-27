@@ -143,7 +143,8 @@
 .game-card:focus-visible,
 .game-choice:focus-visible,
 .game-level:focus-visible,
-.game-artists button:focus-visible {
+.game-artists button:focus-visible,
+.game-range-chosen:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -273,9 +274,81 @@
   align-items: center;
   gap: var(--space-3);
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-artist-tools {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .game-artist-tools .game-search {
+    flex: 0 1 320px;
+  }
+}
 .game-artist-sorts .game-rule {
   padding: var(--space-1) var(--space-4);
   font-size: var(--text-sm);
+}
+
+/* 曲の範囲：4 つの選択肢と、選んだものの行（一覧の行と同じ見た目で、小さめ） */
+.game-range {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.game-range .game-rules {
+  flex-wrap: wrap;
+}
+.game-range .game-rule {
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+}
+@container game (max-width: 620px) {
+  /* 4 つを 1 段に収め、余った幅を分け合う */
+  .game-range .game-rules {
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .game-range .game-rule {
+    flex: 1 1 auto;
+    padding: var(--space-2) var(--space-1);
+  }
+  /* 難易度の 4 枚まで、スクロールせずに見えるように詰める */
+  .game-section > .game-rule-desc {
+    margin-block: 0;
+  }
+  .game-section > .game-setup-label {
+    margin: var(--space-2) 0 0;
+  }
+}
+.game-range-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.game-range-chosen:hover {
+  border-color: var(--accent);
+}
+.game-range-chosen .game-artist-art {
+  width: 48px;
+  height: 48px;
+}
+.game-range-chosen .game-artist-text {
+  flex: 1;
+}
+.game-range-more {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
 }
 
 /* アーティストの一覧：ジャケットを大きく置いた、太めの行 */
@@ -391,7 +464,7 @@
 }
 @container game (max-width: 620px) {
   .game-artists {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .game-artist-art {
     width: 64px;
@@ -1156,7 +1229,7 @@
 }
 
 /* D.P.G.K. モード：面を半透明にして、後ろの演出を隠さない（文字・ジャケットの絵には触れない） */
-.app[data-dpgk="on"] :is(.game-card, .game-level, .game-rule:not([data-on]), .game-artists button, .game-choice, .game-stats > div, .game-notice, .game-back, .game-search, .game-result-actions .btn:not(.primary), .game-songs .btn) {
+.app[data-dpgk="on"] :is(.game-card, .game-level, .game-rule:not([data-on]), .game-artists button, .game-range-chosen, .game-choice, .game-stats > div, .game-notice, .game-back, .game-search, .game-result-actions .btn:not(.primary), .game-songs .btn) {
   background-color: color-mix(in srgb, var(--surface) 48%, transparent);
 }
 .app[data-dpgk="on"] :is(.game-stage[data-result] .game-art, .game-timer) {

@@ -5,7 +5,10 @@ export const LEVELS = ["EASY", "NORMAL", "HARD", "EXTREME"] as const;
 export type Level = typeof LEVELS[number];
 /** offset は最初の小節の頭（秒）、meter は 1 小節の拍の数 */
 export type Chart = { bpm: number; offset: number; meter: number; irregular: boolean; version: number } & Record<Level, ChartNote[]>;
-export const LEAD: Record<Level, number> = { EASY: 1.6, NORMAL: 1.3, HARD: 1, EXTREME: 0.8 };
+/** 速さ 1.0× のときの、奥から手前までの時間（秒）。はっきり見えてから叩くまでは、この 4 割ほど */
+export const LEAD: Record<Level, number> = { EASY: 4, NORMAL: 3.2, HARD: 2.6, EXTREME: 2.1 };
+/** 選べる速さ（倍）。3.0× で、初めの版の 1.0× より少し速い */
+export const SPEED = { min: 0.5, max: 3, step: 0.1 };
 
 export async function loadChart(base: string, id: string, signal: AbortSignal, progress: (percent: number) => void): Promise<Chart> {
   signal.throwIfAborted();

@@ -386,7 +386,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     (dir: "back" | "forward") => {
       // ゲームを遊んでいる最中・結果の画面では、ゲームが先に受け取る（「やめますか？」を出す・結果を閉じる）
       if (dir === "back" && !nowOpen && runBackGuard()) return false;
-      if (rhythmEntry) {
+      // Android の専用画面では、ゲームの中だけを行き来する。曲選びで戻ったら、アプリへ戻る
+      if (rhythmEntry && (dir === "forward" || place.game?.name === "rhythm")) {
         if (dir === "back") closeRhythmEntry();
         return false;
       }
@@ -404,18 +405,18 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       setReveal(null);
       return true;
     },
-    [rememberScroll, nowOpen, rhythmEntry, isMobile],
+    [rememberScroll, nowOpen, rhythmEntry, place.game?.name, isMobile],
   );
   // Android の戻る操作も、プレイ中ならゲームの一時停止や確認を優先する。
   useEffect(() => {
     if (!rhythmEntry) return;
     const back = (event: Event) => {
       event.preventDefault();
-      if (!runBackGuard()) closeRhythmEntry();
+      navigate("back");
     };
     window.addEventListener("mujica-rhythm-back", back);
     return () => window.removeEventListener("mujica-rhythm-back", back);
-  }, [rhythmEntry]);
+  }, [rhythmEntry, navigate]);
 
   // プレイリストが消えたら（このアプリで消した・ほかの端末で消した）、そのページを戻る・進むの履歴から外す。
   // 読み込み中は一覧がそろっていないので比べない。前の一覧にあって、今の一覧に無いものだけを消えたとみなす

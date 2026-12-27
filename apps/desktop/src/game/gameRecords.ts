@@ -1,5 +1,6 @@
-// ゲームの自己ベスト。端末の localStorage に、遊び方・難易度・（アーティスト検定なら）アーティストごとに 1 つずつ残す。
+// ゲームの自己ベスト。端末の localStorage に、遊び方・難易度・出題の範囲（アーティスト・プレイリストなど）ごとに 1 つずつ残す。
 // ライブラリ（サーバーごと・この端末・デモ）ごとに分ける。途中でやめた回は記録しない（呼ぶ側の決まり）。
+import type { GameRange } from "./gameRange";
 import { isBetter, type Difficulty, type Rule, type RunResult } from "./quizCore";
 import type { ServerGameRecord } from "../qiDrive/client";
 
@@ -14,8 +15,10 @@ type RecordRule = Rule | "rhythm";
 type RecordResult = RunResult | (Omit<GameRecord, "at"> & { rule: "rhythm" });
 
 /** 記録の置き場所の名前 */
-export function recordKey(scope: string, rule: Rule, difficulty: Difficulty, artist: string | null): string {
-  const key = [scope, rule, difficulty, artist ?? ""].join("\u0001");
+export function recordKey(scope: string, rule: Rule, difficulty: Difficulty, artist: string | null, range: GameRange = null): string {
+  // 範囲は、アーティストの名前と混ざらない印を付ける。サーバーが受け取る名前は 512 バイトまでなので、長いアルバム名は途中で切る
+  const place = range ? `\u0002${range.kind}\u0002${[...range.id.split("\u0000").join("\u0002")].slice(0, 120).join("")}` : "";
+  const key = [scope, rule, difficulty, artist ?? place].join("\u0001");
   // ミスの扱いを変えた組み合わせ（クイズの曲当て・検定のイントロ）は、前の記録と条件が違うので、別の置き場所にする（前の記録は消さない）
   const changed = artist === null ? rule === "guess" : rule === "intro";
   return changed ? `${key}\u00012` : key;

@@ -15,7 +15,7 @@ import { MARK_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import {
-  coverAt, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
+  coverAt, distinctCovers, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
   type Sort, type Track, formatArtists,
 } from "./libraryData";
 import { formatTotal } from "./playback";
@@ -74,6 +74,8 @@ import { useSeason } from "./useSeason";
 import { groupTableModel } from "./groupTableModel";
 import type { BrowseState } from "./useBrowseState";
 import { GAME_HOME, type GamePage } from "../game/gamePage";
+import type { RangeGroup } from "../game/gameRange";
+import type { GameSearch } from "../game/Picker";
 import { Game, type GameTrack } from "./Game";
 import { Reflection, type ReflectionTab } from "./Reflection";
 import { discoveryTracks, homeDiscovery, mixDiscovery, outsidePlaylist, playCounts, trackKey, type TrackMemory } from "../listening/listeningData";
@@ -385,6 +387,20 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     serverId: byId.get(q.id)?.server?.id ?? null,
     heardAt: q.listening ? lastHeard.get(trackKey(q.listening.track)) : undefined, // アーティスト検定の「最近聴いた順」に使う
   })), [source, toQueue, tracks, lastHeard, byId]);
+  // ゲームの曲の範囲に選べる、プレイリスト・アルバム・ジャンル（並びは、ライブラリの一覧と同じ）
+  const gameGroups = useMemo<RangeGroup[]>(() => {
+    if (source !== "game") return [];
+    const arts = (ids: string[]) => ids.slice(0, 3).flatMap((id) => artOf(id, true) ?? []);
+    return [
+      ...playlists.map((p) => ({ kind: "playlist" as const, id: p.id, name: p.name, trackIds: p.track_ids, arts: arts(distinctCovers(tracksOf(p.track_ids))) })),
+      ...groupAlbums(tracks).map((a) => ({ kind: "album" as const, id: a.key, name: a.title, artist: formatArtists(a.artist), trackIds: a.trackIds, arts: arts(a.coverTrackIds) })),
+      ...groupGenres(tracks).map((g) => ({ kind: "genre" as const, id: g.genre, name: genreName(g.genre), trackIds: g.trackIds, arts: arts(g.coverTrackIds) })),
+    ];
+  }, [source, playlists, tracks, tracksOf, artOf]);
+  const gameSearch = useMemo<GameSearch>(() => ({
+    of: (list) => searches[`game:${list}`]?.input ?? "",
+    set: (list, query) => setSearch(`game:${list}`, query, true),
+  }), [searches, setSearch]);
 
   useResumeQueue({ preview, tracks, playable, supportsDownloads, toItems, coverOf: covers.coverOf });
 
@@ -684,7 +700,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   if (source === "game") {
     return (
       <>
-        <Game preview={preview} tracks={gameTracks} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading} offline={!!serverError}
+        <Game preview={preview} tracks={gameTracks} groups={gameGroups} search={gameSearch} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading} offline={!!serverError}
           page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={setNotice} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
         {active && overlaySlot && notice && createPortal(<NoticeToast notice={{ ...notice, playlistId: undefined }} openId={null} onOpen={openPlaylist} onClose={() => setNotice(null)} />, overlaySlot)}

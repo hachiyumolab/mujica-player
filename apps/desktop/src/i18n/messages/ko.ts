@@ -150,6 +150,8 @@ export const ko: Messages = {
   "game.quiz.desc": "곡을 듣고 제목을 맞힙니다. 방식과 난이도를 고를 수 있습니다.",
   "game.form": "방식",
   "game.pickLevel": "난이도",
+  "game.range.label": "출제할 곡",
+  "game.range.all": "모든 곡",
   "game.pickArtist": "아티스트 선택",
   "game.searchArtist": "아티스트 검색",
   "game.songsCount": "{count}곡",
@@ -216,6 +218,7 @@ export const ko: Messages = {
   // Muj¡c@R¡ZM（リズムゲーム）
   "rhythm.desc": "음악에 맞춰 노트를 누르는 리듬 게임입니다.",
   "rhythm.search": "곡명 또는 아티스트 검색",
+  "rhythm.searchAll": "모든 곡에서 찾기",
   "rhythm.title": "곡명",
   "rhythm.artist": "아티스트",
   "rhythm.best": "최고 점수",
