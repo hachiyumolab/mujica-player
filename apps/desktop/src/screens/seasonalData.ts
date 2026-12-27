@@ -222,3 +222,11 @@ export function seasonalPick(tracks: Track[], now: Date, day: string, pins?: Sea
   }
   return null;
 }
+
+/** その曲が季節の曲に入っているか。added は手で足した曲、auto は曲名などから自動で入る曲 */
+export function seasonState(pins: SeasonPins, season: SeasonId, track: Track): "added" | "auto" | "none" {
+  const mode = pins.get(season)?.get(trackKey(track))?.mode;
+  if (mode === "add") return "added";
+  const found = SEASONS.find((item) => item.id === season);
+  return mode === undefined && found && scoreTrack(found, track) >= MATCH_SCORE ? "auto" : "none";
+}

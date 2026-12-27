@@ -21,7 +21,6 @@ import {
 import { formatTotal } from "./playback";
 import { usePlayer } from "../player/PlayerContext";
 import type { MenuEntry } from "./TrackMenu";
-import { type SeasonId } from "./seasonalData";
 import { SeasonPicker } from "./SeasonPicker";
 import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback } from "./CollectionPlayback";
@@ -212,7 +211,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const [colHead, setColHead] = useState<HTMLDivElement | null>(null);
   const [pendingReorder, setPendingReorder] = useState<{ playlistId: string; ids: string[] } | null>(null);
   const [info, setInfo] = useState<Track | null>(null); // 「曲の情報」で見ている曲
-  const [seasonTrack, setSeasonTrack] = useState<Track | null>(null); // 「季節の曲に追加…」で見ている曲
+  const [seasonTracks, setSeasonTracks] = useState<Track[] | null>(null); // 「季節の曲に追加…」で見ている曲
   // 別の一覧に移ったら、途中の確認を取り消す
   useEffect(() => setConfirmDeleteMany(null), [source, listeningScope]);
 
@@ -670,12 +669,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     e.stopPropagation();
     // 「…」ボタンなら、ボタンの左下に開く。右クリックなら、押した位置に開く
     const button = (e.target as HTMLElement).closest("button");
+    const many = selectedIds.length > 1 && selected.has(id); // 選んでいる曲の上なら、選んだ曲すべてのメニュー
     if (button) {
       const r = button.getBoundingClientRect();
-      setMenu((cur) => (cur?.opener === button ? null : { id, x: r.right - 220, y: r.bottom + 4, opener: button }));
+      setMenu((cur) => (cur?.opener === button ? null : { id, x: r.right - 220, y: r.bottom + 4, opener: button, many }));
     } else {
-      // 選んでいる曲の上で右クリックしたら、選んだ曲すべてのメニューにする
-      setMenu({ id, x: e.clientX, y: e.clientY, many: selectedIds.length > 1 && selected.has(id) });
+      setMenu({ id, x: e.clientX, y: e.clientY, many });
     }
   }
 
@@ -1132,6 +1131,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <SelectionBar ids={selectedIds} tabSlot={tabSlot} busy={busy} downloads={downloads} notify={setNotice}
           label={groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}
           onClear={clearSelection} onQueue={queueSelected} removals={selectionRemovals()}
+          onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))}
           onPick={(at) => setPicker((cur) => (cur ? null : { ...at, ids: selectedIds }))} />
       )}
       {picker && (
@@ -1178,13 +1178,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       <LibraryDownloads active={active} baseUrl={baseUrl} downloads={downloads} heardAt={heardAt} />
 
       {menu?.many && (
-        <SelectionMenu at={menu} ids={selectedIds} busy={busy} downloads={downloads} notify={setNotice} onClear={clearSelection} onQueue={queueSelected}
+        <SelectionMenu at={menu} onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))} ids={selectedIds} busy={busy} downloads={downloads} notify={setNotice} onClear={clearSelection} onQueue={queueSelected}
           removals={selectionRemovals()} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: selectedIds })} onClose={closeMenu} />
       )}
       {menu && !menu.many && menuTrack && (
         <SongMenu at={menu} track={menuTrack} playlist={playlist} byGrip={gripShown || !!sort} playable={playable(menuTrack)} toQueue={toQueue} downloads={downloads} edits={edits} notify={setNotice}
           onSelect={() => selection.startWith(menuTrack.id)} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: [menuTrack.id] })}
-          onInfo={() => setInfo(menuTrack)} onAddSeason={() => setSeasonTrack(menuTrack)} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
+          onInfo={() => setInfo(menuTrack)} onAddSeason={() => setSeasonTracks([menuTrack])} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
           onAlbum={album ? null : () => openAlbumOf(menuTrack)} onArtist={openArtist}
           onRelink={() => findCandidates(menuTrack)} onUnregister={() => setConfirmRemove(menuTrack)} onClose={closeMenu} />
       )}
@@ -1209,8 +1209,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
               <button type="button" className="link" onClick={season.undo.run}>{t("season.undo")}</button>
             </div>
           )}
-          {seasonTrack && (
-            <SeasonPicker track={seasonTrack} pins={seasonPins} onToggle={(id, on) => season.toggle(seasonTrack, id as SeasonId, on)} onClose={() => setSeasonTrack(null)} />
+          {seasonTracks && (
+            <SeasonPicker tracks={seasonTracks} pins={seasonPins} onToggle={(id, on) => season.toggle(seasonTracks, id, on)} onClose={() => setSeasonTracks(null)} />
           )}
 
           {playlist && addingTo === playlist.id && (

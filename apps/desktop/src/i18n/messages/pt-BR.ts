@@ -1048,6 +1048,8 @@ export const ptBR: Messages = {
   "notice.restoreFailed": "Não foi possível desfazer: {error}",
   "season.addedTo": "“{title}” adicionada a “{season}”",
   "season.removedFrom": "“{title}” removida de “{season}”",
+  "season.addedMany": "{count} músicas adicionadas a “{season}”",
+  "season.removedMany": "{count} músicas removidas de “{season}”",
   "season.settings.title": "Prateleira da estação",
   "season.settings.note": "Músicas que você adicionou ou removeu da prateleira da estação no Início.",
   "season.settings.empty": "Nenhuma música adicionada ou removida",

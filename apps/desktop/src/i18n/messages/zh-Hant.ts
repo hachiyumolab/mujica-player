@@ -1048,6 +1048,8 @@ export const zhHant: Messages = {
   "notice.restoreFailed": "無法復原：{error}",
   "season.addedTo": "已將「{title}」加入「{season}」",
   "season.removedFrom": "已將「{title}」從「{season}」中移除",
+  "season.addedMany": "已將 {count} 首歌曲加入「{season}」",
+  "season.removedMany": "已將 {count} 首歌曲從「{season}」中移除",
   "season.settings.title": "應季歌單",
   "season.settings.note": "首頁應季歌單中，你加入和移除的歌曲。",
   "season.settings.empty": "沒有加入或移除的歌曲",

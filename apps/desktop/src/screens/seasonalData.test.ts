@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SeasonPin } from "../listening/seasonPins";
 import type { Track } from "./libraryData";
-import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreDetail, scoreText, seasonalPick, type Season } from "./seasonalData";
+import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreDetail, scoreText, seasonalPick, seasonState, type Season } from "./seasonalData";
 
 // テスト用の曲（曲名とアルバム名だけを変えて使う。名前は、実在しない架空のもの）
 function track(id: string, title: string, album = "アルバム"): Track {
@@ -388,4 +388,10 @@ test("Android 版と共通の例で、点数と、日ごとの季節の曲がそ
     const got = seasonalPick(tracks, new Date(`${day}T12:00:00`), day);
     assert.deepEqual([got?.season.id, got?.tracks.map((x) => x.id)], [season, ids], day);
   }
+});
+
+test("季節の曲に入っているかを、手で足した曲・自動で入る曲・入っていない曲で分ける", () => {
+  const song = track("z", "いつもの曲");
+  assert.equal(seasonState(new Map(), "christmas", song), "none");
+  assert.equal(seasonState(new Map(), "christmas", track("x", "クリスマス・イブ")), "auto");
 });

@@ -1048,6 +1048,8 @@ export const it: Messages = {
   "notice.restoreFailed": "Impossibile annullare: {error}",
   "season.addedTo": "“{title}” aggiunto a “{season}”",
   "season.removedFrom": "“{title}” rimosso da “{season}”",
+  "season.addedMany": "{count} brani aggiunti a “{season}”",
+  "season.removedMany": "{count} brani rimossi da “{season}”",
   "season.settings.title": "Scaffale di stagione",
   "season.settings.note": "I brani che hai aggiunto o rimosso dallo scaffale di stagione nella Home.",
   "season.settings.empty": "Nessun brano aggiunto o rimosso",

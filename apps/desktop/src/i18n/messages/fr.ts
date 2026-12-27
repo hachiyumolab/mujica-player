@@ -1048,6 +1048,8 @@ export const fr: Messages = {
   "notice.restoreFailed": "Impossible d’annuler : {error}",
   "season.addedTo": "« {title} » ajouté à « {season} »",
   "season.removedFrom": "« {title} » retiré de « {season} »",
+  "season.addedMany": "{count} titres ajoutés à « {season} »",
+  "season.removedMany": "{count} titres retirés de « {season} »",
   "season.settings.title": "Étagère de saison",
   "season.settings.note": "Titres que vous avez ajoutés à l’étagère de saison de l’accueil ou que vous en avez retirés.",
   "season.settings.empty": "Aucun titre ajouté ni retiré",

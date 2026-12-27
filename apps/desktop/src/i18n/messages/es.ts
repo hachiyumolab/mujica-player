@@ -1048,6 +1048,8 @@ export const es: Messages = {
   "notice.restoreFailed": "No se pudo deshacer: {error}",
   "season.addedTo": "«{title}» se añadió a «{season}»",
   "season.removedFrom": "«{title}» se quitó de «{season}»",
+  "season.addedMany": "{count} canciones añadidas a «{season}»",
+  "season.removedMany": "{count} canciones quitadas de «{season}»",
   "season.settings.title": "Estantería de temporada",
   "season.settings.note": "Canciones que has añadido o quitado de la estantería de temporada de Inicio.",
   "season.settings.empty": "No hay canciones añadidas ni quitadas",

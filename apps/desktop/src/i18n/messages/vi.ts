@@ -1048,6 +1048,8 @@ export const vi: Messages = {
   "notice.restoreFailed": "Không thể hoàn tác: {error}",
   "season.addedTo": "Đã thêm “{title}” vào “{season}”",
   "season.removedFrom": "Đã gỡ “{title}” khỏi “{season}”",
+  "season.addedMany": "Đã thêm {count} bài hát vào “{season}”",
+  "season.removedMany": "Đã gỡ {count} bài hát khỏi “{season}”",
   "season.settings.title": "Kệ theo mùa",
   "season.settings.note": "Các bài hát bạn đã thêm vào hoặc gỡ khỏi kệ theo mùa ở Trang chủ.",
   "season.settings.empty": "Chưa thêm hoặc gỡ bài hát nào",

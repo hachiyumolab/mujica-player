@@ -71,7 +71,7 @@ type Library = Omit<ReturnType<typeof useCatalog>, "api"> & {
   setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
   seasonPins: SeasonPins; // 季節の曲への調整（利用者が足した曲・外した曲）
   // 季節の曲への調整を変える。mode が null なら、調整を取り消す（自動の判定に戻す）
-  setSeasonPin: (season: string, trackId: string, mode: SeasonMode | null) => Promise<void>;
+  setSeasonPin: (season: string, trackIds: string[], mode: SeasonMode | null) => Promise<void>;
 };
 
 const LibraryContext = createContext<Library | null>(null);
@@ -238,11 +238,12 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
 
   // 季節の調整が変わったときだけ作り直す（お気に入りの付け外しのたびに、棚を全曲で選び直さないため）
   const seasonPins = useMemo(() => pinsBySeason(profile.seasonPins ?? []), [profile.seasonPins]);
-  async function setSeasonPin(season: string, trackId: string, mode: SeasonMode | null) {
-    const memory = memoryOf(trackId);
-    if (!memory) throw new Error(t("err.playlistNotFound"));
-    await updateProfile(listeningScope, (current) =>
-      mode === null ? withoutPin(current, season, memory) : withPin(current, season, memory, mode));
+  async function setSeasonPin(season: string, trackIds: string[], mode: SeasonMode | null) {
+    const memories = trackIds.flatMap((id) => memoryOf(id) ?? []);
+    if (!memories.length) throw new Error(t("err.playlistNotFound"));
+    // 何曲でも、記録の書き込みは 1 回にまとめる
+    await updateProfile(listeningScope, (current) => memories.reduce((profile, memory) =>
+      mode === null ? withoutPin(profile, season, memory) : withPin(profile, season, memory, mode), current));
   }
 
   return (
