@@ -1159,9 +1159,9 @@
 /* プレイリストのジャケット。色がある分、線のアイコンより強く見えるので、アイコンより一回り小さくする。占める幅はアイコンと同じにして、開け閉めしても、ほかの項目と中心がそろうようにする */
 .pl-cover {
   flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0 calc((var(--icon-nav) - 22px) / 2);
+  width: 20px;
+  height: 20px;
+  margin: 0 calc((var(--icon-nav) - 20px) / 2);
   border-radius: var(--radius-sm);
   object-fit: cover;
   background: var(--field);
@@ -1176,10 +1176,10 @@
   background: transparent;
 }
 .pl-cover .lib-stack-card {
-  left: calc(var(--depth) * 2.5px);
-  bottom: calc(1px + var(--depth) * 2px);
-  width: 18px;
-  height: 18px;
+  left: calc(1px + var(--depth) * 2.5px);
+  bottom: calc(2px + var(--depth) * 2px);
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
   transform: rotate(calc(var(--depth) * 9deg - 3deg));
 }
