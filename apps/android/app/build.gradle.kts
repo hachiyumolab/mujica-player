@@ -13,8 +13,8 @@ android {
         applicationId = "com.hachiyumolab.mujica"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10300
-        versionName = "1.3.0"
+        versionCode = 10301
+        versionName = "1.3.1"
     }
 
     buildTypes {
