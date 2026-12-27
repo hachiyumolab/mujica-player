@@ -24,7 +24,6 @@ pub fn serve(router: Router, dir: PathBuf) -> Router {
 }
 
 /// リズムゲーム（mujica-rizm のビルドの出力）を `/rizm/` で配る。フォルダが無ければ 404 を返す。
-/// アプリは `/rizm/` を読んで、入っているかを確かめる。デスクトップ版からも読めるように、アプリの画面には中身を見せる
 pub fn rizm(dir: PathBuf) -> Router {
     let dir = Arc::new(dir);
     let files = any(move |request: Request| {
@@ -38,7 +37,6 @@ pub fn rizm(dir: PathBuf) -> Router {
         .route("/rizm", get(|| async { Redirect::temporary("/rizm/") }))
         .route("/rizm/", files.clone())
         .route("/rizm/{*path}", files)
-        .layer(axum::middleware::from_fn(crate::api::allow_app_origin))
 }
 
 async fn respond(dir: &Path, method: &Method, path: &str) -> Response {
@@ -172,7 +170,7 @@ mod tests {
         let base = format!("http://{}", listener.local_addr().unwrap());
         let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let client = reqwest::Client::new();
-        let get = |path: &str| client.get(format!("{base}{path}")).header("origin", "tauri://localhost").send();
+        let get = |path: &str| client.get(format!("{base}{path}")).send();
         // 入っていないときに、本体の画面を返さない
         assert_eq!(get("/rizm/").await.unwrap().status(), 404);
         // 動いたまま、あとから入れても使える
@@ -181,7 +179,6 @@ mod tests {
         std::fs::write(rizm_dir.join("assets/a.js"), "1").unwrap();
         for path in ["/rizm", "/rizm/", "/rizm/?from=player"] {
             let response = get(path).await.unwrap();
-            assert_eq!(response.headers()["access-control-allow-origin"], "tauri://localhost");
             assert_eq!(response.text().await.unwrap(), "ゲーム", "{path}");
         }
         assert_eq!(get("/rizm/assets/a.js").await.unwrap().headers()["cache-control"], "public, max-age=31536000, immutable");

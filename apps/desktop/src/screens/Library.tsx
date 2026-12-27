@@ -699,7 +699,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   if (source === "game") {
     return (
       <>
-        <Game preview={preview} tracks={gameTracks} groups={gameGroups} search={gameSearch} scope={listeningScope} baseUrl={baseUrl} headSlot={visiblePage ? headSlot : null} loading={loading} offline={!!serverError}
+        <Game preview={preview} tracks={gameTracks} groups={gameGroups} search={gameSearch} scope={listeningScope} headSlot={visiblePage ? headSlot : null} loading={loading} offline={!!serverError}
           page={detail.game ?? GAME_HOME} onPage={(page, up) => onView("game", { detail: { game: page }, up })} notify={setNotice} />
         {/* 「表示」は付けない（移ると、結果の画面が閉じるため） */}
         {active && overlaySlot && notice && createPortal(<NoticeToast notice={{ ...notice, playlistId: undefined }} openId={null} onOpen={openPlaylist} onClose={() => setNotice(null)} />, overlaySlot)}

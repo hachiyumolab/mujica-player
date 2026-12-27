@@ -143,9 +143,6 @@ export const en: Messages = {
   "game.guess.desc": "Listen to 15 seconds from the middle of a song and name it.",
   "game.artist.name": "Artist Exam",
   "game.artist.desc": "Questions come only from the artist you choose. Get 60% right to pass.",
-  "game.secret.desc": "Stay tuned.",
-  "game.secret.label": "Secret",
-  "game.soon": "Coming soon",
   "game.quiz.name": "Quiz",
   "game.quiz.desc": "Listen to a song and guess its title. Choose a format and difficulty.",
   "game.form": "Format",
@@ -215,9 +212,6 @@ export const en: Messages = {
   "game.err.loadFailed": "Couldn't load the songs. Check your connection.",
   "game.empty": "Your library has no songs yet. Import some to play.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "A rhythm game. Tap notes to the music.",
-  "rizm.missing": "To play this game, install Muj¡c@R¡ZM on your server.",
   "nav.artists": "Artists",
   "nav.albums": "Albums",
   "nav.genres": "Genres",

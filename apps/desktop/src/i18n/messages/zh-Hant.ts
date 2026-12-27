@@ -143,9 +143,6 @@ export const zhHant: Messages = {
   "game.guess.desc": "聽歌曲中段的 15 秒猜歌名。",
   "game.artist.name": "歌手認證",
   "game.artist.desc": "只出所選藝人的歌曲。答對 60% 即合格。",
-  "game.secret.desc": "敬請期待。",
-  "game.secret.label": "神秘內容",
-  "game.soon": "即將推出",
   "game.quiz.name": "測驗",
   "game.quiz.desc": "聽歌曲，猜出曲名。可選擇形式與難度。",
   "game.form": "形式",
@@ -215,9 +212,6 @@ export const zhHant: Messages = {
   "game.err.loadFailed": "無法載入歌曲。請檢查連線。",
   "game.empty": "資料庫裡還沒有歌曲。匯入歌曲後即可遊玩。",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "跟隨音樂點擊音符的節奏遊戲。",
-  "rizm.missing": "若要玩此遊戲，請在伺服器上安裝 Muj¡c@R¡ZM。",
   "nav.artists": "藝人",
   "nav.albums": "專輯",
   "nav.genres": "類型",

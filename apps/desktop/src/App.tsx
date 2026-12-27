@@ -30,7 +30,6 @@ import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { OS_BACK_SWIPE, TOUCH } from "./device";
 import { hasBackGuard, leaveGame, runBackGuard } from "./game/gamePage";
-import { takeRizmReturn } from "./game/rizm";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
@@ -98,12 +97,10 @@ function App() {
   );
 }
 
-const FROM_RIZM = takeRizmReturn();
-
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
   const { reload, synced, playlists, loading, byId, serverError, playlistsFailed, marks } = useLibrary();
   const [collapsed, setCollapsed] = useState(() => readPref("sidebar.collapsed", false, (v): v is boolean => typeof v === "boolean")); // サイドバー：全開↔レール（その場で切替）
-  const [nav, setNav] = useState(() => newHistory<Place>(FROM_RIZM ? { ...START, screen: "game" } : START)); // 見たページの履歴（戻る・進む）
+  const [nav, setNav] = useState(() => newHistory<Place>(START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
   const screen = place.screen; // 表示中の画面
   const atTabRoot = atTabRootOf(place);

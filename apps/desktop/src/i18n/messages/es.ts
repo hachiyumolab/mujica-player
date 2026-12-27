@@ -143,9 +143,6 @@ export const es: Messages = {
   "game.guess.desc": "Escucha 15 segundos de la mitad de una canción y adivina el título.",
   "game.artist.name": "Examen de artista",
   "game.artist.desc": "Solo salen canciones del artista elegido. Acierta el 60 % para aprobar.",
-  "game.secret.desc": "Pronto lo descubrirás.",
-  "game.secret.label": "Secreto",
-  "game.soon": "Próximamente",
   "game.quiz.name": "Quiz",
   "game.quiz.desc": "Escucha una canción y adivina el título. Elige el formato y la dificultad.",
   "game.form": "Formato",
@@ -215,9 +212,6 @@ export const es: Messages = {
   "game.err.loadFailed": "No se pudieron cargar las canciones. Revisa la conexión.",
   "game.empty": "Tu biblioteca aún no tiene canciones. Importa algunas para jugar.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "Un juego de ritmo. Toca las notas al compás de la música.",
-  "rizm.missing": "Para jugar, instala Muj¡c@R¡ZM en tu servidor.",
   "nav.artists": "Artistas",
   "nav.albums": "Álbumes",
   "nav.genres": "Géneros",

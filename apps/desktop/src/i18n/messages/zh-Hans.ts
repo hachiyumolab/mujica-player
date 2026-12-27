@@ -143,9 +143,6 @@ export const zhHans: Messages = {
   "game.guess.desc": "听歌曲中段的 15 秒猜歌名。",
   "game.artist.name": "歌手认证",
   "game.artist.desc": "只出所选艺人的歌曲。答对 60% 即合格。",
-  "game.secret.desc": "敬请期待。",
-  "game.secret.label": "神秘内容",
-  "game.soon": "即将推出",
   "game.quiz.name": "测验",
   "game.quiz.desc": "听歌曲，猜出曲名。可选择形式和难度。",
   "game.form": "形式",
@@ -215,9 +212,6 @@ export const zhHans: Messages = {
   "game.err.loadFailed": "无法加载歌曲。请检查连接。",
   "game.empty": "资料库里还没有歌曲。导入歌曲后即可游玩。",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "跟随音乐点击音符的节奏游戏。",
-  "rizm.missing": "要玩此游戏，请在服务器上安装 Muj¡c@R¡ZM。",
   "nav.artists": "艺人",
   "nav.albums": "专辑",
   "nav.genres": "风格",

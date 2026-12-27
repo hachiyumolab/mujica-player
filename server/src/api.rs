@@ -133,7 +133,7 @@ const APP_ORIGINS: &[&str] = &[
 /// アプリの画面にだけ、読み出した中身を使ってよいと知らせる（CORS）。
 /// Desktop の DJ の技は、曲の音を Web Audio に通して加工する。この知らせが無いと、ブラウザーの決まりで音が無音にされる。
 /// ほかの Web サイト（Origin が違うもの）には知らせないので、これまでどおり中身は読めない。
-pub async fn allow_app_origin(
+async fn allow_app_origin(
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> Response {

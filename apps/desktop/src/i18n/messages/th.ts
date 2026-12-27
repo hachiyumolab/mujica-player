@@ -143,9 +143,6 @@ export const th: Messages = {
   "game.guess.desc": "ฟัง 15 วินาทีจากกลางเพลงแล้วทายชื่อเพลง",
   "game.artist.name": "สอบศิลปิน",
   "game.artist.desc": "ออกคำถามเฉพาะเพลงของศิลปินที่เลือก ตอบถูก 60% ถือว่าผ่าน",
-  "game.secret.desc": "รอติดตามได้เลย",
-  "game.secret.label": "ความลับ",
-  "game.soon": "เร็วๆ นี้",
   "game.quiz.name": "ควิซ",
   "game.quiz.desc": "ฟังเพลงแล้วทายชื่อเพลง เลือกรูปแบบและระดับความยากได้",
   "game.form": "รูปแบบ",
@@ -215,9 +212,6 @@ export const th: Messages = {
   "game.err.loadFailed": "โหลดเพลงไม่ได้ ตรวจสอบการเชื่อมต่อ",
   "game.empty": "คลังเพลงยังไม่มีเพลง นำเข้าเพลงเพื่อเล่น",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "เกมจับจังหวะ แตะโน้ตตามเสียงเพลง",
-  "rizm.missing": "หากต้องการเล่นเกมนี้ ให้ติดตั้ง Muj¡c@R¡ZM บนเซิร์ฟเวอร์",
   "nav.artists": "ศิลปิน",
   "nav.albums": "อัลบั้ม",
   "nav.genres": "แนวเพลง",

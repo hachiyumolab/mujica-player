@@ -143,9 +143,6 @@ export const vi: Messages = {
   "game.guess.desc": "Nghe 15 giây giữa bài và đoán tên bài.",
   "game.artist.name": "Thi nghệ sĩ",
   "game.artist.desc": "Chỉ ra câu hỏi về nghệ sĩ bạn chọn. Đúng 60% là đạt.",
-  "game.secret.desc": "Hãy chờ đón nhé.",
-  "game.secret.label": "Bí mật",
-  "game.soon": "Sắp ra mắt",
   "game.quiz.name": "Đố vui",
   "game.quiz.desc": "Nghe một bài hát và đoán tên bài. Chọn thể thức và độ khó.",
   "game.form": "Thể thức",
@@ -215,9 +212,6 @@ export const vi: Messages = {
   "game.err.loadFailed": "Không tải được bài hát. Hãy kiểm tra kết nối.",
   "game.empty": "Thư viện chưa có bài hát. Hãy nhập bài hát để chơi.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "Trò chơi nhịp điệu. Chạm vào các nốt theo nhịp nhạc.",
-  "rizm.missing": "Để chơi trò này, hãy cài Muj¡c@R¡ZM trên máy chủ.",
   "nav.artists": "Nghệ sĩ",
   "nav.albums": "Album",
   "nav.genres": "Thể loại",

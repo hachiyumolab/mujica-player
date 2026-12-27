@@ -143,9 +143,6 @@ export const fr: Messages = {
   "game.guess.desc": "Écoutez 15 secondes au milieu d’un morceau et trouvez son titre.",
   "game.artist.name": "Examen d’artiste",
   "game.artist.desc": "Les questions portent uniquement sur l’artiste choisi. 60 % de bonnes réponses pour réussir.",
-  "game.secret.desc": "La surprise arrive bientôt.",
-  "game.secret.label": "Secret",
-  "game.soon": "Bientôt disponible",
   "game.quiz.name": "Quiz",
   "game.quiz.desc": "Écoutez un morceau et devinez son titre. Choisissez le format et la difficulté.",
   "game.form": "Format",
@@ -215,9 +212,6 @@ export const fr: Messages = {
   "game.err.loadFailed": "Impossible de charger les morceaux. Vérifiez la connexion.",
   "game.empty": "Votre bibliothèque est vide. Importez des morceaux pour jouer.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "Un jeu de rythme. Tapez sur les notes en suivant la musique.",
-  "rizm.missing": "Pour jouer à ce jeu, installez Muj¡c@R¡ZM sur votre serveur.",
   "nav.artists": "Artistes",
   "nav.albums": "Albums",
   "nav.genres": "Genres",

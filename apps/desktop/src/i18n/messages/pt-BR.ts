@@ -143,9 +143,6 @@ export const ptBR: Messages = {
   "game.guess.desc": "Ouça 15 segundos do meio de uma música e adivinhe o nome.",
   "game.artist.name": "Prova de artista",
   "game.artist.desc": "As perguntas são só do artista escolhido. Acerte 60% para passar.",
-  "game.secret.desc": "Aguarde a surpresa.",
-  "game.secret.label": "Segredo",
-  "game.soon": "Em breve",
   "game.quiz.name": "Quiz",
   "game.quiz.desc": "Ouça uma música e adivinhe o título. Escolha o formato e a dificuldade.",
   "game.form": "Formato",
@@ -215,9 +212,6 @@ export const ptBR: Messages = {
   "game.err.loadFailed": "Não foi possível carregar as músicas. Verifique a conexão.",
   "game.empty": "Sua biblioteca ainda não tem músicas. Importe algumas para jogar.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "Um jogo de ritmo. Toque nas notas acompanhando a música.",
-  "rizm.missing": "Para jogar, instale o Muj¡c@R¡ZM no seu servidor.",
   "nav.artists": "Artistas",
   "nav.albums": "Álbuns",
   "nav.genres": "Gêneros",

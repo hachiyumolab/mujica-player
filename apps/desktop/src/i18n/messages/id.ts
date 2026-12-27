@@ -143,9 +143,6 @@ export const id: Messages = {
   "game.guess.desc": "Dengarkan 15 detik dari tengah lagu dan tebak judulnya.",
   "game.artist.name": "Ujian Artis",
   "game.artist.desc": "Soal hanya dari artis yang dipilih. Benar 60% untuk lulus.",
-  "game.secret.desc": "Tunggu kejutannya.",
-  "game.secret.label": "Rahasia",
-  "game.soon": "Segera hadir",
   "game.quiz.name": "Kuis",
   "game.quiz.desc": "Dengarkan lagu dan tebak judulnya. Pilih format dan tingkat kesulitan.",
   "game.form": "Format",
@@ -215,9 +212,6 @@ export const id: Messages = {
   "game.err.loadFailed": "Lagu tidak dapat dimuat. Periksa koneksi.",
   "game.empty": "Pustaka belum punya lagu. Impor lagu untuk bermain.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "Gim ritme. Ketuk not sesuai irama musik.",
-  "rizm.missing": "Untuk memainkan game ini, instal Muj¡c@R¡ZM di server.",
   "nav.artists": "Artis",
   "nav.albums": "Album",
   "nav.genres": "Genre",

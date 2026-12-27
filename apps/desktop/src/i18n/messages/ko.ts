@@ -143,9 +143,6 @@ export const ko: Messages = {
   "game.guess.desc": "곡 중간의 15초를 듣고 제목을 맞힙니다.",
   "game.artist.name": "아티스트 검정",
   "game.artist.desc": "선택한 아티스트의 곡만 출제합니다. 60% 맞히면 합격입니다.",
-  "game.secret.desc": "공개될 때까지 기대해 주세요.",
-  "game.secret.label": "시크릿",
-  "game.soon": "준비 중",
   "game.quiz.name": "퀴즈",
   "game.quiz.desc": "곡을 듣고 제목을 맞힙니다. 방식과 난이도를 고를 수 있습니다.",
   "game.form": "방식",
@@ -215,9 +212,6 @@ export const ko: Messages = {
   "game.err.loadFailed": "곡을 불러오지 못했어요. 연결을 확인하세요.",
   "game.empty": "라이브러리에 곡이 없어요. 곡을 가져오면 플레이할 수 있어요.",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "음악에 맞춰 노트를 누르는 리듬 게임입니다.",
-  "rizm.missing": "이 게임을 하려면 서버에 Muj¡c@R¡ZM을 설치하세요.",
   "nav.artists": "아티스트",
   "nav.albums": "앨범",
   "nav.genres": "장르",

@@ -153,9 +153,6 @@ export const ja = {
   "game.guess.desc": "曲の途中の 15 秒を聴いて曲名を当てます。",
   "game.artist.name": "アーティスト検定",
   "game.artist.desc": "選んだアーティストの曲だけで出題します。6 割正解で合格です。",
-  "game.secret.desc": "公開までのお楽しみ。",
-  "game.secret.label": "シークレット",
-  "game.soon": "近日公開",
   "game.quiz.name": "クイズ",
   "game.quiz.desc": "曲を聴いて曲名を当てるクイズです。",
   "game.form": "形式",
@@ -225,9 +222,6 @@ export const ja = {
   "game.err.loadFailed": "曲を読み込めませんでした。接続を確認してください。",
   "game.empty": "ライブラリに曲がありません。曲を取り込むと遊べます。",
 
-  // Muj¡c@R¡ZM（リズムゲーム）
-  "rhythm.desc": "曲に合わせてノーツを叩くリズムゲームです。",
-  "rizm.missing": "このゲームを遊ぶには、サーバーに Muj¡c@R¡ZM をインストールしてください。",
   "nav.artists": "アーティスト",
   "nav.albums": "アルバム",
   "nav.genres": "ジャンル",
