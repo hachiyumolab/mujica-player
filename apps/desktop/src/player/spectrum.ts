@@ -112,6 +112,29 @@ export function spectrumCollector(sampleRate: number) {
   return { add, finish };
 }
 
+const SILENT_DB = -90; // これより弱い出力は無音
+const PEAK_FALL_DB = 0.05; // 基準にする最大値を、1 回ごとに下げる量（毎秒約 1 dB）
+
+/** 出力中の音の強さ（目盛りごとの dB）を、事前の計測と同じ 32 帯域の 0〜1 にする。peaks は呼ぶ側が持ち続ける */
+export function liveBands(db: Float32Array, sampleRate: number, peaks: Float32Array, out: Float32Array): void {
+  const edges = bandEdges(sampleRate);
+  const binHz = sampleRate / (db.length * 2);
+  for (let b = 0; b < SPECTRUM_BANDS; b += 1) {
+    const first = Math.min(db.length - 1, Math.round(edges[b] / binHz));
+    const last = Math.min(db.length - 1, Math.max(first, Math.floor(edges[b + 1] / binHz)));
+    let max = -Infinity;
+    for (let k = first; k <= last; k += 1) max = Math.max(max, db[k]);
+    out[b] = max;
+    peaks[b] = Math.max(max, peaks[b] - PEAK_FALL_DB, SILENT_DB);
+  }
+  const overall = Math.max(...peaks);
+  for (let b = 0; b < SPECTRUM_BANDS; b += 1) {
+    // 基準は、帯域の最大と全体の最大の中間（事前の計測と同じ考え方）
+    const reference = (Math.max(peaks[b], overall - QUIET_FLOOR_DB) + overall) / 2;
+    out[b] = out[b] > SILENT_DB ? Math.max(0, Math.min(1, 1 + (out[b] - reference) / RANGE_DB)) : 0;
+  }
+}
+
 // 再生位置の帯域の強さ（0〜1）に音量を掛けて out に足す。区間のあいだはなめらかに補う。
 // オートミックス中は、鳴っている 2 曲を順に足す
 export function addSpectrumAt(spectrum: Spectrum, stepSeconds: number, time: number, weight: number, out: Float32Array): void {

@@ -35,6 +35,7 @@ export function createEqualizer(context: AudioContext, input: AudioNode) {
   input.connect(preamp);
 
   return {
+    output: previous, // スピーカーへ出る直前の音（音の強さを読むときに、ここから分ける）
     update(eq: Equalizer, immediate = false): number {
       const now = context.currentTime;
       response.fill(0);
