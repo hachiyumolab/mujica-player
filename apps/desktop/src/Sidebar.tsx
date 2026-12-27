@@ -13,6 +13,7 @@ import { useLibrary, readTrackDrag, PLAYLIST_MIME, TRACKS_MIME, type View } from
 import type { LibraryPlaylist } from "./library/catalog";
 import type { CollectionAction } from "./screens/CollectionPlayback";
 import { playEntries, playlistEditEntries } from "./screens/LibraryMenus";
+import { CoverStack } from "./screens/AlbumStack";
 import { TrackMenu, type MenuEntry } from "./screens/TrackMenu";
 import { useLibraryEdits } from "./screens/useLibraryEdits";
 import { ConfirmDialog } from "./screens/ConfirmDialog";
@@ -42,6 +43,7 @@ const LIBRARY: { view: View; label: MessageKey; icon: ReactNode }[] = [
   { view: "songs", label: "nav.songs", icon: <NoteIcon className="ic" /> },
 ];
 
+const RAIL_COVERS = 3; // 重ねるジャケットの枚数。この大きさでは、これより多いと縁が線の束になって読めない
 // たたんだ列の上でこの時間とどまったら、名前の読める幅に広げる。端を通り過ぎただけ・アイコンを押しただけでは広げない
 const PEEK_OPEN_MS = 300;
 const PEEK_CLOSE_MS = 200; // 少しはみ出しただけでは閉じない
@@ -66,14 +68,18 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
   useI18n(); // 言語が変わったら描き直す
   const settingsLabel = t(serverDown ? "nav.settingsServerDown" : "nav.settings");
   const { api, playlists, addToPlaylist, loading, byId, baseUrl, online } = useLibrary();
-  // プレイリストの顔：ジャケットのある最初の曲の絵。場所と絵で覚えられるよう、開くたびに変えない
+  // プレイリストの顔：ジャケットが何種類もあれば、ほかの場所と同じように重ねる。いつも見えている場所なので、
+  // 開くたびに選び直さず、先頭から出てきた順に使う（場所と絵で覚えられるように）
   const covers = useMemo(() => new Map(playlists.flatMap((p) => {
     if (!baseUrl || !online || p.scope === "personal") return [];
+    const kinds = new Map<string, string>(); // 絵の見分け → URL
     for (const id of p.track_ids) {
       const server = byId.get(id)?.server;
-      if (server?.has_cover) return [[p.id, coverUrl(baseUrl, server.id, server.cover_hash ?? undefined, 160)] as const];
+      const kind = server?.cover_hash ?? id;
+      if (server?.has_cover && !kinds.has(kind)) kinds.set(kind, coverUrl(baseUrl, server.id, server.cover_hash ?? undefined, 160));
+      if (kinds.size === RAIL_COVERS) break;
     }
-    return [];
+    return kinds.size ? [[p.id, [...kinds.values()]] as [string, string[]]] : [];
   })), [playlists, byId, baseUrl, online]);
   // 並べ替えの対象：サーバーのプレイリスト（端末だけのものは、作った順のまま下に並ぶ）
   const sharesOrder = (p: LibraryPlaylist) => p.scope === "server" || p.scope === "demo";
@@ -591,6 +597,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
               );
             }
             const canOrder = orderable(p);
+            const cover = covers.get(p.id);
             // 最初からあるプレイリスト（いいね・お気に入り）のすぐ後ろ、作ったプレイリストの 1 つめの上に、区切りの線を引く
             const firstMade = p.scope !== "personal" && i > 0 && displayedPlaylists[i - 1].scope === "personal";
             const rowClass = [
@@ -634,7 +641,9 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
                   title={t("sidebar.playlistTitle", { name: p.name, count: p.track_ids.length })}
                   data-count={p.track_ids.length}
                 >
-                  {covers.has(p.id) ? <img className="pl-cover" src={covers.get(p.id)} alt="" loading="lazy" draggable={false} /> : <Icon className="ic" />}
+                  {!cover ? <Icon className="ic" />
+                    : cover.length > 1 ? <span className="pl-cover stack"><CoverStack stack={cover} seed={0} salt={p.id} /></span>
+                    : <img className="pl-cover" src={cover[0]} alt="" loading="lazy" draggable={false} />}
                   {/* 長くて切れる名前は、乗せたときに横に流して、最後まで読めるようにする */}
                   <MarqueeLabel text={p.name} />
                   {p.pending && <span className="playlist-device" title={t("sidebar.unsentTitle")}>{t("sidebar.unsent")}</span>}
