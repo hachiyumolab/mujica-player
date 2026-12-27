@@ -38,7 +38,7 @@
   overflow: hidden;
   transition: grid-template-columns 0.18s ease;
 }
-.app:is(.collapsed, .rail-drag-open) {
+.app:is(.collapsed, .rail-peek) {
   grid-template-columns: var(--rail-w) 1fr;
 }
 /* スマホのアドレスバーとホームインジケーターの内側に画面全体を収める。 */
@@ -127,52 +127,12 @@
   --content-pad-bottom: 40px;
 }
 
-/* アイコンレール（折りたたみ）時のツールチップ：ホバーで右にラベル表示 */
-.app.collapsed .nav::after {
-  content: attr(data-label);
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--surface-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  white-space: nowrap;
-  box-shadow: var(--shadow-md);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-  z-index: 70;
-}
-/* 指の端末では、押したあとも「乗せている」扱いが残るので、乗せたときの吹き出しは出さない */
-@media (hover: hover) {
-  .app.collapsed .nav:hover::after {
-    opacity: 1;
-  }
-}
-.app.collapsed .nav:focus-visible::after {
-  opacity: 1;
-}
-
-/* レール時はナビのはみ出しを許可（ツールチップを右に表示させるため）。内容のジャケットより手前に出す */
+/* 取り込みの小さな窓を右へ出せるように、内容より手前に置く */
 .app.collapsed:not(.mobile) .side {
   z-index: 50;
 }
 .app.medium.collapsed:not(.mobile) .side {
   overflow: visible;
-}
-.app.collapsed .navscroll {
-  overflow: visible;
-}
-/* 横向きのスマホなど、背の低い画面では、たたんだサイドバーも縦にスクロールできるようにする。
-   （名前の吹き出しは枠の外に出せなくなるので、全部が入る高さでは、上のとおり切らない） */
-@media (max-height: 600px) {
-  .app.collapsed .navscroll {
-    overflow: hidden auto;
-  }
 }
 
 /* 中間幅：レールのまま、内容の上に重ねて横に広げる（内容は動かさず、暗幕で暗くする）。
@@ -189,22 +149,26 @@
   overflow: hidden; /* 伸び縮みの途中で、文字が枠の外に出ないように */
   transition: width 0.18s ease, box-shadow 0.18s ease;
 }
-/* レールのときは、ツールチップを右に出すので、はみ出しを許す */
-.app.medium.collapsed:not(.mobile) .side {
-  overflow: visible;
-}
 .app.medium.drawer-open:not(.mobile) .side {
   width: var(--side-w);
   z-index: 60; /* 暗幕（55）より前 */
   box-shadow: var(--shadow-md);
 }
-/* 曲を運ぶ間はレールの上にサイドバーを重ね、本文やドラッグ元を動かさない。 */
-.app.rail-drag-open:not(.mobile) > .side {
+/* 広い幅：サイドバーの幅を、グリッドの枠とは別に持つ。一時的に広げた状態から、開いたままに切り替えても、縮んで見えない */
+.app:not(.mobile, .medium) .side {
   justify-self: start;
+  width: var(--side-w);
+  transition: width 0.18s ease, box-shadow 0.18s ease;
+}
+.app.collapsed:not(.mobile, .medium) .side {
+  width: var(--rail-w);
+}
+/* たたんだまま一時的に広げている間は、レールの上に重ね、本文を動かさない。 */
+.app.rail-peek:not(.mobile) > .side {
   width: var(--side-w);
   z-index: 60;
   box-shadow: var(--shadow-md);
-  --dopa-panel: 94%;
+  --dopa-panel: 100%; /* 後ろの文字が透けると、項目の名前と重なって読みにくい */
 }
 /* ===== サイドバー ===== */
 .side {
@@ -323,6 +287,10 @@
   height: 14px;
   flex: none;
   color: var(--text-muted);
+}
+/* 一時的に広げている間に押すと、開いたままになる。向きを逆にして知らせる */
+.app.rail-peek .brand-chevron {
+  transform: scaleX(-1);
 }
 .app.collapsed .brand-toggle {
   width: var(--icon-mark);
@@ -1188,6 +1156,16 @@
   height: 20px;
   margin: 0 2px;
 }
+/* プレイリストのジャケット。占める幅はアイコンと同じにして、開け閉めしても、ほかの項目と中心がそろうようにする */
+.pl-cover {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0 calc((var(--icon-nav) - 28px) / 2);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--field);
+}
 .nav .lbl {
   min-width: 0;
   overflow: hidden;
@@ -1243,9 +1221,6 @@
   color: var(--accent);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.app.collapsed .nav-pl {
-  display: none;
-}
 /* 最初からあるプレイリスト（マイブーム・マイベスト）と、作ったプレイリストの区切り。
    行どうしのあき（4px）に、上の余白（9px）を足し、その真ん中に線を引く */
 .pl-row.first-made {
@@ -1259,13 +1234,6 @@
   right: 10px;
   height: 1px;
   background: var(--border);
-}
-/* レール（アイコンだけの列）では、プレイリスト 1 つ 1 つを出さないので、区切りも出さない */
-.app.collapsed .pl-row.first-made {
-  margin-top: 0;
-}
-.app.collapsed .pl-row.first-made::before {
-  display: none;
 }
 /* 新しいプレイリストの名前の欄 */
 .side-new {
@@ -1282,8 +1250,8 @@
   font: inherit;
   font-size: var(--text-sm);
 }
-.app.collapsed .side-add,
-.app.collapsed .side-new {
+/* 名前の欄（.side-new）は隠さない。隠すと、広げて見えるようになる前に、フォーカスを受け取れない */
+.app.collapsed .side-add {
   display: none;
 }
 
@@ -1607,7 +1575,10 @@
   inset: 0 auto auto 0;
   pointer-events: none;
 }
-.app.collapsed .pl-row {
+.app.collapsed .pl-row .nav-pl {
+  padding: 0;
+}
+.app.collapsed .pl-row .pl-more {
   display: none;
 }
 
@@ -1800,8 +1771,7 @@ a.track-metadata-link:hover {
     bottom: 0;
     right: 4px;
   }
-  .app.collapsed .pl-grip,
-  .app.collapsed .pl-more {
+  .app.collapsed .pl-grip {
     display: none;
   }
 }

@@ -122,7 +122,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [selecting, setSelecting] = useState(false); // 指の端末で、一覧の曲などを選んでいる最中か
   const [reveal, setReveal] = useState<{ id: string; n: number; detail?: true } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false); // モバイルのドロワー開閉
-  const [sidebarDragOpen, setSidebarDragOpen] = useState(false); // 曲を落とす間だけレールを開く
+  const [sidebarPeek, setSidebarPeek] = useState(false); // たたんだサイドバーを、本文に重ねて一時的に広げているか（Sidebar.tsx が決める）
   const [nowOpen, setNowOpen] = useState(false); // 再生画面を開いているか
   const [playlistRequest, setPlaylistRequest] = useState(false);
   const openPlaylist = () => {
@@ -197,11 +197,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   // 段階が変わったら既定に戻す（広い=前回の開閉／中間=レール、オーバーレイは閉じる）
   useEffect(() => {
     setDrawerOpen(false);
-    setSidebarDragOpen(false);
   }, [isMobile, isMedium, isWide]);
 
   const railCollapsed = (isWide && collapsed) || (isMedium && !drawerOpen);
-  const railVisual = railCollapsed && !sidebarDragOpen;
+  const railVisual = railCollapsed && !sidebarPeek;
   const dpgkEnabled = useDopagakiEnabled();
   const dpgkExiting = useDopagakiExiting();
   const [searchReset, setSearchReset] = useState(0); // 今いるタブをもう一度押した回数（一覧の検索語を消す合図）
@@ -211,7 +210,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     "app",
     rhythmEntry && "rhythm-entry",
     railVisual && "collapsed",
-    railCollapsed && sidebarDragOpen && "rail-drag-open",
+    railCollapsed && sidebarPeek && "rail-peek",
     isMedium && "medium",
     isMobile && "mobile",
     isMobile && nowOpen && "now-open",
@@ -706,20 +705,16 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           importing={importing.active}
           notify={notify}
           railCollapsed={railCollapsed}
-          onDragReveal={setSidebarDragOpen}
+          onPeek={setSidebarPeek}
           brand={
             <div className="brand">
               <button
                 type="button"
                 className="brand-toggle"
-                aria-expanded={isMobile ? drawerOpen : !railVisual}
-                aria-label={t(railVisual ? "app.sidebarExpand" : isMobile ? "app.sidebarClose" : "app.sidebarCollapse")}
-                title={t(railVisual ? "app.sidebarExpand" : isMobile ? "app.sidebarClose" : "app.sidebarCollapse")}
+                aria-expanded={isMobile ? drawerOpen : !railCollapsed}
+                aria-label={t(railCollapsed ? "app.sidebarExpand" : isMobile ? "app.sidebarClose" : "app.sidebarCollapse")}
+                title={t(railCollapsed ? "app.sidebarExpand" : isMobile ? "app.sidebarClose" : "app.sidebarCollapse")}
                 onClick={() => {
-                  if (sidebarDragOpen) {
-                    setSidebarDragOpen(false);
-                    return;
-                  }
                   if (isMobile || isMedium) setDrawerOpen((open) => !open);
                   else {
                     setCollapsed(!collapsed);

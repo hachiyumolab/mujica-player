@@ -5,7 +5,7 @@
 //     プレイリスト自身は、つかんで動かして並べ替える（サーバーのものだけ）。右クリックか「…」で、名前の変更・複製・削除
 //   下：取り込み中の進み具合（あるときだけ）と設定
 // 接続先・取り込み状況・音楽フォルダなどの管理は、すべて設定の中に置く。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useEscape } from "./useEscape";
 import { createPortal } from "react-dom";
@@ -18,7 +18,7 @@ import { useLibraryEdits } from "./screens/useLibraryEdits";
 import { ConfirmDialog } from "./screens/ConfirmDialog";
 import type { ImportJob } from "./qiDrive/client";
 import { jobTarget, progressRatio, progressText } from "./screens/jobs";
-import { appendTrackIds, moveBefore, moveTrackId, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
+import { appendTrackIds, coverUrl, moveBefore, moveTrackId, playlistNameError, sortByOrder, uniquePlaylistName } from "./screens/libraryData";
 import { MarqueeLabel } from "./MarqueeLabel";
 import { TOUCH } from "./device";
 import { isComposingKey } from "./keyboard";
@@ -42,6 +42,12 @@ const LIBRARY: { view: View; label: MessageKey; icon: ReactNode }[] = [
   { view: "songs", label: "nav.songs", icon: <NoteIcon className="ic" /> },
 ];
 
+// たたんだ列の上でこの時間とどまったら、名前の読める幅に広げる。端を通り過ぎただけ・アイコンを押しただけでは広げない
+const PEEK_OPEN_MS = 300;
+const PEEK_CLOSE_MS = 200; // 少しはみ出しただけでは閉じない
+// キーボードで移動中の項目。名前の欄は数えない（欄が消えても、フォーカスが外れた知らせが来ないブラウザーがあり、閉じなくなる。入力中かは別に見る）
+const KEYBOARD_FOCUS = ":focus-visible:not(input)";
+
 type Props = {
   screen: View | "settings"; // 表示中の画面
   onView: (view: View) => void;
@@ -53,15 +59,24 @@ type Props = {
   serverDown: boolean; // 接続先につながらないか
   importing: ImportJob[]; // 作業中の取り込み
   notify: Notify; // 操作の結果を知らせる
-  railCollapsed: boolean; // ドラッグで開く前はアイコンレールか
-  onDragReveal: (open: boolean) => void;
+  railCollapsed: boolean; // アイコンの列にたたんでいるか（一時的に広げている間も true）
+  onPeek: (open: boolean) => void; // たたんだまま、本文に重ねて一時的に広げる・戻す
   brand: ReactNode; // 上端のロゴと開閉ボタン（App が持つ）
 };
 
-export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onDragReveal, brand }: Props) {
+export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onPeek, brand }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const settingsLabel = t(serverDown ? "nav.settingsServerDown" : "nav.settings");
-  const { api, playlists, addToPlaylist, loading } = useLibrary();
+  const { api, playlists, addToPlaylist, loading, byId, baseUrl, online } = useLibrary();
+  // プレイリストの顔：ジャケットのある最初の曲の絵。場所と絵で覚えられるよう、開くたびに変えない
+  const covers = useMemo(() => new Map(playlists.flatMap((p) => {
+    if (!baseUrl || !online || p.scope === "personal") return [];
+    for (const id of p.track_ids) {
+      const server = byId.get(id)?.server;
+      if (server?.has_cover) return [[p.id, coverUrl(baseUrl, server.id, server.cover_hash ?? undefined, 160)] as const];
+    }
+    return [];
+  })), [playlists, byId, baseUrl, online]);
   // 並べ替えの対象：サーバーのプレイリスト（端末だけのものは、作った順のまま下に並ぶ）
   const sharesOrder = (p: LibraryPlaylist) => p.scope === "server" || p.scope === "demo";
   const [creating, setCreating] = useState(false); // 新しいプレイリストの名前を入力中か
@@ -117,10 +132,57 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
     };
   }, []);
 
-  // 新しいプレイリストへのドロップでは、名前を入力し終えるまで開いておく。
+  // たたんだ列を、マウスを乗せている間・キーボードで中を移動している間・曲を運んでいる間だけ、本文に重ねて広げる。
+  const aside = useRef<HTMLElement>(null);
+  const [peek, setPeek] = useState(false);
+  const [inside, setInside] = useState(false); // マウスかキーボードのフォーカスが中にあるか
+  // 名前の入力中やメニューを出している間は、マウスが外れても閉じない
+  const held = dragging || creating || renameId !== null || menu !== null || popOpen || confirmDelete !== null;
   useEffect(() => {
-    if (!dragging && !creating) onDragReveal(false);
-  }, [dragging, creating, onDragReveal]);
+    const el = aside.current;
+    if (!el || !railCollapsed) return;
+    let timer: number | undefined;
+    const cancel = () => window.clearTimeout(timer);
+    const enter = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      setInside(true);
+      if (!e.buttons) timer = window.setTimeout(() => setPeek(true), PEEK_OPEN_MS);
+    };
+    const leave = () => {
+      cancel();
+      setInside(el.querySelector(KEYBOARD_FOCUS) !== null);
+    };
+    const focus = (e: FocusEvent) => {
+      if (!(e.target instanceof Element) || !e.target.matches(KEYBOARD_FOCUS)) return;
+      setInside(true);
+      setPeek(true);
+    };
+    const blur = (e: FocusEvent) => {
+      if (!el.contains(e.relatedTarget as Node | null) && !el.matches(":hover")) setInside(false);
+    };
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointerleave", leave);
+    el.addEventListener("pointerdown", cancel);
+    el.addEventListener("focusin", focus);
+    el.addEventListener("focusout", blur);
+    return () => {
+      cancel();
+      setPeek(false);
+      setInside(false);
+      el.removeEventListener("pointerenter", enter);
+      el.removeEventListener("pointerleave", leave);
+      el.removeEventListener("pointerdown", cancel);
+      el.removeEventListener("focusin", focus);
+      el.removeEventListener("focusout", blur);
+    };
+  }, [railCollapsed]);
+  useEffect(() => {
+    if (!peek || inside || held) return;
+    const timer = window.setTimeout(() => setPeek(false), PEEK_CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [peek, inside, held]);
+  useEffect(() => onPeek(peek), [peek, onPeek]);
+  useEscape(() => setPeek(false), { active: peek && !held, modal: false });
 
   function cancelReveal() {
     window.clearTimeout(revealTimer.current);
@@ -129,7 +191,7 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
 
   function revealForTracks(e: DragEvent) {
     if (!railCollapsed || revealTimer.current !== undefined || !e.dataTransfer.types.includes(TRACKS_MIME)) return;
-    revealTimer.current = window.setTimeout(() => onDragReveal(true), 320);
+    revealTimer.current = window.setTimeout(() => setPeek(true), 320);
   }
 
   // 「＋」と余白のメニューで同じ名前欄を使い、入力中の内容があればそこに戻る。
@@ -277,6 +339,7 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
     setNewName(uniquePlaylistName(dragged.label, playlists.map((p) => p.name)));
     setNewTracks(ids);
     setCreating(true);
+    if (railCollapsed) setPeek(true); // 名前の欄は、広げないと出せない
   }
 
   async function drop(e: DragEvent, id: string) {
@@ -323,6 +386,7 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
     setRenameText(p.name);
     setRenameId(p.id);
     renaming.current = p.id;
+    if (railCollapsed) setPeek(true); // 名前の欄は、広げないと出せない
   }
   function cancelRename() {
     renaming.current = null; // 入力欄が消えるときに出る「フォーカスが外れた」で、保存されないようにする
@@ -394,7 +458,7 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
   const all = importing.reduce((n, j) => n + j.total, 0);
 
   return (
-    <aside className="side" onDragOverCapture={revealForTracks} onDragLeaveCapture={(e) => {
+    <aside ref={aside} className="side" onDragOverCapture={revealForTracks} onDragLeaveCapture={(e) => {
       if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
       cancelReveal();
     }}>
@@ -405,7 +469,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
         <button
           type="button"
           className={screen === "home" ? "nav active" : "nav"}
-          data-label={t("nav.home")}
           aria-label={t("nav.home")}
           aria-current={screen === "home" ? "page" : undefined}
           onClick={() => onView("home")}
@@ -417,7 +480,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
         <button
           type="button"
           className={screen === "reflection" ? "nav active" : "nav"}
-          data-label={t("nav.reflection")}
           aria-current={screen === "reflection" ? "page" : undefined}
           onClick={() => onView("reflection")}
         >
@@ -428,7 +490,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
         <button
           type="button"
           className={screen === "game" ? "nav active" : "nav"}
-          data-label={t("nav.game")}
           aria-current={screen === "game" ? "page" : undefined}
           onClick={() => onView("game")}
         >
@@ -442,7 +503,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
             type="button"
             key={item.view}
             className={screen === item.view ? "nav active" : "nav"}
-            data-label={t(item.label)}
             aria-label={t(item.label)}
             aria-current={screen === item.view ? "page" : undefined}
             onClick={() => onView(item.view)}
@@ -474,7 +534,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
           <button
             type="button"
             className={screen === "playlists" ? "nav active" : "nav"}
-            data-label={t("nav.allPlaylists")}
             aria-label={t("nav.allPlaylists")}
             aria-current={screen === "playlists" ? "page" : undefined}
             onClick={() => onView("playlists")}
@@ -554,13 +613,12 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
                 <button
                   type="button"
                   className={["nav", "nav-pl", screen === view && "active"].filter(Boolean).join(" ")}
-                  data-label={p.name}
                   aria-current={screen === view ? "page" : undefined}
                   onClick={() => onView(view)}
                   title={t("sidebar.playlistTitle", { name: p.name, count: p.track_ids.length })}
                   data-count={p.track_ids.length}
                 >
-                  <Icon className="ic" />
+                  {covers.has(p.id) ? <img className="pl-cover" src={covers.get(p.id)} alt="" loading="lazy" draggable={false} /> : <Icon className="ic" />}
                   {/* 長くて切れる名前は、乗せたときに横に流して、最後まで読めるようにする */}
                   <MarqueeLabel text={p.name} />
                   {p.pending && <span className="playlist-device" title={t("sidebar.unsentTitle")}>{t("sidebar.unsent")}</span>}
@@ -648,7 +706,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
           <button
             type="button"
             className="imp-pill"
-            data-label={t("sidebar.importingProgress", { done, all })}
             aria-label={t("sidebar.importingProgress", { done, all })}
             aria-expanded={popOpen}
             onClick={() => setPopOpen((v) => !v)}
@@ -690,7 +747,7 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
         </div>
       )}
 
-      <button type="button" className={adding ? "nav nav-foot active" : "nav nav-foot"} data-label={t("settings.tab.add")} aria-label={t("settings.tab.add")}
+      <button type="button" className={adding ? "nav nav-foot active" : "nav nav-foot"} aria-label={t("settings.tab.add")}
         aria-current={adding ? "page" : undefined} onClick={onAddSongs}>
         <ImportIcon className="ic" />
         <span className="lbl">{t("settings.tab.add")}</span>
@@ -699,7 +756,6 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
       <button
         type="button"
         className={screen === "settings" && !adding ? "nav nav-foot active" : "nav nav-foot"}
-        data-label={settingsLabel}
         aria-label={settingsLabel}
         aria-current={screen === "settings" && !adding ? "page" : undefined}
         onClick={onSettings}
