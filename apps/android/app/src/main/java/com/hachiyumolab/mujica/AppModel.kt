@@ -334,10 +334,15 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
         viewModelScope.launch { followSeason() }
     }
 
-    // 「季節の曲に追加」の小窓で、チェックを付け外ししたとき
-    fun setSeason(season: String, track: Track, on: Boolean) {
-        marks.setSeason(season, track, if (on) SEASON_ADD else null)
-        notify("「${track.displayTitle}」を「${SEASON_TITLES.getValue(season)}」${if (on) "に追加しました" else "から外しました"}")
+    // 「季節の曲に追加」の小窓で「決定」を押したとき。choices は、チェックを変えた季節だけ
+    fun setSeasons(track: Track, choices: Map<String, Boolean>) {
+        if (choices.isEmpty()) return
+        choices.forEach { (season, on) -> marks.setSeason(season, track, if (on) SEASON_ADD else null) }
+        val (season, on) = choices.entries.first()
+        notify(
+            if (choices.size > 1) "季節の曲を変更しました"
+            else "「${track.displayTitle}」を「${SEASON_TITLES.getValue(season)}」${if (on) "に追加しました" else "から外しました"}",
+        )
     }
 
     // 手で足した曲は足したのを取り消し、自動で入った曲は「外した」と記録する

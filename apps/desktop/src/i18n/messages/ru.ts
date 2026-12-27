@@ -1068,6 +1068,8 @@ export const ru: Messages = {
   "season.removedFrom": "«{title}» убрана из «{season}»",
   "season.addedMany": "Добавлено в «{season}»: {count}",
   "season.removedMany": "Убрано из «{season}»: {count}",
+  "season.changed": "Сезонные песни обновлены",
+  "season.confirm": "Готово",
   "season.settings.title": "Сезонная полка",
   "season.settings.note": "Песни, которые вы добавили на сезонную полку на главной или убрали с неё.",
   "season.settings.empty": "Нет добавленных или убранных песен",

@@ -1053,6 +1053,8 @@ export const vi: Messages = {
   "season.removedFrom": "Đã gỡ “{title}” khỏi “{season}”",
   "season.addedMany": "Đã thêm {count} bài hát vào “{season}”",
   "season.removedMany": "Đã gỡ {count} bài hát khỏi “{season}”",
+  "season.changed": "Đã cập nhật bài hát theo mùa",
+  "season.confirm": "Xong",
   "season.settings.title": "Kệ theo mùa",
   "season.settings.note": "Các bài hát bạn đã thêm vào hoặc gỡ khỏi kệ theo mùa ở Trang chủ.",
   "season.settings.empty": "Chưa thêm hoặc gỡ bài hát nào",

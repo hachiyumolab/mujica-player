@@ -1156,12 +1156,12 @@
   height: 20px;
   margin: 0 2px;
 }
-/* プレイリストのジャケット。占める幅はアイコンと同じにして、開け閉めしても、ほかの項目と中心がそろうようにする */
+/* プレイリストのジャケット。色がある分、線のアイコンより強く見えるので、アイコンより一回り小さくする。占める幅はアイコンと同じにして、開け閉めしても、ほかの項目と中心がそろうようにする */
 .pl-cover {
   flex: none;
-  width: 28px;
-  height: 28px;
-  margin: 0 calc((var(--icon-nav) - 28px) / 2);
+  width: 22px;
+  height: 22px;
+  margin: 0 calc((var(--icon-nav) - 22px) / 2);
   border-radius: var(--radius-sm);
   object-fit: cover;
   background: var(--field);
@@ -1170,17 +1170,17 @@
 .pl-cover.stack {
   position: relative;
   isolation: isolate;
-  width: 32px;
-  height: 32px;
-  margin-inline: calc((var(--icon-nav) - 32px) / 2);
+  width: 24px;
+  height: 24px;
+  margin-inline: 0;
   background: transparent;
 }
 .pl-cover .lib-stack-card {
-  left: calc(var(--depth) * 3px);
-  bottom: calc(1px + var(--depth) * 2.5px);
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
+  left: calc(var(--depth) * 2.5px);
+  bottom: calc(1px + var(--depth) * 2px);
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
   transform: rotate(calc(var(--depth) * 9deg - 3deg));
 }
 /* 小さい絵では影がにじんで見えるので、縁取りだけにする */

@@ -1053,6 +1053,8 @@ export const th: Messages = {
   "season.removedFrom": "นำ “{title}” ออกจาก “{season}” แล้ว",
   "season.addedMany": "เพิ่ม {count} เพลงใน “{season}” แล้ว",
   "season.removedMany": "นำ {count} เพลงออกจาก “{season}” แล้ว",
+  "season.changed": "อัปเดตเพลงตามฤดูกาลแล้ว",
+  "season.confirm": "เสร็จสิ้น",
   "season.settings.title": "ชั้นเพลงตามฤดูกาล",
   "season.settings.note": "เพลงที่คุณเพิ่มหรือนำออกจากชั้นเพลงตามฤดูกาลในหน้าหลัก",
   "season.settings.empty": "ไม่มีเพลงที่เพิ่มหรือนำออก",

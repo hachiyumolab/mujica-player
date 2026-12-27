@@ -1226,7 +1226,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             </div>
           )}
           {seasonTracks && (
-            <SeasonPicker tracks={seasonTracks} pins={seasonPins} onToggle={(id, on) => season.toggle(seasonTracks, id, on)} onClose={() => setSeasonTracks(null)} />
+            <SeasonPicker tracks={seasonTracks} pins={seasonPins} onClose={() => setSeasonTracks(null)}
+              onApply={(choices) => { season.apply(seasonTracks, choices); setSeasonTracks(null); }} />
           )}
 
           {playlist && addingTo === playlist.id && (

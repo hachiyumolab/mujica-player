@@ -1053,6 +1053,8 @@ export const en: Messages = {
   "season.removedFrom": "Removed “{title}” from “{season}”",
   "season.addedMany": "Added {count} songs to “{season}”",
   "season.removedMany": "Removed {count} songs from “{season}”",
+  "season.changed": "Seasonal songs updated",
+  "season.confirm": "Done",
   "season.settings.title": "Seasonal Shelf",
   "season.settings.note": "Songs you added to or removed from the seasonal shelf on Home.",
   "season.settings.empty": "No songs added or removed",

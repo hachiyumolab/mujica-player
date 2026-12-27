@@ -1053,6 +1053,8 @@ export const zhHans: Messages = {
   "season.removedFrom": "已将“{title}”从“{season}”中移除",
   "season.addedMany": "已将 {count} 首歌曲添加到“{season}”",
   "season.removedMany": "已将 {count} 首歌曲从“{season}”中移除",
+  "season.changed": "已更改应季歌曲",
+  "season.confirm": "完成",
   "season.settings.title": "应季歌单",
   "season.settings.note": "主页应季歌单中，你添加和移除的歌曲。",
   "season.settings.empty": "没有添加或移除的歌曲",

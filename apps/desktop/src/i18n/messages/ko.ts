@@ -1053,6 +1053,8 @@ export const ko: Messages = {
   "season.removedFrom": "“{title}”을(를) “{season}”에서 뺐습니다",
   "season.addedMany": "{count}곡을 “{season}”에 추가했습니다",
   "season.removedMany": "{count}곡을 “{season}”에서 뺐습니다",
+  "season.changed": "계절 노래를 변경했습니다",
+  "season.confirm": "완료",
   "season.settings.title": "계절 선반",
   "season.settings.note": "홈의 계절 선반에 추가하거나 뺀 곡입니다.",
   "season.settings.empty": "추가하거나 뺀 곡이 없습니다",
