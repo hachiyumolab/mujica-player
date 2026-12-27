@@ -24,6 +24,8 @@ type Graph = {
   node: AudioWorkletNode | null;
   loadingRemix: boolean;
   equalizer: ReturnType<typeof createEqualizer>;
+  analyser: AnalyserNode; // スピーカーへ出る音を読むだけ（再生の経路には入れない）
+  spectrum: Float32Array<ArrayBuffer>;
 };
 
 let decks: HTMLAudioElement[] = [];
@@ -191,7 +193,12 @@ async function route(): Promise<void> {
       deck.volume = 1;
       return source;
     });
-    const active: Graph = { context: fxContext, output, sources, gains, node: null, loadingRemix: false, equalizer: eq };
+    const analyser = fxContext.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.3;
+    eq.output.connect(analyser);
+    const spectrum = new Float32Array(analyser.frequencyBinCount);
+    const active: Graph = { context: fxContext, output, sources, gains, node: null, loadingRemix: false, equalizer: eq, analyser, spectrum };
     graph = active;
     fxContext.addEventListener("statechange", () => {
       if (graph?.context === fxContext && fxContext.state !== "running" && pair.some((deck) => !deck.paused)) {
@@ -256,6 +263,13 @@ function noteReport(report: FxReport): void {
   arrivals.length = Math.min(arrivals.length, 5);
   const sorted = [...arrivals].sort((a, b) => a - b);
   latency = Math.max(0, Math.min(MAX_LATENCY, sorted[Math.floor(sorted.length / 2)]));
+}
+
+/** 実際に出ている音（技・イコライザーを通したあと）の周波数ごとの強さ。playing の中に作業場所を通さない再生器があれば null */
+export function readOutputSpectrum(playing: HTMLAudioElement[]): { db: Float32Array; sampleRate: number } | null {
+  if (!graph || graph.context.state !== "running" || playing.some((deck) => !decks.includes(deck))) return null;
+  graph.analyser.getFloatFrequencyData(graph.spectrum);
+  return { db: graph.spectrum, sampleRate: graph.context.sampleRate };
 }
 
 /** DJ の技を掛けられる状態か */

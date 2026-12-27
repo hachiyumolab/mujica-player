@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addSpectrumAt, bandEdges, SPECTRUM_BANDS, spectrumCollector } from "./spectrum";
+import { addSpectrumAt, bandEdges, liveBands, SPECTRUM_BANDS, spectrumCollector } from "./spectrum";
 
 const sampleRate = 24000;
 const tone = (hz: number, seconds = 0.125, amplitude = 0.5) =>
@@ -62,4 +62,16 @@ test("2 曲を重ねても 1 を超えない", () => {
   addSpectrumAt(spectrum, 0.125, 0.0625, 1, out);
   addSpectrumAt(spectrum, 0.125, 0.0625, 1, out);
   assert.equal(Math.max(...out), 1);
+});
+
+test("出力中の音は、鳴っている帯域だけが強くなり、無音では 0 になる", () => {
+  const db = new Float32Array(1024).fill(-Infinity);
+  const peaks = new Float32Array(SPECTRUM_BANDS).fill(-Infinity);
+  const out = new Float32Array(SPECTRUM_BANDS);
+  db[Math.round(1000 / (48000 / 2048))] = -20;
+  liveBands(db, 48000, peaks, out);
+  assert.equal(Math.max(...out), 1);
+  assert.equal(out.filter((v) => v > 0).length <= 2, true);
+  liveBands(db.fill(-Infinity), 48000, peaks, out);
+  assert.ok(out.every((v) => v === 0));
 });

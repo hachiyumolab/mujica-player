@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { cachedProfile, loadAudioProfile, profileRetryAt, profileSettled, type AudioProfile } from "./player/audioProfile";
 import { usePlayer } from "./player/PlayerContext";
-import { addSpectrumAt } from "./player/spectrum";
+import { readOutputSpectrum } from "./player/djfxGraph";
+import { addSpectrumAt, liveBands, SPECTRUM_BANDS } from "./player/spectrum";
 import { publishDopaFrame, silentFrame } from "./dopagakiBus";
 import { effectSource } from "./library/savingStream";
 import { mixPressKind, normalizeIntensity, pressKindOf, DEFAULT_DOPAGAKI_INTENSITY, MAX_DOPAGAKI_INTENSITY, MIN_DOPAGAKI_INTENSITY } from "./dopagakiSpace";
@@ -311,6 +312,8 @@ export function DopagakiEffects({ page, nowOpen, arrived }: { page: object; nowO
     let previousBass = 0;
     const lastTimes = new WeakMap<HTMLAudioElement, number>(); // 前の回に見た再生位置（盛り上がりの入りを通り過ぎたかを見る）
 
+    const livePeaks = new Float32Array(SPECTRUM_BANDS).fill(-Infinity);
+
     function render(time: number) {
       // 隠れた合図を取りこぼしても、隠れている間は回し続けない
       if (!windowVisible()) {
@@ -325,9 +328,11 @@ export function DopagakiEffects({ page, nowOpen, arrived }: { page: object; nowO
       let bass = 0;
       const frameData = silentFrame(time);
       let volumes = 0;
+      const playing: HTMLAudioElement[] = [];
       for (const deck of document.querySelectorAll<HTMLAudioElement>("audio[data-player-deck]")) {
         const src = deck.currentSrc;
         if (!src || deck.paused || deck.ended || deck.muted || deckLevel(deck) === 0 || deck.readyState < 2) continue;
+        playing.push(deck);
         const source = effectSource(src); // 節約の再生では、計測用の小さい音声
         const profile = cachedProfile(source) ?? recent.get(src);
         if (profile) {
@@ -365,6 +370,9 @@ export function DopagakiEffects({ page, nowOpen, arrived }: { page: object; nowO
         }
       }
       if (volumes > 0) frameData.drive /= volumes; // 曲が重なっているときは、音量の割合で混ぜる
+      // 音声の処理を通しているときは、実際の出力を読む（Dpgk-Remix の技やイコライザーも線に出る）
+      const output = readOutputSpectrum(playing);
+      if (output) liveBands(output.db, output.sampleRate, livePeaks, frameData.bands);
       const power = strength.current;
       writeLevels(Math.min(1, energy * (0.45 + 1.65 * power)), Math.min(1, bass * (0.4 + 1.7 * power)));
       // 低音が直前より立ち上がったときだけ光の輪を出す。連続した強い明滅は避ける（拍と拍は 0.39 秒以上あける）。
@@ -403,7 +411,7 @@ export function DopagakiEffects({ page, nowOpen, arrived }: { page: object; nowO
         el.style.removeProperty("--dopa-energy");
         el.style.removeProperty("--dopa-bass");
       }
-      publishDopaFrame(silentFrame(performance.now()));
+      publishDopaFrame({ ...silentFrame(performance.now()), stopped: true });
     }
     function syncVisibility() {
       window.cancelAnimationFrame(frame);
