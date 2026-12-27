@@ -29,7 +29,8 @@ import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
 import { OS_BACK_SWIPE, TOUCH } from "./device";
-import { closeRhythmEntry, hasBackGuard, isRhythmEntry, leaveGame, runBackGuard } from "./game/gamePage";
+import { hasBackGuard, leaveGame, runBackGuard } from "./game/gamePage";
+import { takeRizmReturn } from "./game/rizm";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
 import { LINK_NOTICE_MS, NOTICE_MS, useNoticeTimeout } from "./useNoticeTimeout";
@@ -97,11 +98,12 @@ function App() {
   );
 }
 
+const FROM_RIZM = takeRizmReturn();
+
 function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: string) => void }) {
   const { reload, synced, playlists, loading, byId, serverError, playlistsFailed, marks } = useLibrary();
   const [collapsed, setCollapsed] = useState(() => readPref("sidebar.collapsed", false, (v): v is boolean => typeof v === "boolean")); // サイドバー：全開↔レール（その場で切替）
-  const rhythmEntry = isRhythmEntry();
-  const [nav, setNav] = useState(() => newHistory<Place>(rhythmEntry ? { ...START, screen: "game", game: { name: "rhythm" } } : START)); // 見たページの履歴（戻る・進む）
+  const [nav, setNav] = useState(() => newHistory<Place>(FROM_RIZM ? { ...START, screen: "game" } : START)); // 見たページの履歴（戻る・進む）
   const place = currentOf(nav);
   const screen = place.screen; // 表示中の画面
   const atTabRoot = atTabRootOf(place);
@@ -208,7 +210,6 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const overlayOpen = drawerOpen && (isMedium || isMobile); // 暗幕付きオーバーレイ表示中か
   const appClass = [
     "app",
-    rhythmEntry && "rhythm-entry",
     railVisual && "collapsed",
     railCollapsed && sidebarPeek && "rail-peek",
     isMedium && "medium",
@@ -386,11 +387,6 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     (dir: "back" | "forward") => {
       // ゲームを遊んでいる最中・結果の画面では、ゲームが先に受け取る（「やめますか？」を出す・結果を閉じる）
       if (dir === "back" && !nowOpen && runBackGuard()) return false;
-      // Android の専用画面では、ゲームの中だけを行き来する。曲選びで戻ったら、アプリへ戻る
-      if (rhythmEntry && (dir === "forward" || place.game?.name === "rhythm")) {
-        if (dir === "back") closeRhythmEntry();
-        return false;
-      }
       // 再生画面が手前にあれば、「戻る」はそれだけを閉じる
       if (dir === "back" && nowOpen) {
         setNowOpen(false);
@@ -405,18 +401,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       setReveal(null);
       return true;
     },
-    [rememberScroll, nowOpen, rhythmEntry, place.game?.name, isMobile],
+    [rememberScroll, nowOpen, isMobile],
   );
-  // Android の戻る操作も、プレイ中ならゲームの一時停止や確認を優先する。
-  useEffect(() => {
-    if (!rhythmEntry) return;
-    const back = (event: Event) => {
-      event.preventDefault();
-      navigate("back");
-    };
-    window.addEventListener("mujica-rhythm-back", back);
-    return () => window.removeEventListener("mujica-rhythm-back", back);
-  }, [rhythmEntry, navigate]);
 
   // プレイリストが消えたら（このアプリで消した・ほかの端末で消した）、そのページを戻る・進むの履歴から外す。
   // 読み込み中は一覧がそろっていないので比べない。前の一覧にあって、今の一覧に無いものだけを消えたとみなす
@@ -443,10 +429,10 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const backEnabled = isMobile ? !!up : canGoBack(nav);
   // 1 つ上の画面が無くても、窓・メニュー・選択などが開いている間は、戻る操作で閉じられるようにする
   const closable = useSyncExternalStore(watchEscape, hasEscape);
-  const backFromGesture = useMobileBack(nowOpen || overlayOpen || rhythmEntry || backEnabled || closable, () => {
+  const backFromGesture = useMobileBack(nowOpen || overlayOpen || backEnabled || closable, () => {
     if (nowOpen) setNowOpen(false);
     else if (overlayOpen) setDrawerOpen(false);
-    else if (rhythmEntry || backEnabled) return navigate("back");
+    else if (backEnabled) return navigate("back");
     else return false;
     return true;
   });
@@ -464,7 +450,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const touchBack = isMobile || !isTauri();
   useDismissKeyboard();
   const { behindRef, arrived } = useBackSwipe({
-    enabled: !rhythmEntry && touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || backEnabled),
+    enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || backEnabled),
     onBack: backFromGesture,
     // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
     pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),

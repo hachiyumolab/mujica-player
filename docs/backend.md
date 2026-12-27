@@ -344,6 +344,12 @@ API：
 
 `GET /api/v1/library/tracks/{id}/chart/progress` は、作っている間の進み具合を `{"percent": 0〜100}` で返す。順番待ちの間は 0。
 
+### `GET /api/v1/library/marks`
+`{ "like": [曲の ID], "star": [曲の ID], "heard": { 曲の ID: ミリ秒 } }` を返す。`like` は「いいね」、`star` は「お気に入り」、`heard` は最後に聴いた時刻（30 秒以上聴いた回だけ）。端末の間の同期の記録から作り、今のライブラリにある曲だけを入れる。Muj¡c@R¡ZM の曲選びが使う。
+
+### `GET /rizm/`
+リズムゲーム [mujica-rizm](https://github.com/hachiyumolab/mujica-rizm) の画面を配る。置き場所は、データベースと同じ場所の `rizm` フォルダ（`MUJICA_RIZM_DIR` で変えられる）。フォルダが無ければ 404。動いているサーバーにあとから入れても、再起動せずに使える。
+
 ### `DELETE /api/v1/library/tracks/{id}`
 
 SQLite のカタログ行だけを削除し、成功時 204 No Content を返す。音楽フォルダのファイルは削除しない。存在しない ID は 404。

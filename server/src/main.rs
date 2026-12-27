@@ -63,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let address: SocketAddr = config.bind_address.parse()?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("Mujica API listening on {address}");
-    let app = api::router(state);
+    let app = api::router(state).merge(pwa::rizm(config.rizm_dir));
     let app = match config.pwa_dir {
         Some(dir) => {
             eprintln!("PWA を配信します: {}", dir.display());

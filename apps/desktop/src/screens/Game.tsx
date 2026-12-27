@@ -27,13 +27,13 @@ import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { MIN_ARTIST_SONGS } from "../game/artistPicker";
 import { groupOf, tracksIn, useSavedRange, type GameRange, type RangeGroup, type RangeKind } from "../game/gameRange";
 import { Picker, RangeField, Section, type GameSearch } from "../game/Picker";
-import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, setLeaveGuard, RIZM, type GamePage } from "../game/gamePage";
-import { RhythmGame } from "../game/rhythm/RhythmGame";
+import { parentOf, sameGamePage, setBackGuard, setLeaveGuard, type GamePage } from "../game/gamePage";
+import { openRizm, RIZM } from "../game/rizm";
 import "./Game.css";
 import { reducedMotion } from "../device";
 
 /** 出題に使う曲：出題の計算に要る情報に、流すための URL と、答えを見せるときのジャケット・アルバム名を足したもの */
-export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; serverId: string | null; heardAt?: number };
+export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; heardAt?: number };
 // artists は、タグの名義を、アーティストの一覧と同じ分け方で 1 人ずつに分けたもの（「A; B」は A と B の両方に数える）
 
 // 遊んでいる最中と結果（ページの上に重なる一時的な画面。戻る・進むの履歴には積まない）
@@ -55,7 +55,7 @@ type Props = {
   groups: RangeGroup[]; // 曲の範囲に選べる、プレイリスト・アルバム・ジャンル
   search: GameSearch; // 選ぶ一覧の検索語
   scope: string; // 記録を分けるための、ライブラリの名前
-  baseUrl: string; // 譜面の取得先
+  baseUrl: string; // RIZM を開くサーバー
   headSlot?: HTMLElement | null; // ページ名を置く場所（スクロールする本文の外）
   loading?: boolean; // ライブラリの曲をまだ読み込んでいる最中か（読み込み中は「曲がありません」と出さない）
   preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
@@ -102,9 +102,10 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
   const share = useCallback(() => void syncGame(scope).then((changed) => { if (changed) setRecords(loadRecords()); }), [scope]);
   useEffect(() => { if (!preview) share(); }, [preview, share]);
   const byId = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  const player = usePlayer();
   const live = usePlayerLive();
 
-  const [range, setRange] = useSavedRange("quiz"); // クイズに出題する曲の範囲
+  const [range, setRange] = useSavedRange(); // クイズに出題する曲の範囲
   const chosen = useMemo(() => groupOf(groups, range), [groups, range]);
 
   const begin = useCallback((rule: Rule, difficulty: Difficulty, artist: string | null) => {
@@ -156,9 +157,6 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
         onLevels={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })}
         onHome={() => setStage({ name: "home" })} />
     );
-  } else if (stage.name === "rhythm" || stage.name === "song" || (stage.name === "range" && stage.rule === null)) {
-    body = <RhythmGame page={stage} tracks={tracks} groups={groups} search={search} scope={scope} baseUrl={baseUrl} loading={loading} records={records}
-      onPage={setStage} onBack={stage.name === "rhythm" && isRhythmEntry() ? closeRhythmEntry : goUp} />;
   } else if (stage.name === "artists") {
     body = <Picker kind="artist" groups={groups} tracks={tracks} minSongs={MIN_ARTIST_SONGS} countOf={quizSongs} search={search}
       onBack={goUp} onPick={(artist) => setStage({ name: "form", artist })} />;
@@ -190,7 +188,10 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
         <div className="game-cards">
           <Card name={t("game.quiz.name")} desc={t("game.quiz.desc")} onClick={() => setStage({ name: "form", artist: null })} />
           <Card name={t("game.artist.name")} desc={t("game.artist.desc")} onClick={() => setStage({ name: "artists" })} />
-          <Card name={RIZM} desc={t("rhythm.desc")} onClick={() => setStage({ name: "rhythm" })} />
+          <Card name={RIZM} desc={t("rhythm.desc")} onClick={() => {
+            player.pause(); // 同じ曲の音が重ならないように
+            void openRizm(baseUrl).then((problem) => setNotice(problem && t(problem === "missing" ? "rizm.missing" : "srv.unreachable")), () => setNotice(t("srv.unreachable")));
+          }} />
         </div>
         <div className="game-soon-block">
           <h3 className="game-setup-label">{t("game.soon")}</h3>

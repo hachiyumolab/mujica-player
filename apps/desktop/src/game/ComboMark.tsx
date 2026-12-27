@@ -1,7 +1,7 @@
 // クイズの連続正解の「COMBO」。文字は端末のフォントを使わず、Muj¡c@R¡ZM と同じ細い線で描く。
 import { useId, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { burstDopaGlitter } from "../dopagakiBus";
-import { GLYPH } from "./rhythm/glyphs";
+import { GLYPH } from "./glyphs";
 import "./ComboMark.css";
 
 const WORD = "COMBO";

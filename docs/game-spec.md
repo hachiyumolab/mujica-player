@@ -187,7 +187,7 @@
 
 ## 12. 音ゲー
 
-名前は「Muj¡c@R¡ZM」。要件は [Muj¡c@R¡ZM の要件](rhythm-game-spec.md) にまとめた。曲の選び方・難易度・記録・結果の画面は、クイズと同じ部品を使う。
+名前は「Muj¡c@R¡ZM」。別のリポジトリの [mujica-rizm](https://github.com/hachiyumolab/mujica-rizm) に分けた。ゲームのホームのカードを押すと、音楽を一時停止し、サーバーの `/rizm/` を開く（デスクトップ版は、既定のブラウザーで開く）。サーバーに入っていないときは、その場で知らせる。譜面の作り方は [Muj¡c@R¡ZM の譜面](rhythm-game-spec.md)。
 
 ## 13. 決定事項と確認事項
 

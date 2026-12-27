@@ -9,6 +9,8 @@ pub struct Config {
     pub upload_dir: String,
     /// スマホのホーム画面に入れる画面（PWA）を置いたフォルダ。指定があれば API と同じ配信元で配る
     pub pwa_dir: Option<PathBuf>,
+    /// リズムゲーム（別のリポジトリの mujica-rizm）を置くフォルダ。`MUJICA_RIZM_DIR`。指定が無ければ、DB と同じ場所の rizm
+    pub rizm_dir: PathBuf,
     /// 曲の解析を、サーバーが裏で前もって行うか（`MUJICA_ANALYZE=off` で止められる。既定は行う）
     pub analyze_in_background: bool,
     /// 音楽フォルダのファイルの変更を見張って、変わった曲を自動で読み直すか（`MUJICA_WATCH=off` で止められる。既定は行う）
@@ -21,13 +23,18 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Self {
+        let database_path = std::env::var_os("MUJICA_DATABASE_PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("./data/mujica.sqlite3"));
         Self {
             // 外部端末から使う場合は、LAN 全体でなく Tailscale IP を明示して bind する。
             bind_address: std::env::var("MUJICA_BIND")
                 .unwrap_or_else(|_| "127.0.0.1:3920".to_owned()),
-            database_path: std::env::var_os("MUJICA_DATABASE_PATH")
+            rizm_dir: std::env::var_os("MUJICA_RIZM_DIR")
+                .filter(|dir| !dir.is_empty())
                 .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("./data/mujica.sqlite3")),
+                .unwrap_or_else(|| database_path.with_file_name("rizm")),
+            database_path,
             music_dir: std::env::var_os("MUJICA_MUSIC_DIR")
                 .filter(|dir| !dir.is_empty())
                 .map(PathBuf::from)

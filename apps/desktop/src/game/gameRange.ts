@@ -1,4 +1,4 @@
-// クイズと RIZM で使う、曲の範囲（すべての曲・プレイリスト・アルバム・ジャンル）。一覧と、選んだ範囲の保存。
+// クイズで使う、曲の範囲（すべての曲・プレイリスト・アルバム・ジャンル）。一覧と、選んだ範囲の保存。
 import { useState } from "react";
 import { readPref, writePref } from "../screens/gridView";
 import { foldName, sortEntries, type ArtistSort } from "./artistPicker";
@@ -25,8 +25,8 @@ const isRange = (value: unknown): value is GameRange => value === null
   || (typeof value === "object" && RANGE_KINDS.includes((value as { kind: RangeKind }).kind) && typeof (value as { id: unknown }).id === "string");
 
 /** 前に選んだ範囲（端末に覚える）。まだ選んでいなければ undefined */
-export function useSavedRange(game: "quiz" | "rhythm") {
-  const key = `game.range.${game}`;
+export function useSavedRange() {
+  const key = "game.range.quiz";
   const [range, setRange] = useState(() => readPref<GameRange | undefined>(key, undefined, (value): value is GameRange => isRange(value)));
   const save = (next: GameRange) => {
     writePref(key, next);
