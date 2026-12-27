@@ -52,8 +52,6 @@ type Props = {
   screen: View | "settings"; // 表示中の画面
   onView: (view: View) => void;
   onSettings: () => void;
-  onAddSongs: () => void; // 曲を追加する画面を開く
-  adding: boolean; // その画面を開いているか
   onPlay: (id: string, action: CollectionAction) => void; // プレイリストを再生する・キューに入れる
   onImportJobs: () => void; // 取り込みの進み具合から「取り込み状況を開く」
   serverDown: boolean; // 接続先につながらないか
@@ -64,7 +62,7 @@ type Props = {
   brand: ReactNode; // 上端のロゴと開閉ボタン（App が持つ）
 };
 
-export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onPeek, brand }: Props) {
+export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serverDown, importing, notify, railCollapsed, onPeek, brand }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const settingsLabel = t(serverDown ? "nav.settingsServerDown" : "nav.settings");
   const { api, playlists, addToPlaylist, loading, byId, baseUrl, online } = useLibrary();
@@ -142,14 +140,30 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
     const el = aside.current;
     if (!el || !railCollapsed) return;
     let timer: number | undefined;
+    let pressed: Element | null = null; // 広がる前に押した項目。同じ項目の上にいる間は広げず、ほかへ動かしたら、また待ち始める
+    const itemOf = (e: Event) => (e.target instanceof Element ? e.target.closest("button") : null);
     const cancel = () => window.clearTimeout(timer);
+    const arm = () => {
+      cancel();
+      pressed = null;
+      timer = window.setTimeout(() => setPeek(true), PEEK_OPEN_MS);
+    };
     const enter = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       setInside(true);
-      if (!e.buttons) timer = window.setTimeout(() => setPeek(true), PEEK_OPEN_MS);
+      if (!e.buttons) arm();
+    };
+    const press = (e: PointerEvent) => {
+      cancel();
+      pressed = itemOf(e);
+    };
+    const over = (e: PointerEvent) => {
+      const item = itemOf(e);
+      if (pressed && item && item !== pressed && !e.buttons && e.pointerType !== "touch") arm();
     };
     const leave = () => {
       cancel();
+      pressed = null;
       setInside(el.querySelector(KEYBOARD_FOCUS) !== null);
     };
     const focus = (e: FocusEvent) => {
@@ -162,7 +176,8 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
     };
     el.addEventListener("pointerenter", enter);
     el.addEventListener("pointerleave", leave);
-    el.addEventListener("pointerdown", cancel);
+    el.addEventListener("pointerdown", press);
+    el.addEventListener("pointerover", over);
     el.addEventListener("focusin", focus);
     el.addEventListener("focusout", blur);
     return () => {
@@ -171,7 +186,8 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
       setInside(false);
       el.removeEventListener("pointerenter", enter);
       el.removeEventListener("pointerleave", leave);
-      el.removeEventListener("pointerdown", cancel);
+      el.removeEventListener("pointerdown", press);
+      el.removeEventListener("pointerover", over);
       el.removeEventListener("focusin", focus);
       el.removeEventListener("focusout", blur);
     };
@@ -747,17 +763,12 @@ export function Sidebar({ screen, onView, onSettings, onAddSongs, adding, onPlay
         </div>
       )}
 
-      <button type="button" className={adding ? "nav nav-foot active" : "nav nav-foot"} aria-label={t("settings.tab.add")}
-        aria-current={adding ? "page" : undefined} onClick={onAddSongs}>
-        <ImportIcon className="ic" />
-        <span className="lbl">{t("settings.tab.add")}</span>
-      </button>
-      {/* 設定（接続先・取り込み状況・表示）。つながらないときは赤い点 */}
+      {/* 設定（接続先・曲の追加・取り込み状況・表示）。つながらないときは赤い点 */}
       <button
         type="button"
-        className={screen === "settings" && !adding ? "nav nav-foot active" : "nav nav-foot"}
+        className={screen === "settings" ? "nav nav-settings active" : "nav nav-settings"}
         aria-label={settingsLabel}
-        aria-current={screen === "settings" && !adding ? "page" : undefined}
+        aria-current={screen === "settings" ? "page" : undefined}
         onClick={onSettings}
       >
         <span className="nav-ic-wrap">

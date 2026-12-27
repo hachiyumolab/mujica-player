@@ -697,8 +697,6 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           screen={screen}
           onView={(v) => leaveGame(() => go(v))}
           onSettings={() => leaveGame(() => go("settings"))}
-          onAddSongs={() => leaveGame(() => go("settings", "add"))}
-          adding={screen === "settings" && place.tab === "add"}
           onImportJobs={() => go("settings", "jobs")}
           onPlay={(id, action) => playPlaylist.current?.(id, action, notify)}
           serverDown={!!baseUrl && health === "ng"}
