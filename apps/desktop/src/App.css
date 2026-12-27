@@ -1166,6 +1166,39 @@
   object-fit: cover;
   background: var(--field);
 }
+/* ジャケットが何種類もあるプレイリスト。一覧のタイルと同じ重ね方（.lib-stack-card）を、小さくても重なりが見えるように、ずらしと傾きを大きくする */
+.pl-cover.stack {
+  position: relative;
+  isolation: isolate;
+  width: 32px;
+  height: 32px;
+  margin-inline: calc((var(--icon-nav) - 32px) / 2);
+  background: transparent;
+}
+.pl-cover .lib-stack-card {
+  left: calc(var(--depth) * 3px);
+  bottom: calc(1px + var(--depth) * 2.5px);
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  transform: rotate(calc(var(--depth) * 9deg - 3deg));
+}
+/* 小さい絵では影がにじんで見えるので、縁取りだけにする */
+.pl-cover .lib-stack-card,
+.pl-cover .lib-stack-card.front {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.pl-cover .lib-stack-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 乗せると、手札のように扇形に広がる */
+.nav-pl:hover .pl-cover .lib-stack-card,
+.nav-pl:focus-visible .pl-cover .lib-stack-card {
+  transform: translateX(calc(var(--depth) * 2px - 2px)) rotate(calc(var(--depth) * 19deg - 15deg));
+}
 .nav .lbl {
   min-width: 0;
   overflow: hidden;
