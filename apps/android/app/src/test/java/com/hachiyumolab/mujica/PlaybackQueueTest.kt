@@ -2,6 +2,7 @@ package com.hachiyumolab.mujica
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackQueueTest {
@@ -91,11 +92,29 @@ class PlaybackQueueTest {
 
     @Test
     fun shuffleStartsAtTheCurrentTrackAndPlaysEveryOther() {
-        val order = shuffledFrom(3, 6)
+        val order = shuffledFrom(3, List(6) { Spreadable() })
         assertEquals(3, order.first())
         assertEquals((0 until 6).toSet(), order.toSet())
         assertEquals(6, order.size)
-        assertEquals(listOf(0), shuffledFrom(0, 1))
+        assertEquals(listOf(0), shuffledFrom(0, listOf(Spreadable())))
+    }
+
+    @Test
+    fun shuffleKeepsTheSameArtistAndAlbumApart() {
+        val random = kotlin.random.Random(1)
+        fun repeats(order: List<Int>, key: (Int) -> Int) = order.zipWithNext().count { (a, b) -> key(a) == key(b) }
+        // 4 組 3 曲ずつ（完全なランダムなら、2000 回のうち約 1780 回は続く）
+        val four = List(12) { Spreadable("歌手${it % 4}") }
+        val broken = (0 until 2000).count { n ->
+            val order = shuffledFrom(n % 12, four, random)
+            assertEquals(n % 12, order.first())
+            assertEquals(12, order.toSet().size)
+            repeats(order) { it % 4 } > 0
+        }
+        assertTrue("$broken 回続いた", broken < 40)
+        // アーティストが 1 組だけなら、アルバムを離す
+        val one = List(20) { Spreadable("同じ歌手", "アルバム${it % 4}") }
+        repeat(200) { assertTrue(repeats(shuffledFrom(0, one, random)) { it % 4 } <= 1) }
     }
 
     @Test
