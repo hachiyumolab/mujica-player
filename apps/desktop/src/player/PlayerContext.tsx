@@ -379,7 +379,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
       pickedRef.current = new Set();
       playedRef.current = new Set();
       orderRef.current = shuffle ?? modeRef.current.shuffle
-        ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items.length, start))
+        ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items, start))
         : straightOrder(items.length);
       setQueueLength(orderRef.current.length);
       loadAt(orderRef.current.indexOf(start));
@@ -715,7 +715,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     if (length === 0) return;
     const at = posRef.current >= 0 ? orderRef.current[posRef.current] : 0;
     orderRef.current = on
-      ? (allSongsRef.current ? allSongsShuffleOrder(queueRef.current, at, dislikesRef.current, pickedRef.current) : shuffledOrder(length, at))
+      ? (allSongsRef.current ? allSongsShuffleOrder(queueRef.current, at, dislikesRef.current, pickedRef.current) : shuffledOrder(queueRef.current, at))
       : straightOrder(length);
     setQueueLength(orderRef.current.length);
     if (posRef.current >= 0) {
@@ -866,7 +866,7 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
     // 選んだ曲から先を追加する。シャッフルの場合も、指定した曲を先頭にする。
     const shuffled = order === "shuffle" || (order === undefined && modeRef.current.shuffle);
     const selected = shuffled
-      ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items.length, start)).map((index) => items[index])
+      ? (allSongs ? allSongsShuffleOrder(items, start, dislikesRef.current) : shuffledOrder(items, start)).map((index) => items[index])
       : items.slice(start);
     if (choice === "next") playNext(selected);
     else addToQueue(selected);

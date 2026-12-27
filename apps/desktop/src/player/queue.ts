@@ -9,24 +9,44 @@ export function straightOrder(length: number): number[] {
   return Array.from({ length }, (_, i) => i);
 }
 
-// first を先頭にし、残りをばらばらに並べた順番（シャッフルあり）。
+// シャッフルで隣り合わせたくない度合い。同じアーティストが 2、同じアルバムが 1（情報の無い曲どうしは 0）
+export interface Spreadable { artist?: string | null; album?: string | null }
+const closeness = (a?: Spreadable, b?: Spreadable) =>
+  (a?.artist && a.artist === b?.artist ? 2 : 0) + (a?.album && a.album === b?.album ? 1 : 0);
+
+// first を先頭にし、残りをばらばらに並べた順番（シャッフルあり）。同じアーティストやアルバムは、なるべく続けない。
 // random は 0 以上 1 未満の数を返す関数（テストでは決まった値を返す関数を渡す）。
-export function shuffledOrder(length: number, first: number, random: () => number = Math.random): number[] {
-  if (length <= 0) return [];
-  const rest = straightOrder(length).filter((i) => i !== first);
+export function shuffledOrder(items: readonly Spreadable[], first: number, random: () => number = Math.random): number[] {
+  const rest = straightOrder(items.length).filter((i) => i !== first);
   // フィッシャー–イェーツのシャッフル（どの並びも同じ確率で出る）
   for (let i = rest.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));
     [rest[i], rest[j]] = [rest[j], rest[i]];
   }
-  return first >= 0 && first < length ? [first, ...rest] : rest;
+  const near = (a: number | undefined, b: number | undefined) => closeness(items[a ?? -1], items[b ?? -1]);
+  const order = first >= 0 && first < items.length ? [first] : rest.splice(0, 1);
+  // 前の曲と近い曲だけを抜き出し、いちばん離せるすき間へ戻す。探し始める場所も乱数で決め、前のほうに集めない
+  const held: number[] = [];
+  for (const i of rest) (near(order[order.length - 1], i) > 0 ? held : order).push(i);
+  for (const x of held) {
+    const from = Math.floor(random() * order.length);
+    let best = Infinity;
+    let place = 0;
+    for (let k = 0; k < order.length && best > 0; k += 1) {
+      const at = ((from + k) % order.length) + 1; // 先頭（再生中の曲）の前には入れない
+      const cost = near(order[at - 1], x) + near(x, order[at]) - near(order[at - 1], order[at]);
+      if (cost < best) [best, place] = [cost, at];
+    }
+    order.splice(place, 0, x);
+  }
+  return order;
 }
 
 // 全曲シャッフルの候補からイマイチの曲を除く。利用者が明示的に再生・追加した曲は残せる。
-export function allSongsShuffleOrder<T extends { id: string }>(items: T[], first: number, dislikes: ReadonlySet<string>,
+export function allSongsShuffleOrder<T extends { id: string } & Spreadable>(items: T[], first: number, dislikes: ReadonlySet<string>,
   picked: ReadonlySet<T> = new Set(), random: () => number = Math.random): number[] {
   const candidates = straightOrder(items.length).filter((i) => i === first || picked.has(items[i]) || !dislikes.has(items[i].id));
-  return shuffledOrder(candidates.length, candidates.indexOf(first), random).map((i) => candidates[i]);
+  return shuffledOrder(candidates.map((i) => items[i]), candidates.indexOf(first), random).map((i) => candidates[i]);
 }
 
 // 評価の変更を再生中の全曲シャッフルにも反映する。残る曲の順番・今の曲・手で追加した曲は保つ。
