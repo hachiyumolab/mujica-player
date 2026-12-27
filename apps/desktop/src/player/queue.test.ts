@@ -9,27 +9,73 @@ function fixedRandom(values: number[]) {
   return () => values[i++ % values.length];
 }
 
+const songs = (n: number) => Array.from({ length: n }, () => ({}));
+
 test("順番：シャッフルなしは 0 から順に並ぶ", () => {
   assert.deepEqual(straightOrder(4), [0, 1, 2, 3]);
   assert.deepEqual(straightOrder(0), []);
 });
 
 test("シャッフル：選んだ曲が先頭で、全部の曲が 1 回ずつ入る", () => {
-  const order = shuffledOrder(6, 3, fixedRandom([0.1, 0.9, 0.5, 0.3, 0.7]));
+  const order = shuffledOrder(songs(6), 3, fixedRandom([0.1, 0.9, 0.5, 0.3, 0.7]));
   assert.equal(order[0], 3);
   assert.equal(order.length, 6);
   assert.deepEqual([...order].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5]);
 });
 
 test("シャッフル：乱数が変わると、2 曲目以降の並びが変わる", () => {
-  const a = shuffledOrder(8, 0, fixedRandom([0.0]));
-  const b = shuffledOrder(8, 0, fixedRandom([0.99]));
+  const a = shuffledOrder(songs(8), 0, fixedRandom([0.0]));
+  const b = shuffledOrder(songs(8), 0, fixedRandom([0.99]));
   assert.notDeepEqual(a, b);
 });
 
 test("シャッフル：空のキューは空、範囲外の先頭は付けない", () => {
-  assert.deepEqual(shuffledOrder(0, 0), []);
-  assert.equal(shuffledOrder(3, -1, fixedRandom([0.5])).length, 3);
+  assert.deepEqual(shuffledOrder(songs(0), 0), []);
+  assert.equal(shuffledOrder(songs(3), -1, fixedRandom([0.5])).length, 3);
+});
+
+// 種を決めた乱数。並びの偏りを、毎回同じ結果で数える
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+const repeats = (order: number[], keys: (string | null)[]) => order.filter((x, i) => i > 0 && keys[x] !== null && keys[x] === keys[order[i - 1]]).length;
+
+test("シャッフル：4 組 3 曲ずつなら、同じアーティストがほとんど続かない", () => {
+  const items = Array.from({ length: 12 }, (_, i) => ({ artist: `歌手${i % 4}` }));
+  const random = seeded(1);
+  let broken = 0;
+  for (let n = 0; n < 2000; n += 1) {
+    const order = shuffledOrder(items, n % 12, random);
+    assert.equal(order[0], n % 12);
+    assert.equal(new Set(order).size, 12);
+    if (repeats(order, items.map((t) => t.artist)) > 0) broken += 1;
+  }
+  assert.ok(broken < 40, `2000 回のうち ${broken} 回続いた（完全なランダムなら約 1780 回）`);
+});
+
+test("シャッフル：半分が同じアーティストでも離し、1 組だけならアルバムを離す", () => {
+  const random = seeded(2);
+  const half = Array.from({ length: 20 }, (_, i) => ({ artist: i % 2 ? "多い歌手" : `歌手${i}` }));
+  const one = Array.from({ length: 20 }, (_, i) => ({ artist: "同じ歌手", album: `アルバム${i % 4}` }));
+  for (let n = 0; n < 200; n += 1) {
+    assert.equal(repeats(shuffledOrder(half, 1, random), half.map((t) => t.artist)), 0);
+    assert.ok(repeats(shuffledOrder(one, 0, random), one.map((t) => t.album)) <= 1);
+  }
+});
+
+test("シャッフル：離しようがないときや情報が無いときも、どの曲も同じくらい先に来る", () => {
+  for (const items of [songs(6), Array.from({ length: 6 }, () => ({ artist: "同じ歌手", album: "同じアルバム" }))]) {
+    const random = seeded(3);
+    const second = [0, 0, 0, 0, 0, 0];
+    for (let n = 0; n < 5000; n += 1) second[shuffledOrder(items, 0, random)[1]] += 1;
+    assert.ok(second.slice(1).every((c) => c > 850 && c < 1150), second.join(" "));
+  }
 });
 
 test("曲送り：リピートなしは端で止まる（null）", () => {
