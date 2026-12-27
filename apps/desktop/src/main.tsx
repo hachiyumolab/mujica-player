@@ -8,6 +8,9 @@ import { installNoBrowserBehavior } from "./noBrowserBehavior";
 import { installAnalysisWorker } from "./player/analysisClient";
 import { IS_PWA, setupPwa } from "./pwa";
 
+// 前の Android アプリ（1.3.0 まで）は、リズムゲームをこの URL で開く。分けたあとの場所へ移す
+if (IS_PWA && new URLSearchParams(window.location.search).get("game") === "rhythm") window.location.replace("/rizm/?from=android");
+
 installAnalysisWorker(); // 曲の分析は、画面とは別の作業場所で計算する
 if (IS_PWA) setupPwa();
 else installNoBrowserBehavior(); // デスクトップではブラウザー特有の動作を止める

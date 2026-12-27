@@ -1,4 +1,4 @@
-// アーティスト・プレイリスト・アルバム・ジャンルを選ぶ一覧と、曲の範囲の欄。クイズ・アーティスト検定・RIZM で使う。
+// アーティスト・プレイリスト・アルバム・ジャンルを選ぶ一覧と、曲の範囲の欄。クイズ・アーティスト検定で使う。
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { compareText, dateFormat, useI18n } from "../i18n";
 import { BackIcon, ChevronRightIcon } from "../icons";

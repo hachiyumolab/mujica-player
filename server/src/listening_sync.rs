@@ -2,10 +2,11 @@
 // (種類, キー) ごとの最新の値を持つ。値が null のものは「外した」という記録。
 // 端末は、自分の変更を送り、前回の続き（since）より後の変更を受け取る。
 use crate::{api::AppState, backup::now_ms, database, error::ApiError};
-use axum::{extract::State, routing::post, Json, Router};
+use axum::{extract::State, routing::{get, post}, Json, Router};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 const MAX_CHANGES: usize = 1000;
 const PAGE: i64 = 2000;
@@ -50,7 +51,7 @@ pub struct SyncResponse {
 }
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/api/v1/sync/listening", post(sync))
+    Router::new().route("/api/v1/sync/listening", post(sync)).route("/api/v1/library/marks", get(marks))
 }
 
 async fn sync(
@@ -65,6 +66,55 @@ async fn sync(
     .await
     .map_err(|e| ApiError::internal(format!("同期が中断されました: {e}")))??;
     Ok(Json(response))
+}
+
+/// いいね・お気に入りの曲の ID と、曲ごとの最後に聴いた時刻（ミリ秒）。同期の記録をすべては要らない画面（リズムゲーム）が使う
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct Marks {
+    like: Vec<String>,
+    star: Vec<String>,
+    heard: BTreeMap<String, i64>,
+}
+
+async fn marks(State(state): State<AppState>) -> Result<Json<Marks>, ApiError> {
+    let path = state.database_path.clone();
+    let marks = tokio::task::spawn_blocking(move || read_marks(&database::open(&path)?))
+        .await
+        .map_err(|e| ApiError::internal(format!("印の取得が中断されました: {e}")))??;
+    Ok(Json(marks))
+}
+
+// 記録の曲は、中身のハッシュか ID で、今のライブラリの曲と結び付ける。聴いた時刻は、ちゃんと聴いた回だけを見る
+fn read_marks(connection: &Connection) -> Result<Marks, ApiError> {
+    let mut statement = connection
+        .prepare(
+            "WITH marks AS MATERIALIZED (
+                 SELECT kind, json_extract(value, '$.startedAt') AS at,
+                        coalesce(json_extract(value, '$.track.id'), json_extract(value, '$.id')) AS id,
+                        coalesce(json_extract(value, '$.track.contentHash'), json_extract(value, '$.contentHash')) AS hash
+                 FROM listening_sync
+                 WHERE value IS NOT NULL AND (kind IN ('like', 'star') OR (kind = 'listen' AND json_extract(value, '$.counted')))
+             )
+             SELECT m.kind, t.id, max(coalesce(m.at, 0)) FROM marks m
+             JOIN tracks t ON t.id = m.id OR t.content_hash = m.hash
+             GROUP BY m.kind, t.id",
+        )
+        .map_err(failed)?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?)))
+        .map_err(failed)?;
+    let mut marks = Marks::default();
+    for row in rows {
+        let (kind, id, at) = row.map_err(failed)?;
+        match kind.as_str() {
+            "like" => marks.like.push(id),
+            "star" => marks.star.push(id),
+            _ => {
+                marks.heard.insert(id, at);
+            }
+        }
+    }
+    Ok(marks)
 }
 
 fn failed(e: rusqlite::Error) -> ApiError {
@@ -271,6 +321,32 @@ mod tests {
 
     fn send_new(connection: &mut Connection, since: i64, changes: Vec<Record>) -> SyncResponse {
         exchange(connection, SyncRequest { since, changes, accepts: vec!["dislike".into()] }).unwrap()
+    }
+
+    #[test]
+    fn 印と最後に聴いた時刻を_今のライブラリの曲で返す() {
+        let (_dir, mut c) = db();
+        for (id, hash) in [("a", "h1"), ("b", "h2")] {
+            c.execute(
+                "INSERT INTO tracks(id, source_path, duration_ms, format, file_size, content_hash) VALUES (?1, ?1, 1, 'mp3', 1, ?2)",
+                params![id, hash],
+            )
+            .unwrap();
+        }
+        let listen = |track: Value, at: i64, counted: bool| Some(json!({"track": track, "startedAt": at, "counted": counted}));
+        send(&mut c, 0, vec![
+            record("like", "hash:h1", Some(json!({"id": "前のID", "contentHash": "h1"})), 1),
+            record("like", "id:b", None, 1), // 外した印
+            record("star", "id:b", Some(json!({"id": "b"})), 1),
+            record("star", "id:消えた曲", Some(json!({"id": "消えた曲"})), 1),
+            record("listen", "1", listen(json!({"id": "a"}), 100, true), 1),
+            record("listen", "2", listen(json!({"id": "前のID", "contentHash": "h1"}), 300, true), 1),
+            record("listen", "3", listen(json!({"id": "a"}), 900, false), 1), // すぐに飛ばした回
+        ]);
+        assert_eq!(
+            read_marks(&c).unwrap(),
+            Marks { like: vec!["a".into()], star: vec!["b".into()], heard: BTreeMap::from([("a".into(), 300)]) }
+        );
     }
 
     #[test]

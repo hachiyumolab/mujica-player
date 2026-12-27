@@ -503,6 +503,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
           type="button"
           className={screen === "reflection" ? "nav active" : "nav"}
           aria-current={screen === "reflection" ? "page" : undefined}
+          aria-label={t("nav.reflection")}
           onClick={() => onView("reflection")}
         >
           <HistoryIcon className="ic" />
@@ -513,6 +514,7 @@ export function Sidebar({ screen, onView, onSettings, onPlay, onImportJobs, serv
           type="button"
           className={screen === "game" ? "nav active" : "nav"}
           aria-current={screen === "game" ? "page" : undefined}
+          aria-label={t("nav.game")}
           onClick={() => onView("game")}
         >
           <GameIcon className="ic" />

@@ -315,7 +315,7 @@
 
 ## 音ゲーと歌詞
 
-[Muj¡c@R¡ZM の要件](rhythm-game-spec.md)と[歌詞の要件](lyrics-spec.md)に出てくる言葉。
+[Muj¡c@R¡ZM の譜面](rhythm-game-spec.md)と[歌詞の要件](lyrics-spec.md)に出てくる言葉。
 
 | 用語 | 意味 |
 |---|---|

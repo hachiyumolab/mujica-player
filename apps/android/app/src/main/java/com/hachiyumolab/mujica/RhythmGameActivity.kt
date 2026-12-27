@@ -26,7 +26,7 @@ class RhythmGameActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val launchUrl = runCatching {
-            MujicaApi.buildUrl(ConnectionSettings.baseUrl(this), "/", mapOf("game" to "rhythm"))
+            MujicaApi.buildUrl(ConnectionSettings.baseUrl(this), "/rizm/", mapOf("from" to "android"))
         }.getOrNull()
         val origin = launchUrl?.let(Uri::parse)
         if (launchUrl == null || origin == null || origin.host.isNullOrBlank()) {

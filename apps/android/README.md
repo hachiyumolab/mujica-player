@@ -55,7 +55,7 @@ Gradle ラッパー（`gradlew`）は同梱していません。Debug APK は `a
 - 曲の並べ方・分け方・検索は `Library.kt`（画面や通信を使わない）
 - ジャケットは `Covers` が表示の大きさの画像を読み、端末の控えは 80 MB までにする。曲の一覧の控えは `CatalogCache` が接続先 1 つ分だけ持つ
 - 再生は `PlaybackService`（MediaLibraryService）が持つ。画面は `MediaController` で操作する
-- Muj¡c@R¡ZM は `RhythmGameActivity` の WebView でサーバーの PWA を開く。開くときに音楽の再生を一時停止する
+- Muj¡c@R¡ZM は `RhythmGameActivity` の WebView でサーバーの `/rizm/` を開く。開くときに音楽の再生を一時停止する
 - 接続先は `ConnectionSettings`（SharedPreferences）に保存する
 - 平文の HTTP を許している。Muj¡c@ は個人の tailnet の中で動かす前提（認証なし）
 

@@ -145,6 +145,7 @@ docker compose --env-file connection.env -p mujica -f server/compose.yaml up -d 
 | `MUJICA_DATABASE_PATH` | `./data/mujica.sqlite3` | カタログの場所 |
 | `MUJICA_UPLOAD_DIR` | 直下 | アップロード先（音楽フォルダからの相対パス） |
 | `MUJICA_PWA_DIR` | なし | ブラウザー版の配信ディレクトリ |
+| `MUJICA_RIZM_DIR` | データベースと同じ場所の `rizm` | Muj¡c@R¡ZM（リズムゲーム）の配信ディレクトリ |
 | `MUJICA_WATCH` | オン | `off` でファイルの変更監視を無効化 |
 | `MUJICA_ANALYZE` | オン | `off` でサーバー側の曲の解析を無効化 |
 | `MUJICA_BACKUP` | オン | `off` で自動バックアップを無効化 |

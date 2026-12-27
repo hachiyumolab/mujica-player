@@ -25,7 +25,7 @@
 | [ダウンロードの仕様](download-spec.md) | ダウンロード品質、スマートダウンロード |
 | [振り返りの仕様](listening-spec.md) | 再生履歴、おすすめ候補 |
 | [ゲームの要件](game-spec.md) | 要件と検討経緯 |
-| [Muj¡c@R¡ZM の要件](rhythm-game-spec.md) | リズムゲームの遊び方、譜面の自動生成、判定、演出 |
+| [Muj¡c@R¡ZM の譜面](rhythm-game-spec.md) | リズムゲームの譜面の自動生成 |
 | [歌詞の要件](lyrics-spec.md) | 表示、時刻付きの歌詞、編集 |
 | [季節・行事の曲](seasonal-spec.md) | ホームの「季節の曲」と、辞書の考え方 |
 | [リセットの仕様](reset-spec.md) | 設定の「リセット」と、ゲームの記録の世代 |

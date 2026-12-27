@@ -10,10 +10,6 @@ export const RECORDS_KEY = "mujica.game.records";
 export type GameRecord = Pick<RunResult, "correct" | "answered" | "planned" | "totalSec" | "cleared"> & { at: number; speed?: number };
 export type GameRecords = Record<string, GameRecord>;
 
-type RecordRule = Rule | "rhythm";
-// リズムゲームは正解数の欄にスコアを入れ、曲を最後まで遊んだ結果だけを渡す。
-type RecordResult = RunResult | (Omit<GameRecord, "at"> & { rule: "rhythm" });
-
 /** 記録の置き場所の名前 */
 export function recordKey(scope: string, rule: Rule, difficulty: Difficulty, artist: string | null, range: GameRange = null): string {
   // 範囲は、アーティストの名前と混ざらない印を付ける。サーバーが受け取る名前は 512 バイトまでなので、長いアルバム名は途中で切る
@@ -54,20 +50,14 @@ export function loadRecords(): GameRecords {
 }
 
 /** 今回の結果が自己ベストなら、保存して true を返す。イントロクイズは、全問に答え終えた回だけが記録になる */
-export function saveIfBest(key: string, result: RecordResult, now = Date.now()): boolean {
-  if (result.rule !== "rhythm") {
-    if (result.mode === "quiz" && !result.cleared) return false;
-    if (result.answered === 0 || result.correct === 0) return false;
-  }
+export function saveIfBest(key: string, result: RunResult, now = Date.now()): boolean {
+  if (result.mode === "quiz" && !result.cleared) return false;
+  if (result.answered === 0 || result.correct === 0) return false;
   const records = loadRecords();
   const before = records[key];
   if (before) {
-    if (result.rule === "rhythm") {
-      if (result.correct <= before.correct) return false;
-    } else {
-      const previous: RunResult = { ...result, ...before, speed: before.speed ?? 0, averageSec: 0, understanding: 0, failedAt: null };
-      if (!isBetter(result.rule, result, previous)) return false;
-    }
+    const previous: RunResult = { ...result, ...before, speed: before.speed ?? 0, averageSec: 0, understanding: 0, failedAt: null };
+    if (!isBetter(result.rule, result, previous)) return false;
   }
   records[key] = { correct: result.correct, answered: result.answered, planned: result.planned, totalSec: result.totalSec, cleared: result.cleared, speed: result.speed, at: now };
   try {
@@ -91,8 +81,7 @@ const asRunResult = (rule: Rule, r: GameRecord): RunResult => ({
 });
 
 /** a が b より上位か。得点が高いほう。同じ得点なら、正解が多いほう */
-function ranksAbove(rule: RecordRule, a: GameRecord, b: GameRecord): boolean {
-  if (rule === "rhythm") return a.correct > b.correct;
+function ranksAbove(rule: Rule, a: GameRecord, b: GameRecord): boolean {
   if (isBetter(rule, asRunResult(rule, a), asRunResult(rule, b))) return true;
   if (isBetter(rule, asRunResult(rule, b), asRunResult(rule, a))) return false;
   return a.correct > b.correct;
@@ -140,11 +129,9 @@ export function loadBoard(key: string): GameRecord[] {
  * 記録にする条件は、自己ベストと同じ（クイズは全問に答え終えた回だけ。どちらも 1 問以上当てた回だけ）。
  * 今回の結果を `saveIfBest` で自己ベストに保存する前に呼ぶこと（先に保存すると、今回の記録が旧い自己ベストとして土台に入り、二重になる）
  */
-export function addToBoard(key: string, result: RecordResult, now = Date.now()): number | null {
-  if (result.rule !== "rhythm") {
-    if (result.mode === "quiz" && !result.cleared) return null;
-    if (result.answered === 0 || result.correct === 0) return null;
-  }
+export function addToBoard(key: string, result: RunResult, now = Date.now()): number | null {
+  if (result.mode === "quiz" && !result.cleared) return null;
+  if (result.answered === 0 || result.correct === 0) return null;
   const entry: GameRecord = { correct: result.correct, answered: result.answered, planned: result.planned, totalSec: result.totalSec, cleared: result.cleared, speed: result.speed, at: now };
   const all = loadBoardAll();
   const list = loadBoard(key).slice(); // 一覧が無くて旧い自己ベストだけがあるときは、それを土台にする
@@ -231,12 +218,13 @@ export function clearRecords(scope?: string): void {
 }
 
 /** 置き場所の名前から、順位の決め方（遊び方）を読む */
-const ruleOf = (key: string) => key.split(SEPARATOR)[1] as RecordRule;
+const ruleOf = (key: string) => key.split(SEPARATOR)[1] as Rule;
 
 /** サーバーの記録を、このライブラリの記録に足す（上位 10 件と自己ベストを作り直す）。変わったら true */
 export function mergeRecords(scope: string, incoming: ServerGameRecord[]): boolean {
   const added = new Map<string, GameRecord[]>();
   for (const r of incoming) {
+    if (r.board.startsWith(`rhythm${SEPARATOR}`)) continue; // RIZM の記録。得点の決め方が違い、RIZM が自分で受け取る
     const key = `${scope}${SEPARATOR}${r.board}`;
     const record: GameRecord = {
       correct: r.correct, answered: r.answered, planned: r.planned, totalSec: r.total_sec, cleared: r.cleared, at: r.at,

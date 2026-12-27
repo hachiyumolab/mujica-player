@@ -92,34 +92,15 @@
   height: 18px;
 }
 
-/* ホームのカード：遊べるゲームは大きく、準備中のゲームは小さく別の枠に並べる */
+/* ホームのカード：広ければ横に 2 枚、狭ければ縦に 1 列 */
 .game-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   width: 100%;
 }
-.game-soon-block {
-  width: 100%;
-  margin-top: var(--space-5);
-}
-.game-soon-block .game-setup-label {
-  margin-top: 0;
-  text-align: left;
-}
-.game-cards.soon-list {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--space-3);
-}
-/* 遊べるゲームは、広ければ横に 2 枚、狭ければ縦に 1 列 */
-.game-cards:not(.soon-list) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 @container game (max-width: 640px) {
-  .game-cards,
-  .game-cards:not(.soon-list),
-  .game-cards.soon-list {
+  .game-cards {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -137,7 +118,7 @@
   text-align: left;
   cursor: pointer;
 }
-.game-card:hover:not(.soon) {
+.game-card:hover {
   border-color: var(--accent);
 }
 .game-card:focus-visible,
@@ -147,10 +128,6 @@
 .game-range-chosen:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-.game-card.soon {
-  opacity: 0.72;
-  cursor: default;
 }
 .game-card-icon {
   display: grid;
@@ -166,7 +143,7 @@
   height: 22px;
 }
 .game-card-name {
-  font-size: var(--text-base);
+  font-size: var(--text-lg, 1.1rem);
   font-weight: 700;
 }
 .game-card-desc {
@@ -174,34 +151,6 @@
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-/* 準備中のカードは、小さく 1 行にまとめる（アイコン・名前・説明） */
-.soon-list .game-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  column-gap: var(--space-3);
-  row-gap: 2px;
-  padding: var(--space-3) var(--space-4);
-}
-.soon-list .game-card-icon {
-  grid-row: span 2;
-  width: 32px;
-  height: 32px;
-}
-.soon-list .game-card-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.soon-list .game-card-name {
-  font-size: var(--text-sm);
-}
-.soon-list .game-card-desc {
-  font-size: var(--text-xs, 0.75rem);
-}
-.game-cards:not(.soon-list) .game-card-name {
-  font-size: var(--text-lg, 1.1rem);
-}
-
 /* 難易度 */
 .game-levels {
   display: grid;
@@ -1235,7 +1184,7 @@
 .app[data-dpgk="on"] :is(.game-stage[data-result] .game-art, .game-timer) {
   background-color: color-mix(in srgb, var(--surface) 30%, transparent);
 }
-.app[data-dpgk="on"] :is(.game-card:not(.soon), .game-level, .game-artists button, .game-choice:not(:disabled)):hover {
+.app[data-dpgk="on"] :is(.game-card, .game-level, .game-artists button, .game-choice:not(:disabled)):hover {
   background-color: color-mix(in srgb, var(--field) 70%, transparent);
 }
 

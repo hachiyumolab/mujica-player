@@ -1,5 +1,5 @@
 // ゲーム（クイズ）の画面。仕様は docs/game-spec.md。
-// 流れ：ホーム（クイズ・アーティスト検定・ランナー・3D レーン・サークルタップ。後ろの 3 つは準備中）→（検定なら）アーティスト → 設定（出題する曲・形式・難易度）→ 問題 → 結果。
+// 流れ：ホーム（クイズ・アーティスト検定）→（検定なら）アーティスト → 設定（出題する曲・形式・難易度）→ 問題 → 結果。
 // クイズと検定は、同じ設定の画面を使う（検定は、出題の範囲がそのアーティストの曲に固定される）。
 // 問題の間は、曲名・アーティスト・ジャケットを一切見せない（下のプレーヤーも隠し、OS の再生情報も、ゲームの名前に差し替える）。
 import { useEscape } from "../useEscape";
@@ -27,13 +27,12 @@ import { NewPlaylistDialog, type NewPlaylistTracks } from "./NewPlaylistDialog";
 import { MIN_ARTIST_SONGS } from "../game/artistPicker";
 import { groupOf, tracksIn, useSavedRange, type GameRange, type RangeGroup, type RangeKind } from "../game/gameRange";
 import { Picker, RangeField, Section, type GameSearch } from "../game/Picker";
-import { closeRhythmEntry, isRhythmEntry, parentOf, sameGamePage, setBackGuard, setLeaveGuard, RIZM, type GamePage } from "../game/gamePage";
-import { RhythmGame } from "../game/rhythm/RhythmGame";
+import { parentOf, sameGamePage, setBackGuard, setLeaveGuard, type GamePage } from "../game/gamePage";
 import "./Game.css";
 import { reducedMotion } from "../device";
 
 /** 出題に使う曲：出題の計算に要る情報に、流すための URL と、答えを見せるときのジャケット・アルバム名を足したもの */
-export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; serverId: string | null; heardAt?: number };
+export type GameTrack = QuizTrack & { artists: string[]; album: string; art: string | null; src: () => string; heardAt?: number };
 // artists は、タグの名義を、アーティストの一覧と同じ分け方で 1 人ずつに分けたもの（「A; B」は A と B の両方に数える）
 
 // 遊んでいる最中と結果（ページの上に重なる一時的な画面。戻る・進むの履歴には積まない）
@@ -55,7 +54,6 @@ type Props = {
   groups: RangeGroup[]; // 曲の範囲に選べる、プレイリスト・アルバム・ジャンル
   search: GameSearch; // 選ぶ一覧の検索語
   scope: string; // 記録を分けるための、ライブラリの名前
-  baseUrl: string; // 譜面の取得先
   headSlot?: HTMLElement | null; // ページ名を置く場所（スクロールする本文の外）
   loading?: boolean; // ライブラリの曲をまだ読み込んでいる最中か（読み込み中は「曲がありません」と出さない）
   preview?: boolean; // 戻る操作の間だけ、後ろに見せる画面か（記録の同期を始めない）
@@ -65,7 +63,7 @@ type Props = {
   notify: Notify; // 結果の画面での操作の結果
 };
 
-export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading = false, offline = false, preview = false, page, onPage, notify }: Props) {
+export function Game({ tracks, groups, search, scope, headSlot, loading = false, offline = false, preview = false, page, onPage, notify }: Props) {
   const { t } = useI18n();
   const [run, setRun] = useState<Run | null>(null);
   const stage: Stage = run ?? page;
@@ -104,7 +102,7 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
   const byId = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const live = usePlayerLive();
 
-  const [range, setRange] = useSavedRange("quiz"); // クイズに出題する曲の範囲
+  const [range, setRange] = useSavedRange(); // クイズに出題する曲の範囲
   const chosen = useMemo(() => groupOf(groups, range), [groups, range]);
 
   const begin = useCallback((rule: Rule, difficulty: Difficulty, artist: string | null) => {
@@ -156,9 +154,6 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
         onLevels={() => setStage({ name: "setup", rule: stage.rule, artist: stage.artist })}
         onHome={() => setStage({ name: "home" })} />
     );
-  } else if (stage.name === "rhythm" || stage.name === "song" || (stage.name === "range" && stage.rule === null)) {
-    body = <RhythmGame page={stage} tracks={tracks} groups={groups} search={search} scope={scope} baseUrl={baseUrl} loading={loading} records={records}
-      onPage={setStage} onBack={stage.name === "rhythm" && isRhythmEntry() ? closeRhythmEntry : goUp} />;
   } else if (stage.name === "artists") {
     body = <Picker kind="artist" groups={groups} tracks={tracks} minSongs={MIN_ARTIST_SONGS} countOf={quizSongs} search={search}
       onBack={goUp} onPick={(artist) => setStage({ name: "form", artist })} />;
@@ -190,16 +185,6 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
         <div className="game-cards">
           <Card name={t("game.quiz.name")} desc={t("game.quiz.desc")} onClick={() => setStage({ name: "form", artist: null })} />
           <Card name={t("game.artist.name")} desc={t("game.artist.desc")} onClick={() => setStage({ name: "artists" })} />
-          <Card name={RIZM} desc={t("rhythm.desc")} onClick={() => setStage({ name: "rhythm" })} />
-        </div>
-        <div className="game-soon-block">
-          <h3 className="game-setup-label">{t("game.soon")}</h3>
-          <div className="game-cards soon-list">
-            {/* 公開までは、中身を伏せる（名前も説明も出さない） */}
-            {[0, 1].map((index) => (
-              <Card key={index} name="？？？" desc={t("game.secret.desc")} soon={t("game.soon")} label={t("game.secret.label")} />
-            ))}
-          </div>
         </div>
       </Section>
     );
@@ -217,10 +202,9 @@ export function Game({ tracks, groups, search, scope, baseUrl, headSlot, loading
 
 // ---- 共通の部品 ----
 
-// label は、読み上げ用の名前（見た目の名前が記号だけのとき）
-function Card({ name, desc, onClick, soon, label }: { name: string; desc: string; onClick?: () => void; soon?: string; label?: string }) {
+function Card({ name, desc, onClick }: { name: string; desc: string; onClick: () => void }) {
   return (
-    <button type="button" className={soon ? "game-card soon" : "game-card"} onClick={onClick} aria-disabled={soon ? true : undefined} disabled={!!soon && !onClick} aria-label={soon ? `${label ?? name}（${soon}）` : undefined}>
+    <button type="button" className="game-card" onClick={onClick}>
       <span className="game-card-icon" aria-hidden="true"><GameIcon /></span>
       <span className="game-card-name">{name}</span>
       <span className="game-card-desc">{desc}</span>

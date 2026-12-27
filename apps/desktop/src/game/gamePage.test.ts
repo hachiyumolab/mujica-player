@@ -7,9 +7,8 @@ test("同じページか：無いときはゲームのホーム。形式と難�
   assert.equal(sameGamePage({ name: "form", artist: null }, { name: "form", artist: "A" }), false);
   assert.equal(sameGamePage({ name: "setup", rule: "intro", artist: "A" }, { name: "setup", rule: "intro", artist: "A" }), true);
   assert.equal(sameGamePage({ name: "setup", rule: "intro", artist: null }, { name: "setup", rule: "guess", artist: null }), false);
-  assert.equal(sameGamePage({ name: "song", id: "a" }, { name: "song", id: "b" }), false);
-  assert.equal(sameGamePage({ name: "range", kind: "album", rule: null }, { name: "range", kind: "album", rule: "intro" }), false);
-  assert.equal(sameGamePage({ name: "range", kind: "album", rule: null }, { name: "range", kind: "album", rule: null }), true);
+  assert.equal(sameGamePage({ name: "range", kind: "album", rule: "guess" }, { name: "range", kind: "album", rule: "intro" }), false);
+  assert.equal(sameGamePage({ name: "range", kind: "album", rule: "intro" }, { name: "range", kind: "album", rule: "intro" }), true);
 });
 
 test("1 つ上のページ：難易度 → 形式 → （検定ならアーティスト選び）→ ホーム", () => {
@@ -17,13 +16,10 @@ test("1 つ上のページ：難易度 → 形式 → （検定ならアーテ�
   assert.deepEqual(parentOf({ name: "form", artist: "A" }), { name: "artists" });
   assert.deepEqual(parentOf({ name: "form", artist: null }), { name: "home" });
   assert.deepEqual(parentOf({ name: "artists" }), { name: "home" });
-  assert.deepEqual(parentOf({ name: "rhythm" }), { name: "home" });
   assert.equal(parentOf({ name: "home" }), null);
 });
 
-test("1 つ上のページ：RIZM の曲 → 曲選び。範囲の一覧 → 開いた元の画面", () => {
-  assert.deepEqual(parentOf({ name: "song", id: "a" }), { name: "rhythm" });
-  assert.deepEqual(parentOf({ name: "range", kind: "genre", rule: null }), { name: "rhythm" });
+test("1 つ上のページ：範囲の一覧 → 開いた元の画面", () => {
   assert.deepEqual(parentOf({ name: "range", kind: "genre", rule: "guess" }), { name: "setup", rule: "guess", artist: null });
 });
 

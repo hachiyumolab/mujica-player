@@ -10,7 +10,8 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{header, HeaderValue, Method, StatusCode};
-use axum::response::Response;
+use axum::response::{Redirect, Response};
+use axum::routing::{any, get};
 use axum::Router;
 
 /// API を組み立てたルーターに、画面のファイルを配る処理を足す。
@@ -20,6 +21,22 @@ pub fn serve(router: Router, dir: PathBuf) -> Router {
         let dir = Arc::clone(&dir);
         async move { respond(&dir, request.method(), request.uri().path()).await }
     })
+}
+
+/// リズムゲーム（mujica-rizm のビルドの出力）を `/rizm/` で配る。フォルダが無ければ 404 を返す。
+pub fn rizm(dir: PathBuf) -> Router {
+    let dir = Arc::new(dir);
+    let files = any(move |request: Request| {
+        let dir = Arc::clone(&dir);
+        async move {
+            let path = request.uri().path().strip_prefix("/rizm").unwrap_or_default();
+            respond(&dir, request.method(), path).await
+        }
+    });
+    Router::new()
+        .route("/rizm", get(|| async { Redirect::temporary("/rizm/") }))
+        .route("/rizm/", files.clone())
+        .route("/rizm/{*path}", files)
 }
 
 async fn respond(dir: &Path, method: &Method, path: &str) -> Response {
@@ -122,7 +139,6 @@ fn content_type(relative: &Path) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::routing::get;
 
     #[test]
     fn フォルダの外へ出る形は受け付けない() {
@@ -141,6 +157,34 @@ mod tests {
         assert_eq!(cache_control(Path::new("assets/a-1b2c.js")), "public, max-age=31536000, immutable");
         assert_eq!(cache_control(Path::new("index.html")), "no-cache");
         assert_eq!(cache_control(Path::new("service-worker.js")), "no-cache");
+    }
+
+    #[tokio::test]
+    async fn リズムゲームは_rizm_の下で配り_入っていなければ_404() {
+        let temp = tempfile::tempdir().unwrap();
+        let (pwa, rizm_dir) = (temp.path().join("pwa"), temp.path().join("rizm"));
+        std::fs::create_dir_all(&pwa).unwrap();
+        std::fs::write(pwa.join("index.html"), "本体").unwrap();
+        let app = serve(rizm(rizm_dir.clone()), pwa);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = reqwest::Client::new();
+        let get = |path: &str| client.get(format!("{base}{path}")).send();
+        // 入っていないときに、本体の画面を返さない
+        assert_eq!(get("/rizm/").await.unwrap().status(), 404);
+        // 動いたまま、あとから入れても使える
+        std::fs::create_dir_all(rizm_dir.join("assets")).unwrap();
+        std::fs::write(rizm_dir.join("index.html"), "ゲーム").unwrap();
+        std::fs::write(rizm_dir.join("assets/a.js"), "1").unwrap();
+        for path in ["/rizm", "/rizm/", "/rizm/?from=player"] {
+            let response = get(path).await.unwrap();
+            assert_eq!(response.text().await.unwrap(), "ゲーム", "{path}");
+        }
+        assert_eq!(get("/rizm/assets/a.js").await.unwrap().headers()["cache-control"], "public, max-age=31536000, immutable");
+        assert_eq!(get("/rizm/..%2fpwa/index.html").await.unwrap().status(), 404);
+        assert_eq!(get("/").await.unwrap().text().await.unwrap(), "本体");
+        task.abort();
     }
 
     // 本物のサーバーを立てて、API と画面が同じ配信元で配られることを確かめる
