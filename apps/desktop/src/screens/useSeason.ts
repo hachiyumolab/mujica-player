@@ -7,7 +7,7 @@ import { describeError } from "../qiDrive/errors";
 import { LINK_NOTICE_MS, useNoticeTimeout } from "../useNoticeTimeout";
 import { todayKey } from "./homeData";
 import type { Track } from "./libraryData";
-import { seasonalPick, type SeasonId } from "./seasonalData";
+import { seasonalPick, seasonState, type SeasonId } from "./seasonalData";
 import { SEASON_TITLE } from "./seasonTitles";
 
 export function useSeason({ shown, candidates, notify }: {
@@ -28,16 +28,25 @@ export function useSeason({ shown, candidates, notify }: {
     if (!seasonal) return;
     const season = seasonal.season.id;
     const manual = seasonal.manual.has(track.id);
-    void setSeasonPin(season, track.id, manual ? null : "hide").then(() => setUndo({
+    void setSeasonPin(season, [track.id], manual ? null : "hide").then(() => setUndo({
       text: t("season.removed", { title: track.title }),
-      run: () => { setUndo(null); void setSeasonPin(season, track.id, manual ? "add" : null).catch(failed); },
+      run: () => { setUndo(null); void setSeasonPin(season, [track.id], manual ? "add" : null).catch(failed); },
     })).catch(failed);
   }
 
-  // 「季節の曲に追加…」の窓で、チェックを付け外ししたとき
-  function toggle(track: Track, season: SeasonId, on: boolean) {
-    void setSeasonPin(season, track.id, on ? "add" : null)
-      .then(() => notify(t(on ? "season.addedTo" : "season.removedFrom", { title: track.title, season: t(SEASON_TITLE[season]) })))
+  // 「季節の曲に追加…」の窓で、チェックを付け外ししたとき（何曲かまとめて）
+  function toggle(tracks: Track[], season: SeasonId, on: boolean) {
+    // 足すのは、まだ入っていない曲だけ。外すのは、手で足した曲だけ（自動で入る曲はそのまま）
+    const targets = tracks.filter((track) => {
+      const state = seasonState(seasonPins, season, track);
+      return on ? state === "none" : state === "added";
+    });
+    if (!targets.length) return;
+    const title = t(SEASON_TITLE[season]);
+    void setSeasonPin(season, targets.map((track) => track.id), on ? "add" : null)
+      .then(() => notify(targets.length === 1
+        ? t(on ? "season.addedTo" : "season.removedFrom", { title: targets[0].title, season: title })
+        : t(on ? "season.addedMany" : "season.removedMany", { count: targets.length, season: title })))
       .catch(failed);
   }
 

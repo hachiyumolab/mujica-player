@@ -1048,6 +1048,8 @@ export const de: Messages = {
   "notice.restoreFailed": "Rückgängig machen fehlgeschlagen: {error}",
   "season.addedTo": "„{title}“ zu „{season}“ hinzugefügt",
   "season.removedFrom": "„{title}“ aus „{season}“ entfernt",
+  "season.addedMany": "{count} Titel zu „{season}“ hinzugefügt",
+  "season.removedMany": "{count} Titel aus „{season}“ entfernt",
   "season.settings.title": "Jahreszeiten-Regal",
   "season.settings.note": "Songs, die du dem Jahreszeiten-Regal auf der Startseite hinzugefügt oder daraus entfernt hast.",
   "season.settings.empty": "Keine Songs hinzugefügt oder entfernt",

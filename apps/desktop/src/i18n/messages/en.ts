@@ -1048,6 +1048,8 @@ export const en: Messages = {
   "notice.restoreFailed": "Couldn't undo: {error}",
   "season.addedTo": "Added “{title}” to “{season}”",
   "season.removedFrom": "Removed “{title}” from “{season}”",
+  "season.addedMany": "Added {count} songs to “{season}”",
+  "season.removedMany": "Removed {count} songs from “{season}”",
   "season.settings.title": "Seasonal Shelf",
   "season.settings.note": "Songs you added to or removed from the seasonal shelf on Home.",
   "season.settings.empty": "No songs added or removed",

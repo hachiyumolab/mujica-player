@@ -1048,6 +1048,8 @@ export const ko: Messages = {
   "notice.restoreFailed": "되돌리지 못했습니다: {error}",
   "season.addedTo": "“{title}”을(를) “{season}”에 추가했습니다",
   "season.removedFrom": "“{title}”을(를) “{season}”에서 뺐습니다",
+  "season.addedMany": "{count}곡을 “{season}”에 추가했습니다",
+  "season.removedMany": "{count}곡을 “{season}”에서 뺐습니다",
   "season.settings.title": "계절 선반",
   "season.settings.note": "홈의 계절 선반에 추가하거나 뺀 곡입니다.",
   "season.settings.empty": "추가하거나 뺀 곡이 없습니다",
