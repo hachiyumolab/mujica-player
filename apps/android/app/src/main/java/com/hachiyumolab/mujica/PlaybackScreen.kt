@@ -273,12 +273,12 @@ private fun LyricsPanel(model: AppModel, controller: MediaController, state: Pla
     BoxWithConstraints(modifier.fillMaxWidth()) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                LyricsText(lyrics, Modifier.weight(1f).fillMaxHeight())
+                LyricsText(lyrics, controller, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.weight(1f)) { controls() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                LyricsText(lyrics, Modifier.weight(1f))
+                LyricsText(lyrics, controller, Modifier.weight(1f))
                 controls()
             }
         }

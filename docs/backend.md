@@ -38,7 +38,7 @@ Backend は Rust + Axum の HTTP API で、Linux 上で動かす。SQLite は共
 | `server/src/api.rs` | HTTP route、音楽フォルダのファイルの返却、API エラー変換 |
 | `server/src/database.rs` | SQLite 初期化、曲の取得・Upsert・削除 |
 | `server/src/metadata.rs` | Lofty によるタグと音声特性の抽出 |
-| `server/src/lyrics.rs` | 曲のタグの歌詞を返す |
+| `server/src/lyrics.rs` | 曲の歌詞ファイルかタグの歌詞を返す |
 | `server/src/models.rs` | JSON 入力・応答型 |
 | `server/src/error.rs` | `{error:{code,message}}` 形式のエラー応答 |
 | `server/Cargo.toml` | Backend の Rust 依存関係 |
@@ -303,7 +303,7 @@ API：
 
 ### `GET /api/v1/library/tracks/{id}/lyrics`
 
-音声ファイルのタグに入っている歌詞を返す（F29。[仕様](lyrics-spec.md)）。
+曲の隣の歌詞ファイル（`.lrc`、`.txt`）か、音声ファイルのタグに入っている歌詞を返す（F29。[仕様](lyrics-spec.md)）。
 
 ```json
 { "text": "1 行目\n2 行目" }

@@ -1,4 +1,4 @@
-// 再生中の曲の歌詞を読み込む。サーバーの曲はサーバーに頼み、端末にある曲はファイルのタグから読む。
+// 再生中の曲の歌詞を読み込む。サーバーの曲はサーバーに頼み、端末にある曲は端末のファイルから読む。
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useLibrary } from "../library/LibraryContext";
@@ -7,9 +7,13 @@ import type { QueueItem } from "./PlayerContext";
 import { tidyLyrics } from "./lyricsText";
 import { localPathOf, serverAudioOf } from "./profileStore";
 
-async function readLyrics(src: string): Promise<string | null> {
+// saved は、端末に保存したサーバーの曲。歌詞ファイルはサーバーにしか無いので先に頼み、つながらなければ端末のファイルのタグを読む
+async function readLyrics(src: string, saved: { base: string; id: string } | null): Promise<string | null> {
   const path = localPathOf(src);
-  if (path) return invoke<string | null>("local_lyrics", { path });
+  if (path) {
+    const local = () => invoke<string | null>("local_lyrics", { path });
+    return saved ? fetchLyrics(saved.base, saved.id).then((lyrics) => lyrics.text, local) : local();
+  }
   const server = serverAudioOf(src);
   return server && (await fetchLyrics(server.base, server.id)).text;
 }
@@ -19,7 +23,7 @@ export type Lyrics = { trackId: string; text: string | null; failed: boolean };
 
 /** lyrics が null の間は読み込み中 */
 export function useLyrics(track: QueueItem | null): { lyrics: Lyrics | null; retry: () => void } {
-  const { demo } = useLibrary();
+  const { demo, byId, baseUrl } = useLibrary();
   const [loaded, setLoaded] = useState<Lyrics | null>(null);
   const [attempt, setAttempt] = useState(0);
   const id = track?.id;
@@ -27,7 +31,8 @@ export function useLyrics(track: QueueItem | null): { lyrics: Lyrics | null; ret
     if (!track) return;
     let current = true;
     const finish = (text: string | null, failed: boolean) => { if (current) setLoaded({ trackId: track.id, text, failed }); };
-    (demo ? Promise.resolve(null) : readLyrics(track.src())).then((text) => finish(tidyLyrics(text), false), () => finish(null, true));
+    const server = byId.get(track.id)?.server;
+    (demo ? Promise.resolve(null) : readLyrics(track.src(), server ? { base: baseUrl, id: server.id } : null)).then((text) => finish(tidyLyrics(text), false), () => finish(null, true));
     return () => { current = false; };
     // 同じ曲のまま track が作り直されても（一覧の更新など）、読み直さない
   }, [id, demo, attempt]);
