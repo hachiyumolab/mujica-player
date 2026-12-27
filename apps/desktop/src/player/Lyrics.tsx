@@ -1,19 +1,28 @@
 // 再生画面の歌詞。広い画面では「再生キュー」と切り替え、スマホと中くらいの幅では、画面を薄暗くしてジャケットの代わりに出す。
 import "./Lyrics.css";
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import { t } from "../i18n";
 import { CloseIcon, NoteIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { coverAt, formatArtists } from "../screens/libraryData";
 import { useEscape } from "../useEscape";
-import type { QueueItem } from "./PlayerContext";
+import { parseLrc, type LyricLine } from "./lyricsText";
+import { usePlayer, usePlayerLive, type QueueItem } from "./PlayerContext";
 import type { Lyrics } from "./useLyrics";
+
+/** 手でスクロールしたあと、この間は自動で追いかけない（読んでいる場所を動かさないための、見せる時間の決まり） */
+const FOLLOW_AGAIN_MS = 4000;
 
 /** 本文。上下の動きはスクロールだけに使い、曲送りや再生画面を閉じる操作は受け付けない（data-swipe-ignore） */
 export function LyricsText({ lyrics, onRetry }: { lyrics: Lyrics | null; onRetry: () => void }) {
+  const lines = useMemo(() => (lyrics?.text ? parseLrc(lyrics.text) : null), [lyrics?.text]);
+  const scrolledAt = useRef(-Infinity);
+  const scrolled = () => { scrolledAt.current = performance.now(); };
   return (
-    <div className="lyrics" role="region" aria-label={t("lyrics.title")} tabIndex={0} data-swipe-ignore="">
+    <div className="lyrics" role="region" aria-label={t("lyrics.title")} tabIndex={0} data-swipe-ignore=""
+      onWheel={scrolled} onTouchMove={scrolled} onPointerDown={scrolled} onKeyDown={scrolled}>
       {!lyrics ? <p className="lyrics-note lyrics-loading" role="status">{t("lib.loading")}</p>
+        : lines ? <TimedLyrics lines={lines} scrolledAt={scrolledAt} />
         : lyrics.text ? <p className="lyrics-text">{lyrics.text}</p>
         : <div className="lyrics-note" role="status">
             <p>{t(lyrics.failed ? "lyrics.failed" : "lyrics.none")}</p>
@@ -21,6 +30,34 @@ export function LyricsText({ lyrics, onRetry }: { lyrics: Lyrics | null; onRetry
           </div>}
       <OverlayScrollbar />
     </div>
+  );
+}
+
+/** 時刻付きの歌詞：歌っている行を強調して上から 3 分の 1 に保ち、行を押すとそこから再生する */
+function TimedLyrics({ lines, scrolledAt }: { lines: LyricLine[]; scrolledAt: MutableRefObject<number> }) {
+  const { elapsed } = usePlayerLive();
+  const { seek, toggle, isPlaying } = usePlayer();
+  const list = useRef<HTMLOListElement>(null);
+  const active = lines.filter((line) => line.time <= elapsed).length - 1; // 時刻順なので、過ぎた行の数で決まる
+  useEffect(() => {
+    const line = list.current?.children[active];
+    const box = list.current?.parentElement;
+    if (!line || !box || performance.now() - scrolledAt.current < FOLLOW_AGAIN_MS) return;
+    const top = box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+    box.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [active, scrolledAt]);
+  return (
+    <ol ref={list} className="lyrics-text lyrics-lines">
+      {lines.map((line, i) => (
+        <li key={i} aria-current={i === active || undefined}>
+          {line.text && <button type="button" onClick={() => {
+            scrolledAt.current = -Infinity; // 選んだ行は、すぐに追いかける
+            seek(line.time);
+            if (!isPlaying) toggle();
+          }}>{line.text}</button>}
+        </li>
+      ))}
+    </ol>
   );
 }
 

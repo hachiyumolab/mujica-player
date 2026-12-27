@@ -153,8 +153,11 @@ fn open_tagged(path: &Path, options: ParseOptions) -> Result<TaggedFile, String>
         .map_err(|e| format!("音声ファイルを解析できません: {e}"))
 }
 
-// 歌詞だけを読む（タグのどの項目を見るかは、サーバーの metadata.rs の read_lyrics と同じ）
+// 歌詞だけを読む（歌詞ファイルと、タグのどの項目を見るかは、サーバーの lyrics.rs・metadata.rs と同じ）
 pub fn read_lyrics(path: &Path) -> Result<Option<String>, String> {
+    if let Some(text) = ["lrc", "txt"].iter().find_map(|extension| read_lyrics_file(&path.with_extension(extension))) {
+        return Ok(Some(text));
+    }
     let tagged = open_tagged(path, ParseOptions::new().read_properties(false).read_cover_art(false))?;
     let lyrics = tagged
         .tags()
@@ -164,6 +167,24 @@ pub fn read_lyrics(path: &Path) -> Result<Option<String>, String> {
         .find(|text| !text.trim().is_empty())
         .map(str::to_owned);
     Ok(lyrics)
+}
+
+// 曲の隣の歌詞ファイル。UTF-8 と、BOM の付いた UTF-16 を読む（大きすぎるファイルは歌詞とみなさない）
+fn read_lyrics_file(path: &Path) -> Option<String> {
+    if std::fs::metadata(path).ok()?.len() > 512 * 1024 {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        String::from_utf16(&rest.chunks_exact(2).map(|pair| unit([pair[0], pair[1]])).collect::<Vec<_>>()).ok()
+    };
+    let text = match bytes.as_slice() {
+        [0xff, 0xfe, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8(rest.to_vec()).ok(),
+        _ => String::from_utf8(bytes.clone()).ok(),
+    }?;
+    (!text.trim().is_empty()).then_some(text)
 }
 
 // ファイルのタグと音声の情報を読む。音声として読めないファイルは Err。
@@ -606,6 +627,11 @@ mod tests {
             tag.save_to_path(&song, WriteOptions::default()).unwrap();
             assert_eq!(read_lyrics(&song).unwrap().as_deref(), expected);
         }
+        // 隣の歌詞ファイルは、タグより優先する
+        std::fs::write(song.with_extension("txt"), "テキスト").unwrap();
+        assert_eq!(read_lyrics(&song).unwrap().as_deref(), Some("テキスト"));
+        std::fs::write(song.with_extension("lrc"), "[00:01.00]時刻").unwrap();
+        assert_eq!(read_lyrics(&song).unwrap().as_deref(), Some("[00:01.00]時刻"));
         assert!(read_lyrics(&dir.path().join("missing.wav")).is_err());
     }
 

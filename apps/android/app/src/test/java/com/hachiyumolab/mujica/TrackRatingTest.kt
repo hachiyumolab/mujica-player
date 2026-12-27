@@ -59,6 +59,16 @@ class TrackRatingTest {
     }
 
     @Test
+    fun timedLyricsBecomeLinesInTimeOrder() {
+        assertEquals(
+            listOf(LyricLine(1000, "くり返し"), LyricLine(12500, "二行目"), LyricLine(60050, "くり返し")),
+            parseLrc("[ti:架空の曲]\n[00:12.50]二行目\n[00:01.00][01:00:05]<00:01.20>くり返し"),
+        )
+        assertEquals(listOf(LyricLine(9500, "早め")), parseLrc("[offset:+500]\n[00:10.000]早め"))
+        assertNull(parseLrc("はじめの行\n[サビ]\n二行目"))
+    }
+
+    @Test
     fun lyricsKeepTheirLinesAndDropOnlyTheEdges() {
         assertEquals("　はじめの行\n二行目\n\n次の段", MujicaApi.tidyLyrics("\r\n\n　はじめの行\r\n二行目\r\r次の段  \n\n"))
         for (text in listOf(null, "", " \r\n　\n ")) assertNull(MujicaApi.tidyLyrics(text))

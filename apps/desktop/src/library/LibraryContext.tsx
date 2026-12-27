@@ -54,6 +54,7 @@ export function readTrackDrag(data: Pick<DataTransfer, "getData">): { ids: strin
 }
 
 type Library = Omit<ReturnType<typeof useCatalog>, "api"> & {
+  baseUrl: string;
   // 曲の入れ替えは、元に戻す処理を返す
   api: Omit<ReturnType<typeof useCatalog>["api"], "setPlaylistTracks"> & { setPlaylistTracks: (target: LibraryPlaylist, ids: string[]) => Promise<Restore> };
   reload: () => void;
@@ -245,7 +246,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   }
 
   return (
-    <LibraryContext.Provider value={{ ...library, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
+    <LibraryContext.Provider value={{ ...library, baseUrl, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
       {children}
     </LibraryContext.Provider>
   );
