@@ -69,6 +69,11 @@ export function DopagakiSpectrum() {
 
       context.beginPath();
       const count = shown.length;
+      if (frame.stopped) {
+        shown.fill(0);
+        pulses = [];
+        thump = 0;
+      }
       if (sample) {
         for (let i = 0; i < count; i += 1) {
           // 「いつもの音量」を超えた分（その瞬間に急に大きくなった分）を強く出す。同じ音量が続くあいだは短く落ち着かせ、
@@ -96,7 +101,10 @@ export function DopagakiSpectrum() {
         const value = Math.min(1, (shown[below] * (1 - t) + shown[above] * t) * gain);
         // 控えめな音でも線がよく伸びるよう、弱い音ほど持ち上げる（0.5 乗：音の強さ 0.25 で、長さは半分まで伸びる）
         const response = Math.min(1, value) ** 0.5;
-        const length = Math.min(room, 2 + reach * (0.035 + 0.965 * response) * jitter[j] * jump);
+        if (value === 0) continue; // 音が出ていないところには、線を出さない
+        // 消えぎわは短くしていき、最後に点が残らないようにする
+        const length = Math.min(room, 2 + reach * (0.035 + 0.965 * response) * jitter[j] * jump) * Math.min(1, value * 8);
+        if (length < 0.5) continue;
         for (const side of [1, -1]) {
           const angle = Math.PI / 2 + side * ((j + 0.5) / SPOKES_PER_SIDE) * Math.PI; // 下から左右に分かれて上へ
           context.moveTo(center + Math.cos(angle) * radius, center + Math.sin(angle) * radius);
