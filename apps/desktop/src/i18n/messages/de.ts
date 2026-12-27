@@ -1050,6 +1050,8 @@ export const de: Messages = {
   "season.removedFrom": "„{title}“ aus „{season}“ entfernt",
   "season.addedMany": "{count} Titel zu „{season}“ hinzugefügt",
   "season.removedMany": "{count} Titel aus „{season}“ entfernt",
+  "season.changed": "Jahreszeiten-Songs aktualisiert",
+  "season.confirm": "Fertig",
   "season.settings.title": "Jahreszeiten-Regal",
   "season.settings.note": "Songs, die du dem Jahreszeiten-Regal auf der Startseite hinzugefügt oder daraus entfernt hast.",
   "season.settings.empty": "Keine Songs hinzugefügt oder entfernt",

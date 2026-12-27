@@ -14,16 +14,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// 曲を入れる季節・行事を選ぶ小窓（複数でもよい）。曲名から自動で入る季節は、すでに入っているので選べない
+// 曲を入れる季節・行事を選ぶ小窓（複数でもよい）。「決定」を押すまでは反映しない。曲名から自動で入る季節は、すでに入っているので選べない
 @Composable
 internal fun SeasonPicker(model: AppModel, track: Track, onDismiss: () -> Unit) {
     val records = model.marks.seasonRecords()
+    val choices = remember(track.id) { mutableStateMapOf<String, Boolean>() } // チェックを変えた季節だけ
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -35,10 +38,13 @@ internal fun SeasonPicker(model: AppModel, track: Track, onDismiss: () -> Unit) 
                     items(SEASON_TITLES.toList(), key = { it.first }) { (season, title) ->
                         val mode = records.seasonMode(season, track)
                         val auto = mode == null && model.seasonDictionary.matches(season, track.title.orEmpty())
-                        val checked = auto || mode == SEASON_ADD
+                        val included = auto || mode == SEASON_ADD
+                        val checked = choices[season] ?: included
                         Row(
                             Modifier.fillMaxWidth()
-                                .toggleable(checked, enabled = !auto, role = Role.Checkbox) { model.setSeason(season, track, it) }
+                                .toggleable(checked, enabled = !auto, role = Role.Checkbox) {
+                                    if (it == included) choices.remove(season) else choices[season] = it
+                                }
                                 .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -52,6 +58,9 @@ internal fun SeasonPicker(model: AppModel, track: Track, onDismiss: () -> Unit) 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+        confirmButton = {
+            TextButton(onClick = { model.setSeasons(track, choices.toMap()); onDismiss() }, enabled = choices.isNotEmpty()) { Text("決定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
 }

@@ -1060,6 +1060,8 @@ export const ja = {
   "season.removedFrom": "「{title}」を「{season}」から外しました",
   "season.addedMany": "{count} 曲を「{season}」に追加しました",
   "season.removedMany": "{count} 曲を「{season}」から外しました",
+  "season.changed": "季節の曲を変更しました",
+  "season.confirm": "決定",
   "season.settings.title": "季節の曲",
   "season.settings.note": "ホームの「季節の曲」に追加した曲と、外した曲の一覧です。",
   "season.settings.empty": "追加した曲も、外した曲もありません",

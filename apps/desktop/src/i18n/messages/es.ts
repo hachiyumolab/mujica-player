@@ -1050,6 +1050,8 @@ export const es: Messages = {
   "season.removedFrom": "«{title}» se quitó de «{season}»",
   "season.addedMany": "{count} canciones añadidas a «{season}»",
   "season.removedMany": "{count} canciones quitadas de «{season}»",
+  "season.changed": "Canciones de temporada actualizadas",
+  "season.confirm": "Listo",
   "season.settings.title": "Estantería de temporada",
   "season.settings.note": "Canciones que has añadido o quitado de la estantería de temporada de Inicio.",
   "season.settings.empty": "No hay canciones añadidas ni quitadas",

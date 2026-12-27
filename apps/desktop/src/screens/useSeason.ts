@@ -15,7 +15,7 @@ export function useSeason({ shown, candidates, notify }: {
   candidates: Track[];
   notify: Notify;
 }) {
-  const { seasonPins, setSeasonPin } = useLibrary();
+  const { seasonPins, setSeasonPins } = useLibrary();
   // 今日の期間に入っている季節・行事のうち、当たった曲が足りるものを、1 つだけ出す。同じ日は同じ並び、日が変わると並びが変わる
   const seasonal = useMemo(() => shown ? seasonalPick(candidates, new Date(), todayKey(), seasonPins) : null, [shown, candidates, seasonPins]);
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null); // 外したあと、元に戻すための通知
@@ -28,27 +28,28 @@ export function useSeason({ shown, candidates, notify }: {
     if (!seasonal) return;
     const season = seasonal.season.id;
     const manual = seasonal.manual.has(track.id);
-    void setSeasonPin(season, [track.id], manual ? null : "hide").then(() => setUndo({
+    void setSeasonPins([{ season, trackIds: [track.id], mode: manual ? null : "hide" }]).then(() => setUndo({
       text: t("season.removed", { title: track.title }),
-      run: () => { setUndo(null); void setSeasonPin(season, [track.id], manual ? "add" : null).catch(failed); },
+      run: () => { setUndo(null); void setSeasonPins([{ season, trackIds: [track.id], mode: manual ? "add" : null }]).catch(failed); },
     })).catch(failed);
   }
 
-  // 「季節の曲に追加…」の窓で、チェックを付け外ししたとき（何曲かまとめて）
-  function toggle(tracks: Track[], season: SeasonId, on: boolean) {
-    // 足すのは、まだ入っていない曲だけ。外すのは、手で足した曲だけ（自動で入る曲はそのまま）
-    const targets = tracks.filter((track) => {
-      const state = seasonState(seasonPins, season, track);
-      return on ? state === "none" : state === "added";
+  // 「季節の曲に追加…」の窓で「決定」を押したとき。choices は、チェックを変えた季節だけ（true は足す、false は外す）
+  function apply(tracks: Track[], choices: ReadonlyMap<SeasonId, boolean>) {
+    const changes = [...choices].flatMap(([season, on]) => {
+      // 足すのは、まだ入っていない曲だけ。外すのは、手で足した曲だけ（自動で入る曲はそのまま）
+      const targets = tracks.filter((track) => seasonState(seasonPins, season, track) === (on ? "none" : "added"));
+      return targets.length ? [{ season, on, targets }] : [];
     });
-    if (!targets.length) return;
+    if (!changes.length) return;
+    const [{ season, on, targets }] = changes;
     const title = t(SEASON_TITLE[season]);
-    void setSeasonPin(season, targets.map((track) => track.id), on ? "add" : null)
-      .then(() => notify(targets.length === 1
-        ? t(on ? "season.addedTo" : "season.removedFrom", { title: targets[0].title, season: title })
-        : t(on ? "season.addedMany" : "season.removedMany", { count: targets.length, season: title })))
-      .catch(failed);
+    const message = changes.length > 1 ? t("season.changed")
+      : targets.length === 1 ? t(on ? "season.addedTo" : "season.removedFrom", { title: targets[0].title, season: title })
+      : t(on ? "season.addedMany" : "season.removedMany", { count: targets.length, season: title });
+    void setSeasonPins(changes.map((change) => ({ season: change.season, trackIds: change.targets.map((track) => track.id), mode: change.on ? "add" : null })))
+      .then(() => notify(message)).catch(failed);
   }
 
-  return { seasonal, undo, remove, toggle };
+  return { seasonal, undo, remove, apply };
 }

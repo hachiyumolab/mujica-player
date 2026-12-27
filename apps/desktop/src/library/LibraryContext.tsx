@@ -71,8 +71,10 @@ type Library = Omit<ReturnType<typeof useCatalog>, "api"> & {
   setStars: (trackId: string, stars: number | null) => Promise<void>; // スターを付ける。null なら外す
   seasonPins: SeasonPins; // 季節の曲への調整（利用者が足した曲・外した曲）
   // 季節の曲への調整を変える。mode が null なら、調整を取り消す（自動の判定に戻す）
-  setSeasonPin: (season: string, trackIds: string[], mode: SeasonMode | null) => Promise<void>;
+  setSeasonPins: (changes: SeasonChange[]) => Promise<void>;
 };
+
+export type SeasonChange = { season: string; trackIds: string[]; mode: SeasonMode | null };
 
 const LibraryContext = createContext<Library | null>(null);
 
@@ -238,16 +240,19 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
 
   // 季節の調整が変わったときだけ作り直す（お気に入りの付け外しのたびに、棚を全曲で選び直さないため）
   const seasonPins = useMemo(() => pinsBySeason(profile.seasonPins ?? []), [profile.seasonPins]);
-  async function setSeasonPin(season: string, trackIds: string[], mode: SeasonMode | null) {
-    const memories = trackIds.flatMap((id) => memoryOf(id) ?? []);
-    if (!memories.length) throw new Error(t("err.playlistNotFound"));
-    // 何曲でも、記録の書き込みは 1 回にまとめる
-    await updateProfile(listeningScope, (current) => memories.reduce((profile, memory) =>
+  async function setSeasonPins(changes: SeasonChange[]) {
+    const pins = changes.flatMap(({ season, trackIds, mode }) => trackIds.flatMap((id) => {
+      const memory = memoryOf(id);
+      return memory ? [{ season, memory, mode }] : [];
+    }));
+    if (!pins.length) throw new Error(t("err.playlistNotFound"));
+    // 何曲・いくつの季節でも、記録の書き込みは 1 回にまとめる
+    await updateProfile(listeningScope, (current) => pins.reduce((profile, { season, memory, mode }) =>
       mode === null ? withoutPin(profile, season, memory) : withPin(profile, season, memory, mode), current));
   }
 
   return (
-    <LibraryContext.Provider value={{ ...library, baseUrl, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPin }}>
+    <LibraryContext.Provider value={{ ...library, baseUrl, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPins }}>
       {children}
     </LibraryContext.Provider>
   );

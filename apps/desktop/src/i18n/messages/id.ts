@@ -1050,6 +1050,8 @@ export const id: Messages = {
   "season.removedFrom": "“{title}” dihapus dari “{season}”",
   "season.addedMany": "{count} lagu ditambahkan ke “{season}”",
   "season.removedMany": "{count} lagu dihapus dari “{season}”",
+  "season.changed": "Lagu musiman diperbarui",
+  "season.confirm": "Selesai",
   "season.settings.title": "Rak musiman",
   "season.settings.note": "Lagu yang Anda tambahkan atau hapus dari rak musiman di Beranda.",
   "season.settings.empty": "Belum ada lagu yang ditambahkan atau dihapus",
