@@ -120,6 +120,12 @@ export const BackIcon = (p: IconProps) => (
   </Line>
 );
 
+export const UndoIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8 5L4 9l4 4" />
+    <path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3" />
+  </Line>
+);
 export const PencilIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M4 20l1-4L16 5l3 3L8 19z" />

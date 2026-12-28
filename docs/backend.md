@@ -38,7 +38,7 @@ Backend は Rust + Axum の HTTP API で、Linux 上で動かす。SQLite は共
 | `server/src/api.rs` | HTTP route、音楽フォルダのファイルの返却、API エラー変換 |
 | `server/src/database.rs` | SQLite 初期化、曲の取得・Upsert・削除 |
 | `server/src/metadata.rs` | Lofty によるタグと音声特性の抽出 |
-| `server/src/lyrics.rs` | 曲の歌詞ファイルかタグの歌詞を返す |
+| `server/src/lyrics.rs` | 曲の歌詞を返す。編集した歌詞の保存と取り消し |
 | `server/src/models.rs` | JSON 入力・応答型 |
 | `server/src/error.rs` | `{error:{code,message}}` 形式のエラー応答 |
 | `server/Cargo.toml` | Backend の Rust 依存関係 |
@@ -118,7 +118,7 @@ cargo run --manifest-path server/Cargo.toml
 
 ### サーバーのバックアップ
 
-サーバーに保存されている、プレイリスト（古い版を含む）・同期している記録（お気に入り・スター付き・過去の選曲・再生の記録）・再生履歴を、1 つの JSON ファイルに書き出し、あとから戻す（`server/src/backup.rs`）。曲のカタログ・音声・ジャケット・解析結果は入れない（音楽フォルダから作り直せる）。
+サーバーに保存されている、プレイリスト（古い版を含む）・同期している記録（お気に入り・スター付き・過去の選曲・再生の記録）・再生履歴・編集した歌詞を、1 つの JSON ファイルに書き出し、あとから戻す（`server/src/backup.rs`）。曲のカタログ・音声・ジャケット・解析結果は入れない（音楽フォルダから作り直せる）。
 
 | API | 操作 |
 |---|---|
@@ -303,15 +303,31 @@ API：
 
 ### `GET /api/v1/library/tracks/{id}/lyrics`
 
-曲の隣の歌詞ファイル（`.lrc`、`.txt`）か、音声ファイルのタグに入っている歌詞を返す（F29。[仕様](lyrics-spec.md)）。
+編集した歌詞、曲の隣の歌詞ファイル（`.lrc`、`.txt`）、音声ファイルのタグの順に、最初に見つかった歌詞を返す（F29。[仕様](lyrics-spec.md)）。
 
 ```json
-{ "text": "1 行目\n2 行目" }
+{ "text": "1 行目\n2 行目", "edited": false }
 ```
 
 - 歌詞が無い曲と、空白だけの曲の `text` は `null`。改行はタグに入っているまま返すので、`\r\n` のこともある。
-- 頼まれるたびにファイルから読む。長さの計算とジャケットの取り出しは省く。
+- `edited` は、編集した歌詞を返したときに `true`。
+- 編集した歌詞が無ければ、頼まれるたびにファイルから読む。長さの計算とジャケットの取り出しは省く。
 - 該当 ID が無いときと、ファイルが無いときは 404。
+
+### `PUT /api/v1/library/tracks/{id}/lyrics`
+
+編集した歌詞を保存する。音楽フォルダのファイルは変えない。
+
+```json
+{ "text": "[00:12.40]1 行目", "base_text": "1 行目" }
+```
+
+- `base_text` は、編集を始めたときの歌詞（無かったときは `null`）。今の歌詞と違えば、保存せずに 409 `lyrics_changed` を返す。
+- 空の歌詞は 400 `empty_lyrics`、512 KiB を超える歌詞は 400 `lyrics_too_large`。
+
+### `DELETE /api/v1/library/tracks/{id}/lyrics`
+
+編集した歌詞を消し、歌詞ファイルかタグの歌詞を `GET` と同じ形で返す。
 
 ### `GET /api/v1/library/tracks/{id}/audio`
 
@@ -410,7 +426,8 @@ Lofty は AAC/ADTS、APE、AIFF、FLAC、MP3、MP4、MPC、Opus、Ogg Vorbis、S
 - version 15: `tracks.source_modified_ms`（音楽フォルダのファイルの更新日時。変更の見張りに使う）を足して version 16 にする。列を足すだけで、データは消さない。
 - version 16: ゲームの記録の表（`game_records`）を足して version 17 にする。
 - version 17: ジャケット画像を `covers` 表に移し、同じ画像は 1 つだけ持つ（`tracks.cover_data` は無くなる）。version 18 にして、ファイルを小さくする（`VACUUM`）。
-- version 18: そのまま起動する。
+- version 18: 編集した歌詞の `track_lyrics` 表を足して、version 19 にする。
+- version 19: そのまま起動する。
 - 上記以外のバージョンでは起動を止める。
 
 SQLite の書き込み・同期 API 呼び出しは Tokio runtime を止めないよう `spawn_blocking` で実行する。
@@ -440,6 +457,7 @@ SQLite の書き込み・同期 API 呼び出しは Tokio runtime を止めな�
 | 422 | `invalid_audio` | 音声ファイルを解析できない |
 | 400 | `not_a_folder` / `not_a_file` | フォルダを指すべき所でファイルを、ファイルを指すべき所でフォルダを指した |
 | 403 | `source_not_writable` | 音楽フォルダに書き込めない（アップロード。権限・読み取り専用） |
+| 409 | `lyrics_changed` | 編集を始めたあとに、歌詞がほかの端末で変更された |
 | 409 | `source_name_taken` | 同じ名前が多すぎて、番号を付けても保存名を決められない |
 | 500 | `internal_error` | DB、一時ファイル、内部処理のエラー |
 

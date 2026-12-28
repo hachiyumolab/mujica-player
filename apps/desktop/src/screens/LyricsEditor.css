@@ -1,0 +1,382 @@
+/* 歌詞の編集のページ。色・余白・文字は index.css のトークンを使う（生の hex は書かない）。
+   再生画面と同じく内容のパネルにかぶせ、下のプレーヤーの代わりに、編集用の再生バーを置く。 */
+.app.lyrics-editing > :is(.player, .tabbar) {
+  display: none;
+}
+.app.lyrics-editing {
+  --player-h: 130px; /* 通知を、編集用の再生バーの上に出す */
+}
+.app.lyrics-editing .app-toast {
+  bottom: calc(var(--player-h) + var(--space-4));
+}
+
+.lyed {
+  position: absolute;
+  inset: 0;
+  z-index: 30; /* 再生画面（NowPlaying.css）と同じ */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--bg);
+}
+.lyed-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-2) var(--space-3);
+}
+.lyed-title {
+  flex: 1;
+  min-width: 0;
+}
+.lyed-title :is(h1, p) {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyed-title h1 {
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+.lyed-title p {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+.lyed-draft {
+  margin-inline-start: var(--space-3);
+}
+.lyed-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.lyed-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.lyed-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (hover: hover) {
+  .lyed-icon:hover:not(:disabled) {
+    background: var(--hover);
+  }
+}
+.lyed .btn {
+  touch-action: manipulation; /* 続けて押しても、画面を拡大しない */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lyed-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 20px;
+  padding: 0 var(--space-5) var(--space-3);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+.lyed-note {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-base);
+}
+.lyed-note p {
+  margin: 0;
+}
+
+/* ===== 行の一覧とプレビュー ===== */
+.lyed-work {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.lyed-rows {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lyed-rows ol {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) 40vh; /* 最後の行も、上のほうまで送れるように */
+  list-style: none;
+}
+.lyed-gap {
+  height: 20px;
+}
+.lyed-row {
+  border-radius: var(--radius-md);
+}
+.lyed-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 44px;
+  padding: 10px var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .lyed-row:not(.on) .lyed-line:hover {
+    background: var(--hover);
+  }
+}
+.lyed-time {
+  flex: none;
+  width: 60px;
+  color: var(--text-faint);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.lyed-text {
+  min-width: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.lyed-row.interlude .lyed-text {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+.lyed-row.on {
+  background: var(--accent-soft);
+}
+.lyed-row.on .lyed-text,
+.lyed-row.singing .lyed-text {
+  color: var(--text);
+}
+.lyed-row.singing .lyed-text {
+  font-weight: 600;
+}
+.lyed-row.singing .lyed-time {
+  color: var(--accent);
+}
+.lyed-row.wrong .lyed-time,
+.lyed-wrong {
+  color: var(--danger);
+}
+.lyed-wrong {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2) calc(60px + var(--space-4) + var(--space-3));
+  font-size: var(--text-sm);
+}
+.lyed-fine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2) calc(60px + var(--space-4) + var(--space-3));
+}
+.lyed-fine .btn {
+  font-variant-numeric: tabular-nums;
+}
+.lyed-preview {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .lyed-work:has(> .lyed-rows) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+  .lyed-rows + .lyed-preview {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 var(--space-6) var(--space-4);
+    border-inline-start: 1px solid var(--border);
+  }
+  .lyed-preview h2 {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+}
+
+/* ===== 歌詞の文字 ===== */
+.lyed-write {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-4);
+}
+.lyed-write textarea {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと、iPad は入力のたびに画面を拡大する */
+  line-height: 1.8;
+  resize: none;
+}
+.lyed-write p {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* ===== 編集用の再生バー ===== */
+.lyed-bar {
+  flex: none;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.lyed-seek {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.lyed-seek .pl-time {
+  min-width: 48px;
+}
+.lyed-seek .pl-time:first-child {
+  text-align: end;
+}
+.lyed-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.lyed-track .pl-range {
+  position: relative; /* つまみを、目盛りの手前に出す */
+  width: 100%;
+  height: 28px;
+}
+/* 時刻を付けた所の目盛り（再生位置の線の下に、小さく置く） */
+.lyed-ticks i {
+  position: absolute;
+  top: calc(50% + 5px);
+  width: 1px;
+  height: 6px;
+  background: var(--text-faint);
+  pointer-events: none;
+}
+.lyed-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.lyed-controls .btn {
+  height: 40px;
+}
+.lyed-stamp.btn {
+  flex: 0 1 260px;
+  height: 48px;
+  margin-inline-start: auto;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.lyed-bar kbd {
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1;
+  opacity: 0.8;
+}
+.lyed-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+@media (hover: none) {
+  .lyed-bar kbd {
+    display: none; /* キーの無い端末 */
+  }
+  .lyed :is(.btn, .seg button) {
+    min-height: 44px;
+  }
+}
+/* 横向きのスマホなど、高さが足りない画面：歌詞の行を見せるため、上下を詰める */
+@media (max-height: 480px) {
+  .lyed-head {
+    padding-block: 0;
+  }
+  .lyed-title p,
+  .lyed-hint {
+    display: none;
+  }
+  .lyed-bar {
+    padding-block: var(--space-1) var(--space-2);
+  }
+  .lyed-controls {
+    margin-top: 0;
+  }
+}
+
+/* ===== スマホ幅：ずれを直すだけ ===== */
+.app.mobile .lyed-head {
+  gap: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+}
+.app.mobile .lyed-title h1 {
+  font-size: var(--text-md);
+}
+.app.mobile .lyed-done {
+  height: 40px;
+  margin-inline-start: var(--space-1);
+}
+.app.mobile .lyed-sub {
+  padding: 0 var(--space-4) var(--space-2);
+}
+.app.mobile .lyed-rows ol {
+  padding-inline: var(--space-1);
+}
+.app.mobile .lyed-fine {
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+}
+.app.mobile .lyed-fine .btn {
+  min-width: 58px;
+  padding: 0 var(--space-2);
+}
+.app.mobile .lyed-fine .seg button {
+  padding: 0 var(--space-2);
+}
+.app.mobile .lyed-bar {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+.app.mobile .lyed-controls {
+  justify-content: center;
+}
+.app.mobile .lyed-controls .pl-play {
+  width: 52px;
+  height: 52px;
+}
+.app.mobile .lyed-hint {
+  text-align: center;
+}

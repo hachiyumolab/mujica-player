@@ -5,6 +5,7 @@
 //     プレイリスト自身は、つかんで動かして並べ替える（サーバーのものだけ）。右クリックか「…」で、名前の変更・複製・削除
 //   下：取り込み中の進み具合（あるときだけ）と設定
 // 接続先・取り込み状況・音楽フォルダなどの管理は、すべて設定の中に置く。
+import type { Screen } from "./place";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useEscape } from "./useEscape";
@@ -51,7 +52,7 @@ const PEEK_CLOSE_MS = 200; // 少しはみ出しただけでは閉じない
 const KEYBOARD_FOCUS = ":focus-visible:not(input)";
 
 type Props = {
-  screen: View | "settings"; // 表示中の画面
+  screen: Screen; // 表示中の画面
   onView: (view: View) => void;
   onSettings: () => void;
   onPlay: (id: string, action: CollectionAction) => void; // プレイリストを再生する・キューに入れる

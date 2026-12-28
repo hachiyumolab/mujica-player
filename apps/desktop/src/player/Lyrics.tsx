@@ -3,6 +3,7 @@ import "./Lyrics.css";
 import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import { t } from "../i18n";
 import { CloseIcon, NoteIcon } from "../icons";
+import { reducedMotion } from "../device";
 import { OverlayScrollbar } from "../OverlayScrollbar";
 import { coverAt, formatArtists } from "../screens/libraryData";
 import { useEscape } from "../useEscape";
@@ -11,7 +12,13 @@ import { usePlayer, usePlayerLive, type QueueItem } from "./PlayerContext";
 import type { Lyrics } from "./useLyrics";
 
 /** 手でスクロールしたあと、この間は自動で追いかけない（読んでいる場所を動かさないための、見せる時間の決まり） */
-const FOLLOW_AGAIN_MS = 4000;
+export const FOLLOW_AGAIN_MS = 4000;
+
+/** 行を、スクロールする枠の上から 3 分の 1 に寄せる */
+export function scrollToLine(box: Element, line: Element) {
+  const top = box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+  box.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+}
 
 /** 本文。上下の動きはスクロールだけに使い、曲送りや再生画面を閉じる操作は受け付けない（data-swipe-ignore） */
 export function LyricsText({ lyrics, onRetry }: { lyrics: Lyrics | null; onRetry: () => void }) {
@@ -37,14 +44,23 @@ export function LyricsText({ lyrics, onRetry }: { lyrics: Lyrics | null; onRetry
 function TimedLyrics({ lines, scrolledAt }: { lines: LyricLine[]; scrolledAt: MutableRefObject<number> }) {
   const { elapsed } = usePlayerLive();
   const { seek, toggle, isPlaying } = usePlayer();
-  const list = useRef<HTMLOListElement>(null);
   const active = lines.filter((line) => line.time <= elapsed).length - 1; // 時刻順なので、過ぎた行の数で決まる
+  return <LyricLines lines={lines} active={active} scrolledAt={scrolledAt} onPick={(time) => {
+    seek(time);
+    if (!isPlaying) toggle();
+  }} />;
+}
+
+/** 時刻付きの歌詞の見た目。active は歌っている行、scrolledAt は最後に手でスクロールした時刻 */
+export function LyricLines({ lines, active, scrolledAt, onPick }: {
+  lines: LyricLine[]; active: number; scrolledAt: MutableRefObject<number>; onPick: (time: number) => void;
+}) {
+  const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const line = list.current?.children[active];
     const box = list.current?.parentElement;
     if (!line || !box || performance.now() - scrolledAt.current < FOLLOW_AGAIN_MS) return;
-    const top = box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
-    box.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    scrollToLine(box, line);
   }, [active, scrolledAt]);
   return (
     <ol ref={list} className="lyrics-text lyrics-lines">
@@ -52,8 +68,7 @@ function TimedLyrics({ lines, scrolledAt }: { lines: LyricLine[]; scrolledAt: Mu
         <li key={i} aria-current={i === active || undefined}>
           {line.text && <button type="button" onClick={() => {
             scrolledAt.current = -Infinity; // 選んだ行は、すぐに追いかける
-            seek(line.time);
-            if (!isPlaying) toggle();
+            onPick(line.time);
           }}>{line.text}</button>}
         </li>
       ))}
@@ -62,7 +77,7 @@ function TimedLyrics({ lines, scrolledAt }: { lines: LyricLine[]; scrolledAt: Mu
 }
 
 /** スマホと中くらいの幅：ジャケットと曲の情報の代わりに出す。trouble は、再生できないときの知らせ */
-export function LyricsCard({ track, trouble, onClose, children }: { track: QueueItem; trouble: ReactNode; onClose: () => void; children: ReactNode }) {
+export function LyricsCard({ track, trouble, action, onClose, children }: { track: QueueItem; trouble: ReactNode; action?: ReactNode; onClose: () => void; children: ReactNode }) {
   useEscape(onClose, { modal: false });
   return (
     <div className="lyrics-card">
@@ -72,6 +87,7 @@ export function LyricsCard({ track, trouble, onClose, children }: { track: Queue
           <h2>{track.title}</h2>
           {trouble || <p>{formatArtists(track.artist)}</p>}
         </div>
+        {action}
         <button type="button" className="lyrics-close" onClick={onClose} aria-label={t("lyrics.close")} title={t("lyrics.close")}><CloseIcon /></button>
       </div>
       {children}

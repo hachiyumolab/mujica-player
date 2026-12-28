@@ -324,6 +324,27 @@ pub async fn track_lyrics(base: &str, id: &str) -> Result<Value, String> {
     read_json(response).await
 }
 
+/// 編集した歌詞を保存する（`PUT .../lyrics` に `{"text","base_text"}`）。base_text は編集を始めたときの歌詞。
+pub async fn save_lyrics(base: &str, id: &str, text: &str, base_text: Option<&str>) -> Result<Value, String> {
+    let route = format!("/api/v1/library/tracks/{}/lyrics", checked_id(id)?);
+    let url = build_url(base, &route, &[])?;
+    let response = client(SHORT_TIMEOUT)?
+        .put(url)
+        .json(&serde_json::json!({ "text": text, "base_text": base_text }))
+        .send()
+        .await
+        .map_err(transport_error)?;
+    read_json(response).await
+}
+
+/// 編集した歌詞を消し、元の歌詞に戻す（`DELETE .../lyrics`）。応答は、戻したあとの歌詞。
+pub async fn revert_lyrics(base: &str, id: &str) -> Result<Value, String> {
+    let route = format!("/api/v1/library/tracks/{}/lyrics", checked_id(id)?);
+    let url = build_url(base, &route, &[])?;
+    let response = client(SHORT_TIMEOUT)?.delete(url).send().await.map_err(transport_error)?;
+    read_json(response).await
+}
+
 /// 参照切れの曲について、移動先の候補を探す（`GET .../relink-candidates`）。
 pub async fn relink_candidates(base: &str, id: &str) -> Result<Value, String> {
     let route = format!("/api/v1/library/tracks/{}/relink-candidates", checked_id(id)?);

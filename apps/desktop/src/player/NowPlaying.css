@@ -201,9 +201,13 @@
   align-self: auto;
   min-width: 0;
 }
-.now-album-row .now-lyrics-toggle {
+.now-album-row .now-lyrics-toggle,
+.now-album-row .now-lyrics-edit {
   flex: none;
   margin-inline-start: auto;
+}
+.now-lyrics-edit + .now-lyrics-toggle {
+  margin-inline-start: 0;
 }
 /* 作曲者：アルバム名の下に小さく。名前は押すと、その人のページを開く */
 .now-composer {
