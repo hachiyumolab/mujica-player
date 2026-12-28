@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearAllTimes, clearTime, disordered, docFrom, interlude, lineAt, nudge, progressOf, retext, savable, stamp, stepBack, timeBefore, toLrc, type LyricsDoc } from "./lyricsEdit";
+import { clearAllTimes, clearTime, disordered, docFrom, interlude, lineAt, nudge, progressOf, retext, savable, stamp, stepBack, targetOf, timeBefore, toLrc, type LyricsDoc } from "./lyricsEdit";
 import { parseLrc } from "./lyricsText";
 
 const times = (doc: LyricsDoc) => doc.lines.map((line) => line.time);
@@ -18,6 +18,19 @@ test("時刻を付けると、空の行を飛ばして次の行へ進む", () =>
   assert.deepEqual(docFrom(toLrc(doc.lines)), doc);
 });
 
+test("時刻のある行を直している間は、上書きせずに続きの行へ付ける", () => {
+  const doc = { ...stamp(stamp(docFrom("一\n二\n三\n四"), 1), 2), cur: 0 };
+  assert.equal(targetOf(doc), 2);
+  const next = stamp(doc, 3);
+  assert.deepEqual([times(next), next.cur], [[1, 2, 3, null], 3]);
+  // 途中の行だけを付け直したら、続きの、まだ付けていない行へ進む
+  const redo = stamp(clearTime({ ...next, cur: 1 }), 2.5);
+  assert.deepEqual([times(redo), redo.cur], [[1, 2.5, 3, null], 3]);
+  const all = { ...stamp(redo, 4), cur: 1 };
+  assert.equal(targetOf(all), -1);
+  assert.deepEqual(times(stamp(all, 9)), [1, 2.5, 3, 4]);
+});
+
 test("間奏は、次の行まで空の行を表示し、読み直しても残る", () => {
   let doc = stamp(docFrom("一\n二"), 1);
   doc = stamp(interlude(doc, 3), 8);
@@ -27,6 +40,9 @@ test("間奏は、次の行まで空の行を表示し、読み直しても残�
   // 空の行がもうあれば、増やさずに時刻を付ける。曲の最後にも付けられる
   assert.deepEqual(times(interlude(stamp(docFrom("一\n\n二"), 1), 3)), [1, 3, null]);
   assert.deepEqual(times(interlude(doc, 12)), [1, 3, 8, 12]);
+  // 付け終わった歌詞に足すときも、選んでいる行ではなく、歌っている行の後ろに入る
+  const later = interlude({ ...docFrom("[00:01.00]一\n[00:05.00]二\n[00:09.00]三"), cur: 2 }, 3);
+  assert.deepEqual([times(later), later.cur], [[1, 3, 5, 9], 3]);
   // 続きを聴き始める位置は、間奏の時刻より前にしない（前にすると、次の行が間奏より早くなる）
   assert.deepEqual([timeBefore(doc, 2), timeBefore(doc, 0)], [3, null]);
 });

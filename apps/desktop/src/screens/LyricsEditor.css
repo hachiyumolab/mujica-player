@@ -73,6 +73,9 @@
     background: var(--hover);
   }
 }
+.lyed-done[aria-disabled] {
+  opacity: 0.5; /* まだ保存できない。押すと、理由を知らせる */
+}
 .lyed .btn {
   touch-action: manipulation; /* 続けて押しても、画面を拡大しない */
   user-select: none;
@@ -164,6 +167,18 @@
 .lyed-row.on {
   background: var(--accent-soft);
 }
+/* 次に時刻を付ける行。ほかの行を選んで直している間も、続きがどこかを示す */
+.lyed-row.next .lyed-line {
+  position: relative;
+}
+.lyed-row.next .lyed-line::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px var(--space-2);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
 .lyed-row.on .lyed-text,
 .lyed-row.singing .lyed-text {
   color: var(--text);
@@ -198,7 +213,7 @@
 }
 @media (min-width: 1100px) {
   .lyed-work:has(> .lyed-rows) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
   }
   .lyed-rows + .lyed-preview {
     display: flex;
@@ -284,6 +299,7 @@
 }
 .lyed-controls {
   display: flex;
+  flex-wrap: wrap; /* 言葉の長い言語では、「記録」のボタンを次の段に送る */
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-2);
@@ -291,8 +307,12 @@
 .lyed-controls .btn {
   height: 40px;
 }
+.lyed-controls .pl-play {
+  flex: none;
+}
 .lyed-stamp.btn {
-  flex: 0 1 260px;
+  flex: 1 0 auto;
+  max-width: 260px;
   height: 48px;
   margin-inline-start: auto;
   font-size: var(--text-md);
@@ -318,6 +338,12 @@
   }
   .lyed :is(.btn, .seg button) {
     min-height: 44px;
+  }
+}
+/* 中間の幅の狭いほう：キーの印を省き、操作を 1 段に収める */
+@media (max-width: 700px) {
+  .lyed-bar kbd {
+    display: none;
   }
 }
 /* 横向きのスマホなど、高さが足りない画面：歌詞の行を見せるため、上下を詰める */

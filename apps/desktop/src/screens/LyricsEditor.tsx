@@ -10,7 +10,7 @@ import { useLibrary } from "../library/LibraryContext";
 import { getStreamQuality } from "../library/streamQuality";
 import { notifyFailure, type Notify } from "../NoticeToast";
 import { LyricLines } from "../player/Lyrics";
-import { clearAllTimes, docFrom, interlude, previousSung, progressOf, retext, stamp, stepBack, timeBefore, toLrc, type LyricsDoc } from "../player/lyricsEdit";
+import { clearAllTimes, clearTime, disordered, docFrom, interlude, previousSung, progressOf, retext, stamp, stepBack, targetOf, timeBefore, toLrc, type LyricsDoc } from "../player/lyricsEdit";
 import { parseLrc } from "../player/lyricsText";
 import { useAtPosition, useEditorAudio, type EditorAudio } from "../player/useEditorAudio";
 import { describeError, isLyricsChanged } from "../qiDrive/errors";
@@ -22,7 +22,7 @@ import { TrackMenu, type MenuEntry } from "./TrackMenu";
 import { useLyricsEditor } from "./useLyricsEditor";
 
 const LISTEN_BEFORE = 1; // 行を選んだとき、歌い出しの何秒前から聴かせるか
-const STEP_BACK_BEFORE = 3; // 1 行戻ったとき、付け直す行の何秒前から聴かせるか
+const REDO_BEFORE = 3; // 1 行戻ったとき・記録し直すとき、付け直す行の何秒前から聴かせるか
 const SEEK_STEP = 5;
 const FILE_MAX = 512 * 1024; // サーバーが受け取る大きさの上限と同じ
 
@@ -89,8 +89,10 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
   const player = useEditorAudio(start, durationSec, playFailed);
   const { done, total } = progressOf(doc.lines);
 
-  const canStamp = player.playing && doc.cur >= 0;
-  const canStepBack = previousSung(doc) >= 0;
+  const target = targetOf(doc);
+  const head = { ...doc, cur: target }; // 1 行戻る起点。行を選んで直していても、付けた順に戻る
+  const canStamp = player.playing && target >= 0;
+  const canStepBack = previousSung(head) >= 0;
   const onStamp = () => {
     if (!canStamp) return;
     const next = stamp(doc, player.position());
@@ -99,8 +101,13 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
   };
   const onStepBack = () => {
     if (!canStepBack) return;
-    player.seek((doc.lines[previousSung(doc)].time ?? player.position()) - STEP_BACK_BEFORE);
-    change(stepBack(doc));
+    player.seek((doc.lines[previousSung(head)].time ?? player.position()) - REDO_BEFORE);
+    change(stepBack(head));
+  };
+  const onRedo = () => {
+    player.seek((doc.lines[doc.cur].time ?? player.position()) - REDO_BEFORE);
+    player.play();
+    change(clearTime(doc));
   };
   const onInterlude = () => { if (player.playing) change(interlude(doc, player.position())); };
   // 行を選ぶ：時刻があれば少し前から、無ければ、その前に付けた時刻から聴かせる
@@ -113,7 +120,7 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
     player.play();
   };
 
-  // キー：Enter で時刻を付ける、⌫ で 1 行戻る、Space で再生、← → で 5 秒、⌘Z（Ctrl+Z）で元に戻す
+  // キー：Enter で時刻を付ける、⌫ で 1 行戻る、Space で再生、← → で 5 秒、↑ ↓ で前後の行、⌘Z（Ctrl+Z）で元に戻す
   const keys = useRef<(e: KeyboardEvent) => boolean>(() => false);
   keys.current = (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") editor.undo();
@@ -121,6 +128,11 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
     else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       if (e.target instanceof HTMLInputElement) return false; // 再生位置のバーは、自分で動かす
       player.seek(player.position() + (e.key === "ArrowLeft" ? -SEEK_STEP : SEEK_STEP));
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && timing) {
+      const step = e.key === "ArrowUp" ? -1 : 1;
+      let line = (doc.cur < 0 ? doc.lines.length : doc.cur) + step;
+      while (doc.lines[line] && !doc.lines[line].text.trim() && doc.lines[line].time === null) line += step; // 段落の区切りは飛ばす
+      if (doc.lines[line]) onPick(line);
     } else if (e.key === "Backspace" && timing && !mobile) { if (!e.repeat) onStepBack(); }
     else if (e.target instanceof Element && e.target.closest("button")) return false; // キーで選んだボタンは、そのボタンを押す
     else if (e.key === " ") { if (!e.repeat) player.toggle(); }
@@ -155,6 +167,7 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
   };
   const save = (overwrite: boolean) => {
     player.audio?.pause();
+    if (!editor.canSave) return notify(t(disordered(doc.lines).size ? "lyricsEdit.needOrder" : "lyricsEdit.needAll"));
     if (!editor.dirty) return onBack();
     run(() => editor.save(overwrite), () => {
       notify(t("lyricsEdit.saved"));
@@ -191,8 +204,7 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
 
   const hint = !timing || !total ? ""
     : mobile ? t(done < total ? "lyricsEdit.narrow" : "lyricsEdit.hintPick")
-    : doc.cur < 0 ? t("lyricsEdit.hintPick")
-    : player.playing ? "" : t("lyricsEdit.hintStart");
+    : t(target >= 0 && target === doc.cur ? "lyricsEdit.hintStart" : "lyricsEdit.hintPick"); // 再生しても消さない（消すと、押したボタンが動く）
 
   return (
     <Frame title={title} onBack={onBack} sub={editor.drafted && !mobile && <span className="lyed-draft">{t("lyricsEdit.draft")}</span>} tools={<>
@@ -202,7 +214,7 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
         const box = opener.getBoundingClientRect();
         setMenu((open) => (open ? null : { x: box.right, y: box.bottom + 4, opener }));
       }}><MoreIcon /></button>
-      <button type="button" className="btn primary lyed-done" disabled={!editor.canSave || saving} onClick={() => save(false)}>{t("lyricsEdit.done")}</button>
+      <button type="button" className="btn primary lyed-done" disabled={!total || saving} aria-disabled={!editor.canSave || undefined} onClick={() => save(false)}>{t("lyricsEdit.done")}</button>
     </>}>
       <audio {...player.props} src={src} onError={playFailed} />
       <div className="lyed-sub">
@@ -216,7 +228,7 @@ function Workspace({ baseUrl, serverId, title, durationSec, mobile, notify, onBa
       </div>
       {timing ? (
         <div className="lyed-work" inert={saving}>
-          {total ? <LyricsRows doc={doc} player={player} canClear={!mobile} onPick={onPick} onChange={change} /> : <p className="lyed-note">{t("lyricsEdit.empty")}</p>}
+          {total ? <LyricsRows doc={doc} player={player} target={target} onRedo={mobile ? undefined : onRedo} onPick={onPick} onChange={change} /> : <p className="lyed-note">{t("lyricsEdit.empty")}</p>}
           {!mobile && <Preview doc={doc} player={player} />}
         </div>
       ) : (

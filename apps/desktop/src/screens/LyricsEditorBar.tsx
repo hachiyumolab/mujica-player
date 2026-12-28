@@ -40,7 +40,7 @@ export function LyricsEditorBar({ player, lines, timing, hint }: { player: Edito
           {player.playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         {timing && <>
-          <button type="button" className="btn" disabled={!player.playing} title={t("lyricsEdit.interludeHint")} onClick={timing.onInterlude}>{t("lyricsEdit.interlude")}</button>
+          <button type="button" className="btn" disabled={!player.playing} title={t("lyricsEdit.interludeHint")} onClick={timing.onInterlude}>{t("lyricsEdit.addInterlude")}</button>
           <button type="button" className="btn lyed-rate" onClick={player.nextRate}>{t("lyricsEdit.rate", { rate: String(player.rate) })}</button>
           <button type="button" className="btn primary lyed-stamp" disabled={!timing.canStamp}
             // 触れた瞬間の時刻を付ける。click は離したときに届くので、押していた分だけ遅れる。キーで押したとき（detail が 0）だけ click で受ける
