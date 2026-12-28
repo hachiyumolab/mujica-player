@@ -17,7 +17,10 @@ class SeasonsTest {
     private fun track(id: String, title: String) =
         Track(id = id, title = title, artist = null, album = null, durationMs = 0, hasCover = false, sourceMissing = false)
 
-    private val tracks = cases.getJSONArray("score").objects().mapIndexed { index, case -> track("t$index", case.getString("title")) }
+    private val tracks = cases.getJSONArray("score").objects().mapIndexed { index, case ->
+        val lyrics = case.optJSONArray("lyrics")
+        track("t$index", case.getString("title")).copy(lyricSeasons = List(lyrics?.length() ?: 0) { lyrics!!.getString(it) })
+    }
 
     // PWA の seasonalData.test.ts と同じ例。言葉の一覧や決まりを変えたら、両方で同じ答えになることを確かめる
     @Test
@@ -25,9 +28,9 @@ class SeasonsTest {
         for (case in cases.getJSONArray("score").objects()) {
             val title = case.getString("title")
             val expected = case.getJSONObject("hits").let { hits ->
-                hits.keySet().associateWith { hits.getJSONArray(it).run { SeasonScore(getInt(0), getInt(1)) } }
+                hits.keySet().associateWith(hits::getInt)
             }
-            val actual = SEASON_TITLES.keys.associateWith { dictionary.score(it, title) }.filterValues { it.points > 0 }
+            val actual = SEASON_TITLES.keys.associateWith { dictionary.score(it, title) }.filterValues { it > 0 }
             assertEquals(title, expected, actual)
         }
     }
@@ -38,8 +41,19 @@ class SeasonsTest {
             val day = case.getString("day")
             val pick = dictionary.pick(tracks, LocalDate.parse(day)) { _, _ -> null }
             assertEquals(day, case.optString("season"), pick?.season)
+            assertEquals(day, case.getString("heading"), pick?.heading)
             assertEquals(day, List(case.getJSONArray("ids").length()) { case.getJSONArray("ids").getString(it) }, pick?.tracks?.map { it.id })
         }
+    }
+
+    @Test
+    fun recordsOfMergedSeasonsAreReadAsTheNewSeason() {
+        val renamed = JSONObject(File(shared, "seasonDictionary/seasons.json").readText()).getJSONObject("renamed")
+        assertEquals(renamed.keySet().associateWith(renamed::getString), RENAMED_SEASONS)
+        val song = track("a", "ただの昼さがり")
+        val old = "sakura|${trackKeys(song).first()}".let { it to ListeningRecord("season", it, JSONObject().put("mode", SEASON_ADD), 1L) }
+        assertEquals(SEASON_ADD, mapOf(old).seasonMode("spring", song))
+        assertNull(mapOf(old).seasonMode("winter", song))
     }
 
     @Test
@@ -51,6 +65,10 @@ class SeasonsTest {
         assertEquals("c", pick.tracks.first().id)
         assertEquals(setOf("a", "c", "d"), pick.tracks.mapTo(HashSet()) { it.id })
         assertEquals(setOf("c"), pick.manual)
+        // 曲名とアーティスト名が同じ曲は 1 曲だけ。片方を外せば、もう片方も出さない
+        val twins = songs + track("e", "雪のベル")
+        assertEquals(1, dictionary.pick(twins, christmas) { _, _ -> null }!!.tracks.count { it.id in setOf("a", "e") })
+        assertEquals(0, dictionary.pick(twins, christmas) { _, song -> mapOf("a" to SEASON_HIDE, "c" to SEASON_ADD)[song.id] }!!.tracks.count { it.id in setOf("a", "e") })
         // 3 曲に届かなければ、次の季節（冬）を試し、それも足りなければ出さない
         assertNull(dictionary.pick(songs.take(2), christmas) { _, _ -> null })
     }

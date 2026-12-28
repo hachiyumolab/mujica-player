@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// 曲を入れる季節・行事を選ぶ小窓（複数でもよい）。「決定」を押すまでは反映しない。曲名から自動で入る季節は、すでに入っているので選べない
+// 曲を入れる季節・行事を選ぶ小窓（複数でもよい）。「決定」を押すまでは反映しない。曲名か歌詞から自動で入る季節は、すでに入っているので選べない
 @Composable
 internal fun SeasonPicker(model: AppModel, track: Track, onDismiss: () -> Unit) {
     val records = model.marks.seasonRecords()
@@ -37,7 +37,7 @@ internal fun SeasonPicker(model: AppModel, track: Track, onDismiss: () -> Unit) 
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                     items(SEASON_TITLES.toList(), key = { it.first }) { (season, title) ->
                         val mode = records.seasonMode(season, track)
-                        val auto = mode == null && model.seasonDictionary.matches(season, track.title.orEmpty())
+                        val auto = mode == null && model.seasonDictionary.matches(season, track)
                         val included = auto || mode == SEASON_ADD
                         val checked = choices[season] ?: included
                         Row(

@@ -208,7 +208,7 @@ private fun FavoritesCard(model: AppModel) {
 @Composable
 private fun SeasonCard(model: AppModel, pick: SeasonPick) {
     val actions = LocalActions.current
-    val title = SEASON_TITLES.getValue(pick.season)
+    val title = pick.heading
     HomeCard {
         Column {
             Row(

@@ -13,6 +13,8 @@ WORKDIR /build
 COPY server/Cargo.toml ./Cargo.toml
 COPY server/Cargo.lock ./Cargo.lock
 COPY server/src ./src
+# 季節の言葉の一覧は、アプリと同じファイルをサーバーにも埋め込む（server/src/seasons.rs）
+COPY apps/desktop/src/screens/seasonDictionary /apps/desktop/src/screens/seasonDictionary
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim

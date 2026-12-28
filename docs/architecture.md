@@ -147,7 +147,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | プレイリスト・曲の登録・ジャンルの書き換え | `useLibraryEdits.ts` |
 | ジャンルの編集の窓 | `useGenreEdit.tsx`、窓の中身は `GenrePicker.tsx`、チェックで選ぶ窓の共通部分は `CheckPicker.tsx`（季節の曲への追加と共通） |
 | ホーム | `LibraryHome.tsx`、カードと棚は `Home.tsx` |
-| 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts`、言葉は `seasonDictionary/`（Android も同じファイルを読む） |
+| 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts`、見出しと名前は `seasonTitles.ts`、歌詞の判定は `server/src/seasons.rs`、言葉は `seasonDictionary/`（Android も同じファイルを読む） |
 | 検索ページの最初の画面 | `SearchStart.tsx` |
 | 一覧が空のときの案内 | `LibraryEmpty.tsx` |
 | 起動したときに、前のキューを戻す | `useResumeQueue.ts` |

@@ -71,7 +71,7 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
         is Screen.SeasonPage -> {
             val pick = model.season
             if (pick == null) Gone(model, modifier, "まだ曲がありません", null) else Collection(
-                model, screen, "季節の曲", SEASON_TITLES.getValue(pick.season), null, pick.tracks, modifier,
+                model, screen, "季節の曲", pick.heading, null, pick.tracks, modifier,
                 art = { Cover(Covers.of(model.baseUrl, coverTrack(pick.tracks), 480), it, corner = 10.dp) },
                 rowMenu = { _, track -> listOf(MenuEntry("季節の曲から外す") { model.leaveSeason(track) }) },
             )

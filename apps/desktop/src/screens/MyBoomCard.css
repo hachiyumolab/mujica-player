@@ -67,6 +67,10 @@
   font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1.2;
+  /* 言葉の途中で折り返さない（季節の曲の見出しは、切れ目に幅の無い空白を入れてある）。入りきらないときだけ、途中でも折り返す */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .myboom-meta {
   margin-top: var(--space-1);

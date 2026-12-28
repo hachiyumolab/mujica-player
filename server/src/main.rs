@@ -19,6 +19,7 @@ mod music;
 mod playlists;
 mod pwa;
 mod rhythm;
+mod seasons;
 mod tags;
 mod transcode;
 mod trash;
@@ -51,6 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         music: Arc::new(music),
     };
 
+    seasons::warm_up(state.clone());
     if config.analyze_in_background {
         analysis::spawn_worker(state.clone());
     }

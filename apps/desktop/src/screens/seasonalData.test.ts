@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SeasonPin } from "../listening/seasonPins";
 import type { Track } from "./libraryData";
-import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreDetail, scoreText, seasonalPick, seasonState, type Season } from "./seasonalData";
+import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreText, seasonalPick, seasonState, type Season } from "./seasonalData";
 
 // テスト用の曲（曲名とアルバム名だけを変えて使う。名前は、実在しない架空のもの）
 function track(id: string, title: string, album = "アルバム"): Track {
@@ -20,17 +20,15 @@ test("期間：その日を含み、年をまたぐ期間も扱う", () => {
   assert.equal(isInSeason(season("christmas"), at(12, 25)), true);
   assert.equal(isInSeason(season("christmas"), at(12, 26)), false);
   assert.equal(isInSeason(season("christmas"), at(11, 30)), false);
-  // 年末年始は、12/26 から 1/7（年をまたぐ）
-  for (const [m, d] of [[12, 26], [12, 31], [1, 1], [1, 7]] as const) assert.equal(isInSeason(season("newyear"), at(m, d)), true, `${m}/${d}`);
-  assert.equal(isInSeason(season("newyear"), at(1, 8)), false);
   // 冬は、12 月から 2 月（年をまたぐ）
+  assert.equal(isInSeason(season("winter"), at(12, 31)), true);
   assert.equal(isInSeason(season("winter"), at(1, 15)), true);
   assert.equal(isInSeason(season("winter"), at(3, 1)), false);
 });
 
 test("期間：細かい行事が、広い季節より先に並ぶ", () => {
   assert.deepEqual(activeSeasons(at(12, 10)).map((s) => s.id), ["christmas", "winter"]);
-  assert.deepEqual(activeSeasons(at(4, 1)).map((s) => s.id).slice(0, 2), ["sakura", "spring"]);
+  assert.deepEqual(activeSeasons(at(7, 5)).map((s) => s.id), ["tanabata", "rainy", "summer"]);
   assert.equal(activeSeasons(at(10, 20))[0].id, "halloween");
 });
 
@@ -56,9 +54,8 @@ test("英語：語尾の変化を拾い、別の単語の一部には当たら�
   for (const title of ["Snowden is a name?".replace("Snowden", "Winterfell").replace("Winterfell", "Wintertide").replace("Wintertide", "Introduction"), "Fall in love"]) {
     assert.equal(scoreText(winter, title) >= 2, false, title);
   }
-  // 単語の途中に当たらない：「イブ」を含む「ライブ」、「ring」を含む「string」
+  // 単語の途中に当たらない：「イブ」を含む「ライブ」
   assert.equal(scoreText(season("christmas"), "ライブ") >= 2, false);
-  assert.equal(scoreText(season("junebride"), "string theory") >= 2, false);
   assert.equal(scoreText(season("summer"), "Seasons") >= 2, false);
 });
 
@@ -73,9 +70,7 @@ test("英語の行事：洋楽に多い言い方に当たる", () => {
   assert.ok(scoreText(season("summer"), "Surfin' on the Beach") >= 2);
   assert.ok(scoreText(season("autumn"), "Autumn Leaves") >= 2);
   assert.ok(scoreText(season("rainy"), "Rainy Days and Mondays") >= 2);
-  assert.ok(scoreText(season("sakura"), "Cherry Blossom Girl") >= 2);
-  assert.ok(scoreText(season("newyear"), "Happy New Year") >= 2);
-  assert.ok(scoreText(season("junebride"), "Wedding Day") >= 2);
+  assert.ok(scoreText(season("spring"), "Cherry Blossom Girl") >= 2);
 });
 
 test("日本語の行事：確かな言葉は 1 つで当たり、除外する並びは当たらない", () => {
@@ -83,7 +78,7 @@ test("日本語の行事：確かな言葉は 1 つで当たり、除外する�
   assert.ok(scoreText(season("summer"), "海辺のカフェ") >= 2);
   assert.equal(scoreText(season("summer"), "海外ドラマ") >= 2, false);
   assert.equal(scoreText(season("summer"), "夏目さんの歌") >= 2, false);
-  assert.ok(scoreText(season("sakura"), "桜ソング") >= 2);
+  assert.ok(scoreText(season("spring"), "桜ソング") >= 2);
   assert.ok(scoreText(season("christmas"), "聖夜に降る") >= 2);
   assert.equal(scoreText(season("spring"), "春日部の夜") >= 2, false);
   assert.ok(scoreText(season("tanabata"), "天の川にて") >= 2);
@@ -98,14 +93,10 @@ test("ほかの言語：韓国語・中国語・スペイン語・フランス�
   assert.ok(scoreText(season("winter"), "Un invierno largo") >= 2);
   assert.ok(scoreText(season("summer"), "여름 바다") >= 2);
   assert.ok(scoreText(season("summer"), "Verano azul") >= 2);
-  assert.ok(scoreText(season("sakura"), "벚꽃 엔딩") >= 2);
+  assert.ok(scoreText(season("spring"), "벚꽃 엔딩") >= 2);
 });
 
 test("広い言葉：1 種類だけでは当たらず、2 種類重なると当たる", () => {
-  const bride = season("junebride");
-  assert.equal(scoreText(bride, "Ring Ring") >= 2, false); // 同じ言葉は 1 回
-  assert.equal(scoreText(bride, "Ring of Fire") >= 2, false);
-  assert.ok(scoreText(bride, "Ring and Vows") >= 2);
   const halloween = season("halloween");
   assert.equal(scoreText(halloween, "Dark Side") >= 2, false);
   assert.ok(scoreText(halloween, "Dark Nightmare") >= 2);
@@ -165,7 +156,7 @@ test("月の名前：数字・英語・昔の呼び名・韓国語で、その�
   assert.ok(scoreText(season("endsummer"), "８月の終わり") >= 2, "全角の数字も、そろえて比べる");
   assert.ok(scoreText(season("winter"), "December Song") >= 2);
   assert.ok(scoreText(season("christmas"), "December Song") >= 2);
-  assert.ok(scoreText(season("sakura"), "弥生のうた") >= 2);
+  assert.ok(scoreText(season("spring"), "弥生のうた") >= 2);
   assert.ok(scoreText(season("autumn"), "October Sky") >= 2);
   assert.ok(scoreText(season("autumn"), "10월의 밤") >= 2);
   assert.ok(scoreText(season("winter"), "師走の街") >= 2);
@@ -181,9 +172,9 @@ test("月の名前：12 月の中の「2 月」は、2 月として数えない�
 });
 
 test("お月見：月夜は、ほかの言葉と重なったときだけ当たる（桜花ニ月夜のような曲を、お月見にしない）", () => {
-  assert.equal(scoreText(season("tsukimi"), "桜花ニ月夜ト袖シグレ") >= 2, false);
-  assert.ok(scoreText(season("sakura"), "桜花ニ月夜ト袖シグレ") >= 2);
-  assert.ok(scoreText(season("tsukimi"), "満月の夜") >= 2);
+  assert.equal(scoreText(season("autumn"), "桜花ニ月夜ト袖シグレ") >= 2, false);
+  assert.ok(scoreText(season("spring"), "桜花ニ月夜ト袖シグレ") >= 2);
+  assert.ok(scoreText(season("autumn"), "満月の夜") >= 2);
 });
 
 test("ひらがなの言葉：ぱんぷきん・ばれんたいん・はなびなども当たる", () => {
@@ -194,8 +185,8 @@ test("ひらがなの言葉：ぱんぷきん・ばれんたいん・はなび�
 });
 
 test("名前や別の花に当たらない：秋桜（コスモス）・桜木は、桜ではない。七夕は、星の言葉 1 つで当たる", () => {
-  assert.equal(scoreText(season("sakura"), "秋桜") >= 2, false);
-  assert.equal(scoreText(season("sakura"), "桜木町") >= 2, false);
+  assert.equal(scoreText(season("spring"), "秋桜") >= 2, false);
+  assert.equal(scoreText(season("spring"), "桜木町") >= 2, false);
   assert.ok(scoreText(season("autumn"), "秋桜") >= 2);
   assert.ok(scoreText(season("tanabata"), "流れ星") >= 2);
   assert.equal(scoreText(season("autumn"), "花鳥風月") >= 2, false);
@@ -220,12 +211,12 @@ test("複合語を優先する：ほかの季節の確かな言葉の一部は�
   // 夏の「マリンスノー」があれば、冬の「スノー」は数えない。手で除く言葉を足さなくても、規則で外れる
   assert.equal(scoreText(season("winter"), "マリンスノー") >= 2, false);
   // 秋の「秋桜」があれば、桜の「桜」は数えない
-  assert.equal(scoreText(season("sakura"), "秋桜") >= 2, false);
+  assert.equal(scoreText(season("spring"), "秋桜") >= 2, false);
   assert.equal(scoreText(season("spring"), "秋桜") >= 2, false);
   assert.ok(scoreText(season("autumn"), "秋桜") >= 2);
   // 単独の「スノー」「桜」は、いつもどおり当たる
   assert.ok(scoreText(season("winter"), "スノー") >= 2);
-  assert.ok(scoreText(season("sakura"), "桜") >= 2);
+  assert.ok(scoreText(season("spring"), "桜") >= 2);
 });
 
 test("近い季節どうしは、お互いの言葉を消さない：夏の終わりの曲は、夏にも出る", () => {
@@ -237,8 +228,8 @@ test("近い季節どうしは、お互いの言葉を消さない：夏の終�
 
 test("言葉の段：あいまいな言葉は、別の季節の確かな言葉があれば、数えない", () => {
   // 桜（確かな言葉）と月夜（あいまいな言葉）：桜だけ
-  assert.ok(scoreText(season("sakura"), "桜花ニ月夜ト袖シグレ") >= 2);
-  assert.equal(scoreText(season("tsukimi"), "桜花ニ月夜ト袖シグレ") >= 2, false);
+  assert.ok(scoreText(season("spring"), "桜花ニ月夜ト袖シグレ") >= 2);
+  assert.equal(scoreText(season("autumn"), "桜花ニ月夜ト袖シグレ") >= 2, false);
   // 夏（確かな言葉）と雪（あいまいな言葉）：夏だけ
   assert.ok(scoreText(season("summer"), "真夏の雪") >= 2);
   assert.equal(scoreText(season("winter"), "真夏の雪") >= 2, false);
@@ -248,7 +239,7 @@ test("言葉の段：あいまいな言葉は、別の季節の確かな言葉�
   // ほかの季節の言葉がなければ、あいまいな言葉 1 つで当たる
   assert.ok(scoreText(season("winter"), "雪の降る街") >= 2);
   assert.ok(scoreText(season("summer"), "海辺のカフェ") >= 2);
-  assert.ok(scoreText(season("tsukimi"), "月夜のうた") >= 2);
+  assert.ok(scoreText(season("autumn"), "月夜のうた") >= 2);
   // あいまいな言葉どうしは、お互いを消さない
   assert.ok(scoreText(season("summer"), "海と雪") >= 2);
   assert.ok(scoreText(season("winter"), "海と雪") >= 2);
@@ -256,57 +247,28 @@ test("言葉の段：あいまいな言葉は、別の季節の確かな言葉�
 
 test("言葉の段：広い言葉だけで当たる季節は、別の季節のあいまいな言葉があれば、数えない", () => {
   // 咲く＋花（広い言葉 2 種類）で桜に当たるが、雪（冬のあいまいな言葉）があるので、冬だけ
-  assert.equal(scoreText(season("sakura"), "雪に咲く花") >= 2, false);
+  assert.equal(scoreText(season("spring"), "雪に咲く花") >= 2, false);
   assert.ok(scoreText(season("winter"), "雪に咲く花") >= 2);
-  assert.ok(scoreText(season("sakura"), "咲く花") >= 2);
+  assert.ok(scoreText(season("spring"), "咲く花") >= 2);
 });
 
-test("ラブソング：バレンタインに、恋・愛・love などの曲が 1 語で当たる。可愛いなどは当たらない", () => {
+test("バレンタイン：恋・愛・love だけの曲は入れず、チョコレートなどの言葉で決める", () => {
   const valentine = season("valentine");
-  for (const title of ["恋のうた", "愛してる", "Love Me Again", "Lovers", "ラブストーリー", "Kiss Me", "好きだよ", "Sweet Darling", "Be My Valentine"]) {
-    assert.ok(scoreText(valentine, title) >= 2, title);
-  }
-  for (const title of ["可愛いあの子", "愛知の夜", "Glove Box", "Lovely Day".replace("Lovely", "Clover")]) {
-    assert.equal(scoreText(valentine, title) >= 2, false, title);
-  }
-  // 季節の言葉が別にあれば、ラブソングの言葉は数えない（Summer Love は、夏）
-  assert.equal(scoreText(valentine, "Summer Love") >= 2, false);
-  assert.ok(scoreText(season("summer"), "Summer Love") >= 2);
-});
-
-test("ラブソング：本命の曲が 10 曲に足りないときだけ、足りない分を足す。本命が足りていれば、入れない", () => {
-  const loves = Array.from({ length: 50 }, (_, i) => track(`l${i}`, `Love Song ${i}`));
-  const sweets = (n: number) => Array.from({ length: n }, (_, i) => track(`c${i}`, `Chocolate ${i}`));
-  const pick = (n: number, day = "2026-02-10") => seasonalPick([...loves, ...sweets(n)], at(2, 10), day)!;
-  // 本命が 3 曲：先頭に 3 曲、残り 7 曲がラブソング（日替わり）
-  const few = pick(3);
-  assert.equal(few.season.id, "valentine");
-  assert.equal(few.tracks.length, 10);
-  assert.deepEqual(few.tracks.slice(0, 3).map((t) => t.id).sort(), ["c0", "c1", "c2"]);
-  assert.notEqual(few.tracks.slice(3).map((t) => t.id).join(), pick(3, "2026-02-11").tracks.slice(3).map((t) => t.id).join());
-  // 本命が 12 曲：ラブソングは入らない
-  const many = pick(12);
-  assert.equal(many.tracks.length, 12);
-  assert.ok(many.tracks.every((t) => t.id.startsWith("c")));
-  // 本命が 0 曲でも、ラブソングだけで棚が出る
-  const none = seasonalPick(loves, at(2, 10), "2026-02-10")!;
-  assert.equal(none.tracks.length, 10);
-  assert.equal(scoreDetail(season("valentine"), "Love Song 1").rank, 1);
-  assert.equal(scoreDetail(season("valentine"), "Chocolate Rain").rank, 0);
+  for (const title of ["恋のうた", "愛してる", "Love Me Again", "Kiss Me", "好きだよ"]) assert.equal(scoreText(valentine, title) >= 2, false, title);
+  for (const title of ["チョコレートの夜", "Be My Valentine", "本命"]) assert.ok(scoreText(valentine, title) >= 2, title);
 });
 
 test("季語でない連想の言葉は入れない（paradise）。花火は、単数でも複数でも夏。さくらんぼは、桜ではない", () => {
   assert.equal(scoreText(season("summer"), "Another Day in Paradise") >= 2, false);
   assert.ok(scoreText(season("summer"), "Firework") >= 2);
   assert.ok(scoreText(season("summer"), "Fireworks") >= 2);
-  assert.equal(scoreText(season("sakura"), "さくらんぼ") >= 2, false);
+  assert.equal(scoreText(season("spring"), "さくらんぼ") >= 2, false);
   assert.equal(scoreText(season("spring"), "さくらんぼ") >= 2, false);
   assert.equal(scoreText(season("summer"), "さくらんぼ") >= 2, false, "広い言葉なので、単独では当たらない");
 });
 
-test("月の名前：その月が中心でない季節では、広い言葉（1 点）。10 月だけで、ハロウィン・お月見にならない", () => {
+test("月の名前：その月が中心でない季節では、広い言葉（1 点）。10 月だけで、ハロウィンにならない", () => {
   assert.equal(scoreText(season("halloween"), "October Sky") >= 2, false);
-  assert.equal(scoreText(season("tsukimi"), "10月の夜") >= 2, false);
   assert.ok(scoreText(season("halloween"), "10月の魔女") >= 2, "ほかの言葉と重なれば当たる");
   assert.ok(scoreText(season("autumn"), "10月の夜") >= 2);
   assert.equal(scoreText(season("summer"), "9月のうた") >= 2, false);
@@ -379,14 +341,13 @@ test("おすすめ：足した曲も 3 曲の数に入り、外して足りな�
 // Android 版（SeasonTest.kt）も、同じ例を読んで確かめる
 test("Android 版と共通の例で、点数と、日ごとの季節の曲がそろう", () => {
   for (const { title, hits } of cases.score) {
-    const actual = Object.fromEntries(SEASONS.map((s) => [s.id, scoreDetail(s, title)] as const)
-      .filter(([, r]) => r.points > 0).map(([id, r]) => [id, [r.points, r.rank]]));
+    const actual = Object.fromEntries(SEASONS.map((s) => [s.id, scoreText(s, title)] as const).filter(([, points]) => points > 0));
     assert.deepEqual(actual, hits, title);
   }
-  const tracks = cases.score.map(({ title }, i) => track(`t${i}`, title));
-  for (const { day, season, ids } of cases.pick) {
+  const tracks = cases.score.map((item, i) => ({ ...track(`t${i}`, item.title), lyricSeasons: item.lyrics }));
+  for (const { day, season, heading, ids } of cases.pick) {
     const got = seasonalPick(tracks, new Date(`${day}T12:00:00`), day);
-    assert.deepEqual([got?.season.id, got?.tracks.map((x) => x.id)], [season, ids], day);
+    assert.deepEqual([got?.season.id, got?.heading, got?.tracks.map((x) => x.id)], [season, heading, ids], day);
   }
 });
 
@@ -394,4 +355,44 @@ test("季節の曲に入っているかを、手で足した曲・自動で入�
   const song = track("z", "いつもの曲");
   assert.equal(seasonState(new Map(), "christmas", song), "none");
   assert.equal(seasonState(new Map(), "christmas", track("x", "クリスマス・イブ")), "auto");
+});
+
+test("歌詞で入る季節：曲名の曲の後ろに並べる。曲名が反対の季節の曲・外した曲は入れない", () => {
+  const inLyrics = (id: string, title: string, ...lyricSeasons: string[]) => ({ ...track(id, title), lyricSeasons });
+  const library = [inLyrics("lyric", "ただの手紙", "summer"), inLyrics("winter", "冬のうた", "summer"), inLyrics("hidden", "別の手紙", "summer"),
+    inLyrics("both", "夏のうた", "summer"), track("title", "花火の夜"), track("none", "ふつうの曲")];
+  const pick = seasonalPick(library, at(8, 1), "2026-08-01", pinsOf(["summer", "hidden", "hide"]))!;
+  assert.deepEqual(pick.tracks.slice(0, 2).map((x) => x.id).sort(), ["both", "title"]);
+  assert.deepEqual(pick.tracks.slice(2).map((x) => x.id), ["lyric"]);
+  assert.equal(seasonState(new Map(), "summer", library[0]), "auto");
+  assert.equal(seasonState(new Map(), "summer", library[1]), "none");
+});
+
+test("春：桜の時期は、曲名に桜のある曲を先に並べる", () => {
+  const library = [...Array.from({ length: 9 }, (_, i) => track(`s${i}`, `春のうた ${i}`)), track("c1", "桜道"), track("c2", "SAKURA 通り")];
+  const first = (month: number, day: number) => seasonalPick(library, at(month, day), `2026-0${month}-${day}`)!.tracks.slice(0, 2).map((x) => x.id).sort();
+  assert.deepEqual(first(4, 1), ["c1", "c2"]);
+  assert.notDeepEqual(first(5, 10), ["c1", "c2"]);
+});
+
+test("正規化：1 文字ずつ点で区切った英字はつなげ、ふつうの点は残す", () => {
+  assert.equal(normalizeText("S.N.O.W."), "snow");
+  assert.equal(normalizeText("Mr. Snow feat. A.B"), "mr. snow feat. a.b");
+});
+
+test("秋：お月見の時期は、月の曲を先に並べる", () => {
+  const library = [...Array.from({ length: 9 }, (_, i) => track(`a${i}`, `秋のうた ${i}`)), track("m1", "満月の夜"), track("m2", "月夜の道")];
+  const first = (month: number, day: number) => seasonalPick(library, at(month, day), `2026-${month}-${day}`)!.tracks.slice(0, 2).map((x) => x.id).sort();
+  assert.deepEqual(first(9, 25), ["m1", "m2"]);
+  assert.notDeepEqual(first(11, 10), ["m1", "m2"]);
+});
+
+test("おすすめ：曲名とアーティスト名が同じ曲は 1 曲だけ並べ、どちらかは日替わり。片方を外せば、もう片方も出さない", () => {
+  const twins = [track("a", "冬の駅", "シングル"), track("b", "冬の駅", "アルバム"), { ...track("c", "冬の駅"), artist: "B" }, track("d", "雪の道"), track("e", "吹雪の町")];
+  const ids = (day: string, pins?: ReturnType<typeof pinsOf>) => seasonalPick(twins, at(1, 20), day, pins)!.tracks.map((x) => x.id).sort().join("");
+  const seen = new Set(Array.from({ length: 20 }, (_, i) => ids(`2026-01-${10 + i}`)));
+  assert.deepEqual([...seen].sort(), ["acde", "bcde"]);
+  assert.equal(ids("2026-01-20", pinsOf(["winter", "a", "hide"])), "cde");
+  // 同じ曲だけでは 3 曲に数えない
+  assert.equal(seasonalPick([twins[0], twins[1], twins[3]], at(1, 20), "2026-01-20"), null);
 });

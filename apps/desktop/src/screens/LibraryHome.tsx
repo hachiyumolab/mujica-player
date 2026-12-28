@@ -7,6 +7,7 @@ import { usePlayer } from "../player/PlayerContext";
 import type { ViewOptions } from "../App";
 import { albumKeyOf } from "./homeData";
 import { Home, type AlbumMenu } from "./Home";
+import { seasonHeading } from "./seasonTitles";
 import { formatArtists, type Album, type Track } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
 import { formatTotal } from "./playback";
@@ -66,7 +67,7 @@ export function LibraryHome({ albums, tracks, recentIds, lastHeard, playingId, s
           tracks={tracks}
           recentIds={recentIds}
           lastHeard={listening.ready ? lastHeard : null}
-          season={seasonal && { id: seasonal.season.id, tracks: seasonal.tracks }}
+          season={seasonal && { id: seasonal.season.id, title: seasonHeading(seasonal), tracks: seasonal.tracks }}
           seasonCurrent={season !== undefined && player.current?.season === season}
           onToggle={player.toggle}
           onPlaySeason={(index) => {

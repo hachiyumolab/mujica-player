@@ -164,7 +164,7 @@ internal class TrackMarks(context: Context, baseUrl: String, private val onChang
 
     // 季節の曲に足す・外す。mode が null なら、調整をやめて自動に戻す
     fun setSeason(season: String, track: Track, mode: String?) = write(
-        SEASON, trackKeys(track).map { "$season|$it" },
+        SEASON, seasonKeys(season, track),
         mode?.let { JSONObject().put("season", season).put("mode", it).put("track", track.syncMemory()) },
     )
 

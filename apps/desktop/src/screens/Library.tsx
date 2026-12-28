@@ -23,7 +23,7 @@ import { usePlayer } from "../player/PlayerContext";
 import type { MenuEntry } from "./TrackMenu";
 import { SeasonPicker } from "./SeasonPicker";
 import { useGenreEdit } from "./useGenreEdit";
-import { SEASON_TITLE } from "./seasonTitles";
+import { seasonHeading } from "./seasonTitles";
 import { CollectionPlayback } from "./CollectionPlayback";
 import { genreHue, genreName, inGenre } from "./genreStyle";
 import type { ViewOptions } from "../App";
@@ -959,8 +959,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       )}
 
       {seasonPage && seasonal && (
-        <DetailHead artClass={seasonCover?.stacked ? "pl stack" : "pl"} art={seasonCover?.node ?? <NoteIcon />} trackIds={shownIds} dragLabel={t(SEASON_TITLE[seasonal.season.id])}
-          title={<h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={t(SEASON_TITLE[seasonal.season.id])} /></h2>}
+        <DetailHead artClass={seasonCover?.stacked ? "pl stack" : "pl"} art={seasonCover?.node ?? <NoteIcon />} trackIds={shownIds} dragLabel={seasonHeading(seasonal)}
+          title={<h2 className="lib-head-title"><MarqueeLabel className="lib-head-label" text={seasonHeading(seasonal)} /></h2>}
           sub={listLength}>
           {collectionPlayback}{sortControl}
         </DetailHead>
