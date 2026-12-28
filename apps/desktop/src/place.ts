@@ -7,8 +7,8 @@ import { currentOf, goBack, pushPage, type History } from "./navHistory";
 import type { ReflectionTab } from "./screens/Reflection";
 import type { SettingsTab } from "./screens/Settings";
 
-// 表示する画面：ライブラリの一覧（サイドバーで選ぶ）か、設定。
-export type Screen = View | "settings";
+// 表示する画面：ライブラリの一覧（サイドバーで選ぶ）か、設定か、歌詞の編集。
+export type Screen = View | "settings" | "lyrics";
 
 // 見ているページ。画面に加えて、設定のタブと、開いているアルバム・アーティスト・ジャンルまでを含める
 // （戻る・進むで、開いていたアルバムまで元どおりになるように）
@@ -21,9 +21,11 @@ export type Place = {
   genre: string | null;
   reflectionTab?: ReflectionTab;
   game?: GamePage; // ゲームの中のページ（無ければゲームのホーム）
+  lyrics?: string; // 歌詞を編集している曲の ID
+  fromNow?: true; // 再生画面の歌詞から編集を開いたか（戻るときに、再生画面の歌詞へ戻す）
   from?: Place; // このページを開いたときに見ていたページ（スマホの「戻る」の行き先）
 };
-export type PlaceDetail = Partial<Pick<Place, "album" | "artist" | "artistAlbumOnly" | "genre" | "reflectionTab" | "game">>;
+export type PlaceDetail = Partial<Pick<Place, "album" | "artist" | "artistAlbumOnly" | "genre" | "reflectionTab" | "game" | "lyrics" | "fromNow">>;
 
 export const START: Place = { screen: "home", tab: "general", album: null, artist: null, genre: null }; // 最初はホーム
 
@@ -40,6 +42,7 @@ export function samePlace(a: Place, b: Place): boolean {
     a.artist === b.artist &&
     a.artistAlbumOnly === b.artistAlbumOnly &&
     a.genre === b.genre &&
+    a.lyrics === b.lyrics &&
     (a.screen !== "game" || sameGamePage(a.game, b.game))
   );
 }
@@ -48,6 +51,7 @@ export function samePlace(a: Place, b: Place): boolean {
 export const scrollKeyOf = (place: Place): string => place.screen === "settings" ? `settings:${place.tab}`
   : place.screen === "reflection" ? `reflection:${place.reflectionTab ?? "history"}`
   : place.screen === "game" ? `game:${JSON.stringify(place.game ?? GAME_HOME)}`
+  : place.screen === "lyrics" ? `lyrics:${place.lyrics}`
   : [place.screen, place.album, place.artist, place.genre].join("|");
 
 // その画面が、ふだんどのタブにあるか（振り返りとゲームはホームの中の切り替え。設定は、ホームの右上から開くのでホームの中）
@@ -78,6 +82,7 @@ function upOf(place: Place): Place | null {
     return parent && to("game", { game: parent });
   }
   if (place.screen === "settings" || place.screen === "season") return to("home");
+  if (place.screen === "lyrics") return to("songs");
   // アーティストのページから開いたアルバムは、そのアーティストのページへ。アルバムの一覧から開いたアルバムは、一覧へ
   if (place.album) return to(place.screen, { artist: place.artist, artistAlbumOnly: place.artistAlbumOnly, genre: place.genre });
   if (place.artist) return to(place.screen, { genre: place.genre });

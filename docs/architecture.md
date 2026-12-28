@@ -150,6 +150,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | 検索ページの最初の画面 | `SearchStart.tsx` |
 | 一覧が空のときの案内 | `LibraryEmpty.tsx` |
 | 起動したときに、前のキューを戻す | `useResumeQueue.ts` |
+| 歌詞の編集（`Library.tsx` の外の、独立した画面） | `LyricsEditor.tsx`、行は `LyricsRows.tsx`、再生と時刻付けのバーは `LyricsEditorBar.tsx`、読み込み・下書き・保存は `useLyricsEditor.ts`、時刻の計算は `player/lyricsEdit.ts`、編集専用の再生は `player/useEditorAudio.ts` |
 
 - 見ている一覧（曲・アルバム・アーティスト・ジャンル・プレイリスト）はサイドバーで選ぶ。アルバム・アーティスト・ジャンルはタイルの一覧から選ぶと、その曲だけの表と見出し（曲数・合計時間・再生）になる。
 - Desktop のアーティスト一覧・詳細の既定表示とプレーヤーのリンクは、曲の `ARTIST` を同じルールで解釈する。`; ` で区切り、前後の空白を除き、`キャラ名（CV: 声優名）` は両方の名前に展開する。同じ名前を複数回書いても、そのページには同じ曲が一度だけ出る。アーティスト一覧全体の再生では、複数の参加者ページに載っている曲を最初の掲載順で一度だけキューに入れる。
@@ -253,7 +254,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | `GET /api/v1/library/tracks/{id}/relink-candidates` | 同名の移動先候補とサイズ・登録状態を返す |
 | `GET /api/v1/library/tracks/{id}/audio` | 音楽フォルダのファイルを、`Range` に応えて返す。`?quality=standard\|saver` で、ダウンロード用に AAC に変換して返す（F25） |
 | `GET /api/v1/library/tracks/{id}/cover` | 保存済みジャケットを返す |
-| `GET /api/v1/library/tracks/{id}/lyrics` | ファイルのタグに入っている歌詞を返す（F29） |
+| `GET`・`PUT`・`DELETE /api/v1/library/tracks/{id}/lyrics` | 歌詞を返す・編集した歌詞を保存する・元の歌詞に戻す（F29） |
 | `/api/v1/library/tracks/{id}/analysis?v=` | サーバーが裏で前もって作った曲の解析結果（光の演出と曲のつなぎに使う）を返す。端末が作った結果を置くこともできる |
 | `DELETE /api/v1/library/tracks/{id}` | カタログ行を削除。音楽フォルダのファイルは変更しない |
 | `/api/v1/playlists` | プレイリストの作成・取得・名前変更・削除と曲順の更新 |

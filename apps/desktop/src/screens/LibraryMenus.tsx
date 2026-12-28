@@ -2,7 +2,7 @@
 import { t } from "../i18n";
 import { TOUCH } from "../device";
 import {
-  AlbumIcon, ArtistIcon, CalendarIcon, CloseIcon, DownloadedIcon, InfoIcon, PencilIcon, PlayIcon, PlaylistIcon, QueueAddIcon, QueueIcon,
+  AlbumIcon, ArtistIcon, CalendarIcon, CloseIcon, DownloadedIcon, InfoIcon, LyricsIcon, PencilIcon, PlayIcon, PlaylistIcon, QueueAddIcon, QueueIcon,
   SavedOnDeviceIcon, SearchIcon, SelectIcon, ShuffleIcon, SortIcon, TrashIcon, UploadIcon,
 } from "../icons";
 import type { LibraryPlaylist } from "../library/catalog";
@@ -49,7 +49,7 @@ export function playlistEditEntries(playlist: LibraryPlaylist, busy: boolean, { 
 }
 
 // 1 曲のメニュー。項目は、曲がどこにあるかと、プレイリストを見ているかで変わる
-export function SongMenu({ at, track, playlist, byGrip, playable, toQueue, downloads, edits, notify, onSelect, onPick, onAlbum, onArtist, onInfo, onAddSeason, onLeaveSeason, onRelink, onUnregister, onClose }: {
+export function SongMenu({ at, track, playlist, byGrip, playable, toQueue, downloads, edits, notify, onSelect, onPick, onAlbum, onArtist, onInfo, onEditLyrics, onAddSeason, onLeaveSeason, onRelink, onUnregister, onClose }: {
   at: SongMenuTarget;
   track: Track;
   playlist: LibraryPlaylist | null; // 開いているプレイリスト
@@ -64,6 +64,7 @@ export function SongMenu({ at, track, playlist, byGrip, playable, toQueue, downl
   onAlbum: (() => void) | null; // アルバムのページへ（そのアルバムを見ているときは null）
   onArtist: (artist: string) => void; // アーティストのページへ
   onInfo: () => void;
+  onEditLyrics?: () => void; // 歌詞の編集を開く（開けない幅では渡さない）
   onAddSeason: () => void;
   onLeaveSeason: (() => void) | null; // 季節の曲のページを見ているとき、そこから外す
   onRelink: () => void; // 移動先を探す
@@ -125,6 +126,8 @@ export function SongMenu({ at, track, playlist, byGrip, playable, toQueue, downl
     ],
     [
       { kind: "item", label: t("lib.trackInfo"), icon: <InfoIcon />, onSelect: onInfo },
+      // 歌詞があるかは一覧では分からないので、無い曲でも同じ名前にする
+      ...(onEditLyrics && entry?.server && !track.missing ? [{ kind: "item", label: t("lyricsEdit.title"), icon: <LyricsIcon />, disabled: !online, onSelect: onEditLyrics } as const] : []),
       { kind: "item", label: t("season.menuAdd"), icon: <CalendarIcon />, disabled: !canMark, onSelect: onAddSeason },
     ],
     // この端末のライブラリに追加した曲の操作

@@ -9,7 +9,7 @@ import type { CSSProperties } from "react";
 import "./NowPlaying.css";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
-import { BackIcon, LyricsIcon, NoteIcon } from "../icons";
+import { BackIcon, LyricsIcon, NoteIcon, PencilIcon } from "../icons";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
 import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
@@ -18,6 +18,7 @@ import { useEscape } from "../useEscape";
 import { addSample, closesSheet, SHEET_AXIS_PX, SHEET_EASE, SHEET_SETTLE_MS, type SheetSample } from "../sheetDrag";
 import type { Theme } from "../themes";
 import { LyricsCard, LyricsText } from "./Lyrics";
+import { parseLrc } from "./lyricsText";
 import { useLyrics } from "./useLyrics";
 import { usePlayerSwipe } from "./usePlayerSwipe";
 import { TrackArtistLinks, TrackMetadataLink, type OpenTrackDetail } from "./TrackMetadataLink";
@@ -46,6 +47,8 @@ type Props = {
   notify: Notify;
   canDragToPlaylist: boolean; // 再生画面とサイドバーの一覧を同時に操作できる幅か
   onOpenTrackDetail: OpenTrackDetail;
+  startWithLyrics?: boolean; // 歌詞を出した状態で開く（歌詞の編集から戻ったとき）
+  onEditLyrics: (trackId: string) => void; // 今の曲の歌詞の編集を開く
   edgeBack?: boolean; // 左端の払いで再生画面を閉じられるか
   mobile?: boolean; // スマホ幅か（操作ボタンをこの画面の中に出す）
   wide?: boolean; // 広い幅か（曲の情報の下に、再生キューと歌詞を出す）
@@ -114,7 +117,7 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
   );
 }
 
-export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, wide, theme, edgeBack, playlistRequest, onPlaylistRequestHandled }: Props) {
+export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, wide, theme, edgeBack, playlistRequest, onPlaylistRequestHandled, startWithLyrics = false, onEditLyrics }: Props) {
   const p = usePlayer();
   const screenRef = useRef<HTMLElement>(null);
   const dragPreview = useRef<HTMLSpanElement>(null);
@@ -126,10 +129,10 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     window.requestAnimationFrame(() => playlistTrigger.current?.focus());
   };
   const swipe = usePlayerSwipe(screenRef, p, undefined, edgeBack);
-  const { byId } = useLibrary();
+  const { byId, online, demo } = useLibrary();
   const { lyrics, retry } = useLyrics(p.current);
   const lyricsButton = useRef<HTMLButtonElement>(null);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(startWithLyrics);
   const [wideLyricsOpen, setWideLyricsOpen] = useState(() => {
     try { return localStorage.getItem(DESKTOP_LYRICS_KEY) === "lyrics"; } catch { return false; }
   });
@@ -357,6 +360,15 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     </button>
   );
 
+  // 歌詞の編集を開く鉛筆。スマホの幅では時刻を付けられないので、直せる時刻のある歌詞にだけ出す
+  const entry = byId.get(track.id);
+  const canEditLyrics = !demo && online && !!entry?.server && !entry.server.source_missing && !!lyrics && !lyrics.failed
+    && (!mobile || (!!lyrics.text && parseLrc(lyrics.text) !== null));
+  const editLyrics = canEditLyrics && (
+    <button type="button" className={wide ? "pl-btn pl-mode now-lyrics-edit" : "lyrics-close"} aria-label={t("lyricsEdit.title")} title={t("lyricsEdit.title")}
+      onClick={() => onEditLyrics(track.id)}><PencilIcon /></button>
+  );
+
   const albumLink = <TrackMetadataLink kind="album" text={track.album} className="now-album"
     onOpen={catalogId ? () => onOpenTrackDetail("album", catalogId) : undefined} />;
 
@@ -385,7 +397,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
 
       <div className={showsLyrics ? "now-main with-lyrics" : "now-main"} {...dark}>
         {showsLyrics && (
-          <LyricsCard track={track} onClose={closeLyrics}
+          <LyricsCard track={track} onClose={closeLyrics} action={editLyrics}
             trouble={mobile && p.reconnecting ? <p role="status">{t("player.reconnecting")}</p> : playbackError}>
             {lyricsText}
           </LyricsCard>
@@ -425,7 +437,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
             <h2 className="now-title">{track.title}</h2>
             <TrackArtistLinks text={track.artist} className="now-artist"
               onOpen={catalogId ? (name) => onOpenTrackDetail("artist", catalogId, name) : undefined} />
-            {wide ? <div className="now-album-row">{albumLink}{lyricsToggle}</div> : albumLink}
+            {wide ? <div className="now-album-row">{albumLink}{desktopLyrics && editLyrics}{lyricsToggle}</div> : albumLink}
             {!desktopLyrics && <>
               {composer && (
                 <div className="now-composer">

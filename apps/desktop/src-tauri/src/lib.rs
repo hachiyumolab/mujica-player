@@ -708,6 +708,18 @@ async fn mujica_track_lyrics(base_url: String, id: String) -> Result<serde_json:
     mujica::track_lyrics(&base_url, &id).await
 }
 
+// 編集した歌詞を保存する（Mujica API 経由。音楽フォルダのファイルは変えない）
+#[tauri::command]
+async fn mujica_save_lyrics(base_url: String, id: String, text: String, base_text: Option<String>) -> Result<serde_json::Value, String> {
+    mujica::save_lyrics(&base_url, &id, &text, base_text.as_deref()).await
+}
+
+// 編集した歌詞を消し、元の歌詞に戻す（Mujica API 経由）
+#[tauri::command]
+async fn mujica_revert_lyrics(base_url: String, id: String) -> Result<serde_json::Value, String> {
+    mujica::revert_lyrics(&base_url, &id).await
+}
+
 // 端末にある曲の歌詞を、ファイルのタグから読む。読めるのは、再生のために画面へ渡すことを許した場所だけ
 #[tauri::command]
 async fn local_lyrics(app: tauri::AppHandle, path: String) -> Result<Option<String>, String> {
@@ -949,6 +961,8 @@ pub fn run() {
             mujica_cover_for_palette,
             local_audio_for_analysis,
             mujica_track_lyrics,
+            mujica_save_lyrics,
+            mujica_revert_lyrics,
             local_lyrics,
             mujica_cancel_downloads,
             mujica_reset_download_cancel,

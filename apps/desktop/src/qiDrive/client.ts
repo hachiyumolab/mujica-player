@@ -162,10 +162,23 @@ export function rescanTrack(baseUrl: string, id: string): Promise<ApiTrack> {
   return invoke<ApiTrack>("mujica_rescan_track", { baseUrl, id });
 }
 
-// 曲の歌詞（音声ファイルのタグに入っているもの）。無い曲は text が null。
-export function fetchLyrics(baseUrl: string, id: string): Promise<{ text: string | null }> {
+// 曲の歌詞。無い曲は text が null。edited は、アプリで編集した歌詞か（元の歌詞に戻せる）。
+export type ServerLyrics = { text: string | null; edited: boolean };
+export function fetchLyrics(baseUrl: string, id: string): Promise<ServerLyrics> {
   if (IS_PWA) return webRequest(`${trackPath(id)}/lyrics`);
   return invoke("mujica_track_lyrics", { baseUrl, id });
+}
+
+// 編集した歌詞を保存する。baseText は編集を始めたときの歌詞。サーバーの今の歌詞と違えば、保存せずに失敗する（isLyricsChanged で見分ける）。
+export function saveLyrics(baseUrl: string, id: string, text: string, baseText: string | null): Promise<ServerLyrics> {
+  if (IS_PWA) return webRequest(`${trackPath(id)}/lyrics`, "PUT", { text, base_text: baseText });
+  return invoke("mujica_save_lyrics", { baseUrl, id, text, baseText });
+}
+
+// 編集した歌詞を消し、元の歌詞（ファイルかタグ）に戻す。返るのは、戻したあとの歌詞。
+export function revertLyrics(baseUrl: string, id: string): Promise<ServerLyrics> {
+  if (IS_PWA) return webRequest(`${trackPath(id)}/lyrics`, "DELETE");
+  return invoke("mujica_revert_lyrics", { baseUrl, id });
 }
 
 // 参照切れの曲について、同じ名前の移動先の候補を探す。

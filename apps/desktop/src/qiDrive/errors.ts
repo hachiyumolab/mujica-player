@@ -16,6 +16,11 @@ export function isPlaylistChanged(message: string): boolean {
   return message.includes("playlist_changed");
 }
 
+// ほかの端末が先に歌詞を変えていて、保存を断られたエラーか（サーバーのエラーの種類 lyrics_changed）
+export function isLyricsChanged(message: string): boolean {
+  return message.includes("lyrics_changed");
+}
+
 // 裏側（Rust）から届く、よく出る日本語のエラー文を、今の言語の文にして返す。
 // 知らない文は、そのまま返す（詳細は元の文のまま見える）。
 // 先頭の「Error: 」と、末尾のエラーの種類（例：「（not_found）」）は、プログラム向けの印なので、画面には出さない。

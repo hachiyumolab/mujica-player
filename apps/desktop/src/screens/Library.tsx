@@ -106,6 +106,7 @@ type Props = {
   playRef?: Ref<PlayPlaylist>; // サイドバーのメニューから、プレイリストを再生する・キューに入れる
   onSelecting?: (selecting: boolean) => void; // 指の端末で、選び始めた・終えたことを知らせる
   onView: (view: View, options?: ViewOptions) => void; // 一覧や詳細を移る（アルバムを開く・プレイリストを消したときなど）
+  onEditLyrics?: (id: string) => void; // 曲の歌詞の編集を開く（開けない幅では渡さない）
   searchSlot: HTMLElement | null; // 検索欄を置く場所（上部のバーの右）
   searchInHead?: boolean; // 検索欄を、上部のバーではなく一覧の見出し（ページ名の下）に置く（スマホ）
   headSlot: HTMLElement | null; // 一覧の見出しを置く場所（上部のバーのすぐ下。スクロールする本文の外）
@@ -124,7 +125,7 @@ type Props = {
 // 検索語を分けるページ（一覧の種類と、開いているアルバムなど）
 const searchKeyOf = (view: View, ...detail: (string | null)[]) => JSON.stringify([view, ...detail.filter((key) => key !== null)]);
 
-export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, searchSlot, searchInHead = false, searchAsk = 0, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onSelecting, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
+export function Library({ active, preview = false, browse, coverSeed, nowOpen, baseUrl, view, detail, onView, onEditLyrics, searchSlot, searchInHead = false, searchAsk = 0, searchReset = 0, headSlot, selectSlot, tabSlot, footSlot, overlaySlot, reveal, playRef, onSelecting, onOpenSettings, onOpenQiDrive, onOpenDeviceSync }: Props) {
   useI18n(); // 言語が変わったら描き直す
   const visiblePage = active || preview; // 見出しとステータスバーを描くか
   const {
@@ -1199,7 +1200,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {menu && !menu.many && menuTrack && (
         <SongMenu at={menu} track={menuTrack} playlist={playlist} byGrip={gripShown || !!sort} playable={playable(menuTrack)} toQueue={toQueue} downloads={downloads} edits={edits} notify={setNotice}
           onSelect={() => selection.startWith(menuTrack.id)} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: [menuTrack.id] })}
-          onInfo={() => setInfo(menuTrack)} onAddSeason={() => setSeasonTracks([menuTrack])} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
+          onInfo={() => setInfo(menuTrack)} onEditLyrics={onEditLyrics && (() => onEditLyrics(menuTrack.id))} onAddSeason={() => setSeasonTracks([menuTrack])} onLeaveSeason={seasonPage ? () => season.remove(menuTrack) : null}
           onAlbum={album ? null : () => openAlbumOf(menuTrack)} onArtist={openArtist}
           onRelink={() => findCandidates(menuTrack)} onUnregister={() => setConfirmRemove(menuTrack)} onClose={closeMenu} />
       )}

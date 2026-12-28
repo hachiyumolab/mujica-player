@@ -16,6 +16,7 @@ import {
   type PlaybackPreferences,
 } from "./player/playbackPreferences";
 import { NowPlaying } from "./player/NowPlaying";
+import { LyricsEditor } from "./screens/LyricsEditor";
 import { Sidebar } from "./Sidebar";
 import { LibraryProvider, useLibrary, type View } from "./library/LibraryContext";
 import { useImportMonitor } from "./library/useImportMonitor";
@@ -123,6 +124,9 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const [drawerOpen, setDrawerOpen] = useState(false); // モバイルのドロワー開閉
   const [sidebarPeek, setSidebarPeek] = useState(false); // たたんだサイドバーを、本文に重ねて一時的に広げているか（Sidebar.tsx が決める）
   const [nowOpen, setNowOpen] = useState(false); // 再生画面を開いているか
+  // 再生画面の歌詞から編集を開いて戻ったとき、再生画面を歌詞を出した状態で開く
+  const [nowLyrics, setNowLyrics] = useState(false);
+  useEffect(() => { if (!nowOpen) setNowLyrics(false); }, [nowOpen]);
   const [playlistRequest, setPlaylistRequest] = useState(false);
   const openPlaylist = () => {
     setPlaylistRequest(true);
@@ -214,6 +218,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     isMobile && nowOpen && "now-open",
     isMobile && folded && "browse-folded",
     overlayOpen && "drawer-open",
+    screen === "lyrics" && "lyrics-editing",
   ]
     .filter(Boolean)
     .join(" ");
@@ -335,6 +340,15 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     [rememberScroll],
   );
 
+  // 曲の歌詞の編集を開く。fromNow は、再生画面の歌詞から開いたとき
+  function editLyrics(id: string, fromNow?: true) {
+    rememberScroll();
+    noteDopaNav(1);
+    setNav((h) => pushPage(h, openedFrom(currentOf(h), placeOf("lyrics", currentOf(h).tab, { lyrics: id, fromNow })), samePlace));
+    setNowOpen(false);
+    setReveal(null);
+  }
+
   // スマホのタブ。タブごとに最後に見ていたページを覚えておき、ほかのタブから戻ったら、そのページを開く。
   // 今いるタブをもう一度押したら、そのタブのいちばん上のページへ戻る（いちばん上にいるなら、先頭までスクロールする）。
   // ホームは、もう一度押すと「おすすめ」へ戻る。ライブラリは、最後に選んでいた切り替え（プレイリストなど）へ戻る
@@ -394,11 +408,13 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
       // スマホの「戻る」は、開いたときに見ていたページへ。広い画面では、見てきた順に戻る
       setNav((h) => (dir === "forward" ? goForward(h) : isMobile ? goUp(h) : goBack(h)));
       setDrawerOpen(false);
-      setNowOpen(false);
+      const toNow = dir === "back" && !!place.fromNow;
+      setNowOpen(toNow);
+      setNowLyrics(toNow);
       setReveal(null);
       return true;
     },
-    [rememberScroll, nowOpen, isMobile],
+    [rememberScroll, nowOpen, isMobile, place.fromNow],
   );
 
   // プレイリストが消えたら（このアプリで消した・ほかの端末で消した）、そのページを戻る・進むの履歴から外す。
@@ -449,8 +465,9 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const { behindRef, arrived } = useBackSwipe({
     enabled: touchBack && !OS_BACK_SWIPE && (nowOpen || overlayOpen || closable || backEnabled),
     onBack: backFromGesture,
-    // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない
-    pane: () => (nowOpen || overlayOpen || hasEscape() || hasBackGuard() ? null : mainRef.current),
+    // 窓・メニュー・選択・ゲームの結果などが開いていれば、戻る操作はそれを閉じるだけなので、画面は指についてこない。
+    // 再生画面から開いた歌詞の編集も、戻ると再生画面が開くので同じ
+    pane: () => (nowOpen || overlayOpen || place.fromNow || hasEscape() || hasBackGuard() ? null : mainRef.current),
     onBehind: (shown) => setBehindPlace(!shown ? null : up ?? currentOf(goBack(nav))),
     pageKey,
   });
@@ -560,6 +577,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   // behind は、戻る操作の間だけ手前の画面の後ろに見せる、1 つ前の画面。見せるだけで、操作は受け取らない
   const renderPage = (shownPlace: Place, slots: PageSlots, behind = false) => {
     const screen = shownPlace.screen;
+    const isLibrary = screen !== "settings" && screen !== "lyrics";
     const tabHead = tabHeadOf(shownPlace);
     return (
       <>
@@ -615,17 +633,18 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           )}
           {/* ライブラリは一度開いたら隠すだけにして残す（画面を移るたびに全曲を読み直さず、
               選んでいた一覧・検索語もそのまま残るように）。設定は開いたときに作る */}
-          {!(behind && screen === "settings") && <div className="screen-keep" hidden={screen === "settings"}>
+          {!(behind && !isLibrary) && <div className="screen-keep" hidden={!isLibrary}>
             <Library
-              active={!behind && screen !== "settings"}
+              active={!behind && isLibrary}
               preview={behind}
               browse={browse}
               coverSeed={behind ? visit.nextSeed : visit.seed}
               nowOpen={nowOpen}
               baseUrl={baseUrl}
-              view={screen === "settings" ? "songs" : screen}
+              view={isLibrary ? screen : "songs"}
               detail={shownPlace}
               onView={onView}
+              onEditLyrics={isMobile ? undefined : editLyrics} // スマホでは、時刻付きの歌詞の鉛筆からだけ開く
               searchSlot={slots.search}
               searchInHead={isMobile}
               searchReset={searchReset}
@@ -719,7 +738,9 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           {/* 再生画面は、内容のパネルにかぶせる（プレーヤーは、パネルの外にある） */}
           {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} wide={isWide} theme={theme} edgeBack={touchBack}
             playlistRequest={playlistRequest} onPlaylistRequestHandled={consumePlaylistRequest}
+            startWithLyrics={nowLyrics} onEditLyrics={(id) => editLyrics(id, true)}
             onOpenTrackDetail={openTrackDetail} />}
+          {screen === "lyrics" && place.lyrics && <LyricsEditor key={place.lyrics} trackId={place.lyrics} baseUrl={baseUrl} mobile={isMobile} notify={notify} onBack={() => navigate("back")} />}
         </div>
 
         {/* 戻る操作の間だけ、手前の画面の後ろに見せる 1 つ前の画面 */}
