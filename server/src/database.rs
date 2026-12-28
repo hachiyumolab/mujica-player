@@ -660,15 +660,45 @@ pub fn delete(path: &Path, id: &str) -> Result<bool, ApiError> {
 }
 
 // 曲の内容のハッシュを保存する。取り込みのとき、ファイルを読みながら計算した値を入れる。
+/// 前のハッシュから変わったときは、同期の記録（お気に入り・スターなど）のキーも、新しいハッシュに付け替える
 pub fn set_content_hash(path: &Path, id: &str, hash: &str) -> Result<(), ApiError> {
+    let failed = |e| ApiError::internal(format!("内容のハッシュを保存できません: {e}"));
+    let mut connection = open(path)?;
+    let transaction = connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(failed)?;
+    let old: Option<String> = transaction
+        .query_row("SELECT content_hash FROM tracks WHERE id = ?1", [id], |row| row.get(0))
+        .optional()
+        .map_err(failed)?
+        .flatten();
+    transaction.execute("UPDATE tracks SET content_hash = ?2 WHERE id = ?1", params![id, hash]).map_err(failed)?;
+    if let Some(old) = old.filter(|old| old != hash) {
+        // 同じ中身の曲がほかにも残っていれば、前のハッシュの記録は、その曲のものとして残す
+        let shared: bool = transaction
+            .query_row("SELECT EXISTS(SELECT 1 FROM tracks WHERE content_hash = ?1)", [&old], |row| row.get(0))
+            .map_err(failed)?;
+        if !shared {
+            crate::listening_sync::rename_hash(&transaction, &old, hash)?;
+        }
+    }
+    transaction.commit().map_err(failed)
+}
+
+/// 指定した曲と、同じ中身のファイルの曲（ID, パス）。画面では 1 曲にまとめて見せているので、タグは一緒に書き換える
+pub fn same_content(path: &Path, id: &str, source_path: &str) -> Result<Vec<(String, String)>, ApiError> {
+    let failed = |e| ApiError::internal(format!("同じ中身の曲を探せません: {e}"));
     let connection = open(path)?;
-    connection
-        .execute(
-            "UPDATE tracks SET content_hash = ?2 WHERE id = ?1",
-            rusqlite::params![id, hash],
+    let mut statement = connection
+        .prepare(
+            "SELECT id, source_path FROM tracks
+             WHERE id <> ?1 AND source_missing = 0 AND content_hash = (SELECT content_hash FROM tracks WHERE id = ?1)",
         )
-        .map_err(|e| ApiError::internal(format!("内容のハッシュを保存できません: {e}")))?;
-    Ok(())
+        .map_err(failed)?;
+    let rows = statement.query_map([id], |row| Ok((row.get(0)?, row.get(1)?))).map_err(failed)?;
+    let mut tracks = vec![(id.to_owned(), source_path.to_owned())];
+    for row in rows {
+        tracks.push(row.map_err(failed)?);
+    }
+    Ok(tracks)
 }
 
 /// ファイルの変更の見張りに使う、1 曲分の情報

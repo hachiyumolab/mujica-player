@@ -3,8 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { DragEvent, ReactNode } from "react";
 import { appendTrackIds, toTrack } from "../screens/libraryData";
 import { useCatalog } from "./useCatalog";
-import type { LibraryPlaylist } from "./catalog";
-import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, restoreMarks, shownIds, withMark, withUnseen, withoutTrack, type ListeningProfile, type TrackMark, type TrackMemory } from "../listening/listeningData";
+import { finderByNames, type LibraryPlaylist } from "./catalog";
+import { isPersonalList, MARK_LISTS, PERSONAL_LISTS, VISIBLE_PERSONAL_LISTS, ratedLists, restoreMarks, shownIds, withMark, withCurrentKeys, withUnseen, withoutTrack, type ListeningProfile, type TrackMark, type TrackMemory } from "../listening/listeningData";
 import { updateProfile } from "../listening/listeningStore";
 import type { RatingChange } from "../listening/syncData";
 import { pinsBySeason, withPin, withoutPin, type SeasonMode } from "../listening/seasonPins";
@@ -95,6 +95,15 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
     const id = (track.contentHash ? byHash.get(track.contentHash) : undefined) ?? byId.get(track.id)?.track.id;
     return id !== undefined && hiddenIds.has(id) ? undefined : id; // ファイルが見つからない曲は、ライブラリに無い曲と同じに扱う
   }, [byHash, byId, hiddenIds]);
+  // 記録に残っている曲の、今のキー。再生の記録は、登録し直した曲（ID もハッシュも違う）も、曲名などで探す
+  const currentKey = useCallback((track: TrackMemory, id = resolveMemory(track)) => {
+    const now = id === undefined ? undefined : byId.get(id)?.track;
+    return now && { id: now.id, contentHash: now.content_hash ?? undefined };
+  }, [byId, resolveMemory]);
+  const listens = useMemo(() => {
+    const findNamed = finderByNames(tracks, ({ track }) => track);
+    return withCurrentKeys(listening.listens, (track) => currentKey(track) ?? currentKey(track, findNamed(track)?.track.id));
+  }, [listening.listens, tracks, currentKey]);
   const memoryOf = useCallback((id: string): TrackMemory | undefined => {
     const raw = byId.get(id)?.track;
     if (!raw) return undefined;
@@ -239,7 +248,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   }
 
   // 季節の調整が変わったときだけ作り直す（お気に入りの付け外しのたびに、棚を全曲で選び直さないため）
-  const seasonPins = useMemo(() => pinsBySeason(profile.seasonPins ?? []), [profile.seasonPins]);
+  const seasonPins = useMemo(() => pinsBySeason(withCurrentKeys(profile.seasonPins ?? [], (track) => currentKey(track))), [profile.seasonPins, currentKey]);
   async function setSeasonPins(changes: SeasonChange[]) {
     const pins = changes.flatMap(({ season, trackIds, mode }) => trackIds.flatMap((id) => {
       const memory = memoryOf(id);
@@ -252,7 +261,7 @@ export function LibraryProvider({ baseUrl, children }: { baseUrl: string; childr
   }
 
   return (
-    <LibraryContext.Provider value={{ ...library, baseUrl, reload, api, playlists, addToPlaylist, listening, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPins }}>
+    <LibraryContext.Provider value={{ ...library, baseUrl, reload, api, playlists, addToPlaylist, listening: { ...listening, listens }, syncFailed, listeningScope, resolveMemory, marks, canMark: ready, setMark, toggleMark, stars, setStars, seasonPins, setSeasonPins }}>
       {children}
     </LibraryContext.Provider>
   );

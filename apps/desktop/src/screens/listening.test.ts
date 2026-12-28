@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  withCurrentKeys,
   discoveryTracks,
   emptyProfile,
   heardDelta,
@@ -149,4 +150,13 @@ test("再生回数：ちゃんと聴いた回だけを、曲ごとに数える�
   ]);
   assert.equal(counts.get("hash:h1"), 2);
   assert.equal(counts.get("id:c"), 1);
+});
+
+test("タグの編集などで ID やハッシュが変わった曲の記録は、今の曲の記録として数える。当時の曲名は残す", () => {
+  const listens = [listen("1", track("a", { contentHash: "前", title: "当時の曲名" }), new Date()), listen("2", track("a", { contentHash: "今" }), new Date()), listen("3", track("消えた曲"), new Date())];
+  const now = withCurrentKeys(listens, ({ id }) => (id === "a" ? { id: "a", contentHash: "今" } : undefined));
+  assert.equal(playCounts(now).get("hash:今"), 2);
+  assert.equal(now[0].track.title, "当時の曲名");
+  assert.equal(now[1], listens[1], "変わらない記録は、作り直さない");
+  assert.equal(now[2], listens[2]);
 });

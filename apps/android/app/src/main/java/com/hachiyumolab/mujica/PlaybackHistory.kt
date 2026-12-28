@@ -31,6 +31,10 @@ internal data class PlaybackHistoryEntry(
     val counted: Boolean,
 ) {
     val trackKey: String get() = contentHash?.let { "hash:$it" } ?: "id:$trackId"
+
+    // 当時の曲名などは残し、曲を見分けるキーだけを、今のライブラリの曲にそろえる
+    fun keyedTo(track: Track?): PlaybackHistoryEntry =
+        if (track == null) this else copy(trackId = track.id, contentHash = track.contentHash)
 }
 
 internal object PlaybackHistory {

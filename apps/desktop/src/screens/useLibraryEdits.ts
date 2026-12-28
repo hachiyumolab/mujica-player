@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { t } from "../i18n";
 import { burstDopaGlitter, snapshotForDopa } from "../dopagakiBus";
-import type { LibraryPlaylist } from "../library/catalog";
+import type { GenreChange, LibraryPlaylist } from "../library/catalog";
 import { useLibrary } from "../library/LibraryContext";
 import { notifyFailure, undoWith, type Notify } from "../NoticeToast";
 import { usePlayer } from "../player/PlayerContext";
@@ -145,6 +145,22 @@ export function useLibraryEdits(setNotice: Notify) {
     setNotice(t("lib.tagsReread"));
   });
 
+  // 曲のジャンルを変える（ファイルのタグに書く）
+  const editGenres = (changes: GenreChange[]) => attempt("lib.changeFailed", async () => {
+    const total = changes.length;
+    const { done, error } = await api.editGenres(changes, (count) => {
+      if (total > 1) setNotice(t("genreEdit.progress", { done: count, total }));
+    });
+    if (!done.length) throw error;
+    const undo = undoWith(async () => {
+      const restored = await api.editGenres(done.map(({ id, from, to }) => ({ id, from: to, to: from })));
+      if (restored.error) throw restored.error;
+    }, setNotice);
+    const rest = total - done.length;
+    if (rest) notifyFailure(setNotice, t("genreEdit.partial", { done: done.length, rest, error: describeError(String(error)) }), undo);
+    else setNotice(total === 1 ? t("genreEdit.doneOne") : t("genreEdit.done", { count: total }), undefined, undo);
+  });
+
   // 曲の移動先の候補（同じファイル名）を探して、found に渡す
   const findCandidates = (id: string, found: (result: RelinkCandidates) => void) =>
     attempt("lib.candidatesFailed", async () => found(await api.relinkCandidates(id)));
@@ -162,5 +178,5 @@ export function useLibraryEdits(setNotice: Notify) {
     setNotice(t("lib.unregistered"), undefined, undoWith(restore, setNotice));
   });
 
-  return { busy, saveTracks, addToPersonalList, addTo, removeFrom, moveIn, rename, duplicate, deleteOpen, deleteMany, rescan, findCandidates, relinkTo, unregister };
+  return { busy, saveTracks, addToPersonalList, addTo, removeFrom, moveIn, rename, duplicate, deleteOpen, deleteMany, rescan, editGenres, findCandidates, relinkTo, unregister };
 }

@@ -316,6 +316,19 @@ pub async fn rescan_track(base: &str, id: &str) -> Result<Value, String> {
     read_json(response).await
 }
 
+/// 曲のジャンルを、音楽フォルダのファイルのタグに書く（`PUT .../genre` に `{"genre","base_genre"}`）。応答は、書いたあとの曲。
+pub async fn edit_genre(base: &str, id: &str, genre: &str, base_genre: &str) -> Result<Value, String> {
+    let route = format!("/api/v1/library/tracks/{}/genre", checked_id(id)?);
+    let url = build_url(base, &route, &[])?;
+    let response = client(REGISTER_TIMEOUT)?
+        .put(url)
+        .json(&serde_json::json!({ "genre": genre, "base_genre": base_genre }))
+        .send()
+        .await
+        .map_err(transport_error)?;
+    read_json(response).await
+}
+
 /// 曲の歌詞を読む（`GET .../lyrics`）。応答は `{"text"}`。タグに歌詞が無い曲は null。
 pub async fn track_lyrics(base: &str, id: &str) -> Result<Value, String> {
     let route = format!("/api/v1/library/tracks/{}/lyrics", checked_id(id)?);

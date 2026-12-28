@@ -35,3 +35,14 @@ test("画面の曲だけで保存しても、隠れている曲は元の位置�
   assert.deepEqual(restoreHidden([], before, hidden), ["x", "y"]); // 全部外す
   assert.deepEqual(restoreHidden(["b"], ["x", "y", "b"], hidden), ["x", "y", "b"]); // 先頭に隠れている
 });
+
+test("サーバーでタグを編集してハッシュが変わった曲は、端末の同じ曲と 1 曲にまとめる", () => {
+  const named = (id: string, hash: string, duration_ms = 1000, title = "曲") => ({ ...track(id, false, hash), title, artist: "歌手", album: "盤", duration_ms });
+  const local = (id: string, hash: string, duration_ms = 1000) => ({ ...named(id, hash, duration_ms), path: `/${id}.mp3` }) as unknown as LocalTrack;
+  const merged = (tracks: ApiTrack[], device: LocalTrack[]) => makeCatalog({ tracks, playlists: [] }, { tracks: device, playlists: [] }, true).tracks.map((e) => [e.track.id, e.device?.id]);
+  assert.deepEqual(merged([named("s", "new")], [local("l", "old", 1400)]), [["s", "l"]]);
+  // 長さが違う・同じ名前の曲がサーバーに 2 つある・ハッシュの合う曲がほかにあるときは、まとめない
+  assert.deepEqual(merged([named("s", "new")], [local("l", "old", 9000)]), [["s", undefined], ["l", "l"]]);
+  assert.deepEqual(merged([named("s", "new"), named("s2", "new2")], [local("l", "old")]), [["s", undefined], ["s2", undefined], ["l", "l"]]);
+  assert.deepEqual(merged([named("s", "new")], [local("l", "old"), local("m", "new")]), [["s", "m"], ["l", "l"]]);
+});

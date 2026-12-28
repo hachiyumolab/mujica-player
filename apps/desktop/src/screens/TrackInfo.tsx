@@ -15,11 +15,12 @@ type Props = {
   offline: boolean; // 端末に保存済みか（サーバーの曲のとき）
   savedQuality?: string; // 端末に保存した品質（「標準（AAC 160kbps）・自動で保存」など。保存していなければ無い）
   onRefresh?: () => void; // ファイルから情報を読み直す（サーバーの曲だけ。無ければ、リンクを出さない）
+  onEditGenre?: () => void; // ジャンルを編集する（編集できない曲では、リンクを出さない）
   refreshing?: boolean; // 読み直しなどの処理中は、押せなくする
   onClose: () => void;
 };
 
-export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refreshing, onClose }: Props) {
+export function TrackInfo({ track, where, offline, savedQuality, onRefresh, onEditGenre, refreshing, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -39,12 +40,12 @@ export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refr
   }
 
   // 表に並べる項目（空のものは「—」）
-  const rows: [string, string][] = [
+  const rows: [name: string, value: string, edit?: () => void][] = [
     [t("sort.title"), track.title],
     [t("sort.artist"), track.artist],
     [t("lib.albumArtistKind"), track.albumArtist],
     [t("sort.album"), track.album],
-    [t("sort.genre"), formatGenres(track.genre) || "—"],
+    [t("sort.genre"), formatGenres(track.genre) || "—", onEditGenre],
     [t("ti.length"), formatTime(track.durationSec)],
     [t("ti.format"), track.format || "—"],
     ...(savedQuality ? [[t("ti.savedQuality"), savedQuality] as [string, string]] : []),
@@ -67,10 +68,13 @@ export function TrackInfo({ track, where, offline, savedQuality, onRefresh, refr
           {t("lib.trackInfo")}
         </h2>
         <dl className="info-list">
-          {rows.map(([k, v]) => (
+          {rows.map(([k, v, edit]) => (
             <div key={k} className="info-row">
               <dt>{k}</dt>
-              <dd>{v}</dd>
+              <dd className={edit && "info-path"}>
+                {v}
+                {edit && <button type="button" className="link" disabled={refreshing} aria-label={t("genreEdit.title")} onClick={edit}>{t("ti.edit")}</button>}
+              </dd>
             </div>
           ))}
           <div className="info-row">

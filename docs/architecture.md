@@ -31,7 +31,7 @@
 ```
 
 - **Desktop の画面**（`apps/desktop/src/screens/*.tsx`）は Tauri コマンドを通じ、Muj¡c@ API で接続確認、音楽フォルダの閲覧、曲の登録・一覧・登録解除を行う。音声とジャケットは、プレーヤーと画像要素から Muj¡c@ の配信 URL を参照する。
-- **Muj¡c@ API**（`server/`）はカタログの追加・取得・登録解除を行う。音楽フォルダのファイルを変更・削除しない（アップロードで新しいファイルを書き込むときだけ、上書きせずに追加する）。
+- **Muj¡c@ API**（`server/`）はカタログの追加・取得・登録解除を行う。音楽フォルダのファイルの音声は変えず、ファイルを削除・移動しない。書き込むのは、アップロードで新しいファイルを足すとき（上書きしない）と、タグを編集するときだけ。
 - **音楽フォルダ**（`MUJICA_MUSIC_DIR`）は音声本体の保存元。サーバー機の同じ機械にあり、Muj¡c@ API が直接読んでクライアントへ返す。
 
 Android と iOS はそれぞれネイティブ実装する予定で、Even G2 / R1 の接続・操作も各スマートフォンアプリの機能とする。Even 専用の独立アプリは設けない。iPad は iOS アプリの対応デバイスに含める。
@@ -144,7 +144,8 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | 再生とキューへの追加 | `useLibraryPlayback.ts` |
 | 曲とまとまりの「…」のメニュー | `LibraryMenus.tsx` |
 | キー操作（/・⌘F・⌘A・Delete） | `useLibraryKeys.ts` |
-| プレイリストや曲の登録の書き換え | `useLibraryEdits.ts` |
+| プレイリスト・曲の登録・ジャンルの書き換え | `useLibraryEdits.ts` |
+| ジャンルの編集の窓 | `useGenreEdit.tsx`、窓の中身は `GenrePicker.tsx`、チェックで選ぶ窓の共通部分は `CheckPicker.tsx`（季節の曲への追加と共通） |
 | ホーム | `LibraryHome.tsx`、カードと棚は `Home.tsx` |
 | 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts`、言葉は `seasonDictionary/`（Android も同じファイルを読む） |
 | 検索ページの最初の画面 | `SearchStart.tsx` |
@@ -250,6 +251,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | `POST /api/v1/library/tracks/import-batch` | 最大 100 個の相対パスを順番に処理し、曲ごとの成功・失敗を返す |
 | `/api/v1/import-jobs` | フォルダの再帰取り込みを開始し、進捗と失敗を取得する |
 | `POST /api/v1/library/tracks/{id}/rescan` | 音楽フォルダのファイルからタグと音声特性を読み直す |
+| `PUT /api/v1/library/tracks/{id}/genre` | 音声ファイルのジャンルのタグを書き換え、読み直した曲を返す |
 | `POST /api/v1/library/tracks/{id}/relink` | 移動先パスのタグを読み、曲 ID を維持して参照先を更新する |
 | `GET /api/v1/library/tracks/{id}/relink-candidates` | 同名の移動先候補とサイズ・登録状態を返す |
 | `GET /api/v1/library/tracks/{id}/audio` | 音楽フォルダのファイルを、`Range` に応えて返す。`?quality=standard\|saver` で、ダウンロード用に AAC に変換して返す（F25） |

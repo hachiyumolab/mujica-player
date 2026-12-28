@@ -8,7 +8,7 @@ import {
 } from "../qiDrive/client";
 import { demoApi, serverApi } from "../screens/libraryApi";
 import { fetchAllTracks, sortByOrder } from "../screens/libraryData";
-import { makeCatalog, restoreHidden, type DeviceLibrary, type LibraryPlaylist, type ServerLibrary } from "./catalog";
+import { makeCatalog, restoreHidden, type DeviceLibrary, type GenreChange, type LibraryPlaylist, type ServerLibrary } from "./catalog";
 import { loadPending, mergeEdit, recordEdit, saveMerged, savePending, type PendingMap } from "./pendingEdits";
 import { describeError } from "../qiDrive/errors";
 import { IS_PWA } from "../pwa";
@@ -367,6 +367,23 @@ export function useCatalog(baseUrl: string, revision: number, reload: () => void
       const target = forTrack(id);
       await target.api.rescanTrack(target.id);
       reload();
+    },
+    // 1 曲失敗しても、残りは続ける。変えられた曲と、最初の失敗を返す
+    async editGenres(changes: GenreChange[], onProgress: (count: number) => void = () => {}): Promise<{ done: GenreChange[]; error?: unknown }> {
+      const done: GenreChange[] = [];
+      let error: unknown;
+      for (const [i, change] of changes.entries()) {
+        onProgress(i + 1);
+        try {
+          const target = forTrack(change.id);
+          await target.api.editGenre(target.id, change.to, change.from);
+          done.push(change);
+        } catch (e) {
+          error ??= e;
+        }
+      }
+      reload();
+      return { done, error };
     },
     relinkCandidates(id: string) {
       const target = forTrack(id);

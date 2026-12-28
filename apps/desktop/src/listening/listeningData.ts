@@ -180,6 +180,18 @@ export function trackKey(track: Pick<TrackMemory, "id" | "contentHash">): string
   return track.contentHash ? `hash:${track.contentHash}` : `id:${track.id}`;
 }
 
+// タグの編集などで曲の ID やハッシュが変わっても、今の曲の記録として数えられるように、今の曲のキーに付け替える。
+// 当時の曲名などは残す。current は、記録の曲に当たる今の曲（無ければ undefined）
+export function withCurrentKeys<T extends { track: TrackMemory }>(
+  records: readonly T[], current: (track: TrackMemory) => Pick<TrackMemory, "id" | "contentHash"> | undefined,
+): T[] {
+  return records.map((record) => {
+    const now = current(record.track);
+    if (!now || trackKey(now) === trackKey(record.track)) return record;
+    return { ...record, track: { ...record.track, id: now.id, contentHash: now.contentHash } };
+  });
+}
+
 // 曲ごとの再生回数（曲のキー → 回数）。数えるのは、ちゃんと聴いた回（counted）だけ。並べ替えの「再生回数」に使う
 export function playCounts(listens: Listen[]): Map<string, number> {
   const counts = new Map<string, number>();
