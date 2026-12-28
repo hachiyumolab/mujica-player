@@ -10,6 +10,7 @@ import "./NowPlaying.css";
 import { usePlayer, type QueueItem } from "./PlayerContext";
 import { formatTime } from "../screens/playback";
 import { BackIcon, LyricsIcon, NoteIcon, PencilIcon } from "../icons";
+import { burstDopaGlitter } from "../dopagakiBus";
 import { DopagakiSpectrum } from "../DopagakiSpectrum";
 import { startTrackDrag, useLibrary } from "../library/LibraryContext";
 import { NewPlaylistDialog } from "../screens/NewPlaylistDialog";
@@ -58,9 +59,9 @@ type Props = {
 // ダブルタップの対象にしない場所（それぞれの操作がある所）
 const TAP_IGNORE = "button, a, input, select, label, ol, dialog, .menu, .queue, [role=slider], [data-swipe-ignore]";
 const CONTROLS_SIDE_PX = 48; // 下の操作の左右の余白も、操作の場所とみなす
+const SKIP_STREAK_BELOW_PX = 46; // 10 秒送りの光の筋を、押した高さからどれだけ下に出すか（「+10」の文字に重ねない）
 const TAP_SLOP_PX = 12; // これより指が動いたら、タップではない（曲送りや、閉じる操作）
 const TAP_MAX_MS = 300; // これより長く触れていたら、タップではない
-const SKIPPED_MS = 700; // 「+10」を出しておく時間
 
 // 「次に再生」の一覧。上へスクロールすると、再生済みの曲が見える
 function QueueList({ notify }: { notify: Props["notify"] }) {
@@ -286,7 +287,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     };
   }, [hasTrack, mobile, onClose]);
   // 指の端末：左側をダブルタップで 10 秒戻し、右側で 10 秒送り（ボタン・リンク・下の操作の上では反応しない）
-  const [skipped, setSkipped] = useState<{ side: TapSide; key: number } | null>(null);
+  const [skipped, setSkipped] = useState<{ side: TapSide; y: number; key: number } | null>(null);
   const seekBy = useRef(p.seekBy);
   seekBy.current = p.seekBy;
   useEffect(() => {
@@ -316,7 +317,9 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       if (!result.seek) return;
       e.preventDefault(); // 2 回目のタップで、画面の拡大や文字の選択が起きないように
       seekBy.current(result.seek === "back" ? -DOUBLE_TAP_SEEK_SEC : DOUBLE_TAP_SEEK_SEC);
-      setSkipped({ side: result.seek, key: e.timeStamp });
+      setSkipped({ side: result.seek, y: touch.clientY - box.top, key: e.timeStamp });
+      // D.P.G.K. がオンなら、画面の中央から、「+10」の文字の下を通して、進む向きへ光の筋を走らせる（曲送りのボタンと同じ）
+      burstDopaGlitter({ kind: "press", press: result.seek === "back" ? "prev" : "next", x: box.left + box.width / 2, y: touch.clientY + SKIP_STREAK_BELOW_PX });
     };
     screen.addEventListener("touchstart", onStart, { passive: true });
     screen.addEventListener("touchend", onEnd, { passive: false });
@@ -325,11 +328,6 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       screen.removeEventListener("touchend", onEnd);
     };
   }, [hasTrack, mobile]);
-  useEffect(() => {
-    if (!skipped) return;
-    const timer = window.setTimeout(() => setSkipped(null), SKIPPED_MS);
-    return () => window.clearTimeout(timer);
-  }, [skipped]);
   // 閉じるボタン：指の端末では、シートを下へ滑らせて閉じる
   const closeByButton = () => (sheet.current ? sheet.current.close() : onClose());
 
@@ -390,8 +388,10 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       </button>
 
       {skipped && (
-        <div key={skipped.key} className="now-skipped" data-side={skipped.side} role="status">
-          {skipped.side === "back" ? `−${DOUBLE_TAP_SEEK_SEC}` : `+${DOUBLE_TAP_SEEK_SEC}`}
+        <div key={skipped.key} className="now-skipped" data-side={skipped.side} role="status" style={{ "--skip-y": `${skipped.y}px` } as CSSProperties}
+          onAnimationEnd={(e) => { if (e.animationName === "now-skipped") setSkipped(null); }}>
+          <span className="now-skipped-arrows" aria-hidden="true"><i /><i /><i /></span>
+          <b>{skipped.side === "back" ? `−${DOUBLE_TAP_SEEK_SEC}` : `+${DOUBLE_TAP_SEEK_SEC}`}</b>
         </div>
       )}
 
