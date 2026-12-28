@@ -992,6 +992,16 @@
   margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
 }
+/* 窓の中の一覧を絞り込む検索欄 */
+.modal-search {
+  width: 100%;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px; /* これより小さいと、iPhone は入力のときに画面を拡大する */
+}
 .modal-actions {
   display: flex;
   justify-content: flex-end;

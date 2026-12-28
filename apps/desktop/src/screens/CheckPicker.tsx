@@ -19,13 +19,15 @@ type Props<K extends string> = {
   items: CheckItem<K>[];
   choices: ReadonlyMap<K, boolean>; // 開いてから変えた項目だけ
   onChoices: (choices: ReadonlyMap<K, boolean>) => void;
-  ready?: boolean; // チェックを変えていなくても反映するボタンを押せるか
   onApply: () => void;
   onClose: () => void; // 何も変えずに閉じる
-  children?: ReactNode; // 一覧の上に置くもの
+  children?: ReactNode; // 一覧の上に置くもの（検索欄）
+  hit?: K; // 検索欄で Enter を押したときに選ばれる項目
+  more?: ReactNode; // 一覧の最後に置くもの
+  note?: string; // 一覧の下の説明
 };
 
-export function CheckPicker<K extends string>({ title, action, tracks, items, choices, onChoices, ready, onApply, onClose, children }: Props<K>) {
+export function CheckPicker<K extends string>({ title, action, tracks, items, choices, onChoices, onApply, onClose, children, hit, more, note }: Props<K>) {
   useEscape(onClose);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -40,7 +42,7 @@ export function CheckPicker<K extends string>({ title, action, tracks, items, ch
             const mixed = !included && states.some(Boolean);
             return (
               <li key={key}>
-                <label>
+                <label className={key === hit ? "hit" : undefined}>
                   <input type="checkbox" checked={choices.get(key) ?? included} disabled={!!locked} ref={(box) => { if (box) box.indeterminate = mixed && !choices.has(key); }}
                     onChange={(e) => {
                       const next = new Map(choices);
@@ -55,10 +57,12 @@ export function CheckPicker<K extends string>({ title, action, tracks, items, ch
               </li>
             );
           })}
+          {more && <li className="check-picker-more">{more}</li>}
         </ul>
+        {note && <p className="check-picker-note">{note}</p>}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="button" className="btn primary" disabled={!choices.size && !ready} onClick={onApply}>{action}</button>
+          <button type="button" className="btn primary" disabled={!choices.size} onClick={onApply}>{action}</button>
         </div>
       </div>
     </div>

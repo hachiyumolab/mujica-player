@@ -2,7 +2,7 @@
 // 曲の情報は Mujica API（タグから読んだもの）をそのまま使い、ファイル名からは推測しない。
 import type { ApiTrack } from "../qiDrive/client";
 import { compareText, inEveryLanguage, t } from "../i18n";
-import { genreNames } from "./genreStyle";
+import { genreNames, genreKey } from "./genreStyle";
 
 // 画面で使う1曲分の情報。durationSec は秒。missing は音楽フォルダのファイルが見つからない（参照切れ）。
 export type Track = {
@@ -217,6 +217,14 @@ export function nameRank(name: string, query: string): number {
 // 名前の一致が強い順に並べる。同じ強さのものは、元の順のまま
 export function byNameRank<T>(list: T[], nameOf: (item: T) => string, query: string): T[] {
   return list.map((item) => ({ item, rank: nameRank(nameOf(item), query) })).sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+}
+
+// 検索語に合うジャンル。名前の一致が強い順。「J-Pop」で「JPop」が見つかるように、記号と空白の違いは無視する
+export function searchGenres(names: string[], query: string): string[] {
+  if (!query.trim()) return names;
+  const loose = genreKey(query);
+  const rank = (name: string) => Math.min(nameRank(name, query), loose ? nameRank(genreKey(name), loose) : 3);
+  return names.filter((name) => rank(name) < 3).sort((a, b) => rank(a) - rank(b));
 }
 
 export function playlistTracks(all: Track[], trackIds: string[]): Track[] {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatGenres, genreHue, genreNames, genresByUse, inGenre, sharesGenre, withGenres } from "./genreStyle";
+import { searchGenres } from "./libraryData";
 
 test("ジャンルの色：決めてあるジャンルは、いつも同じ色", () => {
   assert.equal(genreHue("JPop"), genreHue("JPop"));
@@ -67,4 +68,14 @@ test("ジャンルの編集：今の順番を残して外し、足すものは�
   assert.equal(edit("Pop", ["Pop", false]), "");
   assert.equal(edit("Pop;  Jazz", ["Pop", true], ["Rock", false]), "Pop;  Jazz");
   assert.deepEqual(genresByUse([{ genre: "Pop" }, { genre: "Jazz; Rock" }, { genre: "Jazz" }, { genre: "" }]), ["Jazz", "Pop", "Rock"]);
+});
+
+test("ジャンルの検索：ぴったり → 先頭から → 途中の順。大文字小文字・記号・空白の違いは無視する", () => {
+  const names = ["Electronic", "Alt. Rock", "JPop", "Rock", "♪"];
+  assert.deepEqual(searchGenres(names, "ro"), ["Rock", "Electronic", "Alt. Rock"]);
+  assert.deepEqual(searchGenres(names, "J-POP"), ["JPop"]);
+  assert.deepEqual(searchGenres(names, "alt rock"), ["Alt. Rock"]);
+  assert.deepEqual(searchGenres(names, "♪"), ["♪"]);
+  assert.deepEqual(searchGenres(names, "夜"), []);
+  assert.equal(searchGenres(names, " "), names);
 });
