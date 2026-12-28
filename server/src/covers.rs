@@ -1,7 +1,7 @@
 //! ジャケット画像の配信。細い回線でも一覧が出るように、表示の大きさに合わせた縮小版を作り、端末に使い回してもらう。
 //!
 //! - `?size=160|480|960` で、長い辺がその大きさの JPEG を返す（元より大きくはしない）。指定が無ければ元の画像のまま。
-//! - `?v=<cover_hash>` が今の画像の指紋と合うときは、端末にずっと使い回してよいと伝える（画像が変われば指紋＝URL が変わる）。
+//! - `?v=<cover_hash>` が今の画像のハッシュと合うときは、端末にずっと使い回してよいと伝える（画像が変わればハッシュ＝URL が変わる）。
 //! - 縮小には ffmpeg を使う。作った画像は、カタログの隣の `thumbs/` に置いて使い回す。
 //!   作れないとき（ffmpeg が無い・読めない画像）は元の画像を返し、そのときは長く覚えさせない。
 
@@ -260,7 +260,7 @@ mod tests {
     const ORIGINAL: &[u8] = b"\x89PNG\r\n\x1a\nnot a real picture";
 
     #[tokio::test]
-    async fn 指紋の合うurlは使い回してよく_合わなければ毎回確かめる() {
+    async fn ハッシュの合うurlは使い回してよく_合わなければ毎回確かめる() {
         let (_temp, app, hash) = library(ORIGINAL);
         let (status, headers, body) = get(&app, &format!("?v={hash}"), None).await;
         assert_eq!((status, body.as_slice()), (StatusCode::OK, ORIGINAL));

@@ -224,20 +224,20 @@ test("アルバム：ジャケットが無ければ coverTrackId は null", () =
   assert.equal(albums[0].coverTrackId, null);
 });
 
-test("アルバム：ジャケットの種類ごとに 1 曲ずつ集める（同じ指紋は 1 種類。指紋の無い曲はまとめて 1 種類）", () => {
+test("アルバム：ジャケットの種類ごとに 1 曲ずつ集める（同じハッシュは 1 種類。ハッシュの無い曲はまとめて 1 種類）", () => {
   const album = (id: string, coverHash?: string, hasCover = true): Track =>
     ({ ...track(id), albumArtist: "A", album: "X", hasCover, ...(coverHash ? { coverHash } : {}) });
   const [many] = groupAlbums([album("1", "aa"), album("2", "aa"), album("3", "bb"), album("4", undefined, false), album("5", "cc"), album("6", "bb")]);
   assert.deepEqual(many.coverTrackIds, ["1", "3", "5"]);
   assert.equal(many.coverTrackId, "1");
-  // 古いサーバー（指紋なし）は見分けられないので、1 種類として扱い、今までどおり 1 枚で見せる
+  // 古いサーバー（ハッシュなし）は見分けられないので、1 種類として扱い、今までどおり 1 枚で見せる
   const [old] = groupAlbums([album("1"), album("2"), album("3")]);
   assert.deepEqual(old.coverTrackIds, ["1"]);
   const [none] = groupAlbums([album("1", undefined, false)]);
   assert.deepEqual(none.coverTrackIds, []);
 });
 
-test("toTrack：ジャケットの指紋は、ジャケットがあるときだけ持つ", () => {
+test("toTrack：ジャケットのハッシュは、ジャケットがあるときだけ持つ", () => {
   assert.equal(toTrack({ ...full, has_cover: true, cover_hash: "0123456789abcdef" }).coverHash, "0123456789abcdef");
   assert.equal(toTrack({ ...full, has_cover: false, cover_hash: "0123456789abcdef" }).coverHash, undefined);
   assert.equal(toTrack({ ...full, has_cover: true }).coverHash, undefined);

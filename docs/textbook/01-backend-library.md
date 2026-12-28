@@ -18,8 +18,8 @@ Muj¡c@ DB: 相対パス + title / artist / album などのタグ + duration / c
 1. Desktop が `GET /api/v1/source/files` で音楽フォルダの中を一覧し、ユーザーにファイルを選ばせる。
 2. Desktop が `POST /api/v1/library/tracks` に、音楽フォルダからの相対パスを送る。
 3. Muj¡c@ backend が、音楽フォルダのファイルを直接読む（一時ファイルへのコピーはしない）。
-4. ファイルを読みながら内容の指紋（SHA-256。`content_hash`）を計算し、Lofty でタグを解析する。
-5. title や artist などのタグ、相対パス、内容の指紋を SQLite に登録する。
+4. ファイルを読みながら内容のハッシュ（SHA-256。`content_hash`）を計算し、Lofty でタグを解析する。
+5. title や artist などのタグ、相対パス、内容のハッシュを SQLite に登録する。
 
 タグが空のファイル名を曲名として代用することはしません。タグが欠けていれば、その項目は `null` で返します。同じパスを再登録すると既存のカタログ情報を更新します。
 

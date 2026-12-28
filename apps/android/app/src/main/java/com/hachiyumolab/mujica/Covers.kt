@@ -82,7 +82,7 @@ internal object Covers {
     }
 
     private fun download(context: Context, source: String): ByteArray? {
-        // 指紋の付いた URL は、中身が変わらないので控えを使える
+        // ハッシュの付いた URL は、中身が変わらないので控えを使える
         val file = if ("v=" in source) File(directory(context), digest(source)) else null
         if (file != null && file.isFile) {
             file.setLastModified(System.currentTimeMillis())

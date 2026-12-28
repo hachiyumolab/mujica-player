@@ -4,7 +4,7 @@
 // 全曲を定期的に読み直すより、ずっと軽い（stat は、曲 1 万件でも数秒で済む）。
 // 同じ大きさのまま、中身だけが変わって、更新日時も変わらない場合は見つけられない。そのときは手動の再スキャンを使う。
 //
-// 見張りが読み直した曲は、内容の指紋が変わるので、曲の解析（analysis.rs）も、あとで自動でやり直される。
+// 見張りが読み直した曲は、内容のハッシュが変わるので、曲の解析（analysis.rs）も、あとで自動でやり直される。
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ファイルが書き換わると_自動で読み直し_指紋も変わる() {
+    async fn ファイルが書き換わると_自動で読み直し_ハッシュも変わる() {
         let (_dir, music, state) = setup();
         std::fs::write(music.join("a.wav"), wav(1)).unwrap();
         let track = api::import_source_path(state.clone(), "a.wav".into(), None).await.unwrap();
@@ -306,7 +306,7 @@ mod tests {
         let after = database::get(&state.database_path, &track.id).unwrap().unwrap();
         assert_eq!(after.id, track.id, "曲の ID は変わらない");
         assert_eq!(after.duration_ms, 3000);
-        assert_ne!(after.content_hash, before.content_hash, "指紋が変わるので、解析もやり直される");
+        assert_ne!(after.content_hash, before.content_hash, "ハッシュが変わるので、解析もやり直される");
         // 読み直したあとは、変わっていない扱いに戻る
         assert_eq!(scan(&state, &mut failed).await.reread, 0);
     }

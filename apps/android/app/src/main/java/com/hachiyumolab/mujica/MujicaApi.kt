@@ -82,7 +82,7 @@ object MujicaApi {
     fun audioUrl(baseUrl: String, trackId: String): String =
         buildUrl(baseUrl, "/api/v1/library/tracks/${encode(trackId)}/audio")
 
-    // ジャケットの URL。size は 160・480・960。指紋（v）が同じ間は、端末の控えを使い回せる
+    // ジャケットの URL。size は 160・480・960。ハッシュ（v）が同じ間は、端末の控えを使い回せる
     fun coverUrl(baseUrl: String, trackId: String, size: Int = 480, coverHash: String? = null): String =
         buildUrl(
             baseUrl,

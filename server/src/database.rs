@@ -204,10 +204,10 @@ pub fn initialize(path: &Path) -> Result<(), ApiError> {
         ).map_err(|e| ApiError::internal(format!("プレイリストの DB を移行できません: {e}")))?;
     }
     if version < 11 {
-        // ジャケットの指紋の列を足し、保存済みのジャケット画像から計算して埋める（取り込み直しは要らない）。
+        // ジャケットのハッシュの列を足し、保存済みのジャケット画像から計算して埋める（取り込み直しは要らない）。
         // 列を足して値を入れるだけで、今あるデータは消さない
         add_cover_hashes(&connection)
-            .map_err(|e| ApiError::internal(format!("ジャケットの指紋を DB に足せません: {e}")))?;
+            .map_err(|e| ApiError::internal(format!("ジャケットのハッシュを DB に足せません: {e}")))?;
     }
     if version < 12 {
         // 作曲者の列を足す。列を足すだけで、今あるデータは消さない（値は取り込み直したときに入る）
@@ -311,7 +311,7 @@ pub fn initialize(path: &Path) -> Result<(), ApiError> {
     Ok(())
 }
 
-// 画像は covers に指紋ごとに 1 つ置き、曲は指紋（cover_hash）で指す。使う曲が無くなった画像は、自動で消す
+// 画像は covers にハッシュごとに 1 つ置き、曲はハッシュ（cover_hash）で指す。使う曲が無くなった画像は、自動で消す
 fn share_covers(connection: &Connection) -> rusqlite::Result<()> {
     let transaction = connection.unchecked_transaction()?;
     transaction.execute_batch("CREATE TABLE IF NOT EXISTS covers (hash TEXT PRIMARY KEY NOT NULL, data BLOB NOT NULL);")?;
@@ -397,7 +397,7 @@ fn add_rescan_columns(connection: &Connection) -> rusqlite::Result<()> {
     transaction.commit()
 }
 
-// ジャケット画像の指紋：画像の SHA-256 の、先頭 16 文字（64 ビット。1 つのライブラリの中で見分けるには十分）
+// ジャケット画像のハッシュ：画像の SHA-256 の、先頭 16 文字（64 ビット。1 つのライブラリの中で見分けるには十分）
 pub fn cover_hash(data: &[u8]) -> String {
     use sha2::Digest;
     let digest = sha2::Sha256::digest(data);
@@ -519,7 +519,7 @@ pub fn cover(path: &Path, id: &str) -> Result<Option<(String, Vec<u8>)>, ApiErro
         .map_err(|e| ApiError::internal(format!("ジャケットを取得できません: {e}")))
 }
 
-// ジャケットの指紋だけを読む（大きな画像を読まずに、端末の控えが使えるかを答えるため）
+// ジャケットのハッシュだけを読む（大きな画像を読まずに、端末の控えが使えるかを答えるため）
 pub fn cover_fingerprint(path: &Path, id: &str) -> Result<Option<String>, ApiError> {
     let connection = open(path)?;
     connection
@@ -959,7 +959,7 @@ mod tests {
         assert_eq!(a.cover_hash, b.cover_hash);
         assert_ne!(a.cover_hash, c.cover_hash);
         assert_eq!(none.cover_hash, None);
-        // 取り込み直しでジャケットが替われば、指紋も替わる
+        // 取り込み直しでジャケットが替われば、ハッシュも替わる
         let changed = upsert(&db, "a.flac", &metadata_with_cover(Some(vec![9, 9, 9])), Some((&a.id, "a.flac"))).unwrap();
         assert_eq!(changed.cover_hash, c.cover_hash);
         assert_eq!(list(&db, None, 10, 0).unwrap().0.iter().filter(|t| t.cover_hash.is_some()).count(), 3);
@@ -996,7 +996,7 @@ mod tests {
         let with = upsert(&db, "a.flac", &metadata_with_cover(Some(vec![4, 5, 6])), None).unwrap();
         let without = upsert(&db, "b.flac", &metadata_with_cover(None), None).unwrap();
         let same = upsert(&db, "c.flac", &metadata_with_cover(Some(vec![4, 5, 6])), None).unwrap();
-        // 版 10 のころの DB にする（画像は曲ごとに持ち、指紋の列が無い）
+        // 版 10 のころの DB にする（画像は曲ごとに持ち、ハッシュの列が無い）
         let connection = Connection::open(&db).unwrap();
         connection
             .execute_batch(
