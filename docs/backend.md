@@ -38,6 +38,7 @@ Backend は Rust + Axum の HTTP API で、Linux 上で動かす。SQLite は共
 | `server/src/api.rs` | HTTP route、音楽フォルダのファイルの返却、API エラー変換 |
 | `server/src/database.rs` | SQLite 初期化、曲の取得・Upsert・削除 |
 | `server/src/metadata.rs` | Lofty によるタグと音声特性の抽出 |
+| `server/src/tags.rs` | 音声ファイルのタグ（ジャンル）の書き込み |
 | `server/src/lyrics.rs` | 曲の歌詞を返す。編集した歌詞の保存と取り消し |
 | `server/src/models.rs` | JSON 入力・応答型 |
 | `server/src/error.rs` | `{error:{code,message}}` 形式のエラー応答 |
@@ -255,6 +256,18 @@ Response は `items` の各要素に `path` と、成功時は `track`、失敗�
 
 登録済み ID の `source_path` を使って音楽フォルダのファイルから読み直し、タグと音声情報（内容のハッシュ `content_hash` を含む）を更新する。曲が登録されていない、またはファイルが無い場合はエラー。
 
+### `PUT /api/v1/library/tracks/{id}/genre`
+
+音声ファイルのジャンルのタグを書き換え、読み直した曲を返す。書き込みの方法と記録の引き継ぎは [仕様](tag-spec.md#ジャンルの編集) を参照。
+
+```json
+{ "genre": "Pop; Jazz", "base_genre": "Pop" }
+```
+
+- `genre` は新しいジャンル。複数は `; ` で区切る。空ならジャンルのタグを消す。500 文字を超えるか、改行などの制御文字を含むと 400 `invalid_genre`。
+- `base_genre` は、編集を始めたときのジャンル（無かったときは `null`）。ファイルの今のジャンルと違えば、書かずに 409 `genre_changed` を返し、カタログをファイルに合わせる。
+- 書き込んでいる間にファイルが変わったときは 409 `source_changed`、音声を変えずに書けないファイルは 422 `tag_not_writable`、書き込みの権限が無いときは 403 `source_not_writable`。
+
 ### `POST /api/v1/library/tracks/{id}/relink`
 
 `{"path":"Music/移動先.flac"}` のように移動先の音楽フォルダの相対パスを指定する。指定先のファイルを読んでタグを読み取った後、曲 ID と登録日時を保って参照先・タグ・ジャケットを更新する。別の曲がそのパスを使用している場合は 409 `source_path_in_use`、処理中に元の曲が削除または移動された場合は 409 `track_changed` を返し、カタログを変更しない。指定先の取得や解析が失敗した場合も元の参照を保つ。
@@ -456,8 +469,12 @@ SQLite の書き込み・同期 API 呼び出しは Tokio runtime を止めな�
 | 422 | `unsupported_audio` | Lofty が形式を判定できない |
 | 422 | `invalid_audio` | 音声ファイルを解析できない |
 | 400 | `not_a_folder` / `not_a_file` | フォルダを指すべき所でファイルを、ファイルを指すべき所でフォルダを指した |
-| 403 | `source_not_writable` | 音楽フォルダに書き込めない（アップロード。権限・読み取り専用） |
+| 403 | `source_not_writable` | 音楽フォルダに書き込めない（アップロードとタグの編集。権限・読み取り専用） |
 | 409 | `lyrics_changed` | 編集を始めたあとに、歌詞がほかの端末で変更された |
+| 400 | `invalid_genre` | ジャンルが長すぎるか、制御文字を含む |
+| 409 | `genre_changed` | 編集を始めたあとに、ジャンルがほかの場所で変更された |
+| 409 | `source_changed` | タグを書き込んでいる間に、ファイルが変更された |
+| 422 | `tag_not_writable` | 音声を変えずにタグを書き込めない |
 | 409 | `source_name_taken` | 同じ名前が多すぎて、番号を付けても保存名を決められない |
 | 500 | `internal_error` | DB、一時ファイル、内部処理のエラー |
 
@@ -466,7 +483,7 @@ SQLite の書き込み・同期 API 呼び出しは Tokio runtime を止めな�
 - Axum: HTTP routes と JSON API。
 - Tokio: async runtime と blocking 処理の分離。
 - Rusqlite: SQLite カタログ。
-- Lofty: audio tags と audio properties の読み取り。
+- Lofty: audio tags と audio properties の読み取り、MP3 以外のタグの書き込み。
 - Tempfile: タグ解析時だけ存在する一時ファイル。
 - UUID: Muj¡c@ の曲 ID。
 

@@ -4,6 +4,7 @@
 import {
   createPlaylist,
   deletePlaylist,
+  editGenre,
   listPlaylists,
   listTracks,
   relinkCandidates,
@@ -34,6 +35,7 @@ export type LibraryApi = {
   removeTrack(id: string): Promise<unknown>;
   restoreDeleted(id: string): Promise<unknown>; // 削除したプレイリスト・外した曲を元に戻す
   rescanTrack(id: string): Promise<ApiTrack>;
+  editGenre(id: string, genre: string, baseGenre: string): Promise<ApiTrack>;
   relinkCandidates(id: string): Promise<RelinkCandidates>;
   relinkTrack(id: string, path: string): Promise<ApiTrack>;
 };
@@ -64,6 +66,7 @@ export function serverApi(baseUrl: string): LibraryApi {
     removeTrack: (id) => removeTrack(baseUrl, id),
     restoreDeleted: (id) => restoreDeleted(baseUrl, id),
     rescanTrack: (id) => rescanTrack(baseUrl, id),
+    editGenre: (id, genre, baseGenre) => editGenre(baseUrl, id, genre, baseGenre),
     relinkCandidates: (id) => relinkCandidates(baseUrl, id),
     relinkTrack: (id, path) => relinkTrack(baseUrl, id, path),
   };
@@ -180,6 +183,13 @@ export const demoApi: LibraryApi = {
     const found = demoTracks.find((t) => t.id === id);
     if (!found) throw new Error(t("err.trackNotFound"));
     return { ...found };
+  },
+  async editGenre(id, genre) {
+    const found = demoTracks.find((t) => t.id === id);
+    if (!found) throw new Error(t("err.trackNotFound"));
+    const updated = { ...found, genre: genre || null };
+    demoTracks = demoTracks.map((t) => (t.id === id ? updated : t));
+    return { ...updated };
   },
   async relinkCandidates() {
     // デモには音楽フォルダのファイルが無いので、移動先の候補も無い

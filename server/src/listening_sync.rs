@@ -196,6 +196,57 @@ fn mark_records(connection: &Connection, next: Record, exclusive: bool, now: i64
     Ok(if released { vec![next] } else { vec![next, removed] })
 }
 
+/// 曲のファイルが変わってハッシュが変わったとき（タグの編集など）、その曲の記録を新しいハッシュに付け替える。
+/// 端末には、古いキーを外す変更と、新しいキーの値として届く。
+pub fn rename_hash(connection: &Connection, old: &str, new: &str) -> Result<(), ApiError> {
+    // 再生の記録と過去のリストは、キーが曲ではない。端末は曲の ID でつなぐので、送り直さずに中身だけを直す
+    connection
+        .execute("UPDATE listening_sync SET value = replace(value, ?1, ?2) WHERE kind IN ('listen', 'past') AND instr(value, ?1)", [old, new])
+        .map_err(failed)?;
+    let records = connection
+        .prepare(
+            "SELECT kind, replace(key, ?1, ?2), replace(value, ?1, ?2), updated_at, key FROM listening_sync
+             WHERE kind NOT IN ('listen', 'past') AND value IS NOT NULL AND (instr(key, ?1) OR instr(value, ?1)) ORDER BY seq",
+        )
+        .map_err(failed)?
+        .query_map([old, new], |row| Ok((read_record(row)?, row.get::<_, String>(4)?)))
+        .map_err(failed)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(failed)?;
+    let mut seq = last_seq(connection)?;
+    for (record, old_key) in records {
+        let existing = find(connection, &record.kind, &record.key).map_err(failed)?;
+        // 端末が新しいと分かるように、これまでのどちらの記録よりも後の時刻にする
+        let at = record.at.max(existing.as_ref().map_or(0, |found| found.at)) + 1;
+        let renamed = old_key != record.key;
+        // 新しいハッシュに、あとから付けた値があれば、そちらを残す
+        if !(renamed && existing.is_some_and(|found| found.value.is_some() && found.at > record.at)) {
+            seq += 1;
+            write(connection, &Record { at, ..record.clone() }, seq)?;
+        }
+        if renamed {
+            seq += 1;
+            write(connection, &Record { key: old_key, value: None, at, ..record }, seq)?;
+        }
+    }
+    Ok(())
+}
+
+fn last_seq(connection: &Connection) -> Result<i64, ApiError> {
+    connection.query_row("SELECT COALESCE(MAX(seq), 0) FROM listening_sync", [], |row| row.get(0)).map_err(failed)
+}
+
+fn write(connection: &Connection, record: &Record, seq: i64) -> Result<(), ApiError> {
+    connection
+        .execute(
+            "INSERT INTO listening_sync(kind, key, value, updated_at, seq) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(kind, key) DO UPDATE SET value = ?3, updated_at = ?4, seq = ?5",
+            params![record.kind, record.key, record.value.as_ref().map(|v| v.to_string()), record.at, seq],
+        )
+        .map_err(failed)?;
+    Ok(())
+}
+
 // 記録の形の検査。種類が決まったものの 1 つで、キーが空でなく 512 バイト以内であること
 pub fn validate_records(records: &[Record]) -> Result<(), ApiError> {
     if records.iter().any(|c| !KINDS.contains(&c.kind.as_str()) || c.key.is_empty() || c.key.len() > 512) {
@@ -239,9 +290,7 @@ fn apply(transaction: &Connection, request: SyncRequest, reconcile_marks: bool) 
     }
     validate_records(&request.changes)?;
     let now = now_ms();
-    let mut seq: i64 = transaction
-        .query_row("SELECT COALESCE(MAX(seq), 0) FROM listening_sync", [], |row| row.get(0))
-        .map_err(failed)?;
+    let mut seq = last_seq(transaction)?;
     let mut kept = Vec::new(); // 受け取らなかった記録。端末に今の値を返す
     let exclusive = request.accepts.iter().any(|kind| kind == "dislike");
     for change in &request.changes {
@@ -264,13 +313,7 @@ fn apply(transaction: &Connection, request: SyncRequest, reconcile_marks: bool) 
         }
         for next in records {
             seq += 1;
-            transaction
-                .execute(
-                    "INSERT INTO listening_sync(kind, key, value, updated_at, seq) VALUES (?1, ?2, ?3, ?4, ?5)
-                     ON CONFLICT(kind, key) DO UPDATE SET value = ?3, updated_at = ?4, seq = ?5",
-                    params![next.kind, next.key, next.value.map(|v| v.to_string()), next.at, seq],
-                )
-                .map_err(failed)?;
+            write(transaction, &next, seq)?;
         }
     }
     let (mut changes, last) = {
@@ -515,5 +558,42 @@ mod tests {
         let response = send(&mut c, 0, vec![record("season", "k", Some(json!({"mode": "hide"})), 10)]);
         assert!(response.changes.is_empty());
         assert_eq!(all_records(&c).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn 曲のハッシュが変わったら記録を付け替え_元のハッシュに戻しても残る() {
+        let (_dir, mut c) = db();
+        let track = |hash: &str| json!({"id": "a", "contentHash": hash});
+        let listen = Some(json!({"track": track("h1"), "startedAt": 9, "counted": true}));
+        let sent = send_new(&mut c, 0, vec![
+            record("star", "hash:h1", Some(track("h1")), 5),
+            record("star", "hash:other", Some(track("other")), 5),
+            record("order", "star", Some(json!(["hash:other", "hash:h1"])), 5),
+            record("rating", "hash:h1", Some(json!({"track": track("h1"), "stars": 3})), 5),
+            record("season", "summer|hash:h1", Some(json!({"season": "summer", "mode": "add", "track": track("h1")})), 5),
+            record("like", "hash:h1", None, 5), // 外した印
+            record("listen", "l1", listen, 5),
+        ]);
+        let value = |c: &Connection, kind: &str, key: &str| find(c, kind, key).unwrap().and_then(|record| record.value);
+        rename_hash(&c, "h1", "h2").unwrap();
+        for (kind, key) in [("star", "hash:h"), ("rating", "hash:h"), ("season", "summer|hash:h")] {
+            assert_eq!(value(&c, kind, &format!("{key}1")), None, "{kind}");
+            assert!(value(&c, kind, &format!("{key}2")).unwrap().to_string().contains(r#""contentHash":"h2""#), "{kind}");
+        }
+        assert_eq!(value(&c, "order", "star"), Some(json!(["hash:other", "hash:h2"])));
+        assert_eq!(value(&c, "star", "hash:other"), Some(track("other")));
+        assert_eq!(value(&c, "listen", "l1").unwrap()["track"], track("h2"));
+        // 端末には、付け替えた記録だけが、これまでより新しい記録として届く
+        let received = send_new(&mut c, sent.seq, vec![]).changes;
+        assert!(received.iter().all(|r| r.at > 5 && r.kind != "listen" && r.kind != "like"), "{received:?}");
+        assert_eq!(received.iter().filter(|r| r.kind == "star").count(), 2);
+
+        rename_hash(&c, "h2", "h1").unwrap();
+        assert_eq!(value(&c, "star", "hash:h1"), Some(track("h1")));
+        assert_eq!(value(&c, "rating", "hash:h1").unwrap()["stars"], 3);
+        // 新しいハッシュに、あとから付けた値は、付け替えで消さない
+        send_new(&mut c, 0, vec![record("rating", "hash:h2", Some(json!({"track": track("h2"), "stars": 5})), 100)]);
+        rename_hash(&c, "h1", "h2").unwrap();
+        assert_eq!((value(&c, "rating", "hash:h2").unwrap()["stars"].clone(), value(&c, "rating", "hash:h1")), (json!(5), None));
     }
 }

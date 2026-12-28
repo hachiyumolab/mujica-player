@@ -162,6 +162,13 @@ export function rescanTrack(baseUrl: string, id: string): Promise<ApiTrack> {
   return invoke<ApiTrack>("mujica_rescan_track", { baseUrl, id });
 }
 
+// 曲のジャンルを、音楽フォルダのファイルのタグに書く（複数は「; 」区切り。空なら消す）。baseGenre は編集を始めたときのジャンル。
+// ファイルの今のジャンルと違えば、書かずに失敗する。
+export function editGenre(baseUrl: string, id: string, genre: string, baseGenre: string): Promise<ApiTrack> {
+  if (IS_PWA) return webRequest(`${trackPath(id)}/genre`, "PUT", { genre, base_genre: baseGenre }, SLOW_TIMEOUT_MS);
+  return invoke<ApiTrack>("mujica_edit_genre", { baseUrl, id, genre, baseGenre });
+}
+
 // 曲の歌詞。無い曲は text が null。edited は、アプリで編集した歌詞か（元の歌詞に戻せる）。
 export type ServerLyrics = { text: string | null; edited: boolean };
 export function fetchLyrics(baseUrl: string, id: string): Promise<ServerLyrics> {

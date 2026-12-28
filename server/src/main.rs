@@ -19,6 +19,7 @@ mod music;
 mod playlists;
 mod pwa;
 mod rhythm;
+mod tags;
 mod transcode;
 mod trash;
 mod uploads;

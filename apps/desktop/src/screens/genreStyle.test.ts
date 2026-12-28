@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatGenres, genreHue, genreNames, inGenre, sharesGenre } from "./genreStyle";
+import { formatGenres, genreHue, genreNames, genresByUse, inGenre, sharesGenre, withGenres } from "./genreStyle";
 
 test("ジャンルの色：決めてあるジャンルは、いつも同じ色", () => {
   assert.equal(genreHue("JPop"), genreHue("JPop"));
@@ -58,4 +58,13 @@ test("ジャンルの判定：複数のジャンルのどれかに入ってい�
   assert.equal(sharesGenre("Pop; Jazz", "Rock; Jazz"), true);
   assert.equal(sharesGenre("Pop", "Rock"), false);
   assert.equal(sharesGenre("", ""), false);
+});
+
+test("ジャンルの編集：今の順番を残して外し、足すものは後ろに並べる。変わらなければ、元の文字のまま", () => {
+  const edit = (value: string, ...choices: [string, boolean][]) => withGenres(value, new Map(choices));
+  assert.equal(edit("Pop; Jazz", ["Rock", true], ["Pop", false]), "Jazz; Rock");
+  assert.equal(edit("", ["Rock", true]), "Rock");
+  assert.equal(edit("Pop", ["Pop", false]), "");
+  assert.equal(edit("Pop;  Jazz", ["Pop", true], ["Rock", false]), "Pop;  Jazz");
+  assert.deepEqual(genresByUse([{ genre: "Pop" }, { genre: "Jazz; Rock" }, { genre: "Jazz" }, { genre: "" }]), ["Jazz", "Pop", "Rock"]);
 });

@@ -1,0 +1,27 @@
+/* ジャンルを編集する窓の、新しいジャンルの入力 */
+.genre-new {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.genre-new input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--text);
+}
+.genre-new input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.genre-new .btn {
+  flex: none;
+}
+.genre-note {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

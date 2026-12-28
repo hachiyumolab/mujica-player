@@ -72,6 +72,19 @@ pub fn read_lyrics(path: &Path) -> Result<Option<String>, ApiError> {
     Ok(lyrics)
 }
 
+/// 音声ファイルの中身から、ジャンルだけを読む。無ければ空文字（前後の空白は除く）
+pub fn read_genre(bytes: &[u8]) -> Result<String, ApiError> {
+    let unreadable = |e| ApiError::unprocessable("invalid_audio", format!("音声ファイルを解析できません: {e}"));
+    let tagged = Probe::new(std::io::Cursor::new(bytes))
+        .options(ParseOptions::new().read_properties(false).read_cover_art(false))
+        .guess_file_type()
+        .map_err(|e| unreadable(e.into()))?
+        .read()
+        .map_err(unreadable)?;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
+    Ok(tag.and_then(|value| value.genre()).unwrap_or_default().trim().to_owned())
+}
+
 pub fn read(path: &Path) -> Result<AudioMetadata, ApiError> {
     let tagged = open(path, ParseOptions::new())?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());

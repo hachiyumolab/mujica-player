@@ -22,6 +22,7 @@ import { formatTotal } from "./playback";
 import { usePlayer } from "../player/PlayerContext";
 import type { MenuEntry } from "./TrackMenu";
 import { SeasonPicker } from "./SeasonPicker";
+import { useGenreEdit } from "./useGenreEdit";
 import { SEASON_TITLE } from "./seasonTitles";
 import { CollectionPlayback } from "./CollectionPlayback";
 import { genreHue, genreName, inGenre } from "./genreStyle";
@@ -246,6 +247,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   );
   const tracks = useMemo(() => catalog.map(({ track }) => toTrack(track)), [catalog]);
   const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  const genreEdit = useGenreEdit(tracks, edits);
   const tracksOf = useCallback((trackIds: string[]) => trackIds.flatMap((id) => {
     const track = trackById.get(id);
     return track ? [track] : [];
@@ -1147,7 +1149,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <SelectionBar ids={selectedIds} tabSlot={tabSlot} busy={busy} downloads={downloads} notify={setNotice}
           label={groupKind !== null ? selectedTilesLabel(groupKind, selectedTiles.size) : t("select.songs", { count: selectedIds.length })}
           onClear={clearSelection} onQueue={queueSelected} removals={selectionRemovals()}
-          onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))}
+          onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))} genreEntries={genreEdit.entries(tracksOf(selectedIds))}
           onPick={(at) => setPicker((cur) => (cur ? null : { ...at, ids: selectedIds }))} />
       )}
       {picker && (
@@ -1194,7 +1196,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       <LibraryDownloads active={active} baseUrl={baseUrl} downloads={downloads} heardAt={heardAt} />
 
       {menu?.many && (
-        <SelectionMenu at={menu} onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))} ids={selectedIds} busy={busy} downloads={downloads} notify={setNotice} onClear={clearSelection} onQueue={queueSelected}
+        <SelectionMenu at={menu} onAddSeason={() => setSeasonTracks(tracksOf(selectedIds))} genreEntries={genreEdit.entries(tracksOf(selectedIds))} ids={selectedIds} busy={busy} downloads={downloads} notify={setNotice} onClear={clearSelection} onQueue={queueSelected}
           removals={selectionRemovals()} onPick={() => setPicker({ x: menu.x, y: menu.y, ids: selectedIds })} onClose={closeMenu} />
       )}
       {menu && !menu.many && menuTrack && (
@@ -1205,7 +1207,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
           onRelink={() => findCandidates(menuTrack)} onUnregister={() => setConfirmRemove(menuTrack)} onClose={closeMenu} />
       )}
       {cardMenu && (
-        <GroupMenu at={cardMenu} edit={cardEditEntries()} tracks={tracksOf(cardMenu.trackIds)} downloads={downloads} onPlay={playCollection} onSelect={selection.startWithTile} onClose={() => setCardMenu(null)} />
+        <GroupMenu at={cardMenu} edit={cardMenu.playlistId === undefined ? genreEdit.entries(tracksOf(cardMenu.trackIds)) : cardEditEntries()} tracks={tracksOf(cardMenu.trackIds)} downloads={downloads} onPlay={playCollection} onSelect={selection.startWithTile} onClose={() => setCardMenu(null)} />
       )}
 
       {/* 本文の折りたたみで、画面全体に出す窓や通知が切れないようにする。 */}
@@ -1229,6 +1231,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
             <SeasonPicker tracks={seasonTracks} pins={seasonPins} onClose={() => setSeasonTracks(null)}
               onApply={(choices) => { season.apply(seasonTracks, choices); setSeasonTracks(null); }} />
           )}
+
+          {genreEdit.dialog}
 
           {playlist && addingTo === playlist.id && (
             <SongAdder
@@ -1277,6 +1281,10 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
               offline={localPaths.has(info.id)}
               // サーバーの曲で、つながっているときだけ、ファイルから情報を更新できる（ふだんは、ファイルの変更を自動で見つけて更新する）
               onRefresh={!demo && byId.get(info.id)?.server && online ? () => { const id = info.id; setInfo(null); void edits.rescan(id); } : undefined}
+              onEditGenre={(() => {
+                const open = genreEdit.opener([info]);
+                return open && (() => { setInfo(null); open(); });
+              })()}
               refreshing={busy}
               savedQuality={(() => {
                 const meta = (downloadedIds.get(info.id) ?? []).map((id) => offlineMeta.get(id)).find(Boolean);

@@ -20,16 +20,18 @@ type Common = {
   onQueue: (next: boolean) => void;
   removals: MenuEntry[]; // 「…」に足す、外す・削除の操作
   onAddSeason: () => void;
+  genreEntries: MenuEntry[]; // 「ジャンルを編集…」。編集できる曲が無ければ空
   notify: Notify;
 };
 
 // 選んだ曲への操作の項目。下の帯と、右クリックのメニューで共通
-function useSelectionEntries({ ids, downloads, onClear, onQueue, removals, onAddSeason, notify }: Common) {
+function useSelectionEntries({ ids, downloads, onClear, onQueue, removals, onAddSeason, genreEntries, notify }: Common) {
   const { byId, setMark, canMark } = useLibrary();
 
   const downloaded = ids.filter((id) => downloads.downloadedIds.get(id)?.length).length;
   const more: MenuEntry[] = [];
   if (canMark) more.push({ kind: "item", label: t("season.menuAdd"), onSelect: onAddSeason });
+  more.push(...genreEntries);
   if (downloads.showColumn && downloaded > 0) {
     more.push({ kind: "item", label: t("lib.deleteDownloadsMenu", { count: downloaded }), dopa: "remove", disabled: !!downloads.offlineWork,
       onSelect: () => { onClear(); void downloads.dropOffline(ids); } });

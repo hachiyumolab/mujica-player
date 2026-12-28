@@ -46,6 +46,21 @@ export function genreNames(value: string): string[] {
   return [...new Set(value.split("; ").map((name) => name.trim()).filter(Boolean))];
 }
 
+// ジャンルを足し引きした、新しいタグの値。今ある順番は変えず、足すものは後ろに並べる
+export function withGenres(value: string, choices: ReadonlyMap<string, boolean>): string {
+  const names = genreNames(value);
+  const added = [...choices].flatMap(([name, on]) => (on && !names.includes(name) ? [name] : []));
+  const kept = names.filter((name) => choices.get(name) !== false);
+  return added.length || kept.length < names.length ? [...kept, ...added].join("; ") : value;
+}
+
+// 使われているジャンル。曲の多い順
+export function genresByUse(tracks: readonly { genre: string }[]): string[] {
+  const counts = new Map<string, number>();
+  for (const { genre } of tracks) for (const name of genreNames(genre)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
 // 曲のジャンルのタグに、name のジャンルが入っているか。name が空文字なら「ジャンルの無い曲」か
 export function inGenre(value: string, name: string): boolean {
   const names = genreNames(value);

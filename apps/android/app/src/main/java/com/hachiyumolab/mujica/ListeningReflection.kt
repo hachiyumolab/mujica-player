@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,7 +50,8 @@ private data class HistorySnapshot(
 )
 
 @Composable
-private fun rememberHistory(scope: String): HistorySnapshot {
+private fun rememberHistory(model: AppModel): HistorySnapshot {
+    val scope = model.baseUrl.ifBlank { DEVICE_MUSIC_SCOPE }
     val context = LocalContext.current
     val revision by PlaybackHistory.revision.collectAsState()
     val snapshot by produceState(HistorySnapshot(scope), context, scope, revision) {
@@ -59,12 +61,16 @@ private fun rememberHistory(scope: String): HistorySnapshot {
             value = HistorySnapshot(scope, loading = false, failed = true)
         }
     }
-    return snapshot.takeIf { it.scope == scope } ?: HistorySnapshot(scope)
+    // タグの編集などでハッシュが変わった曲の記録も、同じ曲としてまとめられるように、今の曲のキーにそろえる
+    val current by remember(snapshot, model) {
+        derivedStateOf { snapshot.copy(entries = snapshot.entries.map { it.keyedTo(model.resolve(it)) }) }
+    }
+    return current.takeIf { it.scope == scope } ?: HistorySnapshot(scope)
 }
 
 @Composable
-internal fun rememberRecentTracks(scope: String): List<PlaybackHistoryEntry> {
-    val entries = rememberHistory(scope).entries
+internal fun rememberRecentTracks(model: AppModel): List<PlaybackHistoryEntry> {
+    val entries = rememberHistory(model).entries
     return remember(entries) { entries.distinctBy { it.trackKey }.take(20) }
 }
 
@@ -74,7 +80,7 @@ internal fun ListeningReflection(
     modifier: Modifier = Modifier,
     onPlay: (List<PlaybackHistoryEntry>, Int) -> Unit,
 ) {
-    val history = rememberHistory(model.baseUrl.ifBlank { DEVICE_MUSIC_SCOPE })
+    val history = rememberHistory(model)
     var period by rememberSaveable { mutableStateOf(HistoryPeriod.MONTH) }
     var kind by rememberSaveable { mutableStateOf(HistoryGroup.TRACK) }
     val today = LocalDate.now()

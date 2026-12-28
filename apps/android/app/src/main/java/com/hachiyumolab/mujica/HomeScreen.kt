@@ -121,7 +121,7 @@ private fun Picks(model: AppModel, modifier: Modifier) {
     }
     val albums = model.albums
     val newest = remember(albums) { newestAlbums(albums) }
-    val history = rememberRecentTracks(model.baseUrl.ifBlank { DEVICE_MUSIC_SCOPE })
+    val history = rememberRecentTracks(model)
     val recent = remember(history, model.byId) { history.mapNotNull(model::resolve).map { it.albumKey }.distinct() }
     val recentAlbums = remember(recent, albums) { recent.mapNotNull { key -> albums.firstOrNull { it.key == key } }.take(12) }
 

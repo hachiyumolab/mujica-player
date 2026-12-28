@@ -149,6 +149,14 @@ fn save(connection: &Connection, id: &str, version: u32, data: &[u8]) -> Result<
     Ok(true)
 }
 
+/// タグだけを書き換えた曲の解析結果を、そのまま使えるようにする（音声は同じなので、解析し直さない）
+pub fn keep_for_same_audio(connection: &Connection, id: &str, old_hash: &str, new_hash: &str) -> Result<(), ApiError> {
+    connection
+        .execute("UPDATE track_analysis SET stamp = ?3 WHERE track_id = ?1 AND stamp = ?2", [id, old_hash, new_hash])
+        .map_err(|e| ApiError::internal(format!("解析結果を引き継げません: {e}")))?;
+    Ok(())
+}
+
 // ===== 裏で全曲を解析する =====
 
 /// 1 曲解析するごとの休み（サーバーの負担を抑える）

@@ -18,6 +18,23 @@ export type LibraryPlaylist = Playlist & {
   pending: boolean;
 };
 
+// 曲のジャンルの変更（複数のジャンルは「; 」区切り）
+export type GenreChange = { id: string; from: string; to: string };
+
+type Names = { title: string | null; artist: string | null; album: string | null };
+const nameKey = ({ title, artist, album }: Names) =>
+  (title?.trim() && artist?.trim() ? JSON.stringify([title, artist, album ?? ""].map((name) => name.trim().toLowerCase())) : null);
+
+// 曲名・アーティスト名・アルバム名が同じ項目を探す。取り違えないように、同じ名前が 2 つ以上あるものは見つからないことにする
+export function finderByNames<T>(items: readonly T[], namesOf: (item: T) => Names): (names: Names) => T | undefined {
+  const found = new Map<string, T | undefined>();
+  for (const item of items) {
+    const key = nameKey(namesOf(item));
+    if (key) found.set(key, found.has(key) ? undefined : item);
+  }
+  return (names) => found.get(nameKey(names) ?? "");
+}
+
 // 画面に出していない曲（ファイルが見つからない曲）を、元の並びで直前にあった曲の後ろへ戻す。
 // プレイリストを画面の曲だけで保存して、隠れている曲を消してしまわないため
 export function restoreHidden(ids: string[], before: string[], hidden: ReadonlySet<string>): string[] {
@@ -64,8 +81,17 @@ export function makeCatalog(
     if (hash) byHash.set(hash, entry);
   }
 
+  // サーバーでタグを編集すると、端末のファイルとハッシュが合わなくなる。曲名などと長さが同じなら、同じ曲とみなす
+  const findNamed = finderByNames(tracks, ({ track }) => track);
+  const deviceHashes = new Set(device.tracks.map((raw) => raw.content_hash));
+  function renamedTwin(raw: LocalTrack) {
+    const twin = findNamed(raw);
+    if (!twin || twin.device || deviceHashes.has(twin.track.content_hash ?? "")) return undefined;
+    return Math.abs(twin.track.duration_ms - raw.duration_ms) <= 1000 ? twin : undefined;
+  }
+
   for (const raw of device.tracks) {
-    const shared = byHash.get(raw.content_hash);
+    const shared = byHash.get(raw.content_hash) ?? renamedTwin(raw);
     if (shared) {
       shared.device = raw;
       byId.set(raw.id, shared);

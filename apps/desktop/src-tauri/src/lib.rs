@@ -702,6 +702,12 @@ async fn mujica_rescan_track(base_url: String, id: String) -> Result<serde_json:
     mujica::rescan_track(&base_url, &id).await
 }
 
+// 曲のジャンルを、音楽フォルダのファイルのタグに書く（Mujica API 経由）
+#[tauri::command]
+async fn mujica_edit_genre(base_url: String, id: String, genre: String, base_genre: String) -> Result<serde_json::Value, String> {
+    mujica::edit_genre(&base_url, &id, &genre, &base_genre).await
+}
+
 // 曲の歌詞（Mujica API 経由）
 #[tauri::command]
 async fn mujica_track_lyrics(base_url: String, id: String) -> Result<serde_json::Value, String> {
@@ -947,6 +953,7 @@ pub fn run() {
             mujica_remove_track,
             mujica_restore_deleted,
             mujica_rescan_track,
+            mujica_edit_genre,
             mujica_relink_candidates,
             mujica_relink_track,
             mujica_start_import_job,

@@ -382,19 +382,58 @@ impl MusicDir {
             [single] if *single == name && !name.starts_with('.') => {}
             _ => return Err(SourceError::InvalidPath),
         }
-        let dir = Resolved { real: self.ensure_folder(folder)?, rel: String::new() };
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        let temp = dir.real.join(format!("{TEMP_PREFIX}{}-{nanos}-{}.tmp", std::process::id(), COUNTER.fetch_add(1, AtomicOrdering::SeqCst)));
-        let written = fs::File::create_new(&temp).and_then(|mut file| file.write_all(data).and_then(|_| file.sync_all()));
-        if let Err(e) = written {
-            let _ = fs::remove_file(&temp);
-            return Err(e.into());
-        }
-        let result = publish(&temp, &dir.real, name);
+        let dir = self.ensure_folder(folder)?;
+        let temp = write_temp(&dir, data)?;
+        let result = publish(&temp, &dir, name);
         let _ = fs::remove_file(&temp); // 名前を付けたあとは、一時ファイルの名前だけが残るので、消す
         result
     }
+
+    /// 今あるファイル（`file_path` の戻り値）の中身を置き換える。タグの書き換えだけに使う。
+    /// 書き切った一時ファイルを `check` で確かめてから、名前を付け替える。途中で失敗したら、元のファイルは変わらない。
+    /// `seen`（中身を読む前の情報）から変わっていたら、ほかのアプリが書いた内容を消さないように、置き換えない
+    pub fn replace(&self, real: &Path, data: &[u8], seen: &fs::Metadata, check: impl FnOnce(&Path) -> Result<(), ApiError>) -> Result<(), ApiError> {
+        let dir = real.parent().filter(|dir| dir.starts_with(&self.root)).ok_or(SourceError::InvalidPath)?;
+        let temp = write_temp(dir, data)?;
+        let result = check(&temp).and_then(|()| {
+            let now = fs::metadata(real).map_err(SourceError::from)?;
+            if now.len() != seen.len() || now.modified().ok() != seen.modified().ok() {
+                return Err(ApiError::new(StatusCode::CONFLICT, "source_changed", "ファイルがほかのアプリで変更されました"));
+            }
+            keep_mode(&temp, &now).and_then(|()| fs::rename(&temp, real)).map_err(|e| SourceError::from(e).into())
+        });
+        if result.is_err() {
+            let _ = fs::remove_file(&temp);
+        }
+        result
+    }
+}
+
+/// 置き換えるファイルの権限を引き継ぐ。持ち主はサーバーの実行ユーザーに変わるので、
+/// 元の持ち主が、これまでどおりグループの権限で書けるようにする
+#[cfg(unix)]
+fn keep_mode(temp: &Path, original: &fs::Metadata) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = original.permissions().mode() & 0o777;
+    fs::set_permissions(temp, fs::Permissions::from_mode(mode | (mode & 0o600) >> 3))
+}
+
+#[cfg(not(unix))]
+fn keep_mode(_temp: &Path, _original: &fs::Metadata) -> io::Result<()> {
+    Ok(())
+}
+
+/// フォルダの中に、一時ファイルとして書き切る（失敗したら、書きかけを消す）
+fn write_temp(dir: &Path, data: &[u8]) -> Result<PathBuf, SourceError> {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let temp = dir.join(format!("{TEMP_PREFIX}{}-{nanos}-{}.tmp", std::process::id(), COUNTER.fetch_add(1, AtomicOrdering::SeqCst)));
+    let written = fs::File::create_new(&temp).and_then(|mut file| file.write_all(data).and_then(|_| file.sync_all()));
+    if let Err(e) = written {
+        let _ = fs::remove_file(&temp);
+        return Err(e.into());
+    }
+    Ok(temp)
 }
 
 /// 一時ファイルに、空いている名前を付ける。ハードリンクは、同じ名前が既にあれば失敗するので、上書きしない。
@@ -607,5 +646,30 @@ mod tests {
         assert_eq!(ApiError::from(SourceError::NotFound).status(), StatusCode::NOT_FOUND);
         assert_eq!(code(SourceError::Io(io::Error::from(io::ErrorKind::PermissionDenied))), "source_not_writable");
         assert_eq!(code(SourceError::Io(io::Error::other("x"))), "internal_error");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn 置き換えは_確かめてから行い_失敗したら元のまま残す() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, music) = library();
+        let real = music.file_path("sub/b.mp3").unwrap();
+        fs::set_permissions(&real, fs::Permissions::from_mode(0o644)).unwrap();
+        let seen = fs::metadata(&real).unwrap();
+        let refused = music.replace(&real, b"new", &seen, |_| Err(ApiError::internal("だめ")));
+        assert!(refused.is_err() && fs::read(&real).unwrap().len() == 5);
+        music.replace(&real, b"new", &seen, |written| {
+            assert_eq!(fs::read(written).unwrap(), b"new");
+            Ok(())
+        }).unwrap();
+        assert_eq!(fs::read(&real).unwrap(), b"new");
+        assert_eq!(fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o664, "元の持ち主もグループの権限で書ける");
+        // 読んだあとにほかのアプリが書いたもの（seen が古い）は、消さない
+        assert_eq!(music.replace(&real, b"mine", &seen, |_| Ok(())).unwrap_err().code(), "source_changed");
+        assert_eq!(fs::read(&real).unwrap(), b"new");
+        assert_eq!(fs::read_dir(dir.path().join("sub")).unwrap().count(), 2, "一時ファイルは残らない");
+        // 音楽フォルダの外のファイルは置き換えない
+        let outside = tempfile::NamedTempFile::new().unwrap();
+        assert!(music.replace(outside.path(), b"x", &outside.as_file().metadata().unwrap(), |_| Ok(())).is_err());
     }
 }
