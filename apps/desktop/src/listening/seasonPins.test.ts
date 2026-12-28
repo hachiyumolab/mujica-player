@@ -33,3 +33,10 @@ test("調整：同じ音源（同じ内容のハッシュ）は、別の ID で�
 test("調整：古い記録（季節の項目が無いプロフィール）も読める", () => {
   assert.deepEqual(pinsOf(emptyProfile()), []);
 });
+
+test("調整：まとめた季節（桜 → 春）の記録は、まとめた先で読み、取り消しも置き換えもできる", () => {
+  const old = withPin(emptyProfile(), "sakura", track("a"), "add");
+  assert.equal(pinsBySeason(pinsOf(old)).get("spring")?.get("id:a")?.mode, "add");
+  assert.deepEqual(pinsOf(withoutPin(old, "spring", track("a"))), []);
+  assert.deepEqual(pinsOf(withPin(old, "spring", track("a"), "hide")).map((p) => [p.season, p.mode]), [["spring", "hide"]]);
+});

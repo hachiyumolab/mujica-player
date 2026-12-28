@@ -61,6 +61,9 @@ pub struct Track {
     pub cover_hash: Option<String>,
     // 作曲者（タグの文字のまま）。無い曲・まだ取り込み直していない曲は null
     pub composer: Option<String>,
+    // 歌詞で入る季節（季節の ID）。曲の一覧を返すときだけ付ける
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lyric_seasons: Vec<String>,
 }
 
 // 同期の一覧（端末とサーバーの比べ合わせ用）の曲。

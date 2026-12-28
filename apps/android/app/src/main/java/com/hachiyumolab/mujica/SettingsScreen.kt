@@ -271,7 +271,7 @@ private fun SeasonSettings(model: AppModel) {
     // 名前の分からない季節（新しいバージョンで増えたもの）は出さない
     val pins = model.marks.seasonRecords().values.sortedBy { it.at }.mapNotNull { record ->
         val pin = record.value as? JSONObject ?: return@mapNotNull null
-        SEASON_TITLES[pin.optString("season")]?.let { Triple(record.key, it, pin) }
+        SEASON_TITLES[currentSeason(pin.optString("season"))]?.let { Triple(record.key, it, pin) }
     }
     if (pins.isEmpty()) {
         Note("追加した曲も、外した曲もありません")

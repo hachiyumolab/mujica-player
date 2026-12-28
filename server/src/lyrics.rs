@@ -2,6 +2,7 @@
 //! 音声ファイルのタグから、頼まれるたびに読んで返す。ファイルの歌詞はカタログに写さないので、ファイルを直せば、
 //! 読み直しの操作をしなくても反映される。編集した歌詞は DB だけに置き、音楽フォルダのファイルには書き込まない。
 
+use std::collections::BTreeMap;
 use std::path::Path as FilePath;
 
 use axum::extract::{Path, State};
@@ -103,16 +104,27 @@ async fn with_track(
 
 /// 今の歌詞。編集した歌詞 → 歌詞ファイル → タグの順に使う。音声ファイルが無い曲は 404
 fn current(connection: &Connection, music: &MusicDir, source_path: &str, id: &str) -> Result<Lyrics, ApiError> {
-    let audio = music.file_path(source_path)?;
+    music.file_path(source_path)?;
     let edited = connection.query_row("SELECT text FROM track_lyrics WHERE track_id = ?1", [id], |row| row.get(0)).optional().map_err(failed)?;
     if edited.is_some() {
         return Ok(Lyrics { text: edited, edited: true });
     }
-    let text = match sidecar(music, source_path) {
-        Some(text) => Some(text),
-        None => metadata::read_lyrics(&audio)?,
-    };
-    Ok(Lyrics { text, edited: false })
+    Ok(Lyrics { text: from_files(music, source_path)?, edited: false })
+}
+
+/// ファイルの歌詞。歌詞ファイル → タグの順に使う
+pub(crate) fn from_files(music: &MusicDir, source_path: &str) -> Result<Option<String>, ApiError> {
+    match sidecar(music, source_path) {
+        Some(text) => Ok(Some(text)),
+        None => metadata::read_lyrics(&music.file_path(source_path)?),
+    }
+}
+
+/// アプリで編集した歌詞のすべて（曲の ID → 歌詞）
+pub(crate) fn edited_texts(connection: &Connection) -> Result<BTreeMap<String, String>, ApiError> {
+    let mut statement = connection.prepare("SELECT track_id, text FROM track_lyrics").map_err(failed)?;
+    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).map_err(failed)?;
+    rows.collect::<Result<_, _>>().map_err(failed)
 }
 
 /// 曲の隣の歌詞ファイル。音楽フォルダの外を指すリンクは、file_path が断る

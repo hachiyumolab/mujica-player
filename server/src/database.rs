@@ -948,6 +948,7 @@ fn row_to_track(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         content_hash: row.get(20)?,
         cover_hash: row.get(21)?,
         composer: row.get(22)?,
+        lyric_seasons: Vec::new(),
     })
 }
 

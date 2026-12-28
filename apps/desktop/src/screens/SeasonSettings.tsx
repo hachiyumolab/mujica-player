@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { describeError } from "../qiDrive/errors";
 import { useLibrary } from "../library/LibraryContext";
 import { updateProfile } from "../listening/listeningStore";
-import { pinKey, pinsOf, withoutPin, withoutPins } from "../listening/seasonPins";
+import { pinKey, pinsOf, seasonOf, withoutPin, withoutPins } from "../listening/seasonPins";
 import type { ListeningProfile } from "../listening/listeningData";
 import { formatArtists } from "./libraryData";
 import { isSeasonId, SEASON_TITLE } from "./seasonTitles";
@@ -13,7 +13,10 @@ export function SeasonSettings() {
   const { listening, listeningScope } = useLibrary();
   const [error, setError] = useState<string | null>(null);
   // 季節の名前が分かるものだけ並べる（新しいバージョンで増えた季節は、名前が無いので出さない）
-  const pins = pinsOf(listening.profile).flatMap((pin) => (isSeasonId(pin.season) ? [{ ...pin, season: pin.season }] : []));
+  const pins = pinsOf(listening.profile).flatMap((pin) => {
+    const shown = seasonOf(pin);
+    return isSeasonId(shown) ? [{ ...pin, shown }] : [];
+  });
   const change = (edit: (profile: ListeningProfile) => ListeningProfile) => {
     setError(null);
     updateProfile(listeningScope, edit).catch((e: unknown) => setError(t("lib.changeFailed", { error: describeError(String(e)) })));
@@ -34,11 +37,11 @@ export function SeasonSettings() {
                 <span className="set-switch-copy">
                   <span className="set-label">{pin.track.title}</span>
                   <span className="set-switch-description">
-                    {[formatArtists(pin.track.artist), t(SEASON_TITLE[pin.season]),
+                    {[formatArtists(pin.track.artist), t(SEASON_TITLE[pin.shown]),
                       t(pin.mode === "add" ? "season.settings.added" : "season.settings.hidden")].filter(Boolean).join(" ・ ")}
                   </span>
                 </span>
-                <button type="button" className="btn" onClick={() => change((current) => withoutPin(current, pin.season, pin.track))}>
+                <button type="button" className="btn" onClick={() => change((current) => withoutPin(current, pin.shown, pin.track))}>
                   {t("season.undo")}
                 </button>
               </li>

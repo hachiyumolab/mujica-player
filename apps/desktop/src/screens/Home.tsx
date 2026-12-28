@@ -19,7 +19,6 @@ import { OverlayScrollbar } from "../OverlayScrollbar";
 import { formatArtists } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
 import type { SeasonId } from "./seasonalData";
-import { SEASON_TITLE } from "./seasonTitles";
 
 const ROW_MAX = 14; // 1 つの帯に並べるアルバムの数
 
@@ -30,7 +29,7 @@ type Props = {
   lastHeard: LastHeard | null; // 曲ごとの、最後に聴いた時刻（聴いた記録を読み込むまでは null。そのあいだ、新着と以前聴いたアルバムの棚は出さない）
   artOf: (id: string, hasCover: boolean) => string | null; // ジャケットの URL
   playable: (t: Track) => boolean;
-  season: { id: SeasonId; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
+  season: { id: SeasonId; title: string; tracks: Track[] } | null; // 今の時期に合う曲（無ければ、カードを出さない）
   seasonCurrent: boolean; // プレーヤーの曲が、季節の曲から流したものか（止めているときも）
   onToggle: () => void; // プレーヤーの再生と一時停止
   onPlaySeason: (index: number) => void; // 季節の曲を、何番目から流すか
@@ -109,7 +108,7 @@ export function Home({ onMenu, onHold, albums, tracks, recentIds, lastHeard, sea
         {season && (
           <MyBoomCard
             className="home-season"
-            title={t(SEASON_TITLE[season.id])}
+            title={season.title}
             meta={t("common.songCount", { count: season.tracks.length })}
             tracks={season.tracks}
             songs={season.tracks.slice(0, 4)}

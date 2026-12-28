@@ -36,6 +36,7 @@ data class Track(
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
     val coverHash: String? = null,
+    val lyricSeasons: List<String> = emptyList(), // 歌詞で入る季節（サーバーが決める）
 )
 
 // 曲の一覧の一ページ分（total は全部の件数）
@@ -178,6 +179,7 @@ object MujicaApi {
         trackNumber = item.optIntOrNull("track_number"),
         discNumber = item.optIntOrNull("disc_number"),
         coverHash = item.optStringOrNull("cover_hash"),
+        lyricSeasons = item.optJSONArray("lyric_seasons")?.let { array -> List(array.length()) { array.getString(it) } }.orEmpty(),
     )
 
     // 端末の音声を Mujica に送る（音楽フォルダの folder に、name という名前で保存して登録する）。
@@ -356,6 +358,7 @@ object MujicaApi {
         put("track_number", track.trackNumber)
         put("disc_number", track.discNumber)
         put("cover_hash", track.coverHash)
+        put("lyric_seasons", JSONArray(track.lyricSeasons))
     }
 
     internal fun tracksToJsonText(tracks: List<Track>): String =

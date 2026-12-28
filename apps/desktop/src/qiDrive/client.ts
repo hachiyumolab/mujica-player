@@ -90,6 +90,7 @@ export type ApiTrack = {
   composer?: string | null; // 作曲者（タグの文字のまま。古いサーバーには無い）
   // ライブラリに登録された日時（サーバーの時計の UTC。「2026-11-26 15:52:13」の形）
   added_at?: string;
+  lyric_seasons?: string[]; // 歌詞で入る季節（無い曲と、古いサーバーには無い）
 };
 
 // 移動先の候補（同じファイル名の項目）。

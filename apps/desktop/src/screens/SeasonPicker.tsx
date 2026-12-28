@@ -1,5 +1,5 @@
 // 「季節の曲に追加…」の窓。曲を入れる季節・行事を選び（複数でもよい）、「決定」でまとめて反映する。
-// 曲名から自動で入る季節は、選べない（すでに入っているため）。
+// 曲名か歌詞から自動で入る季節は、選べない（すでに入っているため）。
 import { useState } from "react";
 import { t } from "../i18n";
 import { SEASONS, seasonState, type SeasonId, type SeasonPins } from "./seasonalData";

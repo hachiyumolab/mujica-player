@@ -260,10 +260,11 @@ async fn list_tracks(
             "offset は 1,000,000 以下で指定してください",
         ));
     }
-    let path = state.database_path.clone();
     let query_text = search.clone();
     let (items, total) = tokio::task::spawn_blocking(move || {
-        database::list(&path, query_text.as_deref(), limit, offset)
+        let (mut items, total) = database::list(&state.database_path, query_text.as_deref(), limit, offset)?;
+        crate::seasons::attach(&state, &mut items)?;
+        Ok::<_, ApiError>((items, total))
     })
     .await
     .map_err(|e| ApiError::internal(format!("曲一覧の処理が中断されました: {e}")))??;
