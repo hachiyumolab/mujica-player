@@ -55,7 +55,7 @@ pub fn initialize(path: &Path) -> Result<(), ApiError> {
              PRAGMA user_version = 1;
              COMMIT;",
         ).map_err(|e| ApiError::internal(format!("カタログ DB を初期化できません: {e}")))?,
-        1..=18 => {}
+        1..=19 => {}
         _ => return Err(ApiError::internal(format!("未対応のカタログ DB バージョンです: {version}"))),
     }
     if version < 2 {
@@ -290,6 +290,19 @@ pub fn initialize(path: &Path) -> Result<(), ApiError> {
         if let Err(e) = connection.execute_batch("VACUUM;") {
             eprintln!("カタログ DB を小さくできませんでした: {e}");
         }
+    }
+    if version < 19 {
+        // アプリで編集した歌詞（LRC かふつうの文字）。音楽フォルダのファイルは変えず、ここに置いたものを先に使う
+        connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE IF NOT EXISTS track_lyrics (
+                 track_id TEXT PRIMARY KEY NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+                 text TEXT NOT NULL,
+                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+             );
+             PRAGMA user_version = 19;
+             COMMIT;",
+        ).map_err(|e| ApiError::internal(format!("歌詞の表を DB に足せません: {e}")))?;
     }
     connection.execute(
         "UPDATE import_jobs SET status = CASE WHEN status = 'cancelling' THEN 'cancelled' ELSE 'interrupted' END, error = 'サーバーの再起動により中断されました', updated_at = CURRENT_TIMESTAMP WHERE status IN ('queued', 'running', 'cancelling')",
@@ -1000,7 +1013,7 @@ mod tests {
         drop(connection);
         initialize(&db).unwrap();
         let version: i64 = Connection::open(&db).unwrap().query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
-        assert_eq!(version, 18); // そのあとの移行も続けて、最新の版まで上がる
+        assert_eq!(version, 19); // そのあとの移行も続けて、最新の版まで上がる
         assert_eq!(get(&db, &with.id).unwrap().unwrap().cover_hash, Some(cover_hash(&[4, 5, 6])));
         assert_eq!(get(&db, &without.id).unwrap().unwrap().cover_hash, None);
         assert_eq!(cover_count(&db), 1); // 同じ画像は 1 つになる
@@ -1244,7 +1257,7 @@ mod paging_tests {
         conn.prepare("SELECT rescan FROM import_jobs").unwrap();
         conn.prepare("SELECT track_id FROM import_job_items").unwrap();
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
-        assert_eq!(version, 18);
+        assert_eq!(version, 19);
     }
 
     #[test]
@@ -1303,6 +1316,6 @@ mod paging_tests {
         let names: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
         assert_eq!(names, ["一番目", "二番目", "三番目"]);
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
-        assert_eq!(version, 18); // そのあとの移行も続けて、最新の版まで上がる
+        assert_eq!(version, 19); // そのあとの移行も続けて、最新の版まで上がる
     }
 }

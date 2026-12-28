@@ -1,4 +1,4 @@
-// サーバーのバックアップ。プレイリスト・同期している記録（お気に入り・スター・再生の記録）・再生履歴を、
+// サーバーのバックアップ。プレイリスト・同期している記録（お気に入り・スター・再生の記録）・再生履歴・アプリで編集した歌詞を、
 // 1 つの JSON ファイルに書き出し、あとから戻せるようにする。
 //
 // 曲は「曲の ID」ではなく「曲の参照（内容の指紋・パス・曲名など）」で書く。曲の ID は、取り込みのたびにサーバーが
@@ -103,6 +103,16 @@ pub struct BackupHistory {
     pub played_at: String,
 }
 
+/// アプリで編集した歌詞
+#[derive(Serialize, Deserialize, Debug)]
+pub struct BackupLyrics {
+    /// 曲の番号（`Backup::tracks` の何番目か）
+    pub track: usize,
+    pub text: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Backup {
     pub format: String,
@@ -124,11 +134,14 @@ pub struct Backup {
     /// ゲームの記録。この項目が無い前のバックアップは、空として読む
     #[serde(default)]
     pub games: Vec<GameRecord>,
+    /// アプリで編集した歌詞。この項目が無い前のバックアップは、空として読む
+    #[serde(default)]
+    pub lyrics: Vec<BackupLyrics>,
 }
 
 impl Backup {
     fn is_empty(&self) -> bool {
-        self.playlists.is_empty() && self.history.is_empty() && self.listening.is_empty() && self.games.is_empty()
+        self.playlists.is_empty() && self.history.is_empty() && self.listening.is_empty() && self.games.is_empty() && self.lyrics.is_empty()
     }
 
     /// 曲の番号が、すべて表の中を指しているか
@@ -138,6 +151,7 @@ impl Backup {
             .iter()
             .all(|p| p.tracks.iter().all(|&i| i < limit) && p.versions.iter().all(|v| v.tracks.iter().all(|&i| i < limit)))
             && self.history.iter().all(|h| h.track < limit)
+            && self.lyrics.iter().all(|l| l.track < limit)
     }
 }
 
@@ -239,6 +253,16 @@ pub fn export(connection: &Connection) -> Result<Backup, ApiError> {
         .filter_map(|(id, played_at)| table.number(&id).map(|track| BackupHistory { track, played_at }))
         .collect();
 
+    let lyrics = connection
+        .prepare("SELECT track_id, text, updated_at FROM track_lyrics ORDER BY rowid")
+        .and_then(|mut s| {
+            s.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)))?.collect::<rusqlite::Result<Vec<_>>>()
+        })
+        .map_err(failed)?
+        .into_iter()
+        .filter_map(|(id, text, updated_at)| table.number(&id).map(|track| BackupLyrics { track, text, updated_at }))
+        .collect();
+
     Ok(Backup {
         format: FORMAT.to_owned(),
         version: VERSION,
@@ -248,6 +272,7 @@ pub fn export(connection: &Connection) -> Result<Backup, ApiError> {
         history,
         listening: listening_sync::all_records(connection)?,
         games: game_sync::all(connection)?,
+        lyrics,
     })
 }
 
@@ -625,6 +650,18 @@ pub fn restore(connection: &mut Connection, backup: &Backup, dry_run: bool) -> R
             )
             .map_err(failed)?;
         report.history_added += 1;
+    }
+
+    // 編集した歌詞は、サーバーに無いか、バックアップのほうが新しいときだけ戻す
+    for entry in &backup.lyrics {
+        let Some(track_id) = resolver.resolve(&backup.tracks[entry.track]) else { continue };
+        transaction
+            .execute(
+                "INSERT INTO track_lyrics(track_id, text, updated_at) VALUES (?1, ?2, COALESCE(NULLIF(?3, ''), CURRENT_TIMESTAMP))
+                 ON CONFLICT(track_id) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at WHERE excluded.updated_at > track_lyrics.updated_at",
+                params![track_id, entry.text, entry.updated_at],
+            )
+            .map_err(failed)?;
     }
 
     if !dry_run {
@@ -1045,6 +1082,25 @@ mod tests {
         }
         target.connection.execute_batch("DROP TRIGGER broken").unwrap();
         assert!(restore(&mut target.connection, &backup, false).is_ok());
+    }
+
+    #[test]
+    fn 編集した歌詞は_新しいほうを残して戻す() {
+        let source = original();
+        source.connection.execute("INSERT INTO track_lyrics VALUES ('a', '控えの歌詞', '2026-02-01 00:00:00')", []).unwrap();
+        let backup = parse(&exported(&source)).unwrap();
+        let mut target = setup();
+        track(&target.connection, "n1", "別の場所.flac", Some("ha"), "Intro", 180_000);
+        let text = |s: &Setup| s.connection.query_row("SELECT text FROM track_lyrics WHERE track_id = 'n1'", [], |row| row.get::<_, String>(0)).ok();
+        restore(&mut target.connection, &backup, true).unwrap();
+        assert_eq!(text(&target), None); // 試すだけなら書かない
+        restore(&mut target.connection, &backup, false).unwrap();
+        assert_eq!(text(&target).as_deref(), Some("控えの歌詞"));
+        for (at, expected) in [("2026-03-01 00:00:00", "サーバーの歌詞"), ("2026-01-01 00:00:00", "控えの歌詞")] {
+            target.connection.execute("UPDATE track_lyrics SET text = 'サーバーの歌詞', updated_at = ?1", [at]).unwrap();
+            restore(&mut target.connection, &backup, false).unwrap();
+            assert_eq!(text(&target).as_deref(), Some(expected));
+        }
     }
 
     #[test]

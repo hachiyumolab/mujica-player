@@ -68,7 +68,7 @@ fn write_row(connection: &Connection, table: &str, row: &Row) -> rusqlite::Resul
 
 // 本体の表と、ID で指している表（表の名前, 列の名前）
 const PLAYLIST: (&str, &[(&str, &str)]) = ("playlists", &[("playlist_entries", "playlist_id"), ("playlist_versions", "playlist_id")]);
-const TRACK: (&str, &[(&str, &str)]) = ("tracks", &[("playlist_entries", "track_id"), ("playback_history", "track_id")]);
+const TRACK: (&str, &[(&str, &str)]) = ("tracks", &[("playlist_entries", "track_id"), ("playback_history", "track_id"), ("track_lyrics", "track_id")]);
 
 pub fn delete_playlist(connection: &mut Connection, id: &str) -> Result<bool, ApiError> {
     delete(connection, PLAYLIST, id)
@@ -123,7 +123,7 @@ pub fn restore(connection: &mut Connection, id: &str) -> Result<(), ApiError> {
     for entry in rows("playlist_entries") {
         put_entry(&transaction, entry)?;
     }
-    for name in ["playlist_versions", "playback_history"] {
+    for name in ["playlist_versions", "playback_history", "track_lyrics"] {
         for row in rows(name) {
             write_row(&transaction, name, row).map_err(failed)?;
         }
@@ -189,7 +189,8 @@ mod tests {
              INSERT INTO playlists(id, name, sort_order) VALUES ('p', '朝', 0), ('q', '夜', 1);
              INSERT INTO playlist_entries(playlist_id, position, track_id) VALUES ('p', 0, 'a'), ('p', 1, 'b'), ('p', 2, 'c'), ('p', 3, 'b');
              INSERT INTO playlist_versions(playlist_id, name, track_ids) VALUES ('p', '前', '[\"a\"]');
-             INSERT INTO playback_history(track_id, played_at) VALUES ('b', '2026-01-01 00:00:00'), ('a', '2026-01-02 00:00:00');",
+             INSERT INTO playback_history(track_id, played_at) VALUES ('b', '2026-01-01 00:00:00'), ('a', '2026-01-02 00:00:00');
+             INSERT INTO track_lyrics(track_id, text) VALUES ('b', '[00:01.00]一行目');",
         )
         .unwrap();
         (dir, c)
@@ -198,14 +199,14 @@ mod tests {
     // 表の中身を、そのまま文字にして比べる
     fn dump(c: &Connection) -> String {
         let all = |table: &str| {
+            let column = if ["playback_history", "track_lyrics"].contains(&table) { "track_id" } else if table.starts_with("playlist_") { "playlist_id" } else { "id" };
             let ids: Vec<String> = c
-                .prepare(&format!("SELECT DISTINCT {} FROM {table} ORDER BY 1", if table == "playback_history" { "track_id" } else if table.starts_with("playlist_") { "playlist_id" } else { "id" }))
+                .prepare(&format!("SELECT DISTINCT {column} FROM {table} ORDER BY 1"))
                 .unwrap()
                 .query_map([], |row| row.get(0))
                 .unwrap()
                 .map(Result::unwrap)
                 .collect();
-            let column = if table == "playback_history" { "track_id" } else if table.starts_with("playlist_") { "playlist_id" } else { "id" };
             ids.iter().map(|id| {
                 let mut rows: Vec<String> = read_rows(c, table, column, id).unwrap().iter().map(|r| json!(r).to_string()).collect();
                 rows.sort();
@@ -213,7 +214,7 @@ mod tests {
             }).collect::<Vec<_>>().join("\n")
         };
         let covers: i64 = c.query_row("SELECT COUNT(*) FROM covers", [], |row| row.get(0)).unwrap();
-        format!("{}|{}|{}|{}|{}|{covers}", all("tracks"), all("playlists"), all("playlist_entries"), all("playlist_versions"), all("playback_history"))
+        format!("{}|{}|{}|{}|{}|{}|{covers}", all("tracks"), all("playlists"), all("playlist_entries"), all("playlist_versions"), all("playback_history"), all("track_lyrics"))
     }
 
     fn order(c: &Connection) -> Vec<String> {
