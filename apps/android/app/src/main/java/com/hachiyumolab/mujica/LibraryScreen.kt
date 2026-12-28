@@ -41,7 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
+internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier, open: (Screen) -> Unit = model::open) {
     val actions = LocalActions.current
     Column(modifier.fillMaxSize()) {
         ScreenHeader("ライブラリ") {
@@ -57,7 +57,7 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
         // 一覧の位置はタブごとに覚える
         val key = "${Screen.Library}:$tab"
         when {
-            tab == LibraryTab.PLAYLISTS -> Playlists(model, key, body)
+            tab == LibraryTab.PLAYLISTS -> Playlists(model, key, body, open)
             tab == LibraryTab.DEVICE -> DeviceTracks(model, key, body)
             model.library.isEmpty() -> LibraryPlaceholder(model, body)
             tab == LibraryTab.ALBUMS -> LazyVerticalGrid(
@@ -70,7 +70,7 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
             ) {
                 items(model.albums, key = { it.key.toString() }) { album ->
                     Tile(
-                        album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), { model.open(Screen.AlbumPage(album.key)) },
+                        album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), { open(Screen.AlbumPage(album.key)) },
                         menu = { groupMenu(actions, album.tracks) },
                     )
                 }
@@ -80,7 +80,7 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
                 LazyColumn(Modifier.fillMaxSize(), state = state) {
                     items(model.artists, key = { it.name }) { group ->
                         GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks, round = true) {
-                            model.open(Screen.ArtistPage(group.name))
+                            open(Screen.ArtistPage(group.name))
                         }
                     }
                 }
@@ -89,7 +89,7 @@ internal fun LibraryScreen(model: AppModel, modifier: Modifier = Modifier) {
             tab == LibraryTab.GENRES -> LazyColumn(body, state = model.listState(key)) {
                 items(model.genres, key = { it.name }) { group ->
                     GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks) {
-                        model.open(Screen.GenrePage(group.name))
+                        open(Screen.GenrePage(group.name))
                     }
                 }
             }
@@ -168,7 +168,7 @@ private fun Songs(model: AppModel, tracks: List<Track>, key: String, modifier: M
 }
 
 @Composable
-private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
+private fun Playlists(model: AppModel, key: String, modifier: Modifier, open: (Screen) -> Unit) {
     val actions = LocalActions.current
     var creating by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -194,7 +194,7 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(listOf(TrackMark.FAVORITE, TrackMark.STAR), key = { it.name }) { kind ->
-            Tile(kind.label, "${model.marked(kind).size} 曲", null, { model.open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) }, menu = { groupMenu(actions, model.marked(kind)) })
+            Tile(kind.label, "${model.marked(kind).size} 曲", null, { open(Screen.MarkPage(kind)) }, art = { MarkArt(kind, it) }, menu = { groupMenu(actions, model.marked(kind)) })
         }
         if (model.baseUrl.isBlank()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -220,7 +220,7 @@ private fun Playlists(model: AppModel, key: String, modifier: Modifier) {
                 item.name,
                 "${item.trackIds.count { it !in hidden }} 曲",
                 Covers.of(model.baseUrl, cover, 480),
-                { model.open(Screen.PlaylistPage(item.id)) },
+                { open(Screen.PlaylistPage(item.id)) },
                 placeholder = MujicaIcons.Queue,
                 menuButton = true,
                 menu = {

@@ -1941,3 +1941,19 @@ a.track-metadata-link:hover {
   min-height: 44px;
   font-size: var(--text-md);
 }
+
+/* ===== 背の低いウィンドウ（200% に拡大したときや、スマホの横向き）：固定の帯を詰めて、一覧の行を残す ===== */
+@media (max-height: 520px) {
+  .app:not(.mobile, .lyrics-editing) {
+    --player-h: 64px;
+    --statusbar-h: 28px;
+  }
+  .app:not(.mobile) .topbar {
+    padding-block: var(--space-1);
+  }
+  .app:not(.mobile) .main {
+    --content-pad-top: var(--space-2);
+    --content-pad-x: var(--space-4);
+    --content-pad-bottom: var(--space-4);
+  }
+}

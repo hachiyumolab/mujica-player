@@ -23,14 +23,15 @@ export function CollectionPlayback({ canPlay, canShuffle, onAction }: {
       <button type="button" className="btn primary" data-dopa="play" disabled={!canPlay} onClick={() => onAction("play")}>
         <PlayIcon />{t("player.play")}
       </button>
-      <button type="button" className="btn" data-dopa="shuffle" disabled={!canShuffle} onClick={() => onAction("shuffle")}>
-        <ShuffleIcon />{t("lib.shufflePlay")}
+      <button type="button" className="btn" data-dopa="shuffle" title={t("lib.shufflePlay")} disabled={!canShuffle} onClick={() => onAction("shuffle")}>
+        <ShuffleIcon /><span className="lib-play-label">{t("lib.shufflePlay")}</span>
       </button>
       <button
         ref={trigger}
         type="button"
         className="btn"
         aria-haspopup="menu"
+        title={t("lib.queueShort")}
         aria-expanded={!!menu && canPlay}
         disabled={!canPlay}
         onClick={(event) => {
@@ -42,7 +43,7 @@ export function CollectionPlayback({ canPlay, canShuffle, onAction }: {
           setMenu({ x: bounds.left, y: bounds.bottom + 4, opener: event.currentTarget });
         }}
       >
-        <QueueIcon />{t("lib.queueShort")}<ChevronRightIcon className="lib-queue-chevron" />
+        <QueueIcon /><span className="lib-play-label">{t("lib.queueShort")}</span><ChevronRightIcon className="lib-queue-chevron" />
       </button>
       {menu && canPlay && (
         <TrackMenu

@@ -8,6 +8,8 @@ import android.Manifest
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import android.content.ComponentName
@@ -193,6 +195,9 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         val config = LocalConfiguration.current
         val short = config.screenHeightDp < 500 // スマホの横向きなど
         val rail = config.screenWidthDp >= 840 && !short // タブレットでは、下の帯の代わりに左にメニューを置く
+        // タブレットでは、ライブラリと検索から開いたページを、一覧の右に並べる
+        val paned = rail && bars && !model.needsConnection && model.root != Screen.Home &&
+            screen != model.root && screen != Screen.Settings
         // 文字を入力している間は、下の帯をしまって入力欄を広く使う
         val typing = rememberKeyboardVisible()
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -204,10 +209,17 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
                         if (rail && bars) SideRail(model)
                         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                             // 広い画面でも、曲名と右端のボタンが離れすぎないようにする
-                            Column(Modifier.fillMaxHeight().widthIn(max = 960.dp)) {
+                            Column(Modifier.fillMaxHeight().widthIn(max = if (paned) LIST_PANE + 960.dp else 960.dp)) {
                                 val body = Modifier.weight(1f)
                                 when {
                                     model.needsConnection -> WelcomeScreen(model, body)
+                                    paned -> Row(body) {
+                                        val list = Modifier.width(LIST_PANE)
+                                        if (model.root == Screen.Library) LibraryScreen(model, list, model::show)
+                                        else SearchScreen(model, list, model::show)
+                                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        DetailScreen(model, screen, Modifier.weight(1f))
+                                    }
                                     screen == Screen.Home -> HomeScreen(model, body)
                                     screen == Screen.Library -> LibraryScreen(model, body)
                                     screen == Screen.Search -> SearchScreen(model, body)
@@ -242,6 +254,8 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         }
     }
 }
+
+private val LIST_PANE = 360.dp // 2 列のときの、一覧の幅
 
 // ソフトキーボードが出ているか
 @Composable
