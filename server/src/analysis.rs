@@ -7,7 +7,7 @@
 //!
 //! - サーバーは中身を解釈しない。画面側が決めた形（JSON）のまま、曲ごとに 1 つ持つ。
 //! - `?v=` は解析のやり方の番号。画面側が解析のやり方を変えたら番号を上げ、古い結果は使わない。
-//! - 曲の音源が変わったら（中身の指紋が変わったら）、前の結果は返さない。
+//! - 曲の音源が変わったら（中身のハッシュが変わったら）、前の結果は返さない。
 
 use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
@@ -102,7 +102,7 @@ async fn store_analysis(
     }
 }
 
-/// 曲の音源の目印。中身の指紋があればそれを、まだ無ければ曲 ID を使う（音声の変換の控えと同じ考え方）。
+/// 曲の音源の目印。中身のハッシュがあればそれを、まだ無ければ曲 ID を使う（音声の変換の控えと同じ考え方）。
 fn stamp_of(connection: &Connection, id: &str) -> Result<Option<String>, ApiError> {
     connection
         .query_row(

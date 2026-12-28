@@ -1,11 +1,11 @@
 // サーバーのバックアップ。プレイリスト・同期している記録（お気に入り・スター・再生の記録）・再生履歴・アプリで編集した歌詞を、
 // 1 つの JSON ファイルに書き出し、あとから戻せるようにする。
 //
-// 曲は「曲の ID」ではなく「曲の参照（内容の指紋・パス・曲名など）」で書く。曲の ID は、取り込みのたびにサーバーが
+// 曲は「曲の ID」ではなく「曲の参照（内容のハッシュ・パス・曲名など）」で書く。曲の ID は、取り込みのたびにサーバーが
 // 付けるので、DB を作り直すと変わってしまう。復元のときは、今のカタログから、
-//   1. 内容の指紋（content_hash）が同じ曲
+//   1. 内容のハッシュ（content_hash）が同じ曲
 //   2. なければ、曲名・アーティスト名・アルバム名が同じで、長さがほぼ同じ曲
-// の順に探して、新しい ID につなぎ直す。パス（フォルダ構成）が変わっていても、指紋が同じなら同じ曲として見つかる。
+// の順に探して、新しい ID につなぎ直す。パス（フォルダ構成）が変わっていても、ハッシュが同じなら同じ曲として見つかる。
 //
 // 曲のカタログ・音声・ジャケット・解析結果は入れない（音楽フォルダから作り直せる）。
 
@@ -59,7 +59,7 @@ pub struct TrackRef {
     /// ファイル全体の SHA-256。パスや曲の ID が変わっても、中身が同じなら同じ値になる
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
-    /// 音楽フォルダからの相対パス（どこにあったかの参考。指紋が合えばパスは問わない）
+    /// 音楽フォルダからの相対パス（どこにあったかの参考。ハッシュが合えばパスは問わない）
     #[serde(default)]
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -128,7 +128,7 @@ pub struct Backup {
     #[serde(default)]
     pub history: Vec<BackupHistory>,
     /// 端末の間で同期している記録（曲の印・過去の選曲・再生の記録）。
-    /// キーは端末が決めたもので、内容の指紋を使っている。サーバーは中身を解釈しない
+    /// キーは端末が決めたもので、内容のハッシュを使っている。サーバーは中身を解釈しない
     #[serde(default)]
     pub listening: Vec<Record>,
     /// ゲームの記録。この項目が無い前のバックアップは、空として読む
@@ -356,7 +356,7 @@ impl Catalog {
                 return Some((entry.id.clone(), Via::Hash));
             }
         }
-        // 指紋が合わないとき（タグの書き換えなどで、ファイルの中身が変わった曲）は、曲の情報で探す
+        // ハッシュが合わないとき（タグの書き換えなどで、ファイルの中身が変わった曲）は、曲の情報で探す
         let key = info_key(&track.title, &track.artist, &track.album)?;
         let entries = self.by_info.get(&key)?;
         let near: Vec<Entry> = entries
@@ -521,7 +521,7 @@ pub fn restore(connection: &mut Connection, backup: &Backup, dry_run: bool) -> R
     // すべてを 1 つのトランザクションで戻す。途中で失敗したときも、dry_run のときも、コミットせずに捨てる
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
 
-    // 端末で同期している記録は、曲の ID を使わない（指紋がキー）ので、そのまま戻す。新しい操作が勝つ
+    // 端末で同期している記録は、曲の ID を使わない（ハッシュがキー）ので、そのまま戻す。新しい操作が勝つ
     if !dry_run {
         listening_sync::restore_records(&transaction, backup.listening.clone())?;
         // ゲームの記録は足し合わせるだけ（同じ記録は増えない）
@@ -1104,7 +1104,7 @@ mod tests {
     }
 
     #[test]
-    fn フォルダ構成が変わり_曲の_id_が変わっても_指紋で戻る() {
+    fn フォルダ構成が変わり_曲の_id_が変わっても_ハッシュで戻る() {
         let source = original();
         let bytes = exported(&source);
 
@@ -1213,10 +1213,10 @@ mod tests {
     }
 
     #[test]
-    fn ファイルの中身が変わって指紋が違う曲は_曲の情報と長さで探す() {
+    fn ファイルの中身が変わってハッシュが違う曲は_曲の情報と長さで探す() {
         let bytes = exported(&original());
         let mut target = setup();
-        // a は、タグを書き換えたので指紋が違う（長さは 0.4 秒の違い）。長さが大きく違う曲は、同じ曲とみなさない
+        // a は、タグを書き換えたのでハッシュが違う（長さは 0.4 秒の違い）。長さが大きく違う曲は、同じ曲とみなさない
         track(&target.connection, "n1", "01.flac", Some("changed"), "intro", 180_400);
         track(&target.connection, "x1", "other.flac", Some("zzz"), "Verse", 260_000);
         let report = restore(&mut target.connection, &parse(&bytes).unwrap(), false).unwrap();

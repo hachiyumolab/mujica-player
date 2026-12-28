@@ -1294,7 +1294,7 @@ mod tests {
         let (_temp, music, db) = workspace();
         let wav = crate::uploads::tests::silent_wav(1);
         place(&music, "a.wav", &wav);
-        // 登録時には長さが 0 のまま（読み直すと、実際の長さと内容の指紋が入る）
+        // 登録時には長さが 0 のまま（読み直すと、実際の長さと内容のハッシュが入る）
         register(&db, "INSERT INTO tracks(id, source_path, duration_ms, format, file_size) VALUES ('one', 'a.wav', 0, 'Wav', 10)");
         let state = stream_state(&music, &db);
 
@@ -1305,7 +1305,7 @@ mod tests {
         let stored = database::get(&db, "one").unwrap().unwrap();
         assert!(stored.duration_ms > 0);
         assert!(!stored.source_missing);
-        // 内容の指紋（SHA-256）は、ファイルの中身から計算される
+        // 内容のハッシュ（SHA-256）は、ファイルの中身から計算される
         let expected = {
             let mut hasher = sha2::Sha256::new();
             sha2::Digest::update(&mut hasher, &wav);

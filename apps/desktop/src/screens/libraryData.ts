@@ -18,7 +18,7 @@ export type Track = {
   durationSec: number;
   missing: boolean;
   hasCover: boolean;
-  coverHash?: string; // ジャケット画像の指紋（同じ絵なら同じ値。古いサーバーや端末の曲には無い）
+  coverHash?: string; // ジャケット画像のハッシュ（同じ絵なら同じ値。古いサーバーや端末の曲には無い）
   sourcePath: string; // 音楽フォルダ内の場所（音楽フォルダからの相対パス）
   format: string; // 音声の形式（Flac・Mp3 など。分からなければ空文字）
   addedAt: string; // ライブラリに登録された日時（「最近追加」の並びに使う。分からなければ空文字）
@@ -250,14 +250,14 @@ export type Album = {
   trackIds: string[];
   coverTrackId: string | null; // ジャケットを持つ曲のうち先頭の曲（無ければ null）
   // ジャケットの種類ごとに 1 曲ずつ（出てきた順）。1 種類なら [coverTrackId]、ジャケットが無ければ空。
-  // 指紋の無い曲（古いサーバー）は、見分けられないので、まとめて 1 種類に数える
+  // ハッシュの無い曲（古いサーバー）は、見分けられないので、まとめて 1 種類に数える
   coverTrackIds: string[];
 };
 
 // 曲をアルバム（アーティストとアルバム名の組）ごとにまとめる。並びは曲の並びの順（初めて出た順）。
 export function groupAlbums(tracks: Track[]): Album[] {
   const byKey = new Map<string, Album>();
-  const seen = new Map<string, Set<string>>(); // アルバムごとに、見たジャケットの指紋
+  const seen = new Map<string, Set<string>>(); // アルバムごとに、見たジャケットのハッシュ
   for (const t of tracks) {
     const key = `${t.albumArtist}\u0000${t.album}`;
     let album = byKey.get(key);
