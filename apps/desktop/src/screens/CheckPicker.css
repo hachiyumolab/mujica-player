@@ -4,20 +4,32 @@
   flex-direction: column;
   overflow: hidden;
 }
+/* 検索欄があるときは、一覧を絞り込んでも窓の大きさを変えない */
+.modal.check-picker:has(.modal-search) {
+  height: min(600px, 100%);
+}
+.check-picker .modal-title {
+  margin-bottom: var(--space-1);
+}
 .check-picker-track {
+  flex: none;
   margin: 0 0 var(--space-3);
   color: var(--text-muted);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .check-picker-list {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-1) var(--space-3);
+  align-content: start;
+  gap: 0 var(--space-2);
   min-height: 0;
   padding: 0;
-  margin: 0;
+  margin: 0 calc(-1 * var(--space-2)); /* 乗せたときの背景の分だけ広げ、チェックの左端を見出しにそろえる */
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -26,12 +38,30 @@
 .check-picker-list label {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+@media (hover: hover) {
+  .check-picker-list label {
+    min-height: 38px;
+  }
+  .check-picker-list label:hover:not(:has(input:disabled)) {
+    background: var(--hover);
+  }
+}
+.check-picker-list label.hit {
+  background: var(--hover);
 }
 
 .check-picker-list input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
   accent-color: var(--accent);
 }
 
@@ -41,4 +71,34 @@
 
 .check-picker-list small {
   color: var(--text-muted);
+}
+
+.check-picker .modal-search {
+  margin-bottom: var(--space-2);
+}
+.check-picker-more {
+  grid-column: 1 / -1;
+  padding: var(--space-2);
+}
+.check-picker-more .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 38px;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.check-picker-more svg {
+  flex: none;
+}
+
+.check-picker-note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
+.check-picker-note + .modal-actions {
+  margin-top: var(--space-3);
 }

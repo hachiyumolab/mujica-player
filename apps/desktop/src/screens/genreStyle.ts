@@ -25,7 +25,7 @@ const PRESET_HUE: Record<string, number> = {
 };
 
 // 名前を引きやすい形にする（全角半角・大文字小文字・記号・空白の違いを無くす）
-function normalize(genre: string): string {
+export function genreKey(genre: string): string {
   return genre.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
@@ -84,7 +84,7 @@ export function formatGenres(value: string): string {
 // ジャンルの色相（0〜359）。決めてあるジャンルはその色、知らないジャンルは名前から自動で決める。
 // ジャンルが無い（空）ときは null（色を付けず、無彩色のタイルにする）
 export function genreHue(genre: string): number | null {
-  const key = normalize(genre);
+  const key = genreKey(genre);
   if (key === "") return null;
   return PRESET_HUE[key] ?? hashOf(key) % 360;
 }

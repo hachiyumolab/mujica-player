@@ -46,7 +46,7 @@ export function SongAdder({ trackIds, tracks, art, onAdd, onClose }: Props) {
     <div className="modal-backdrop pladd-backdrop">
       <div className="modal pladd" role="dialog" aria-modal="true" aria-labelledby="pladd-title" data-swipe-ignore="">
         <h2 id="pladd-title" className="modal-title">{t("pladd.add")}</h2>
-        <input type="search" className="pladd-search" autoFocus value={query} placeholder={t("pladd.search")}
+        <input type="search" className="modal-search" autoFocus value={query} placeholder={t("pladd.search")}
           aria-label={t("pladd.search")} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
         <ul className="pladd-list" ref={list}>
           {found.slice(0, limit).map((track) => {
