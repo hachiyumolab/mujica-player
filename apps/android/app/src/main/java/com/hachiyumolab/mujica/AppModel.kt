@@ -168,6 +168,12 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
         stack.add(next)
     }
 
+    // 2 列のときに一覧から開く。右のページは積まずに入れ替える
+    fun show(next: Screen) {
+        if (screen != next) stack.subList(1, stack.size).clear()
+        open(next)
+    }
+
     fun openRoot(root: Screen) {
         // 同じタブをもう一度押したら、最初の画面に戻る。最初の画面なら、一覧の先頭に戻る
         if (this.root == root) {

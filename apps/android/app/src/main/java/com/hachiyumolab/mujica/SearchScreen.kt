@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier) {
+internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier, open: (Screen) -> Unit = model::open) {
     val actions = LocalActions.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -73,7 +73,7 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier) {
                     items(artists, key = { "artist:${it.name}" }) { group ->
                         GroupRow(group.name, "${group.tracks.size} 曲", Covers.of(model.baseUrl, group.cover, 160), group.tracks, round = true) {
                             focus.clearFocus()
-                            model.open(Screen.ArtistPage(group.name))
+                            open(Screen.ArtistPage(group.name))
                         }
                     }
                 }
@@ -84,7 +84,7 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier) {
                             items(albums, key = { it.key.toString() }) { album ->
                                 Tile(album.title, album.artist, Covers.of(model.baseUrl, album.cover, 480), {
                                     focus.clearFocus()
-                                    model.open(Screen.AlbumPage(album.key))
+                                    open(Screen.AlbumPage(album.key))
                                 }, Modifier.width(128.dp), menu = { groupMenu(actions, album.tracks) })
                             }
                         }
