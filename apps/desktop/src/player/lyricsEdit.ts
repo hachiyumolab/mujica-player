@@ -3,7 +3,7 @@ import { lrcRows, tidyLyrics } from "./lyricsText";
 
 /** 1 行。time は歌い出しの秒（まだ付けていなければ null）。文字が空で時刻のある行は「間奏」（次の行まで歌詞を出さない） */
 export type EditLine = { text: string; time: number | null };
-/** 編集中の歌詞。cur は選んでいる行（次に時刻を付ける行か、直している行）。無ければ -1 */
+/** 編集中の歌詞。cur は選んでいる行（次に時刻を付ける行か、時刻を直している行）。無ければ -1 */
 export type LyricsDoc = { lines: EditLine[]; cur: number };
 
 const round = (seconds: number) => Math.max(0, Math.round(seconds * 100) / 100); // LRC は 100 分の 1 秒まで
@@ -51,9 +51,20 @@ export function toLrc(lines: EditLine[]): string {
   }).join("\n")) ?? "";
 }
 
-/** 選んでいる行に時刻を付けて、次の行へ進む */
-export function stamp({ lines, cur }: LyricsDoc, time: number): LyricsDoc {
-  return { lines: withTimes(lines, (line, i) => (i === cur ? round(time) : line.time)), cur: nextSung(lines, cur) };
+/**
+ * 次に時刻を付ける行。時刻のある行を選んで直している間は、そのあとの、まだ付けていない行（後ろに無ければ、最初の付けていない行）。
+ * 直した行を選んだまま続きを付けても、直した時刻を上書きしないため。全部付いていれば -1
+ */
+export function targetOf({ lines, cur }: LyricsDoc): number {
+  const after = lines.findIndex((line, i) => i >= cur && sung(line) && line.time === null);
+  return after < 0 ? firstUntimed(lines) : after;
+}
+
+/** 次の行に時刻を付けて、その次へ進む */
+export function stamp(doc: LyricsDoc, time: number): LyricsDoc {
+  const cur = targetOf(doc);
+  const lines = withTimes(doc.lines, (line, i) => (i === cur ? round(time) : line.time));
+  return { lines, cur: targetOf({ lines, cur }) };
 }
 
 /** 1 行戻る：前の行の時刻を消して選び直す。間の間奏の時刻も消す（付け直した時刻と前後しないように） */
@@ -64,11 +75,13 @@ export function stepBack(doc: LyricsDoc): LyricsDoc {
   return { lines: withTimes(doc.lines, (line, i) => (i >= target && i < end ? null : line.time)), cur: target };
 }
 
-/** 間奏：選んでいる行の直前の空の行に時刻を付ける。空の行が無ければ足す */
+/** 間奏：歌っている行のすぐ後ろの空の行に時刻を付ける。空の行が無ければ足す */
 export function interlude({ lines, cur }: LyricsDoc, time: number): LyricsDoc {
-  const at = cur < 0 ? lines.length : cur;
-  if (at > 0 && !sung(lines[at - 1])) return { lines: withTimes(lines, (line, i) => (i === at - 1 ? round(time) : line.time)), cur };
-  return { lines: [...lines.slice(0, at), { text: "", time: round(time) }, ...lines.slice(at)], cur: cur < 0 ? cur : cur + 1 };
+  const singing = lineAt(lines, time);
+  const blank = [singing, singing + 1].find((i) => lines[i] && !sung(lines[i]));
+  if (blank !== undefined) return { lines: withTimes(lines, (line, i) => (i === blank ? round(time) : line.time)), cur };
+  const at = singing + 1;
+  return { lines: [...lines.slice(0, at), { text: "", time: round(time) }, ...lines.slice(at)], cur: cur < at ? cur : cur + 1 };
 }
 
 /** 選んでいる行（rest なら、そこから後ろすべて）の時刻をずらす */
