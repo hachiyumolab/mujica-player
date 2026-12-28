@@ -954,7 +954,7 @@ export const ja = {
   "season.christmas": "クリスマス",
   "season.valentine": "バレンタイン",
   "season.spring": "春",
-  "season.rainy": "雨",
+  "season.rainy": "梅雨",
   "season.tanabata": "七夕",
   "season.summer": "夏",
   "season.endsummer": "夏の終わり",

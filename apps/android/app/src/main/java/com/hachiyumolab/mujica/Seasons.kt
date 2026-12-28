@@ -14,7 +14,7 @@ internal val SEASON_TITLES = mapOf(
     "christmas" to "クリスマス",
     "valentine" to "バレンタイン",
     "spring" to "春",
-    "rainy" to "雨",
+    "rainy" to "梅雨",
     "tanabata" to "七夕",
     "summer" to "夏",
     "endsummer" to "夏の終わり",
