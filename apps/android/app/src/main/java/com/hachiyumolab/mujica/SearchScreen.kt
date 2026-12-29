@@ -38,9 +38,7 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier, open: 
     val artists = remember(key, model.artists) {
         if (key.isEmpty()) emptyList() else model.artists.filter { key in searchKey(it.name) }.take(5)
     }
-    val albums = remember(key, model.albums) {
-        if (key.isEmpty()) emptyList() else model.albums.filter { key in searchKey(it.title) }.take(12)
-    }
+    val albums = remember(key, model.albums) { searchAlbums(model.albums, key).take(12) }
 
     // 言葉を変えたら、結果の先頭から見せる
     fun search(text: String) {

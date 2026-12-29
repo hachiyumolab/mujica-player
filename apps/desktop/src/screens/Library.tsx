@@ -15,7 +15,7 @@ import { MARK_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import {
-  coverAt, distinctCovers, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
+  coverAt, distinctCovers, groupAlbums, searchAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
   type Sort, type Track, formatArtists,
 } from "./libraryData";
 import { formatTotal } from "./playback";
@@ -62,7 +62,7 @@ import { useResumeQueue } from "./useResumeQueue";
 import { useRowWindow } from "./useRowWindow";
 import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
-import { SearchHits, pickHits } from "./SearchHits";
+import { HITS_MAX, SearchHits, pickHits } from "./SearchHits";
 import { SearchStart, useRecentSearches } from "./SearchStart";
 import { LibraryEmpty } from "./LibraryEmpty";
 import { LibraryHome } from "./LibraryHome";
@@ -335,7 +335,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   // 検索の結果の上に出す、名前が一致したアーティストとアルバム
   const hits = useMemo(() => {
     if (source !== "songs" || !search) return null;
-    const found = { artists: pickHits(groupArtists(visible, false, search), (a) => a.name, search), albums: pickHits(groupAlbums(visible), (a) => a.title, search) };
+    const found = { artists: pickHits(groupArtists(visible, false, search), (a) => a.name, search), albums: searchAlbums(groupAlbums(visible), search).slice(0, HITS_MAX) };
     return found.artists.length + found.albums.length > 0 ? found : null;
   }, [source, search, visible]);
   const [recents, rememberRecents] = useRecentSearches(searchPage ? search : "", shown.length > 0);

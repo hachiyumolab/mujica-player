@@ -105,6 +105,13 @@ class LibraryTest {
     }
 
     @Test
+    fun searchAlbumsPutsTitleHitsBeforeArtistHits() {
+        fun album(name: String, artist: String) = Album(AlbumKey(name, artist), listOf(song(name)))
+        val albums = listOf(album("Tide", "Harbor"), album("other", "x"), album("Harbor Days", "Tide"))
+        assertEquals(listOf("Harbor Days", "Tide"), searchAlbums(albums, "harbor").map { it.title })
+    }
+
+    @Test
     fun newestAlbumsComeFirst() {
         val albums = albumsOf(
             listOf(

@@ -30,6 +30,7 @@ import {
   groupGenres,
   nextSort,
   byNameRank,
+  searchAlbums,
 } from "./libraryData.ts";
 import type { ApiTrack } from "../qiDrive/client.ts";
 import type { Track } from "./libraryData.ts";
@@ -538,6 +539,11 @@ test("⌘・Ctrl・Shift のクリックで選ぶ：1 つずつ、起点から�
 test("検索の結果：曲名がぴったり同じ曲、先頭から一致する曲、途中で一致する曲の順に並ぶ", () => {
   const names = ["別の曲", "Harbor Lights", "New Harbor", "ＨＡＲＢＯＲ", "Harbor Town"];
   assert.deepEqual(byNameRank(names, (name) => name, " harbor "), ["ＨＡＲＢＯＲ", "Harbor Lights", "Harbor Town", "New Harbor", "別の曲"]);
+});
+
+test("検索の結果のアルバム：名前の一致が先で、アーティストの一致も出る", () => {
+  const albums = [{ title: "Tide", artist: "Harbor" }, { title: "別の盤", artist: "別の人" }, { title: "Harbor Days", artist: "Tide" }];
+  assert.deepEqual(searchAlbums(albums, "harbor").map((a) => a.title), ["Harbor Days", "Tide"]);
 });
 
 test("名前の分からないアーティストは、どちらの向きでも最後", () => {

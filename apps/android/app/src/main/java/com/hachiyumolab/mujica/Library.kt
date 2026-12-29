@@ -203,6 +203,13 @@ internal fun searchTracks(tracks: Collection<Track>, query: String): List<Track>
     }.sortedByDescending { it.second }.map { it.first }
 }
 
+// 検索語に合うアルバム。アルバム名で一致するものを先に、続けてアーティストが一致するものを並べる（key は searchKey 済み）
+internal fun searchAlbums(albums: List<Album>, key: String): List<Album> {
+    if (key.isEmpty()) return emptyList()
+    val (byTitle, rest) = albums.partition { key in searchKey(it.title) }
+    return byTitle + rest.filter { key in searchKey(it.artist) }
+}
+
 // 追加が新しい順のアルバム
 internal fun newestAlbums(albums: List<Album>, limit: Int = 12): List<Album> =
     albums.sortedByDescending { it.addedAt }.take(limit)

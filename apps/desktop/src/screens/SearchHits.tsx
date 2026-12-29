@@ -6,7 +6,7 @@ import { TOUCH } from "../device";
 import type { AlbumMenu } from "./Home";
 import { byNameRank, nameRank, type Album, type ArtistGroup } from "./libraryData";
 
-const HITS_MAX = 3; // それぞれに出す数
+export const HITS_MAX = 3; // それぞれに出す数
 
 // 名前が一致したものを、一致の強い順に選ぶ
 export function pickHits<T>(list: T[], nameOf: (item: T) => string, query: string): T[] {

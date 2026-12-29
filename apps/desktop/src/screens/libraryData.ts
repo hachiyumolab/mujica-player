@@ -221,6 +221,12 @@ export function byNameRank<T>(list: T[], nameOf: (item: T) => string, query: str
   return list.map((item) => ({ item, rank: nameRank(nameOf(item), query) })).sort((a, b) => a.rank - b.rank).map(({ item }) => item);
 }
 
+// 検索語に合うアルバム。アルバム名で一致するものを先に、続けてアルバムアーティストが一致するものを並べる
+export function searchAlbums<T extends { title: string; artist: string }>(albums: T[], query: string): T[] {
+  const rank = (a: T) => (nameRank(a.title, query) < 3 ? nameRank(a.title, query) : 3 + nameRank(a.artist, query));
+  return albums.map((album) => ({ album, rank: rank(album) })).filter((a) => a.rank < 6).sort((a, b) => a.rank - b.rank).map((a) => a.album);
+}
+
 // 検索語に合うジャンル。名前の一致が強い順。「J-Pop」で「JPop」が見つかるように、記号と空白の違いは無視する
 export function searchGenres(names: string[], query: string): string[] {
   if (!query.trim()) return names;
