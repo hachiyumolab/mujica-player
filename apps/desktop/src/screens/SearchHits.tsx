@@ -1,17 +1,10 @@
-// 検索の結果の上に出す、名前が一致したアーティストとアルバム。押すとそのページを開く
+// 検索の結果の上に出す、アーティストとアルバム。押すとそのページを開く。選び方は findHits.ts
 import type { ReactNode } from "react";
 import { t } from "../i18n";
 import { AlbumIcon, ArtistIcon } from "../icons";
 import { TOUCH } from "../device";
 import type { AlbumMenu } from "./Home";
-import { byNameRank, nameRank, type Album, type ArtistGroup } from "./libraryData";
-
-export const HITS_MAX = 3; // それぞれに出す数
-
-// 名前が一致したものを、一致の強い順に選ぶ
-export function pickHits<T>(list: T[], nameOf: (item: T) => string, query: string): T[] {
-  return byNameRank(list.filter((item) => nameRank(nameOf(item), query) < 3), nameOf, query).slice(0, HITS_MAX);
-}
+import type { Album, ArtistGroup } from "./libraryData";
 
 export function SearchHits({ artists, albums, artOf, onArtist, onAlbum, onMenu, onHold }: AlbumMenu & {
   artists: ArtistGroup[];

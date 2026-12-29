@@ -15,6 +15,7 @@
 // 言葉の一覧は seasonDictionary/seasons.json にある。Android 版も同じファイルを読む。
 import dictionary from "./seasonDictionary/seasons.json";
 import { trackKey } from "../listening/listeningData";
+import { normalizeText } from "../searchText";
 import type { SeasonPin } from "../listening/seasonPins";
 import { hashOf } from "./genreStyle";
 import type { Track } from "./libraryData";
@@ -84,12 +85,6 @@ function weakMonthGroupsOf(season: Season): string[] {
 }
 
 // ---- 言葉の判定 ----
-
-// 比べるための正規化：全角・半角をそろえ、小文字にし、アクセント記号を外す（Noël → noel）。1 文字ずつ点で区切った英字はつなげる（S.N.O.W. → snow）
-export function normalizeText(text: string): string {
-  return text.normalize("NFKC").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
-    .replace(/(?<![a-z0-9])(?:[a-z]\.){2,}[a-z]?(?![a-z0-9])/g, (word) => word.replace(/\./g, ""));
-}
 
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const LATIN = /^[\p{Script=Latin}\p{N} '’-]+\*?$/u;

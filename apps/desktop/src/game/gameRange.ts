@@ -1,7 +1,8 @@
 // クイズで使う、曲の範囲（すべての曲・プレイリスト・アルバム・ジャンル）。一覧と、選んだ範囲の保存。
 import { useState } from "react";
 import { readPref, writePref } from "../screens/gridView";
-import { foldName, sortEntries, type ArtistSort } from "./artistPicker";
+import { nameMatches } from "../searchText";
+import { sortEntries, type ArtistSort } from "./artistPicker";
 
 export type RangeKind = "playlist" | "album" | "genre";
 export const RANGE_KINDS: RangeKind[] = ["playlist", "album", "genre"];
@@ -56,9 +57,9 @@ export function rangeEntries<T extends { id: string; heardAt?: number }>(
   compareName: (a: string, b: string) => number, minSongs: number, countOf: (songs: T[]) => number,
 ): RangeEntry[] {
   const byId = new Map(tracks.map((track) => [track.id, track]));
-  const needle = foldName(query);
+  const needle = query.trim();
   const entries = groups.flatMap((group): RangeEntry[] => {
-    if (needle && !foldName(`${group.name} ${group.artist ?? ""}`).includes(needle)) return [];
+    if (needle && !nameMatches(`${group.name} ${group.artist ?? ""}`, needle)) return [];
     const songs = group.trackIds.flatMap((id) => byId.get(id) ?? []);
     const count = countOf(songs);
     const playable = count >= minSongs;

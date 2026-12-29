@@ -34,11 +34,8 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier, open: 
     val state = model.listState(Screen.Search)
     val query = model.query
     val songs = remember(query, model.library) { searchTracks(model.library, query) }
-    val key = searchKey(query).trim()
-    val artists = remember(key, model.artists) {
-        if (key.isEmpty()) emptyList() else model.artists.filter { key in searchKey(it.name) }.take(5)
-    }
-    val albums = remember(key, model.albums) { searchAlbums(model.albums, key).take(12) }
+    val artists = remember(query, songs, model.artists) { searchArtists(model.artists, query, songs).take(5) }
+    val albums = remember(query, songs, model.albums) { searchAlbums(model.albums, query, songs).take(12) }
 
     // 言葉を変えたら、結果の先頭から見せる
     fun search(text: String) {

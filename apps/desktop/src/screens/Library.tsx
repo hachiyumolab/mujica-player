@@ -15,7 +15,7 @@ import { MARK_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import {
-  coverAt, distinctCovers, groupAlbums, searchAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
+  coverAt, distinctCovers, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
   type Sort, type Track, formatArtists,
 } from "./libraryData";
 import { formatTotal } from "./playback";
@@ -62,7 +62,8 @@ import { useResumeQueue } from "./useResumeQueue";
 import { useRowWindow } from "./useRowWindow";
 import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
-import { HITS_MAX, SearchHits, pickHits } from "./SearchHits";
+import { SearchHits } from "./SearchHits";
+import { findHits } from "./findHits";
 import { SearchStart, useRecentSearches } from "./SearchStart";
 import { LibraryEmpty } from "./LibraryEmpty";
 import { LibraryHome } from "./LibraryHome";
@@ -276,11 +277,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     setConfirmDropOffline(null);
   }, [active, baseUrl, source, albumKey, artistKey, genreKey, deviceOnly, search]);
 
-  const visible: Track[] = useMemo(() => {
+  // 検索する前の、この一覧の曲（絞り込みは済ませたもの）
+  const ranged: Track[] = useMemo(() => {
     const order = pendingReorder && pendingReorder.playlistId === playlist?.id ? pendingReorder.ids : playlist?.track_ids;
     const list = order ? playlistTracks(tracks, order) : seasonPage ? seasonal?.tracks ?? [] : source.startsWith("pl:") ? [] : tracks;
-    return matchTracks(list, search).filter((track) => (!deviceOnly || localPaths.has(track.id)) && onlyMarks.every((mark) => marks[mark].has(track.id)) && (!onlyStars || (onlyStars.exact ? stars.get(track.id) === onlyStars.count : (stars.get(track.id) ?? 0) >= onlyStars.count)));
-  }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, search, deviceOnly, localPaths, onlyMarks, marks, onlyStars, stars]);
+    return list.filter((track) => (!deviceOnly || localPaths.has(track.id)) && onlyMarks.every((mark) => marks[mark].has(track.id)) && (!onlyStars || (onlyStars.exact ? stars.get(track.id) === onlyStars.count : (stars.get(track.id) ?? 0) >= onlyStars.count)));
+  }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, deviceOnly, localPaths, onlyMarks, marks, onlyStars, stars]);
+  const visible = useMemo(() => matchTracks(ranged, search), [ranged, search]);
   const albums = useMemo(() => groupAlbums(visible), [visible]);
   // 表示する曲が０件になっても、開いているアルバムの名前とジャケットは残す。
   const album = useMemo(() => albumKey === null ? null
@@ -332,12 +335,12 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     return source === "songs" && search ? byNameRank(list, (track) => track.title, search) : list;
   }, [searchPage, search, visible, album, artistPage, source, genreKey, sort, playsOf, stars]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
-  // 検索の結果の上に出す、名前が一致したアーティストとアルバム
+  // 検索の結果の上に出す、アーティストとアルバム
   const hits = useMemo(() => {
     if (source !== "songs" || !search) return null;
-    const found = { artists: pickHits(groupArtists(visible, false, search), (a) => a.name, search), albums: searchAlbums(groupAlbums(visible), search).slice(0, HITS_MAX) };
+    const found = findHits(visible, ranged, search);
     return found.artists.length + found.albums.length > 0 ? found : null;
-  }, [source, search, visible]);
+  }, [source, search, visible, ranged]);
   const [recents, rememberRecents] = useRecentSearches(searchPage ? search : "", shown.length > 0);
   // 今いるタブをもう一度押したら、検索語を消す（検索ページでは、そのまま入力を続けられるように、検索欄を選ぶ）
   useEffect(() => {

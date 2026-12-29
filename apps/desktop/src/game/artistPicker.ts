@@ -1,6 +1,7 @@
 // アーティスト検定で選ぶアーティストの一覧を作る（画面から切り離した計算だけ。テストしやすくするため）。
 // 絞り込みと並べ替えは、曲の範囲の一覧（gameRange.ts）でも使う
 
+import { nameMatches } from "../searchText";
 import { GUESS_CLIP_SECONDS, normalizeTitle } from "./quizCore";
 
 /** アーティスト検定に挑戦できる、最低の曲数。4 択を本人の曲だけで作れて、最後の 1 問が消去法だけにならない数 */
@@ -29,9 +30,6 @@ export type ArtistEntry = {
 
 export type ArtistSort = "count" | "name" | "recent";
 export const ARTIST_SORTS: ArtistSort[] = ["count", "name", "recent"];
-
-/** 名前の比べ方：全角・半角と、大文字・小文字を区別しない */
-export const foldName = (name: string) => name.trim().normalize("NFKC").toLocaleLowerCase();
 
 /** 一覧の行を並べ替える（渡した配列を並べ替えて返す） */
 export function sortEntries<T extends { name: string; count: number; heardAt: number | null }>(entries: T[], sort: ArtistSort, compareName: (a: string, b: string) => number): T[] {
@@ -80,10 +78,10 @@ export function artistEntries(
       group.albums.set(track.album, album);
     }
   }
-  const needle = foldName(query);
+  const needle = query.trim();
   const entries: ArtistEntry[] = [];
   for (const [name, group] of groups) {
-    if (needle && !foldName(name).includes(needle)) continue;
+    if (needle && !nameMatches(name, needle)) continue;
     const count = group.titles.size;
     const playable = count >= minSongs;
     if (!playable && !needle) continue;
