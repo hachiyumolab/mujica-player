@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SeasonPin } from "../listening/seasonPins";
 import type { Track } from "./libraryData";
-import { SEASONS, activeSeasons, isInSeason, normalizeText, scoreText, seasonalPick, seasonState, type Season } from "./seasonalData";
+import { SEASONS, activeSeasons, isInSeason, scoreText, seasonalPick, seasonState, type Season } from "./seasonalData";
+import { normalizeText } from "../searchText";
 
 // テスト用の曲（曲名とアルバム名だけを変えて使う。名前は、実在しない架空のもの）
 function track(id: string, title: string, album = "アルバム"): Track {

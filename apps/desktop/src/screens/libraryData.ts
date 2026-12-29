@@ -2,6 +2,7 @@
 // 曲の情報は Mujica API（タグから読んだもの）をそのまま使い、ファイル名からは推測しない。
 import type { ApiTrack } from "../qiDrive/client";
 import { compareText, inEveryLanguage, t } from "../i18n";
+import { nameMatches, nameRank } from "../searchText";
 import { genreNames, genreKey } from "./genreStyle";
 
 // 画面で使う1曲分の情報。durationSec は秒。missing は音楽フォルダのファイルが見つからない（参照切れ）。
@@ -199,26 +200,27 @@ export function moveTrackIdsTo(trackIds: string[], ids: string[], targetId: stri
 
 // プレイリストの曲を、プレイリストの並び順で取り出す。
 // 読み込んだ曲の中に無い id（一覧の上限や検索で外れたもの）は飛ばす。
-// 検索語を含む曲（曲名・アーティスト・アルバム・ジャンル。全角半角・大文字小文字は区別しない）
+// 検索語を含む曲（曲名・アーティスト・アルバム・ジャンル。表記ゆれは区別しない）。
+// 空白で区切った言葉は、別々の項目にあってもよい（「アーティスト アルバム」で探せる）
 export function matchTracks(tracks: Track[], query: string): Track[] {
-  const needle = query.trim().normalize("NFKC").toLocaleLowerCase();
-  if (!needle) return tracks;
-  return tracks.filter((track) => [track.title, track.artist, track.albumArtist, track.album, track.genre, track.composer ?? ""]
-    .some((text) => text.normalize("NFKC").toLocaleLowerCase().includes(needle)));
-}
-
-// 名前の一致の強さ。ぴったり同じ → 先頭から一致 → 途中で一致 → 名前では一致しない の順に小さい
-export function nameRank(name: string, query: string): number {
-  const text = name.trim().normalize("NFKC").toLocaleLowerCase();
-  const needle = query.trim().normalize("NFKC").toLocaleLowerCase();
-  if (text === needle) return 0;
-  if (text.startsWith(needle)) return 1;
-  return text.includes(needle) ? 2 : 3;
+  const words = query.trim().split(/\s+/);
+  if (!words[0]) return tracks;
+  return tracks.filter((track) => {
+    const fields = [track.title, track.artist, track.albumArtist, track.album, track.genre, track.composer ?? ""];
+    const has = (word: string) => fields.some((text) => nameMatches(text, word));
+    return has(query) || words.every(has);
+  });
 }
 
 // 名前の一致が強い順に並べる。同じ強さのものは、元の順のまま
 export function byNameRank<T>(list: T[], nameOf: (item: T) => string, query: string): T[] {
   return list.map((item) => ({ item, rank: nameRank(nameOf(item), query) })).sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+}
+
+// 検索語に合うアルバム。アルバム名で一致するものを先に、続けてアルバムアーティストが一致するものを並べる
+export function searchAlbums<T extends { title: string; artist: string }>(albums: T[], query: string): T[] {
+  const rank = (a: T) => (nameRank(a.title, query) < 3 ? nameRank(a.title, query) : 3 + nameRank(a.artist, query));
+  return albums.map((album) => ({ album, rank: rank(album) })).filter((a) => a.rank < 6).sort((a, b) => a.rank - b.rank).map((a) => a.album);
 }
 
 // 検索語に合うジャンル。名前の一致が強い順。「J-Pop」で「JPop」が見つかるように、記号と空白の違いは無視する
@@ -472,7 +474,7 @@ export function artistPageTracks(tracks: Track[], name: string, albumOnly: boole
 // アーティストの一覧。一覧には歌った人だけを出す（作曲だけの人が並ぶと、歌手を探しにくい）。
 // 検索しているときは、名前が検索に合う作曲者も出す（作曲だけの人のページを開けるように）
 export function groupArtists(tracks: Track[], albumOnly = false, query = ""): ArtistGroup[] {
-  const needle = albumOnly ? "" : query.trim().normalize("NFKC").toLocaleLowerCase();
+  const composer = albumOnly ? "" : query.trim(); // 名前を探す作曲者
   const byName = new Map<string, ArtistGroup & { albums: Set<string> }>();
   const add = (name: string, t: Track) => {
     let group = byName.get(name);
@@ -487,8 +489,8 @@ export function groupArtists(tracks: Track[], albumOnly = false, query = ""): Ar
   };
   for (const t of tracks) {
     for (const name of artistNamesOf(t, albumOnly)) add(name, t);
-    if (needle) {
-      for (const name of composerNamesOf(t)) if (name.normalize("NFKC").toLocaleLowerCase().includes(needle)) add(name, t);
+    if (composer) {
+      for (const name of composerNamesOf(t)) if (nameMatches(name, composer)) add(name, t);
     }
   }
   const order = { compare: compareText };

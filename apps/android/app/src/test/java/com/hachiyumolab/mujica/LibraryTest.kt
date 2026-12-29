@@ -1,6 +1,7 @@
 package com.hachiyumolab.mujica
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,6 +103,44 @@ class LibraryTest {
         assertEquals(listOf("title", "artist"), searchTracks(tracks, "よる").map { it.id })
         assertEquals(listOf("title"), searchTracks(tracks, "ａｂｃ　ﾖﾙ").map { it.id })
         assertTrue(searchTracks(tracks, "  ").isEmpty())
+    }
+
+    @Test
+    fun searchAlbumsPutsTitleHitsBeforeArtistHits() {
+        fun album(name: String, artist: String) = Album(AlbumKey(name, artist), listOf(song(name)))
+        val albums = listOf(album("Tide", "Harbor"), album("other", "x"), album("Harbor Days", "Tide"))
+        assertEquals(listOf("Harbor Days", "Tide"), searchAlbums(albums, "harbor", emptyList()).map { it.title })
+    }
+
+    @Test
+    fun searchIgnoresSpellingVariants() {
+        for ((a, b) in listOf(
+            "ビート" to "ﾋﾞｰﾄ", "サーバー" to "サーバ", "キヤノン" to "キャノン", "ヴァイオリン" to "バイオリン", "レヴュー" to "レビュー",
+            "つづく" to "つずく", "Café" to "cafe", "Don’t Stop" to "don't stop", "The Harbor" to "the_harbor",
+            "青木 ヒカル" to "青木　ひかる", "ブルー・ハーバー" to "ブルーハーバー", "2026-12" to "2026_12",
+        )) {
+            assertTrue("$a で $b", nameMatches(b, a))
+            assertTrue("$b で $a", nameMatches(a, b))
+        }
+        for ((query, name) in listOf("ハス" to "バス", "12" to "1-2", "-" to "abc", "ー" to "アルバム", "ab" to "a.b", " " to "a b")) {
+            assertFalse("$query で $name", nameMatches(name, query))
+        }
+        for ((query, name) in listOf("-" to "a-b", "ー" to "サーバー", "ラヴ" to "ラヴァーズ")) assertTrue("$query で $name", nameMatches(name, query))
+    }
+
+    @Test
+    fun searchShowsArtistsAndAlbumsOfSongHits() {
+        val songs = listOf(
+            song("1", title = "夜明け", artist = "青い鳥", album = "旅の歌"),
+            song("2", title = "朝の海", artist = "青い鳥", album = "旅の歌"),
+            song("3", title = "昼", artist = "白い雲", album = "星"),
+            song("4", title = "夜明け", artist = null, album = null),
+        )
+        val albums = albumsOf(songs)
+        val hits = searchTracks(songs, "夜明け")
+        assertEquals(listOf("旅の歌"), searchAlbums(albums, "夜明け", hits).map { it.title })
+        // 曲数は、当たった曲だけでなく全部を数える
+        assertEquals(listOf("青い鳥" to 2), searchArtists(artistsOf(albums), "夜明け", hits).map { it.name to it.tracks.size })
     }
 
     @Test

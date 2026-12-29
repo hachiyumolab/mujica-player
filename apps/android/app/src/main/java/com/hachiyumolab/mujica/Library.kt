@@ -3,6 +3,7 @@ package com.hachiyumolab.mujica
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 // 曲の一覧の並べ方・分け方・探し方。画面や通信を使わないので、そのままテストできる。
 
@@ -188,19 +189,85 @@ internal fun sortTracks(tracks: List<Track>, sort: SongSort, descending: Boolean
     )
 }
 
-// 全角・半角と大文字・小文字、ひらがな・カタカナの違いを気にせず探せるようにする
+// 検索のために、表記ゆれをそろえる（全角・半角、カタカナ → ひらがな、ヴァ → ば、小さい字 → 大きい字。長音・空白・記号は取る）。
+// デスクトップ（searchText.ts の foldSpelling）と同じ規則にする
 internal fun searchKey(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().map { c -> if (c in 'ァ'..'ヶ') c - 0x60 else c }.joinToString("")
+    seasonText(text).map { c -> if (c in 'ァ'..'ヶ') c - 0x60 else c }.joinToString("")
+        .replace("ゔゅ", "びゅ").replace("ゔぁ", "ば").replace("ゔぃ", "び").replace("ゔぇ", "べ").replace("ゔぉ", "ぼ").replace("ゔ", "ぶ")
+        .map { c ->
+            when (c) {
+                'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'っ', 'ゃ', 'ゅ', 'ょ', 'ゎ' -> c + 1
+                'ゕ' -> 'か'
+                'ゖ' -> 'け'
+                'ぢ' -> 'じ'
+                'づ' -> 'ず'
+                'ø' -> 'o'
+                '‘', '’' -> '\''
+                '“', '”' -> '"'
+                '〜' -> '~'
+                else -> c
+            }
+        }.joinToString("")
+        // 数字と数字の間の区切りだけは残す（「1-2」を「12」と同じにしない）
+        .let { folded ->
+            GAPS.replace(folded) { gap ->
+                val before = folded.getOrNull(gap.range.first - 1)
+                val after = folded.getOrNull(gap.range.last + 1)
+                if (before != null && before in '0'..'9' && after != null && after in '0'..'9') " " else ""
+            }
+        }
+
+private val GAPS = Regex("[\\s_\\-‐-―−・ー]+")
+
+private class SearchText(text: String) {
+    val plain = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim()
+    val loose = searchKey(text)
+}
+
+// 同じ名前を何度も比べるので、そろえた結果を控えておく。
+// shortcut: 控えは、アプリを終えるまで消さない（曲名などの短い文字だけ）。曲が数十万になって重くなったら、上限を付ける
+private val searchTexts = ConcurrentHashMap<String, SearchText>()
+private fun searchTextOf(text: String) = searchTexts.getOrPut(text) { SearchText(text) }
+
+// 名前が検索語を含むか。そろえない比べ方も残す：記号だけの検索語（「-」など）と、
+// 「ラヴ」まで入れて「ラヴァーズ」を探すような、途中までの入力のため
+internal fun nameMatches(name: String, query: String): Boolean {
+    val text = searchTextOf(name)
+    val needle = searchTextOf(query)
+    if (needle.plain.isEmpty()) return false
+    return needle.plain in text.plain || (needle.loose.isNotEmpty() && needle.loose in text.loose)
+}
+
+private val WORD_GAP = Regex("[\\s\u3000]+")
 
 // 空白で区切った言葉が、すべてどれかの項目に含まれる曲。曲名に含まれるものを先に出す
 internal fun searchTracks(tracks: Collection<Track>, query: String): List<Track> {
-    val terms = searchKey(query).split(Regex("\\s+")).filter(String::isNotEmpty)
+    val terms = query.split(WORD_GAP).filter(String::isNotEmpty)
     if (terms.isEmpty()) return emptyList()
     return tracks.mapNotNull { track ->
-        val title = searchKey(track.title.orEmpty())
-        val fields = listOf(title) + listOfNotNull(track.artist, track.album, track.albumArtist, track.genre).map(::searchKey)
-        if (terms.all { term -> fields.any { term in it } }) track to terms.all { it in title } else null
+        val title = track.title.orEmpty()
+        val fields = listOf(title) + listOfNotNull(track.artist, track.album, track.albumArtist, track.genre)
+        if (terms.all { term -> fields.any { nameMatches(it, term) } }) track to terms.all { nameMatches(title, it) } else null
     }.sortedByDescending { it.second }.map { it.first }
+}
+
+// 検索の結果に出すアーティスト。名前が一致するものを先に、続けて、当たった曲（songs）のアーティストを並べる
+internal fun searchArtists(artists: List<TrackGroup>, query: String, songs: List<Track>): List<TrackGroup> =
+    withSongHits(artists.filter { nameMatches(it.name, query) }, artists, songs, TrackGroup::name, TrackGroup::tracks)
+
+// 検索の結果に出すアルバム。アルバム名が一致するもの、アーティストが一致するもの、当たった曲（songs）のアルバムの順に並べる
+internal fun searchAlbums(albums: List<Album>, query: String, songs: List<Track>): List<Album> {
+    val (byTitle, rest) = albums.partition { nameMatches(it.title, query) }
+    return withSongHits(byTitle + rest.filter { nameMatches(it.artist, query) }, albums, songs, Album::title, Album::tracks)
+}
+
+// 名前が一致したもの（named）に、当たった曲が多い順で、残りを足す（「不明」は出さない）
+private fun <T> withSongHits(named: List<T>, all: List<T>, songs: List<Track>, nameOf: (T) -> String, tracksOf: (T) -> List<Track>): List<T> {
+    val hits = songs.mapTo(HashSet()) { it.id }
+    val shown = named.toSet()
+    return named + all.filter { it !in shown && nameOf(it) != UNKNOWN }
+        .map { group -> group to tracksOf(group).count { it.id in hits } }
+        .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
 }
 
 // 追加が新しい順のアルバム
