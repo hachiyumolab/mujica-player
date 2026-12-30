@@ -122,6 +122,7 @@ export const ja = {
 
   // 一般：このアプリについて
   "settings.version": "バージョン {version}",
+  "settings.searchDictionaries": "検索に使用している辞書：{names}",
   "settings.copyDiagnostics": "診断情報をコピー",
   "settings.diagnosticsCopied": "診断情報をコピーしました。",
   "settings.copyFailed": "コピーできませんでした。",

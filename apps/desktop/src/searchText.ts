@@ -1,6 +1,8 @@
 // 検索の文字の比べ方。表記ゆれをそろえて、名前が検索語に合うかと、一致の強さを求める。
 // Android（Library.kt の searchKey）と同じ規則にする。
-// shortcut: 漢字の異体字と、英単語のカタカナ読みはそろえない。必要になったら、対応表をここに足す
+// 漢字と英語の読みでの一致は readings.ts。
+// shortcut: 漢字の異体字はそろえない。必要になったら、対応表をここに足す
+import { READING, readingPaths, readingRank, readingsReady, type ReadingPaths } from "./readings";
 
 // 全角・半角をそろえ、小文字にし、アクセント記号を外す（Noël → noel）。1 文字ずつ点で区切った英字はつなげる（S.N.O.W. → snow）
 export function normalizeText(text: string): string {
@@ -25,9 +27,14 @@ function foldSpelling(text: string): string {
       (/[0-9]/.test(all[at - 1] ?? "") && /[0-9]/.test(all[at + gap.length] ?? "") ? " " : ""));
 }
 
+// 名前を、英単語とそれ以外に分ける（読みを調べるため）
+const piecesOf = (text: string) => (normalizeText(text).replace(/’/g, "'").match(/[a-z]+(?:'[a-z]+)?|[^a-z]+/g) ?? [])
+  .map((piece) => (/^[a-z]/.test(piece) ? piece : foldSpelling(piece)));
+
 // 同じ名前を何度も比べるので、そろえた結果を控えておく。
 // shortcut: 控えは、アプリを閉じるまで消さない（曲名などの短い文字だけ）。曲が数十万になって重くなったら、上限を付ける
-const folded = new Map<string, { plain: string; loose: string }>();
+type Keys = { plain: string; loose: string; paths?: ReadingPaths | null };
+const folded = new Map<string, Keys>();
 function keysOf(text: string) {
   let keys = folded.get(text);
   if (!keys) {
@@ -37,14 +44,22 @@ function keysOf(text: string) {
   return keys;
 }
 
-const rankOf = (text: string, needle: string) => (text === needle ? 0 : text.startsWith(needle) ? 1 : text.includes(needle) ? 2 : 3);
+const rankOf = (text: string, needle: string) => (text === needle ? 0 : text.startsWith(needle) ? 1 : text.includes(needle) ? 3 : NO_MATCH);
 
-// 名前の一致の強さ。ぴったり同じ → 先頭から一致 → 途中で一致 → 名前では一致しない の順に小さい。
+export const NO_MATCH = 5;
+const RANK_OF_READING = { [READING.whole]: 1, [READING.start]: 2, [READING.inside]: 4, [READING.none]: NO_MATCH };
+
+// 名前の一致の強さ。小さいほど強い：
+// 0 ぴったり同じ、1 先頭から一致（読みがぴったり同じ）、2 読みが先頭から一致、3 途中で一致、4 読みが途中の言葉から一致、NO_MATCH 一致しない。
 // そろえない比べ方も残す：記号だけの検索語（「-」など）と、「ラヴ」まで入れて「ラヴァーズ」を探すような、途中までの入力のため
 export function nameRank(name: string, query: string): number {
   const [text, needle] = [keysOf(name), keysOf(query)];
   const plain = rankOf(text.plain, needle.plain);
-  return needle.loose ? Math.min(plain, rankOf(text.loose, needle.loose)) : plain;
+  if (!needle.loose) return plain;
+  const written = Math.min(plain, rankOf(text.loose, needle.loose));
+  if (written <= 1 || !readingsReady()) return written;
+  text.paths ??= readingPaths(piecesOf(name));
+  return Math.min(written, RANK_OF_READING[readingRank(text.paths!, needle.loose) as keyof typeof RANK_OF_READING]);
 }
 
-export const nameMatches = (name: string, query: string) => nameRank(name, query) < 3;
+export const nameMatches = (name: string, query: string) => nameRank(name, query) < NO_MATCH;

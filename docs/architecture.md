@@ -149,7 +149,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | ホーム | `LibraryHome.tsx`、カードと棚は `Home.tsx` |
 | 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts`、見出しと名前は `seasonTitles.ts`、歌詞の判定は `server/src/seasons.rs`、言葉は `seasonDictionary/`（Android も同じファイルを読む） |
 | 検索ページの最初の画面 | `SearchStart.tsx` |
-| 検索結果の上に出すアーティストとアルバム | `SearchHits.tsx`（選び方は `findHits.ts`、文字の比べ方は `src/searchText.ts`） |
+| 検索結果の上に出すアーティストとアルバム | `SearchHits.tsx`（選び方は `findHits.ts`、文字の比べ方は `src/searchText.ts`、漢字と英語の読みは `src/readings.ts`。表は `src/readings/`、作り方は `scripts/readings/build.py`） |
 | 一覧が空のときの案内 | `LibraryEmpty.tsx` |
 | 起動したときに、前のキューを戻す | `useResumeQueue.ts` |
 | 歌詞の編集（`Library.tsx` の外の、独立した画面） | `LyricsEditor.tsx`、行は `LyricsRows.tsx`、再生と時刻付けのバーは `LyricsEditorBar.tsx`、読み込み・下書き・保存は `useLyricsEditor.ts`、時刻の計算は `player/lyricsEdit.ts`、編集専用の再生は `player/useEditorAudio.ts` |

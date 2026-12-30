@@ -114,6 +114,7 @@ export const zhHans: Messages = {
   "shortcut.zoom": "放大／缩小／还原显示大小",
 
   "settings.version": "版本 {version}",
+  "settings.searchDictionaries": "搜索所用词典：{names}",
   "settings.copyDiagnostics": "复制诊断信息",
   "settings.diagnosticsCopied": "已复制诊断信息。",
   "settings.copyFailed": "无法复制。",

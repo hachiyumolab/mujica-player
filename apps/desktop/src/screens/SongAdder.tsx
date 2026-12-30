@@ -5,6 +5,7 @@ import { useScrollTopOnFilter } from "./listScroll";
 import { t } from "../i18n";
 import { NoteIcon, PlusIcon } from "../icons";
 import { OverlayScrollbar } from "../OverlayScrollbar";
+import { useReadings } from "../useReadings";
 import { formatArtists, matchTracks, type Track } from "./libraryData";
 import "./SongAdder.css";
 import { useEscape } from "../useEscape";
@@ -25,7 +26,8 @@ export function SongAdder({ trackIds, tracks, art, onAdd, onClose }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const [saving, setSaving] = useState(false);
   const inside = useMemo(() => new Set(trackIds), [trackIds]);
-  const found = useMemo(() => matchTracks(tracks, query), [tracks, query]);
+  const readings = useReadings(query);
+  const found = useMemo(() => matchTracks(tracks, query), [tracks, query, readings]); // eslint-disable-line react-hooks/exhaustive-deps
   // 検索語を変えたら、一覧を一番上から見せる（一覧そのものがスクロールする）
   const list = useRef<HTMLUListElement>(null);
   useScrollTopOnFilter(list, "add", query.trim(), true);

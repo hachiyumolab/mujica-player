@@ -35,9 +35,7 @@ internal data class Album(val key: AlbumKey, val tracks: List<Track>) {
     val addedAt: String get() = tracks.maxOf { it.addedAt.orEmpty() }
 }
 
-internal data class TrackGroup(val name: String, val tracks: List<Track>) {
-    val cover: Track? get() = coverTrack(tracks)
-}
+internal data class TrackGroup(val name: String, val tracks: List<Track>, val cover: Track? = coverTrack(tracks))
 
 // ジャケットを取り出す曲。端末の曲は、ファイルに埋め込まれた画像を読む
 internal fun coverTrack(tracks: List<Track>): Track? =
@@ -103,23 +101,30 @@ internal fun albumsOf(tracks: Collection<Track>): List<Album> {
 private val voiceCredit = Regex("""^(.+?)\s*[（(]CV[:：]\s*([^（）()]+)[）)]\s*$""", RegexOption.IGNORE_CASE)
 private val compilationArtists = setOf("variousartists", "various", "va", "ヴァリアスアーティスト", "ヴァリアスアーティスツ", "オムニバス")
 
+// アーティストのタグを、1 人ずつの名前に分ける。声優の名前は、キャラクターとは別にも出す
+private fun creditNames(value: String?): List<String> =
+    value.orEmpty().split(";").map(String::trim).filter(String::isNotEmpty).flatMap { credit ->
+        val match = voiceCredit.matchEntire(credit)
+        if (match == null) listOf(credit)
+        else {
+            val (character, actor) = match.destructured
+            listOf("${character.trim()}（CV: ${actor.trim()}）", actor.trim())
+        }
+    }
+
 // 曲を載せるアーティストの名前。客演や声優の名前からも探せるようにする（PWA と同じ決まり）
 internal fun artistNamesOf(track: Track): List<String> {
-    fun names(value: String?): List<String> =
-        value.orEmpty().split(";").map(String::trim).filter(String::isNotEmpty).flatMap { credit ->
-            val match = voiceCredit.matchEntire(credit)
-            if (match == null) listOf(credit)
-            else {
-                val (character, actor) = match.destructured
-                listOf("${character.trim()}（CV: ${actor.trim()}）", actor.trim())
-            }
-        }
-
-    val albumNames = names(track.albumArtist).filterNot {
+    val albumNames = creditNames(track.albumArtist).filterNot {
         Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase().replace(Regex("""[\s.・]"""), "") in compilationArtists
     }
-    return (names(track.artist) + albumNames).distinct().ifEmpty { listOf(UNKNOWN) }
+    return (creditNames(track.artist) + albumNames).distinct().ifEmpty { listOf(UNKNOWN) }
 }
+
+// アーティストの顔にするジャケットの曲。曲がいちばん多く入っているアルバムのものにする（1 曲だけ参加した、ほかの人のアルバムを
+// 顔にしない）。同じ曲数なら、本人の名義のアルバムを優先する（デスクトップの artistCover と同じ）
+internal fun artistCover(tracks: List<Track>, name: String): Track? =
+    tracks.groupBy { it.albumKey }.mapNotNull { (key, songs) -> coverTrack(songs)?.let { Triple(it, songs.size, name in creditNames(key.artist)) } }
+        .sortedWith(compareByDescending<Triple<Track, Int, Boolean>> { it.second }.thenByDescending { it.third }).firstOrNull()?.first
 
 internal fun artistsOf(albums: List<Album>): List<TrackGroup> {
     // アルバムの順に並んだ曲を振り分けるので、グループの中もその順になる
@@ -127,7 +132,7 @@ internal fun artistsOf(albums: List<Album>): List<TrackGroup> {
     albums.forEach { album ->
         album.tracks.forEach { track -> artistNamesOf(track).forEach { groups.getOrPut(it) { mutableListOf() }.add(track) } }
     }
-    return groups.map { (name, songs) -> TrackGroup(name, songs) }
+    return groups.map { (name, songs) -> TrackGroup(name, songs, artistCover(songs, name)) }
         .sortedWith { a, b ->
             compareValues(a.name == UNKNOWN, b.name == UNKNOWN).takeIf { it != 0 } ?: NameOrder.compare(a.name, b.name)
         }
@@ -219,9 +224,18 @@ internal fun searchKey(text: String): String =
 
 private val GAPS = Regex("[\\s_\\-‐-―−・ー]+")
 
-private class SearchText(text: String) {
+// 英単語と、それ以外（読みを調べるために分ける）
+private val PIECES = Regex("[a-z]+(?:'[a-z]+)?|[^a-z]+")
+
+private class SearchText(private val text: String) {
     val plain = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase().trim()
     val loose = searchKey(text)
+    private var paths: ReadingPaths? = null
+
+    fun paths(): ReadingPaths? = paths ?: readingTables?.let { tables ->
+        val pieces = PIECES.findAll(seasonText(text).replace('’', '\'')).map { if (it.value[0] in 'a'..'z') it.value else searchKey(it.value) }
+        ReadingPaths.of(pieces.toList(), tables).also { paths = it }
+    }
 }
 
 // 同じ名前を何度も比べるので、そろえた結果を控えておく。
@@ -229,36 +243,64 @@ private class SearchText(text: String) {
 private val searchTexts = ConcurrentHashMap<String, SearchText>()
 private fun searchTextOf(text: String) = searchTexts.getOrPut(text) { SearchText(text) }
 
-// 名前が検索語を含むか。そろえない比べ方も残す：記号だけの検索語（「-」など）と、
-// 「ラヴ」まで入れて「ラヴァーズ」を探すような、途中までの入力のため
-internal fun nameMatches(name: String, query: String): Boolean {
+// 漢字と英語の読みの表。最初に検索したときに読み込む（AppModel.loadReadings）。読み込む前は、書いてある文字だけで比べる
+@Volatile
+internal var readingTables: ReadingTables? = null
+
+internal const val NO_MATCH = 5
+
+// 名前の一致の強さ。小さいほど強い（デスクトップの searchText.ts の nameRank と同じ）：
+// 0 ぴったり同じ、1 先頭から一致（読みがぴったり同じ）、2 読みが先頭から一致、3 途中で一致、4 読みが途中の言葉から一致、NO_MATCH 一致しない。
+// そろえない比べ方も残す：記号だけの検索語（「-」など）と、「ラヴ」まで入れて「ラヴァーズ」を探すような、途中までの入力のため
+internal fun nameRank(name: String, query: String): Int {
     val text = searchTextOf(name)
     val needle = searchTextOf(query)
-    if (needle.plain.isEmpty()) return false
-    return needle.plain in text.plain || (needle.loose.isNotEmpty() && needle.loose in text.loose)
+    if (needle.plain.isEmpty()) return NO_MATCH
+    val plain = writtenRank(text.plain, needle.plain)
+    if (needle.loose.isEmpty()) return plain
+    val written = minOf(plain, writtenRank(text.loose, needle.loose))
+    if (written <= 1) return written
+    return minOf(written, when (text.paths()?.rank(needle.loose)) {
+        ReadingPaths.Match.WHOLE -> 1
+        ReadingPaths.Match.START -> 2
+        ReadingPaths.Match.INSIDE -> 4
+        else -> NO_MATCH
+    })
 }
+
+private fun writtenRank(text: String, needle: String) = when {
+    text == needle -> 0
+    text.startsWith(needle) -> 1
+    needle in text -> 3
+    else -> NO_MATCH
+}
+
+internal fun nameMatches(name: String, query: String): Boolean = nameRank(name, query) < NO_MATCH
 
 private val WORD_GAP = Regex("[\\s\u3000]+")
 
-// 空白で区切った言葉が、すべてどれかの項目に含まれる曲。曲名に含まれるものを先に出す
+// 空白で区切った言葉が、すべてどれかの項目に一致する曲。曲名の一致が強い順に出す
 internal fun searchTracks(tracks: Collection<Track>, query: String): List<Track> {
     val terms = query.split(WORD_GAP).filter(String::isNotEmpty)
     if (terms.isEmpty()) return emptyList()
     return tracks.mapNotNull { track ->
         val title = track.title.orEmpty()
         val fields = listOf(title) + listOfNotNull(track.artist, track.album, track.albumArtist, track.genre)
-        if (terms.all { term -> fields.any { nameMatches(it, term) } }) track to terms.all { nameMatches(title, it) } else null
-    }.sortedByDescending { it.second }.map { it.first }
+        if (terms.all { term -> fields.any { nameMatches(it, term) } }) track to terms.maxOf { nameRank(title, it) } else null
+    }.sortedBy { it.second }.map { it.first }
 }
 
-// 検索の結果に出すアーティスト。名前が一致するものを先に、続けて、当たった曲（songs）のアーティストを並べる
+// 検索の結果に出すアーティスト。名前の一致が強い順（同じなら曲の多い順）に並べ、続けて、当たった曲（songs）のアーティストを並べる
 internal fun searchArtists(artists: List<TrackGroup>, query: String, songs: List<Track>): List<TrackGroup> =
-    withSongHits(artists.filter { nameMatches(it.name, query) }, artists, songs, TrackGroup::name, TrackGroup::tracks)
+    withSongHits(
+        artists.filter { nameMatches(it.name, query) }.sortedWith(compareBy<TrackGroup> { nameRank(it.name, query) }.thenByDescending { it.tracks.size }),
+        artists, songs, TrackGroup::name, TrackGroup::tracks,
+    )
 
 // 検索の結果に出すアルバム。アルバム名が一致するもの、アーティストが一致するもの、当たった曲（songs）のアルバムの順に並べる
 internal fun searchAlbums(albums: List<Album>, query: String, songs: List<Track>): List<Album> {
     val (byTitle, rest) = albums.partition { nameMatches(it.title, query) }
-    return withSongHits(byTitle + rest.filter { nameMatches(it.artist, query) }, albums, songs, Album::title, Album::tracks)
+    return withSongHits(byTitle.sortedBy { nameRank(it.title, query) } + rest.filter { nameMatches(it.artist, query) }.sortedBy { nameRank(it.artist, query) }, albums, songs, Album::title, Album::tracks)
 }
 
 // 名前が一致したもの（named）に、当たった曲が多い順で、残りを足す（「不明」は出さない）

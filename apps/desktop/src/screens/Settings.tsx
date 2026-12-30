@@ -617,6 +617,7 @@ function GeneralSettings({ health, onBaseUrl }: Pick<Props, "health" | "onBaseUr
           </button>
           {copied && <span className="set-msg" role="status">{copied}</span>}
         </div>
+        <span className="set-note">{t("settings.searchDictionaries", { names: "KANJIDIC2・JMdict (EDRDG, CC BY-SA 4.0), CMU Pronouncing Dictionary" })}</span>
       </footer>
     </div>
   );

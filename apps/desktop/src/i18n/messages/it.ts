@@ -114,6 +114,7 @@ export const it: Messages = {
   "shortcut.zoom": "Ingrandisci / rimpicciolisci / dimensione originale",
 
   "settings.version": "Versione {version}",
+  "settings.searchDictionaries": "Dizionari usati per la ricerca: {names}",
   "settings.copyDiagnostics": "Copia diagnostica",
   "settings.diagnosticsCopied": "Diagnostica copiata.",
   "settings.copyFailed": "Impossibile copiare.",

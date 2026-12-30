@@ -114,6 +114,7 @@ export const de: Messages = {
   "shortcut.zoom": "Vergrößern / verkleinern / Originalgröße",
 
   "settings.version": "Version {version}",
+  "settings.searchDictionaries": "Für die Suche verwendete Wörterbücher: {names}",
   "settings.copyDiagnostics": "Diagnose kopieren",
   "settings.diagnosticsCopied": "Diagnoseinformationen kopiert.",
   "settings.copyFailed": "Kopieren fehlgeschlagen.",

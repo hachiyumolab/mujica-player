@@ -114,6 +114,7 @@ export const ptBR: Messages = {
   "shortcut.zoom": "Aumentar / diminuir / tamanho original",
 
   "settings.version": "Versão {version}",
+  "settings.searchDictionaries": "Dicionários usados na busca: {names}",
   "settings.copyDiagnostics": "Copiar diagnóstico",
   "settings.diagnosticsCopied": "Diagnóstico copiado.",
   "settings.copyFailed": "Não foi possível copiar.",

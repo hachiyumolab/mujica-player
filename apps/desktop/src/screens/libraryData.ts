@@ -2,7 +2,7 @@
 // 曲の情報は Mujica API（タグから読んだもの）をそのまま使い、ファイル名からは推測しない。
 import type { ApiTrack } from "../qiDrive/client";
 import { compareText, inEveryLanguage, t } from "../i18n";
-import { nameMatches, nameRank } from "../searchText";
+import { NO_MATCH, nameMatches, nameRank } from "../searchText";
 import { genreNames, genreKey } from "./genreStyle";
 
 // 画面で使う1曲分の情報。durationSec は秒。missing は音楽フォルダのファイルが見つからない（参照切れ）。
@@ -219,16 +219,16 @@ export function byNameRank<T>(list: T[], nameOf: (item: T) => string, query: str
 
 // 検索語に合うアルバム。アルバム名で一致するものを先に、続けてアルバムアーティストが一致するものを並べる
 export function searchAlbums<T extends { title: string; artist: string }>(albums: T[], query: string): T[] {
-  const rank = (a: T) => (nameRank(a.title, query) < 3 ? nameRank(a.title, query) : 3 + nameRank(a.artist, query));
-  return albums.map((album) => ({ album, rank: rank(album) })).filter((a) => a.rank < 6).sort((a, b) => a.rank - b.rank).map((a) => a.album);
+  const rank = (a: T) => (nameMatches(a.title, query) ? nameRank(a.title, query) : NO_MATCH + nameRank(a.artist, query));
+  return albums.map((album) => ({ album, rank: rank(album) })).filter((a) => a.rank < NO_MATCH * 2).sort((a, b) => a.rank - b.rank).map((a) => a.album);
 }
 
 // 検索語に合うジャンル。名前の一致が強い順。「J-Pop」で「JPop」が見つかるように、記号と空白の違いは無視する
 export function searchGenres(names: string[], query: string): string[] {
   if (!query.trim()) return names;
   const loose = genreKey(query);
-  const rank = (name: string) => Math.min(nameRank(name, query), loose ? nameRank(genreKey(name), loose) : 3);
-  return names.filter((name) => rank(name) < 3).sort((a, b) => rank(a) - rank(b));
+  const rank = (name: string) => Math.min(nameRank(name, query), loose ? nameRank(genreKey(name), loose) : NO_MATCH);
+  return names.filter((name) => rank(name) < NO_MATCH).sort((a, b) => rank(a) - rank(b));
 }
 
 export function playlistTracks(all: Track[], trackIds: string[]): Track[] {
@@ -254,6 +254,11 @@ export function coverUrl(baseUrl: string, id: string, version?: string, size: Co
   return version ? `${url}&v=${encodeURIComponent(version)}` : url;
 }
 
+// 曲が入っているアルバムの鍵（groupAlbums と同じ形）
+export function albumKeyOf(t: Track): string {
+  return `${t.albumArtist}\u0000${t.album}`;
+}
+
 // アルバムの一覧の 1 項目（アルバムアーティスト＋アルバム名で同じアルバムと判定する）。曲はアーティストとアルバムの組で束ねる。
 export type Album = {
   key: string;
@@ -271,7 +276,7 @@ export function groupAlbums(tracks: Track[]): Album[] {
   const byKey = new Map<string, Album>();
   const seen = new Map<string, Set<string>>(); // アルバムごとに、見たジャケットのハッシュ
   for (const t of tracks) {
-    const key = `${t.albumArtist}\u0000${t.album}`;
+    const key = albumKeyOf(t);
     let album = byKey.get(key);
     if (!album) {
       album = { key, title: t.album, artist: t.albumArtist, trackIds: [], coverTrackId: null, coverTrackIds: [] };
@@ -395,7 +400,7 @@ export type ArtistGroup = {
   name: string;
   trackIds: string[];
   albumCount: number; // アルバムの数
-  coverTrackId: string | null; // ジャケットを持つ曲のうち先頭の曲（無ければ null）
+  coverTrackId: string | null; // 顔にするジャケットの曲（artistCover。無ければ null）
 };
 
 // アーティストのタグの 1 人分。キャラソンの「キャラ（CV: 声優）」は、キャラと声優に分けて持つ
@@ -471,21 +476,35 @@ export function artistPageTracks(tracks: Track[], name: string, albumOnly: boole
   return { tracks: [...sung, ...composed], composedFrom: composed.length ? sung.length : null };
 }
 
+// アーティストの顔にするジャケットの曲。tracks は、そのアーティストの曲。
+// 曲がいちばん多く入っているアルバムのものにする（1 曲だけ参加した、ほかの人のアルバムを顔にしない）。
+// 同じ曲数なら、本人の名義のアルバムを優先し、それも同じなら先に出てきたもの
+export function artistCover(tracks: readonly Track[], name: string): Track | undefined {
+  const albums = new Map<string, { track: Track; count: number; own: boolean }>();
+  for (const track of tracks) {
+    if (!track.hasCover) continue;
+    const key = albumKeyOf(track);
+    const album = albums.get(key);
+    if (album) album.count += 1;
+    else albums.set(key, { track, count: 1, own: artistNames(track.albumArtist).includes(name) });
+  }
+  return [...albums.values()].sort((a, b) => b.count - a.count || Number(b.own) - Number(a.own))[0]?.track;
+}
+
 // アーティストの一覧。一覧には歌った人だけを出す（作曲だけの人が並ぶと、歌手を探しにくい）。
 // 検索しているときは、名前が検索に合う作曲者も出す（作曲だけの人のページを開けるように）
 export function groupArtists(tracks: Track[], albumOnly = false, query = ""): ArtistGroup[] {
   const composer = albumOnly ? "" : query.trim(); // 名前を探す作曲者
-  const byName = new Map<string, ArtistGroup & { albums: Set<string> }>();
+  const byName = new Map<string, { name: string; tracks: Track[]; albums: Set<string> }>();
   const add = (name: string, t: Track) => {
     let group = byName.get(name);
     if (!group) {
-      group = { name, trackIds: [], albumCount: 0, coverTrackId: null, albums: new Set() };
+      group = { name, tracks: [], albums: new Set() };
       byName.set(name, group);
     }
-    if (group.trackIds.includes(t.id)) return;
-    group.trackIds.push(t.id);
+    if (group.tracks.includes(t)) return;
+    group.tracks.push(t);
     group.albums.add(JSON.stringify([t.albumArtist, t.album]));
-    if (group.coverTrackId === null && t.hasCover) group.coverTrackId = t.id;
   };
   for (const t of tracks) {
     for (const name of artistNamesOf(t, albumOnly)) add(name, t);
@@ -495,7 +514,7 @@ export function groupArtists(tracks: Track[], albumOnly = false, query = ""): Ar
   }
   const order = { compare: compareText };
   return [...byName.values()]
-    .map(({ albums, ...g }) => ({ ...g, albumCount: albums.size }))
+    .map((g) => ({ name: g.name, trackIds: g.tracks.map((t) => t.id), albumCount: g.albums.size, coverTrackId: artistCover(g.tracks, g.name)?.id ?? null }))
     .sort((a, b) => unsetLast(a.name, b.name) || order.compare(a.name, b.name));
 }
 

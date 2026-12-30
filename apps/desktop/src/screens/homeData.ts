@@ -1,17 +1,12 @@
 // ホーム画面のためのデータの計算（画面から切り離して、テストできるようにしている）。
 //   ・最近聴いた曲の記録（端末のブラウザ側の保存領域に、参照先ごとに残す。サーバーには送らない）
 //   ・新着のアルバム（追加から日が浅く、まだ聴き終えていないもの）／以前聴いたアルバム／最近聴いたアルバム
-import type { Album, Track } from "./libraryData";
+import { albumKeyOf, type Album, type Track } from "./libraryData";
 import { trackKey } from "../listening/listeningData";
 import { hashOf } from "./genreStyle";
 import { serverDate } from "./jobs";
 
 export const RECENT_MAX = 30; // 覚えておく「最近聴いた曲」の数
-
-// 曲が入っているアルバムの鍵（groupAlbums と同じ形）
-export function albumKeyOf(t: Track): string {
-  return `${t.albumArtist}\u0000${t.album}`;
-}
 
 // 最近聴いた曲の ID の並びに、曲を足す（先頭が最新。すでにあれば先頭へ移す。多すぎれば古いものを捨てる）
 export function pushRecent(ids: string[], id: string, max = RECENT_MAX): string[] {

@@ -15,7 +15,7 @@ import { MARK_LISTS, type TrackMark } from "../listening/listeningData";
 import { MARK_CHOICES } from "../player/TrackMarks";
 import { createPortal } from "react-dom";
 import {
-  coverAt, distinctCovers, groupAlbums, groupArtists, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
+  albumKeyOf, coverAt, distinctCovers, groupAlbums, groupArtists, artistCover, artistPageTracks, byNameRank, groupGenres, moveTrackIdsTo, playlistTracks, artistNames, matchTracks, sortTracks, toTrack,
   type Sort, type Track, formatArtists,
 } from "./libraryData";
 import { formatTotal } from "./playback";
@@ -27,7 +27,7 @@ import { seasonHeading } from "./seasonTitles";
 import { CollectionPlayback } from "./CollectionPlayback";
 import { genreHue, genreName, inGenre } from "./genreStyle";
 import type { ViewOptions } from "../App";
-import { albumKeyOf, loadRecent, pushRecent, saveRecent } from "./homeData";
+import { loadRecent, pushRecent, saveRecent } from "./homeData";
 import { TrackInfo } from "./TrackInfo";
 import { ServerUnreachable } from "./ServerUnreachable";
 import { MarqueeLabel } from "../MarqueeLabel";
@@ -64,6 +64,7 @@ import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
 import { SearchHits } from "./SearchHits";
 import { findHits } from "./findHits";
+import { useReadings } from "../useReadings";
 import { SearchStart, useRecentSearches } from "./SearchStart";
 import { LibraryEmpty } from "./LibraryEmpty";
 import { LibraryHome } from "./LibraryHome";
@@ -283,7 +284,8 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     const list = order ? playlistTracks(tracks, order) : seasonPage ? seasonal?.tracks ?? [] : source.startsWith("pl:") ? [] : tracks;
     return list.filter((track) => (!deviceOnly || localPaths.has(track.id)) && onlyMarks.every((mark) => marks[mark].has(track.id)) && (!onlyStars || (onlyStars.exact ? stars.get(track.id) === onlyStars.count : (stars.get(track.id) ?? 0) >= onlyStars.count)));
   }, [tracks, playlist, pendingReorder, source, seasonPage, seasonal, deviceOnly, localPaths, onlyMarks, marks, onlyStars, stars]);
-  const visible = useMemo(() => matchTracks(ranged, search), [ranged, search]);
+  const readings = useReadings(search);
+  const visible = useMemo(() => matchTracks(ranged, search), [ranged, search, readings]); // eslint-disable-line react-hooks/exhaustive-deps
   const albums = useMemo(() => groupAlbums(visible), [visible]);
   // 表示する曲が０件になっても、開いているアルバムの名前とジャケットは残す。
   const album = useMemo(() => albumKey === null ? null
@@ -810,8 +812,13 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   );
   const albumArt = album?.coverTrackId ? artOf(album.coverTrackId, true) : null;
   const albumStack = album ? covers.albumHeadStack(album) : [];
-  const artistCover = artistKey === null ? undefined : shown.find((track) => track.hasCover);
-  const artistArt = artistCover ? artOf(artistCover.id, true) : null;
+  const artistFace = useMemo(() => {
+    if (artistKey === null) return undefined;
+    // 並べ替えや検索で絵が変わらないように、そのアーティストの全曲から選ぶ。歌った曲を優先する
+    const { tracks: all, composedFrom: sung } = artistPageTracks(tracks, artistKey, !!detail.artistAlbumOnly);
+    return artistCover(all.slice(0, sung ?? all.length), artistKey) ?? artistCover(all, artistKey);
+  }, [tracks, artistKey, detail.artistAlbumOnly]);
+  const artistArt = artistFace ? artOf(artistFace.id, true) : null;
   const seasonCover = seasonPage && seasonal ? playlistCover(seasonal.season.id, seasonal.tracks.map((track) => track.id)) : null; // 季節の曲のページの見出しの絵
   // 曲の行に出す評価。押すとこの一覧から曲が消えるものは出さない（押し間違いで、確認も無く外れるため。外すのは「…」のメニューから）
   const listedMarks = playlist ? MARK_CHOICES.filter((mark) => MARK_LISTS[mark] === playlist.id) : onlyMarks;

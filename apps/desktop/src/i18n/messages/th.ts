@@ -114,6 +114,7 @@ export const th: Messages = {
   "shortcut.zoom": "ขยาย / ย่อ / ขนาดเดิม",
 
   "settings.version": "เวอร์ชัน {version}",
+  "settings.searchDictionaries": "พจนานุกรมที่ใช้ในการค้นหา: {names}",
   "settings.copyDiagnostics": "คัดลอกข้อมูลวินิจฉัย",
   "settings.diagnosticsCopied": "คัดลอกข้อมูลวินิจฉัยแล้ว",
   "settings.copyFailed": "คัดลอกไม่ได้",
