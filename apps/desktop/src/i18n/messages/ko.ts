@@ -665,6 +665,8 @@ export const ko: Messages = {
   "lib.showSongs": "{count}곡 보기",
   "lib.clearFilter": "필터 해제",
   "lib.showAllBtn": "모두 보기",
+  "lib.collapse": "접기",
+  "lib.appearsOn": "참여 작품",
   "lib.toPlaylistList": "플레이리스트 목록으로",
   "lib.openQiDrive": "음악 폴더 열기",
   "lib.importDeviceAudio": "기기의 오디오 가져오기",

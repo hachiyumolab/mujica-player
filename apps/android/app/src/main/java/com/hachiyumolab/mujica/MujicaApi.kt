@@ -36,6 +36,7 @@ data class Track(
     val trackNumber: Int? = null,
     val discNumber: Int? = null,
     val coverHash: String? = null,
+    val year: Int? = null, // 発売年
     val lyricSeasons: List<String> = emptyList(), // 歌詞で入る季節（サーバーが決める）
 )
 
@@ -177,6 +178,7 @@ object MujicaApi {
         addedAt = item.optStringOrNull("added_at"),
         contentHash = item.optStringOrNull("content_hash"),
         trackNumber = item.optIntOrNull("track_number"),
+        year = item.optIntOrNull("year"),
         discNumber = item.optIntOrNull("disc_number"),
         coverHash = item.optStringOrNull("cover_hash"),
         lyricSeasons = item.optJSONArray("lyric_seasons")?.let { array -> List(array.length()) { array.getString(it) } }.orEmpty(),
@@ -356,6 +358,7 @@ object MujicaApi {
         put("content_hash", track.contentHash)
         put("source_missing", track.sourceMissing)
         put("track_number", track.trackNumber)
+        put("year", track.year)
         put("disc_number", track.discNumber)
         put("cover_hash", track.coverHash)
         put("lyric_seasons", JSONArray(track.lyricSeasons))

@@ -22,6 +22,7 @@ export type Track = {
   coverHash?: string; // ジャケット画像のハッシュ（同じ絵なら同じ値。古いサーバーや端末の曲には無い）
   sourcePath: string; // 音楽フォルダ内の場所（音楽フォルダからの相対パス）
   format: string; // 音声の形式（Flac・Mp3 など。分からなければ空文字）
+  year?: number; // 発売年
   addedAt: string; // ライブラリに登録された日時（「最近追加」の並びに使う。分からなければ空文字）
   lyricSeasons?: readonly string[]; // 歌詞で入る季節（季節の ID。サーバーが決める。無い曲には付かない）
 };
@@ -52,6 +53,7 @@ export function toTrack(raw: ApiTrack): Track {
     ...(raw.composer?.trim() ? { composer: raw.composer.trim() } : {}),
     album: raw.album?.trim() || UNSET.album,
     genre: raw.genre?.trim() ?? "",
+    ...(raw.year ? { year: raw.year } : {}),
     durationSec: Math.max(0, Math.round(raw.duration_ms / 1000)),
     missing: raw.source_missing === true,
     hasCover: raw.has_cover === true,
@@ -263,6 +265,7 @@ export function albumKeyOf(t: Track): string {
 export type Album = {
   key: string;
   title: string;
+  year?: number; // 発売年（曲ごとに違えば、いちばん新しい年）
   artist: string;
   trackIds: string[];
   coverTrackId: string | null; // ジャケットを持つ曲のうち先頭の曲（無ければ null）
@@ -284,6 +287,7 @@ export function groupAlbums(tracks: Track[]): Album[] {
       seen.set(key, new Set());
     }
     album.trackIds.push(t.id);
+    if (t.year && t.year > (album.year ?? 0)) album.year = t.year;
     if (!t.hasCover) continue;
     if (album.coverTrackId === null) album.coverTrackId = t.id;
     const kinds = seen.get(key)!;

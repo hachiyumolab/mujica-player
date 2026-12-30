@@ -113,38 +113,6 @@
   margin-top: var(--space-3);
 }
 
-/* アルバムの帯 */
-.home-section {
-  min-width: 0;
-}
-.home-h {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.home-shelf-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-3);
-}
-.home-shelf-head .home-h {
-  margin: 0;
-}
-.home-shelf-moves {
-  margin-block: -6px; /* 見出しの行の高さを変えない */
-}
-.home-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 152px;
-  gap: var(--space-5);
-  overflow-x: auto;
-  /* 重ねた絵の傾きや、乗せたときの広がりが、帯の端で切れないように内側を空ける（外側の位置は変えない） */
-  padding: var(--space-3);
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
-  scroll-padding-inline: var(--space-3);
-}
 /* 狭い幅では、カードの中を縦に積む */
 .app.mobile .home-card {
   flex-direction: column;

@@ -153,6 +153,23 @@ class LibraryTest {
     }
 
     @Test
+    fun artistAndGenrePagesListAlbumsNewestFirstAndSplitGuestWork() {
+        val tracks = listOf(
+            song("1", artist = "あお; みどり", album = "緑の盤", albumArtist = "みどり").copy(year = 2020),
+            song("2", artist = "みどり", album = "緑の盤", albumArtist = "みどり").copy(year = 2020),
+            song("3", artist = "あお", album = "古い盤", albumArtist = "あお").copy(year = 2010),
+            song("4", artist = "あお", album = "新しい盤", albumArtist = "あお").copy(year = 2024),
+            song("5", artist = "あお", album = null, albumArtist = "あお"),
+        )
+        val albums = albumsOf(tracks)
+        val artists = artistsOf(albums)
+        val (own, guest) = albumsOfArtist(albums, artists.first { it.name == "あお" })
+        assertEquals(listOf("新しい盤", "古い盤"), own.map { it.title })
+        assertEquals(listOf("緑の盤" to 2), guest.map { it.title to it.tracks.size })
+        assertEquals(listOf("みどり", "あお"), artistsWith(artists, tracks.take(2)).map { it.name })
+    }
+
+    @Test
     fun newestAlbumsComeFirst() {
         val albums = albumsOf(
             listOf(

@@ -1630,6 +1630,13 @@
   font-weight: 600;
 }
 
+/* アーティストとジャンルのページの、曲の上の棚 */
+.lib-sections {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-4);
+}
+
 /* 検索の結果の上に出す、アーティストとアルバム */
 .lib-hits {
   display: grid;

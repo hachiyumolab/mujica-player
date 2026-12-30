@@ -1,6 +1,7 @@
 package com.hachiyumolab.mujica
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,14 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
             val group = model.artists.firstOrNull { it.name == screen.name }
             if (group == null) Gone(model, modifier) else Collection(
                 model, screen, "アーティスト", group.name, null, group.tracks, modifier,
+                shelves = remember(group, model.albums) {
+                    val (own, guest) = albumsOfArtist(model.albums, group)
+                    // 本人のアルバムには、同じ名前を並べずに、発売年を出す
+                    listOf(
+                        Shelf("アルバム", own.map { albumTile(it, it.year?.let { year -> "$year ・ ${it.tracks.size} 曲" } ?: "${it.tracks.size} 曲") }),
+                        Shelf("参加作品", guest.map { albumTile(it, it.artist) }),
+                    )
+                },
                 art = { Cover(Covers.of(model.baseUrl, group.cover, 480), it, corner = 56.dp) },
                 subtitleOf = { it.album?.takeIf(String::isNotBlank) ?: it.displayArtist },
             )
@@ -55,6 +64,14 @@ internal fun DetailScreen(model: AppModel, screen: Screen, modifier: Modifier = 
             val group = model.genres.firstOrNull { it.name == screen.name }
             if (group == null) Gone(model, modifier) else Collection(
                 model, screen, "ジャンル", group.name, null, group.tracks, modifier,
+                shelves = remember(group, model.artists, model.albums) {
+                    listOf(
+                        Shelf("アーティスト", artistsWith(model.artists, group.tracks).map {
+                            ShelfTile(it.name, "${it.tracks.size} 曲", it.cover, it.tracks, Screen.ArtistPage(it.name), round = true)
+                        }),
+                        Shelf("アルバム", albumsWith(model.albums, group.tracks).map { albumTile(it, it.artist) }),
+                    )
+                },
                 art = { Cover(Covers.of(model.baseUrl, group.cover, 480), it, corner = 10.dp) },
             )
         }
@@ -154,6 +171,7 @@ private fun Collection(
     menu: List<MenuEntry> = emptyList(),
     rowMenu: (Int, Track) -> List<MenuEntry> = { _, _ -> emptyList() },
     subtitleOf: ((Track) -> String)? = null,
+    shelves: List<Shelf> = emptyList(), // 曲の上に並べる棚（アーティストとジャンルのページ）
 ) {
     val actions = LocalActions.current
     val summary = listOfNotNull(owner, "${tracks.size} 曲", if (tracks.isEmpty()) null else totalTime(tracks)).joinToString(" ・ ")
@@ -170,7 +188,9 @@ private fun Collection(
             }
         }
         val state = model.listState(screen)
-        Box(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val columns = (maxWidth / SHELF_TILE).toInt().coerceAtLeast(2)
+            val shown = shelves.filter { it.tiles.isNotEmpty() }
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,6 +218,8 @@ private fun Collection(
                         onAdd?.let { Button(onClick = it) { IconLabel(MujicaIcons.Add, "曲を追加") } }
                     }
                 }
+                shown.forEach { shelf(model, screen, it, columns) }
+                if (shown.isNotEmpty()) item { SectionTitle("曲") }
                 itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
                     val disc = track.discNumber ?: 1
                     if (discs.size > 1 && (index == 0 || (tracks[index - 1].discNumber ?: 1) != disc)) {

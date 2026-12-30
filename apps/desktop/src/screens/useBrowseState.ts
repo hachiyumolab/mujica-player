@@ -1,6 +1,6 @@
 // 一覧の見せ方（検索語・並べ替え・絞り込み・描いた行数）。
 // 手前の画面と、戻る操作の間だけ後ろに見せる 1 つ前の画面が、同じ値を読むので、ライブラリの外（App）で持つ。
-import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject, type SetStateAction } from "react";
 import type { TrackMark } from "../listening/listeningData";
 import { isSort, readPref, writePref } from "./gridView";
 import type { Sort } from "./libraryData";
@@ -16,6 +16,9 @@ const isSettled = ({ input, settled }: Search) => input.trim() === settled;
 
 const isSorts = (value: unknown): value is Record<string, Sort> => typeof value === "object" && value !== null && Object.values(value).every(isSort);
 
+// アーティストとジャンルのページの棚。開いている棚と、横の位置
+export type ShelfState = { open: ReadonlySet<string>; toggle: (key: string) => void; lefts: RefObject<Map<string, number>> };
+
 export type BrowseState = ReturnType<typeof useBrowseState>;
 
 export function useBrowseState() {
@@ -26,6 +29,15 @@ export function useBrowseState() {
   const [markFilter, setMarkFilter] = useState<TrackMark[]>([]); // この評価がすべて付いた曲だけを見せる。空は絞らない
   const [starFilter, setStarFilter] = useState<StarFilter | null>(null); // null は絞らない
   const rowWindows = useRef(new Map<string, RowWindow>()); // ページごとの、曲の表で描いていた範囲
+
+  const [openShelves, setOpenShelves] = useState<ReadonlySet<string>>(new Set());
+  const shelfLefts = useRef(new Map<string, number>());
+  const toggleShelf = useCallback((key: string) => setOpenShelves((cur) => {
+    const next = new Set(cur);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  }), []);
+  const shelves: ShelfState = { open: openShelves, toggle: toggleShelf, lefts: shelfLefts };
 
   const setSort = useCallback((page: string, next: SetStateAction<Sort>) => setSorts((all) => (
     { ...all, [page]: typeof next === "function" ? next(all[page] ?? null) : next }
@@ -49,6 +61,6 @@ export function useBrowseState() {
 
   return {
     sorts, setSort, searches, setSearch, playlistQuery, setPlaylistQuery,
-    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowWindows,
+    libraryScope, setLibraryScope, markFilter, setMarkFilter, starFilter, setStarFilter, rowWindows, shelves,
   };
 }

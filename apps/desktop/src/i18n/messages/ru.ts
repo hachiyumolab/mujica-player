@@ -680,6 +680,8 @@ export const ru: Messages = {
   "lib.showSongs": "Показать треки ({count})",
   "lib.clearFilter": "Сбросить фильтр",
   "lib.showAllBtn": "Показать все",
+  "lib.collapse": "Свернуть",
+  "lib.appearsOn": "Участие в альбомах",
   "lib.toPlaylistList": "К плейлистам",
   "lib.openQiDrive": "Открыть папку с музыкой",
   "lib.importDeviceAudio": "Импортировать аудио с этого устройства",

@@ -665,6 +665,8 @@ export const id: Messages = {
   "lib.showSongs": "Tampilkan lagu ({count})",
   "lib.clearFilter": "Hapus Filter",
   "lib.showAllBtn": "Tampilkan Semua",
+  "lib.collapse": "Tampilkan lebih sedikit",
+  "lib.appearsOn": "Tampil di",
   "lib.toPlaylistList": "Ke Playlist",
   "lib.openQiDrive": "Buka folder musik",
   "lib.importDeviceAudio": "Impor Audio dari Perangkat Ini",

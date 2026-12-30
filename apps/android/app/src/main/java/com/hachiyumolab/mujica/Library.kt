@@ -32,6 +32,7 @@ internal data class Album(val key: AlbumKey, val tracks: List<Track>) {
     val title: String get() = key.name
     val artist: String get() = formatArtists(key.artist)
     val cover: Track? get() = coverTrack(tracks)
+    val year: Int? get() = tracks.mapNotNull { it.year }.maxOrNull() // 曲ごとに違えば、いちばん新しい年
     val addedAt: String get() = tracks.maxOf { it.addedAt.orEmpty() }
 }
 
@@ -136,6 +137,22 @@ internal fun artistsOf(albums: List<Album>): List<TrackGroup> {
         .sortedWith { a, b ->
             compareValues(a.name == UNKNOWN, b.name == UNKNOWN).takeIf { it != 0 } ?: NameOrder.compare(a.name, b.name)
         }
+}
+
+// アーティストのページに並べるアルバム。発売年の新しい順に、本人の名義のものと、ほかの人の名義のもの（参加作品）に分ける
+internal fun albumsOfArtist(albums: List<Album>, artist: TrackGroup): Pair<List<Album>, List<Album>> =
+    albumsWith(albums, artist.tracks).partition { artist.name in creditNames(it.key.artist) }
+
+// この曲が入っているアルバム。発売年の新しい順
+internal fun albumsWith(albums: List<Album>, tracks: List<Track>): List<Album> {
+    val keys = tracks.mapTo(HashSet()) { it.albumKey }
+    return albums.filter { it.key in keys && it.title != UNKNOWN }.sortedByDescending { it.year ?: 0 }
+}
+
+// ジャンルのページに並べるアーティスト。この曲（そのジャンルの曲）が多い順
+internal fun artistsWith(artists: List<TrackGroup>, tracks: List<Track>): List<TrackGroup> {
+    val counts = tracks.flatMap(::artistNamesOf).groupingBy { it }.eachCount()
+    return artists.filter { it.name in counts && it.name != UNKNOWN }.sortedByDescending { counts.getValue(it.name) }
 }
 
 // ジャンルのタグには、「; 」（半角セミコロンと半角スペース）で区切って複数のジャンルが入る。1 つずつに分ける（空と重複は除く）

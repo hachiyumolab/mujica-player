@@ -161,6 +161,10 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
     fun listState(key: Any): LazyListState = positionReset.let { listStates.getOrPut(key) { LazyListState() } }
     fun gridState(key: Any): LazyGridState = positionReset.let { gridStates.getOrPut(key) { LazyGridState() } }
 
+    var openShelves by mutableStateOf(emptySet<Any>()) // 「すべて表示」で開いた棚
+        private set
+    fun toggleShelf(key: Any) { openShelves = if (key in openShelves) openShelves - key else openShelves + key }
+
     fun open(next: Screen) {
         playerOpen = false
         if (screen == next) return

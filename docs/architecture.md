@@ -148,6 +148,7 @@ SQLite の `user_version` を使う。バージョン 1 で曲テーブル、2 �
 | ジャンルの編集の窓 | `useGenreEdit.tsx`、窓の中身は `GenrePicker.tsx`、チェックで選ぶ窓の共通部分は `CheckPicker.tsx`（季節の曲への追加と共通） |
 | ホーム | `LibraryHome.tsx`、カードと棚は `Home.tsx` |
 | 季節の曲 | `useSeason.ts`、選び方は `seasonalData.ts`、見出しと名前は `seasonTitles.ts`、歌詞の判定は `server/src/seasons.rs`、言葉は `seasonDictionary/`（Android も同じファイルを読む） |
+| アーティストとジャンルのページの、曲の上の棚 | `CollectionSections.tsx`（並べるものの選び方は `pageSections.ts`）。横に並べる棚は、ホームと共通の `Shelf.tsx`。開き方と横の位置は `useBrowseState.ts` |
 | 検索ページの最初の画面 | `SearchStart.tsx` |
 | 検索結果の上に出すアーティストとアルバム | `SearchHits.tsx`（選び方は `findHits.ts`、文字の比べ方は `src/searchText.ts`、漢字と英語の読みは `src/readings.ts`。表は `src/readings/`、作り方は `scripts/readings/build.py`） |
 | 一覧が空のときの案内 | `LibraryEmpty.tsx` |

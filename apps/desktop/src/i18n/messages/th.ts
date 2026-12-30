@@ -665,6 +665,8 @@ export const th: Messages = {
   "lib.showSongs": "แสดงเพลง ({count})",
   "lib.clearFilter": "ล้างตัวกรอง",
   "lib.showAllBtn": "แสดงทั้งหมด",
+  "lib.collapse": "แสดงน้อยลง",
+  "lib.appearsOn": "ผลงานที่ร่วม",
   "lib.toPlaylistList": "ไปที่เพลย์ลิสต์",
   "lib.openQiDrive": "เปิดโฟลเดอร์เพลง",
   "lib.importDeviceAudio": "นำเข้าเสียงจากอุปกรณ์นี้",
