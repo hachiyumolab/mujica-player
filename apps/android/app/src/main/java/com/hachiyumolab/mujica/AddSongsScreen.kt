@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +53,8 @@ internal fun AddSongsScreen(model: AppModel, screen: Screen.AddSongs, modifier: 
     }
 
     val inside = remember(playlist) { playlist?.trackIds.orEmpty().toSet() }
-    val found = remember(query, model.library) { if (query.isBlank()) model.library else searchTracks(model.library, query) }
+    LaunchedEffect(query.isBlank()) { if (query.isNotBlank()) model.loadReadings() }
+    val found = remember(query, model.library, model.readingsReady) { if (query.isBlank()) model.library else searchTracks(model.library, query) }
     // 言葉を変えたら、結果の先頭から見せる
     val list = remember(query) { LazyListState() }
 

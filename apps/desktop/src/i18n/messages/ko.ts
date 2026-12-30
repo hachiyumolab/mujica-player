@@ -114,6 +114,7 @@ export const ko: Messages = {
   "shortcut.zoom": "화면 크게／작게／원래 크기로",
 
   "settings.version": "버전 {version}",
+  "settings.searchDictionaries": "검색에 사용하는 사전: {names}",
   "settings.copyDiagnostics": "진단 정보 복사",
   "settings.diagnosticsCopied": "진단 정보를 복사했습니다.",
   "settings.copyFailed": "복사할 수 없습니다.",

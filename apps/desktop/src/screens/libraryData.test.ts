@@ -29,6 +29,7 @@ import {
   formatArtists,
   groupGenres,
   nextSort,
+  artistCover,
   byNameRank,
   searchAlbums,
 } from "./libraryData.ts";
@@ -539,6 +540,17 @@ test("⌘・Ctrl・Shift のクリックで選ぶ：1 つずつ、起点から�
 test("検索の結果：曲名がぴったり同じ曲、先頭から一致する曲、途中で一致する曲の順に並ぶ", () => {
   const names = ["別の曲", "Harbor Lights", "New Harbor", "ＨＡＲＢＯＲ", "Harbor Town"];
   assert.deepEqual(byNameRank(names, (name) => name, " harbor "), ["ＨＡＲＢＯＲ", "Harbor Lights", "Harbor Town", "New Harbor", "別の曲"]);
+});
+
+test("アーティストのジャケット：1 曲だけ参加したアルバムではなく、曲がいちばん多いアルバムのものにする", () => {
+  const song = (id: string, album: string, albumArtist: string, hasCover = true) => ({ ...track(id), artist: "あお; みどり", album, albumArtist, hasCover });
+  const guest = song("1", "A の盤", "みどり");
+  const own = [song("2", "Z の盤", "あお"), song("3", "Z の盤", "あお")];
+  assert.equal(artistCover([guest, ...own], "あお")?.id, "2");
+  assert.equal(groupArtists([guest, ...own]).find((a) => a.name === "あお")?.coverTrackId, "2");
+  assert.equal(artistCover([guest, own[0]], "あお")?.id, "2"); // 同じ曲数なら、本人の名義
+  assert.equal(artistCover([guest, song("4", "絵なし", "あお", false), song("5", "絵なし", "あお", false)], "あお")?.id, "1"); // ジャケットのあるアルバムから選ぶ
+  assert.equal(artistCover([song("6", "絵なし", "あお", false)], "あお"), undefined);
 });
 
 test("検索の結果のアルバム：名前の一致が先で、アーティストの一致も出る", () => {

@@ -114,6 +114,7 @@ export const id: Messages = {
   "shortcut.zoom": "Perbesar / perkecil / ukuran asli",
 
   "settings.version": "Versi {version}",
+  "settings.searchDictionaries": "Kamus yang digunakan untuk pencarian: {names}",
   "settings.copyDiagnostics": "Salin Diagnostik",
   "settings.diagnosticsCopied": "Diagnostik disalin.",
   "settings.copyFailed": "Tidak dapat menyalin.",

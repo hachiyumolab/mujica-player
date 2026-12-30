@@ -326,6 +326,21 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
         SeasonDictionary(context.assets.open("seasons.json").bufferedReader().use { it.readText() })
     }
 
+    // ---- 検索の読み ----
+    var readingsReady by mutableStateOf(false) // 読みの表を読み込んだか。一致するものが変わるので、検索の結果を作り直す
+        private set
+
+    // 読みの表は大きいので、最初に検索したときに、画面とは別のスレッドで読み込む
+    suspend fun loadReadings() {
+        if (readingsReady) return
+        withContext(Dispatchers.Default) {
+            fun lines(name: String) = context.assets.open("$name.txt").bufferedReader().readLines().asSequence()
+            readingTables = readingTables ?: ReadingTables(lines("kanji"), lines("english"), lines("sounds"))
+            searchTracks(library, "ああ") // 曲名の読みを先に調べておき、入力中の画面を待たせない
+        }
+        readingsReady = true
+    }
+
     // 曲・評価・調整・日付のどれかが変わったら選び直す。曲が多いと時間がかかるので、画面とは別のスレッドで選ぶ
     private suspend fun followSeason() = snapshotFlow {
         val marks = marks

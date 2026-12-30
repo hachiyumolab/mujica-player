@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -33,7 +34,8 @@ internal fun SearchScreen(model: AppModel, modifier: Modifier = Modifier, open: 
     val scope = rememberCoroutineScope()
     val state = model.listState(Screen.Search)
     val query = model.query
-    val songs = remember(query, model.library) { searchTracks(model.library, query) }
+    LaunchedEffect(query.isBlank()) { if (query.isNotBlank()) model.loadReadings() }
+    val songs = remember(query, model.library, model.readingsReady) { searchTracks(model.library, query) }
     val artists = remember(query, songs, model.artists) { searchArtists(model.artists, query, songs).take(5) }
     val albums = remember(query, songs, model.albums) { searchAlbums(model.albums, query, songs).take(12) }
 

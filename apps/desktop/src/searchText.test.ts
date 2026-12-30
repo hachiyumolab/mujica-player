@@ -22,5 +22,5 @@ test("検索は、別の言葉までは一致させない", () => {
 
 test("検索は、書いたとおりの言葉なら途中まででも見つかる", () => {
   for (const [query, name] of [["-", "a-b"], ["ー", "サーバー"], ["ラヴ", "ラヴァーズ"]]) assert.ok(nameMatches(name, query), `${query} で ${name}`);
-  assert.deepEqual(["ひかり", "ひかりの海", "青いひかり", "海"].map((name) => nameRank(name, "ヒカリ")), [0, 1, 2, 3]);
+  assert.deepEqual(["ひかり", "ひかりの海", "青いひかり", "海"].map((name) => nameRank(name, "ヒカリ")), [0, 1, 3, 5]);
 });

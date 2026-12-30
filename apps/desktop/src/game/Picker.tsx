@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "r
 import { compareText, dateFormat, useI18n } from "../i18n";
 import { BackIcon, ChevronRightIcon } from "../icons";
 import { useScrollTopOnFilter } from "../screens/listScroll";
+import { useReadings } from "../useReadings";
 import { ARTIST_SORTS, artistEntries, type ArtistSort, type ArtistSourceTrack } from "./artistPicker";
 import { RANGE_KINDS, rangeEntries, type RangeGroup, type RangeKind } from "./gameRange";
 
@@ -82,10 +83,11 @@ export function Picker<T extends ArtistSourceTrack & { id: string }>({ kind, gro
   };
   // プレイリストとジャンルは数が少ないので、並べ替えを出さず、ライブラリと同じ順に並べる
   const sortable = kind === "artist" || kind === "album";
+  const readings = useReadings(query);
   const entries = useMemo(() => (kind === "artist"
     ? artistEntries(tracks, sort, query, compareText, minSongs).map((entry) => ({ artist: undefined, ...entry }))
     : rangeEntries(groups.filter((group) => group.kind === kind), tracks, sortable ? sort : null, query, compareText, minSongs, countOf)
-  ), [kind, groups, tracks, sort, sortable, query, minSongs, countOf]);
+  ), [kind, groups, tracks, sort, sortable, query, minSongs, countOf, readings]); // eslint-disable-line react-hooks/exhaustive-deps
   // 検索・並べ替えで一覧が変わったら、一番上から見せる
   const tools = useRef<HTMLDivElement>(null);
   useScrollTopOnFilter(tools, `picker-${kind}`, JSON.stringify([query.trim(), sort]));

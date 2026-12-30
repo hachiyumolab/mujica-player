@@ -114,6 +114,7 @@ export const zhHant: Messages = {
   "shortcut.zoom": "放大／縮小／還原顯示大小",
 
   "settings.version": "版本 {version}",
+  "settings.searchDictionaries": "搜尋所用詞典：{names}",
   "settings.copyDiagnostics": "複製診斷資訊",
   "settings.diagnosticsCopied": "已複製診斷資訊。",
   "settings.copyFailed": "無法複製。",

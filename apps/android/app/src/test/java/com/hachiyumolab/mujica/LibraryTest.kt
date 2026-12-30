@@ -144,6 +144,15 @@ class LibraryTest {
     }
 
     @Test
+    fun artistCoverComesFromTheAlbumWithMostSongs() {
+        fun song(id: String, album: String, owner: String) = song(id, artist = "あお; みどり", album = album, albumArtist = owner).copy(hasCover = true)
+        val guest = song("1", "A の盤", "みどり")
+        val own = listOf(song("2", "Z の盤", "あお"), song("3", "Z の盤", "あお"))
+        assertEquals("2", artistsOf(albumsOf(own + guest)).first { it.name == "あお" }.cover?.id)
+        assertEquals("2", artistCover(listOf(guest, own[0]), "あお")?.id)
+    }
+
+    @Test
     fun newestAlbumsComeFirst() {
         val albums = albumsOf(
             listOf(

@@ -114,6 +114,7 @@ export const vi: Messages = {
   "shortcut.zoom": "Phóng to / thu nhỏ / về cỡ ban đầu",
 
   "settings.version": "Phiên bản {version}",
+  "settings.searchDictionaries": "Từ điển dùng để tìm kiếm: {names}",
   "settings.copyDiagnostics": "Sao chép thông tin chẩn đoán",
   "settings.diagnosticsCopied": "Đã sao chép thông tin chẩn đoán.",
   "settings.copyFailed": "Không sao chép được.",

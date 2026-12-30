@@ -255,7 +255,7 @@ internal fun SettingsScreen(model: AppModel, preferences: Preferences, onServerC
                 OutlinedButton(onClick = { confirmHistory = true }) { Text("この端末の再生履歴を非表示") }
             }
             Text(
-                "Muj¡c@　バージョン ${BuildConfig.VERSION_NAME}",
+                "Muj¡c@　バージョン ${BuildConfig.VERSION_NAME}\n検索に使用している辞書：KANJIDIC2・JMdict（EDRDG、CC BY-SA 4.0）、CMU Pronouncing Dictionary",
                 Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

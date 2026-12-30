@@ -12,11 +12,11 @@ import { BackIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
-import { albumKeyOf, freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
+import { freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
 import { TOUCH } from "../device";
 import { t } from "../i18n";
 import { OverlayScrollbar } from "../OverlayScrollbar";
-import { formatArtists } from "./libraryData";
+import { albumKeyOf, formatArtists } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
 import type { SeasonId } from "./seasonalData";
 

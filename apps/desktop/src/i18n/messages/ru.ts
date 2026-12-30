@@ -114,6 +114,7 @@ export const ru: Messages = {
   "shortcut.zoom": "Увеличить / уменьшить / исходный размер",
 
   "settings.version": "Версия {version}",
+  "settings.searchDictionaries": "Словари, используемые для поиска: {names}",
   "settings.copyDiagnostics": "Скопировать диагностику",
   "settings.diagnosticsCopied": "Диагностика скопирована.",
   "settings.copyFailed": "Не удалось скопировать.",

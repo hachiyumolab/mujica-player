@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Album, Track } from "./libraryData";
-import { albumKeyOf, bulkDays, freshAlbums, pushRecent, recentAlbums, rediscoverAlbums, todayKey } from "./homeData";
+import { albumKeyOf, type Album, type Track } from "./libraryData";
+import { bulkDays, freshAlbums, pushRecent, recentAlbums, rediscoverAlbums, todayKey } from "./homeData";
 
 // テスト用の曲（必要な項目だけ変えて使う）
 function track(id: string, over: Partial<Track> = {}): Track {

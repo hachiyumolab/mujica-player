@@ -4,6 +4,7 @@ import { TOUCH } from "../device";
 import { t } from "../i18n";
 import { PlusIcon } from "../icons";
 import { genreNames } from "./genreStyle";
+import { useReadings } from "../useReadings";
 import { searchGenres, type Track } from "./libraryData";
 import { CheckPicker } from "./CheckPicker";
 
@@ -18,6 +19,7 @@ export function GenrePicker({ tracks, library, onApply, onClose }: Props) {
   const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [added, setAdded] = useState<string[]>([]); // ここで追加した、ライブラリに無いジャンル
   const [query, setQuery] = useState("");
+  useReadings(query);
   const input = useRef<HTMLInputElement>(null);
   const [current] = useState(() => tracks.map((track) => genreNames(track.genre)));
 
