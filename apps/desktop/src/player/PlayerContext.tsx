@@ -588,7 +588,8 @@ export function PlayerProvider({ children, preferences, onPreferences, dislikes 
         if (job.timer !== null) window.clearTimeout(job.timer);
         job.timer = null;
         reloadActive(job.resume);
-      } else if (!audio.paused && !audio.ended && (waitingPosition.current !== null || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) {
+      } else if (!audio.paused && !audio.ended) {
+        // iPhone では、再生器が正常に見えて位置も進むのに無音のことがある。状態では見分けられないので、必ず読み直す
         reloadActive(true);
       }
     };
