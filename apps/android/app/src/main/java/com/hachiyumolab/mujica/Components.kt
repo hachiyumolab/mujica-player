@@ -81,6 +81,7 @@ internal class Actions(
     val askPlay: (PlaybackRequest) -> Unit,
     val pickPlaylist: (List<Track>) -> Unit,
     val pickSeason: (Track) -> Unit,
+    val pickGenres: (List<Track>) -> Unit,
 ) {
     // 一覧の曲を押したとき。利用者がキューに曲を足していれば、置き換える前に聞く
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, allSongs: Boolean = false) {
@@ -310,6 +311,7 @@ internal fun trackMenu(actions: Actions, track: Track, extra: List<MenuEntry> = 
             if (server) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(listOf(track)) })
             add(MenuEntry("季節の曲に追加…") { actions.pickSeason(track) })
         }
+        addAll(genreEntries(actions, listOf(track)))
         addAll(extra)
         val screen = model.screen
         if (screen !is Screen.AlbumPage && !track.album.isNullOrBlank()) {
@@ -343,7 +345,14 @@ internal fun collectionMenu(actions: Actions, tracks: List<Track>): List<MenuEnt
         if (server && remote.isNotEmpty()) add(MenuEntry("プレイリストに追加…") { actions.pickPlaylist(remote) })
         if (server && unsaved > 0) add(MenuEntry("ダウンロード（$unsaved 曲）") { model.save(remote) })
         if (kept.isNotEmpty()) add(MenuEntry("ダウンロードを削除（${kept.size} 曲）") { model.removeSaved(kept) })
+        addAll(genreEntries(actions, tracks))
     }
+}
+
+private fun genreEntries(actions: Actions, tracks: List<Track>): List<MenuEntry> {
+    val editable = actions.model.genreEditable(tracks)
+    return if (editable.isEmpty()) emptyList()
+    else listOf(MenuEntry("ジャンルを編集…", enabled = !actions.model.editingGenres) { actions.pickGenres(editable) })
 }
 
 // 一覧の札や行を長押ししたときのメニュー

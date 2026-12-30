@@ -209,4 +209,12 @@ class LibraryTest {
         assertEquals(listOf("a", "c"), shown.map { it.id })
         assertEquals(listOf("b"), missing.map { it.id })
     }
+
+    @Test
+    fun ジャンルを足し引きしても順番は変わらない() {
+        assertEquals("Rock; J-POP; Anime", withGenres("Rock; J-POP", mapOf("Anime" to true)))
+        assertEquals("J-POP", withGenres("Rock; J-POP", mapOf("Rock" to false)))
+        assertEquals("", withGenres("Rock", mapOf("Rock" to false)))
+        assertEquals("Rock;J", withGenres("Rock;J", mapOf("Anime" to false)))
+    }
 }

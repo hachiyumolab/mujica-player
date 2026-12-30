@@ -454,6 +454,66 @@ internal class AppModel(application: Application, state: SavedStateHandle) : And
         libraryTab = LibraryTab.DEVICE
     }
 
+    // ---- ジャンルの編集 ----
+    var editingGenres by mutableStateOf(false)
+        private set
+
+    // タグを書けるのは、サーバーにファイルがある曲だけ
+    fun genreEditable(tracks: List<Track>): List<Track> =
+        if (baseUrl.isBlank() || offline || loadError != null) emptyList()
+        else tracks.filter { it.deviceUri == null && !it.sourceMissing }
+
+    fun editGenres(tracks: List<Track>, choices: Map<String, Boolean>) {
+        val changes = tracks.map { it to withGenres(it.genre, choices) }.filter { (track, to) -> to != track.genre.orEmpty() }
+        if (changes.isEmpty() || editingGenres) return
+        val endpoint = baseUrl
+        viewModelScope.launch {
+            editingGenres = true
+            val done = mutableListOf<Pair<Track, String>>() // 変更後の曲と、変更前のジャンル
+            var failure: Exception? = null
+            try {
+                // タグを書くと曲のハッシュが変わるので、未送信の評価は先に送っておく（送れなくても編集は進める）
+                runCatching { syncListening(context, endpoint, marks, byId.values + missing) }
+                for ((track, to) in changes) {
+                    if (changes.size > 1) notify("ジャンルを変更しています（${done.size} / ${changes.size}）")
+                    val updated = MujicaApi.editGenre(endpoint, track.id, to, track.genre.orEmpty())
+                    done += updated to track.genre.orEmpty()
+                    OfflineStore.update(context, updated)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+            } finally {
+                editingGenres = false
+            }
+            reloadSaved()
+            refresh()
+            syncWake.trySend(Unit)
+            val undo = if (done.isEmpty()) null else undoing {
+                try {
+                    done.forEach { (track, before) ->
+                        OfflineStore.update(context, MujicaApi.editGenre(endpoint, track.id, before, track.genre.orEmpty()))
+                    }
+                } finally {
+                    reloadSaved()
+                    refresh()
+                    syncWake.trySend(Unit)
+                }
+            }
+            val error = failure
+            notify(
+                when {
+                    error != null && done.isEmpty() -> "変更できませんでした：${friendlyError(error)}"
+                    error != null -> "${done.size} 曲のジャンルを変更しました。${changes.size - done.size} 曲は変更できませんでした：${friendlyError(error)}"
+                    done.size == 1 -> "ジャンルを変更しました"
+                    else -> "${done.size} 曲のジャンルを変更しました"
+                },
+                undo,
+            )
+        }
+    }
+
     // ---- ファイルが見つからない曲 ----
     var missingBusy by mutableStateOf(false)
         private set
