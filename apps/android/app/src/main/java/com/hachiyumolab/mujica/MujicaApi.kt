@@ -244,6 +244,12 @@ object MujicaApi {
         send("POST", buildUrl(baseUrl, "/api/v1/trash/${encode(id)}/restore"), "{}")
     }
 
+    // ジャンルを音楽ファイルのタグに書き込む。base は編集を始めたときの値で、ほかで変わっていたら書き換わらない
+    suspend fun editGenre(baseUrl: String, id: String, genre: String, base: String): Track = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("genre", genre).put("base_genre", base).toString()
+        parseTrack(JSONObject(send("PUT", buildUrl(baseUrl, "/api/v1/library/tracks/${encode(id)}/genre"), body, uploadClient)))
+    }
+
     // 曲のファイルに入っている歌詞。無い曲は null
     suspend fun lyrics(baseUrl: String, trackId: String): String? = withContext(Dispatchers.IO) {
         tidyLyrics(JSONObject(getText(buildUrl(baseUrl, "/api/v1/library/tracks/${encode(trackId)}/lyrics"))).optStringOrNull("text"))
@@ -399,10 +405,10 @@ object MujicaApi {
             ListeningPage.decode(send("POST", buildUrl(baseUrl, "/api/v1/sync/listening"), request.toString()))
         }
 
-    private fun send(method: String, url: String, json: String?): String {
+    private fun send(method: String, url: String, json: String?, http: OkHttpClient = client): String {
         val body = json?.toRequestBody(JSON_TYPE)
         val request = Request.Builder().url(url).method(method, body).build()
-        client.newCall(request).execute().use { response ->
+        http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException(errorMessage(text, response.code))
             return text

@@ -143,8 +143,9 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
     val currentId by rememberUpdatedState(playback.item?.mediaId)
     var pending by remember { mutableStateOf<PlaybackRequest?>(null) }
     var seasonTrack by remember { mutableStateOf<Track?>(null) }
+    var genreTracks by remember { mutableStateOf<List<Track>?>(null) }
     val actions = remember(model) {
-        Actions(context, model, { currentController }, { currentId }, { pending = it }, { model.picking = it }, { seasonTrack = it })
+        Actions(context, model, { currentController }, { currentId }, { pending = it }, { model.picking = it }, { seasonTrack = it }, { genreTracks = it })
     }
 
     // 接続先を変えたら、前のサーバーの曲は止める
@@ -184,6 +185,7 @@ private fun MujicaApp(model: AppModel, preferences: Preferences) {
         pending?.let { request -> PlayChoiceDialog(actions, request) { pending = null } }
         model.picking?.let { tracks -> PlaylistPicker(model, tracks) { model.picking = null } }
         seasonTrack?.let { track -> SeasonPicker(model, track) { seasonTrack = null } }
+        genreTracks?.let { tracks -> GenrePicker(model, tracks) { genreTracks = null } }
 
         val screen = model.screen
         BackHandler(enabled = !model.needsConnection && (model.playerOpen || model.stack.size > 1 || model.root != Screen.Home)) {

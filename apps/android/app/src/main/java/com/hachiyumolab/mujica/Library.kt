@@ -159,6 +159,14 @@ internal fun artistsWith(artists: List<TrackGroup>, tracks: List<Track>): List<T
 internal fun genreNamesOf(genre: String?): List<String> =
     genre.orEmpty().split("; ").map(String::trim).filter(String::isNotEmpty).distinct()
 
+// ジャンルを足し引きした、新しいタグの値（true = 足す／false = 外す）。今ある順番は変えず、足すものは後ろに並べる
+internal fun withGenres(value: String?, choices: Map<String, Boolean>): String {
+    val names = genreNamesOf(value)
+    val kept = names.filter { choices[it] != false }
+    val added = choices.filter { (name, on) -> on && name !in names }.keys
+    return if (added.isEmpty() && kept.size == names.size) value.orEmpty() else (kept + added).joinToString("; ")
+}
+
 // ジャンルは曲の多い順。ジャンルの無い曲は最後。複数のジャンルが付いた曲は、そのジャンルすべてに入る
 internal fun genresOf(albums: List<Album>): List<TrackGroup> {
     val groups = LinkedHashMap<String, MutableList<Track>>()

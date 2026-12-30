@@ -51,6 +51,14 @@ object OfflineStore {
         }
     }
 
+    // 保存した曲の情報だけを新しくする（音声は変わらない）
+    suspend fun update(context: Context, track: Track) = changes.withLock {
+        withContext(Dispatchers.IO) {
+            val index = readIndex(context)
+            if (index.any { it.id == track.id }) writeIndex(context, index.map { if (it.id == track.id) track else it })
+        }
+    }
+
     // 端末の保存を消す。音源は、サーバーの音楽フォルダに残る。
     suspend fun remove(context: Context, trackId: String) = changes.withLock {
         withContext(Dispatchers.IO) {
