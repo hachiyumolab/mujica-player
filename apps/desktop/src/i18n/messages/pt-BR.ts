@@ -665,6 +665,8 @@ export const ptBR: Messages = {
   "lib.showSongs": "Ver músicas ({count})",
   "lib.clearFilter": "Limpar filtro",
   "lib.showAllBtn": "Mostrar tudo",
+  "lib.collapse": "Mostrar menos",
+  "lib.appearsOn": "Participações",
   "lib.toPlaylistList": "Para as playlists",
   "lib.openQiDrive": "Abrir a pasta de música",
   "lib.importDeviceAudio": "Importar áudio deste dispositivo",

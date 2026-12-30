@@ -62,6 +62,8 @@ import { useResumeQueue } from "./useResumeQueue";
 import { useRowWindow } from "./useRowWindow";
 import { useSelection } from "./useSelection";
 import { AlbumTile, ArtistTile, GenreTile, PlaylistTile, type TileActions } from "./CollectionTiles";
+import { CollectionSections } from "./CollectionSections";
+import { artistSections, genreSections } from "./pageSections";
 import { SearchHits } from "./SearchHits";
 import { findHits } from "./findHits";
 import { useReadings } from "../useReadings";
@@ -336,6 +338,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
     // ライブラリ全体の検索では、曲名の一致が強い順。プレイリストなどの中では、元の順のまま
     return source === "songs" && search ? byNameRank(list, (track) => track.title, search) : list;
   }, [searchPage, search, visible, album, artistPage, source, genreKey, sort, playsOf, stars]);
+  // アーティストとジャンルのページで、曲の上に並べるアーティストとアルバム
+  const sections = useMemo(() => {
+    if (artistPage && artistKey !== null) return artistSections(artistPage.tracks, ranged, artistKey, !!detail.artistAlbumOnly);
+    return source === "genres" && genreKey !== null ? genreSections(visible.filter((track) => inGenre(track.genre, genreKey)), ranged) : null;
+  }, [artistPage, artistKey, detail.artistAlbumOnly, source, genreKey, visible, ranged]);
   const shownIds = useMemo(() => shown.map((t) => t.id), [shown]);
   // 検索の結果の上に出す、アーティストとアルバム
   const hits = useMemo(() => {
@@ -864,6 +871,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const tileActions: TileActions = {
     selected: selectedTiles, mark: tileMark, onClick: selectTile, onMenu: (e, trackIds, label, key) => openCardMenu(e, trackIds, label, groupKind === "playlists" ? key : undefined), onHold: holdCard, onPlay: (ids) => playInOrder(tracksOf(ids)), downloads,
   };
+  // 曲の一覧の上に出すタイルの操作。まとめて選ぶ対象にはしない（選ぶのは、下の曲）
+  const shelfActions: TileActions = {
+    ...tileActions, selected: new Set(), mark: () => null, onClick: () => {},
+    onHold: (e, _key, trackIds, label) => longPress.start(e, (at) => setCardMenu({ ...at, trackIds, label }), ".lib-card-actions"),
+  };
   // プレイリストの名前の変更・複製・削除。名前は、開いたページの見出しで変える
   function cardEditEntries(): MenuEntry[] {
     const target = playlists.find((p) => p.id === cardMenu?.playlistId);
@@ -990,7 +1002,7 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
         <DetailHead artClass="round" art={artistArt ? <img src={artistArt} alt="" /> : <span className="lib-initial">{[...artistKey][0]}</span>}
           trackIds={shownIds} dragLabel={artistKey}
           kind={t(detail.artistAlbumOnly ? "lib.albumArtistKind" : composedFrom === 0 ? "lib.composerKind" : "sort.artist")} title={detailHeading(artistKey)}
-          sub={`${t("lib.albumsN", { count: groupAlbums(shown).length })} ・ ${songCount} ・ ${formatTotal(shownSec)}`}>
+          sub={`${songCount} ・ ${formatTotal(shownSec)}`}>
           {collectionPlayback}{sortControl}
         </DetailHead>
       )}
@@ -1097,6 +1109,11 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
       {hits && !showGrid && (
         <SearchHits {...hits} artOf={artOf} onArtist={openArtist} onAlbum={(key) => onView("albums", { detail: { album: key } })}
           onMenu={openCardMenu} onHold={(e, trackIds, label) => longPress.start(e, (at) => setCardMenu({ ...at, trackIds, label }))} />
+      )}
+
+      {sections && (
+        <CollectionSections key={pageKey} sections={sections} page={pageKey} shelves={browse.shelves} artOf={artOf} coverSeed={coverSeed} actions={shelfActions}
+          onArtist={openArtist} onAlbum={(key) => onView("albums", { detail: { album: key } })} />
       )}
 
       {/* ===== 一覧：ジャケットの並び、または曲の表 ===== */}

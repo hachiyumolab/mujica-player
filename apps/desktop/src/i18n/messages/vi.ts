@@ -665,6 +665,8 @@ export const vi: Messages = {
   "lib.showSongs": "Xem bài hát ({count})",
   "lib.clearFilter": "Bỏ lọc",
   "lib.showAllBtn": "Hiện tất cả",
+  "lib.collapse": "Thu gọn",
+  "lib.appearsOn": "Góp mặt trong",
   "lib.toPlaylistList": "Đến danh sách phát",
   "lib.openQiDrive": "Mở thư mục nhạc",
   "lib.importDeviceAudio": "Nhập âm thanh từ thiết bị này",

@@ -665,6 +665,8 @@ export const zhHant: Messages = {
   "lib.showSongs": "顯示 {count} 首歌曲",
   "lib.clearFilter": "取消篩選",
   "lib.showAllBtn": "顯示全部",
+  "lib.collapse": "收合",
+  "lib.appearsOn": "參與作品",
   "lib.toPlaylistList": "前往播放清單",
   "lib.openQiDrive": "開啟音樂資料夾",
   "lib.importDeviceAudio": "匯入本裝置上的音訊",

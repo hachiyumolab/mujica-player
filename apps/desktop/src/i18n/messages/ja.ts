@@ -675,6 +675,8 @@ export const ja = {
   "lib.showSongs": "{count} 曲を表示",
   "lib.clearFilter": "絞り込みを解除",
   "lib.showAllBtn": "すべて表示",
+  "lib.collapse": "折りたたむ",
+  "lib.appearsOn": "参加作品",
   "lib.toPlaylistList": "プレイリストの一覧へ",
   "lib.openQiDrive": "音楽フォルダを開く",
   "lib.importDeviceAudio": "端末の音声を取り込む",

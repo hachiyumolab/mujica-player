@@ -665,6 +665,8 @@ export const it: Messages = {
   "lib.showSongs": "Mostra brani ({count})",
   "lib.clearFilter": "Rimuovi filtro",
   "lib.showAllBtn": "Mostra tutto",
+  "lib.collapse": "Mostra meno",
+  "lib.appearsOn": "Presente in",
   "lib.toPlaylistList": "Alle playlist",
   "lib.openQiDrive": "Apri la cartella musicale",
   "lib.importDeviceAudio": "Importa audio da questo dispositivo",

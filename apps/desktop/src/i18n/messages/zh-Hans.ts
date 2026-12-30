@@ -665,6 +665,8 @@ export const zhHans: Messages = {
   "lib.showSongs": "显示 {count} 首歌曲",
   "lib.clearFilter": "取消筛选",
   "lib.showAllBtn": "显示全部",
+  "lib.collapse": "收起",
+  "lib.appearsOn": "参与作品",
   "lib.toPlaylistList": "前往播放列表",
   "lib.openQiDrive": "打开音乐文件夹",
   "lib.importDeviceAudio": "导入本设备上的音频",

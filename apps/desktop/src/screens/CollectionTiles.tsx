@@ -154,8 +154,9 @@ export function GenreTile({ genre: g, artOf, actions, onOpen }: { genre: GenreGr
   );
 }
 
-export function AlbumTile({ album: a, artOf, coverSeed, actions, onOpen }: {
+export function AlbumTile({ album: a, artOf, coverSeed, actions, onOpen, lead }: {
   album: Album; artOf: ArtOf; coverSeed: number; actions: TileActions; onOpen: (key: string) => void;
+  lead?: string; // 曲数の前に出すもの。渡さなければアーティスト名
 }) {
   const art = a.coverTrackId ? artOf(a.coverTrackId, true) : null;
   // ジャケットが何種類もあるアルバムは、数枚を選んで重ねる（表の 1 枚が先頭）
@@ -172,7 +173,7 @@ export function AlbumTile({ album: a, artOf, coverSeed, actions, onOpen }: {
         </button>
       }>
       <TileText title={`${a.title} — ${artist}`} name={a.title} onOpen={() => onOpen(a.key)}>
-        {artist} ・ {t("common.songCount", { count: a.trackIds.length })}
+        {lead ?? artist} ・ {t("common.songCount", { count: a.trackIds.length })}
         {unsent > 0 && <span className="lib-unsent">{t("lib.unsentCount", { count: unsent })}</span>}
       </TileText>
     </CollectionTile>

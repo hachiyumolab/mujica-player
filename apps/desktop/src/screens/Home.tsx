@@ -5,19 +5,19 @@
 //   ・新着のアルバム（追加から 30 日以内で、まだ聴き終えていないもの）。無ければ、棚ごと出さず、「以前聴いたアルバム」の棚（日替わり）にする
 //   ・最近聴いたアルバム
 // 聴いた記録は端末の中だけに残す（サーバーには送らない）。表示の計算は homeData.ts にある。
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useMemo, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import "./Home.css";
 import { CoverStack, albumStackOf } from "./AlbumStack";
-import { BackIcon, NoteIcon, PauseIcon, PlayIcon } from "../icons";
+import { NoteIcon, PauseIcon, PlayIcon } from "../icons";
 import { startTrackDrag } from "../library/LibraryContext";
 import { MarqueeLabel } from "../MarqueeLabel";
 import type { Album, Track } from "./libraryData";
 import { freshAlbums, recentAlbums, rediscoverAlbums, todayKey, type LastHeard } from "./homeData";
 import { TOUCH } from "../device";
 import { t } from "../i18n";
-import { OverlayScrollbar } from "../OverlayScrollbar";
 import { albumKeyOf, formatArtists } from "./libraryData";
 import { MyBoomCard } from "./MyBoomCard";
+import { Shelf } from "./Shelf";
 import type { SeasonId } from "./seasonalData";
 
 const ROW_MAX = 14; // 1 つの帯に並べるアルバムの数
@@ -163,65 +163,31 @@ function AlbumRow({
   onHold: AlbumMenu["onHold"];
 }) {
   const idsOf = (a: Album) => tracks.filter((t) => albumKeyOf(t) === a.key).map((t) => t.id);
-  // 左右に続きがあるか（パソコンで、前後へ動かす矢印を出す）
-  const row = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ prev: false, next: false });
-  const measure = useCallback(() => {
-    const el = row.current;
-    if (!el) return;
-    const prev = el.scrollLeft > 1;
-    const next = el.scrollLeft < el.scrollWidth - el.clientWidth - 1;
-    setMore((cur) => (cur.prev === prev && cur.next === next ? cur : { prev, next }));
-  }, []);
-  useEffect(() => {
-    if (!row.current) return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(row.current);
-    return () => watch.disconnect();
-  }, [measure, albums.length]);
-  // 端で切れているアルバムが次に見えるように、1 枚分だけ重ねて動かす
-  const move = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * Math.max(172, row.current.clientWidth - 172), behavior: "smooth" });
-
-  if (albums.length === 0) return null;
   return (
-    <section className="home-section">
-      <div className="home-shelf-head">
-        <h2 className="home-h">{title}</h2>
-        {!TOUCH && (more.prev || more.next) && (
-          <div className="nav-hist home-shelf-moves">
-            <button type="button" disabled={!more.prev} aria-label={t("home.shelfPrev")} title={t("home.shelfPrev")} onClick={() => move(-1)}><BackIcon /></button>
-            <button type="button" disabled={!more.next} aria-label={t("home.shelfNext")} title={t("home.shelfNext")} onClick={() => move(1)}><BackIcon className="flip" /></button>
+    <Shelf title={title} items={albums} tile={(a) => {
+      const art = cover(a);
+      return (
+        <div key={a.key} className="lib-album" onContextMenu={(e) => (TOUCH ? e.preventDefault() : onMenu(e, idsOf(a), a.title))} onPointerDown={(e) => onHold(e, idsOf(a), a.title)}>
+          <div
+            className="lib-album-art"
+            draggable={!TOUCH}
+            onDragStart={(e) => startTrackDrag(e, idsOf(a), a.title)}
+          >
+            <button type="button" className={art.stacked ? "lib-album-cover stack" : "lib-album-cover"}
+              aria-label={art.stacked ? t("lib.openStack", { name: a.title, kinds: a.coverTrackIds.length }) : t("lib.open", { name: a.title })}
+              onClick={() => onOpen(a.key)}>
+              {art.node}
+            </button>
+            <button type="button" className="lib-album-play" data-dopa="play" aria-label={t("lib.playNamed", { name: a.title })} title={t("player.play")} onClick={() => onPlay(a.key)}>
+              <PlayIcon />
+            </button>
           </div>
-        )}
-      </div>
-      <div className="home-row" ref={row} onScroll={measure}>
-        {albums.map((a) => {
-          const art = cover(a);
-          return (
-            <div key={a.key} className="lib-album" onContextMenu={(e) => (TOUCH ? e.preventDefault() : onMenu(e, idsOf(a), a.title))} onPointerDown={(e) => onHold(e, idsOf(a), a.title)}>
-              <div
-                className="lib-album-art"
-                draggable={!TOUCH}
-                onDragStart={(e) => startTrackDrag(e, idsOf(a), a.title)}
-              >
-                <button type="button" className={art.stacked ? "lib-album-cover stack" : "lib-album-cover"}
-                  aria-label={art.stacked ? t("lib.openStack", { name: a.title, kinds: a.coverTrackIds.length }) : t("lib.open", { name: a.title })}
-                  onClick={() => onOpen(a.key)}>
-                  {art.node}
-                </button>
-                <button type="button" className="lib-album-play" data-dopa="play" aria-label={t("lib.playNamed", { name: a.title })} title={t("player.play")} onClick={() => onPlay(a.key)}>
-                  <PlayIcon />
-                </button>
-              </div>
-              <button type="button" className="lib-album-text" tabIndex={-1} title={`${a.title} — ${formatArtists(a.artist)}`} onClick={() => onOpen(a.key)}>
-                <MarqueeLabel text={a.title} className="lib-album-title" />
-                <MarqueeLabel text={`${formatArtists(a.artist)} ・ ${t("common.songCount", { count: a.trackIds.length })}`} className="lib-album-sub" />
-              </button>
-            </div>
-          );
-        })}
-        <OverlayScrollbar axis="x" />
-      </div>
-    </section>
+          <button type="button" className="lib-album-text" tabIndex={-1} title={`${a.title} — ${formatArtists(a.artist)}`} onClick={() => onOpen(a.key)}>
+            <MarqueeLabel text={a.title} className="lib-album-title" />
+            <MarqueeLabel text={`${formatArtists(a.artist)} ・ ${t("common.songCount", { count: a.trackIds.length })}`} className="lib-album-sub" />
+          </button>
+        </div>
+      );
+    }} />
   );
 }

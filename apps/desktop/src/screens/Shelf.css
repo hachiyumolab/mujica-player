@@ -1,0 +1,36 @@
+/* 横に並べた棚（Shelf.tsx） */
+.shelf {
+  min-width: 0;
+}
+.shelf-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.shelf-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.shelf-moves {
+  margin-block: -6px; /* 見出しの行の高さを変えない */
+}
+.shelf-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--shelf-tile);
+  gap: var(--space-5);
+  overflow-x: auto;
+  /* 重ねた絵の傾きや、乗せたときの広がりが、帯の端で切れないように内側を空ける（外側の位置は変えない） */
+  padding: var(--space-3);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
+  scroll-padding-inline: var(--space-3);
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--shelf-tile), 40%), 1fr));
+  gap: var(--space-5);
+}
