@@ -44,7 +44,7 @@ export function MobileTabHead({ kind, current, locked, onChoose, action }: Props
       <div className="tab-head-row">
         {kind === "home" ? (
           <div className="tab-head-brand">
-            <span className="tab-head-mark" aria-hidden="true" />
+            <span className="app-mark" aria-hidden="true" />
             <span className="tab-head-wordmark">Muj¡c@</span>
           </div>
         ) : (

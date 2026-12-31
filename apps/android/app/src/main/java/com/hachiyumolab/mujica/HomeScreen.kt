@@ -1,7 +1,6 @@
 package com.hachiyumolab.mujica
 
 import android.content.Intent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,8 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -44,10 +41,7 @@ import androidx.compose.ui.unit.dp
 internal fun HomeScreen(model: AppModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         ScreenHeader("Muj¡c@", leading = {
-            // アプリのアイコンと同じ、黒い地に人物と音符の印
-            Box(Modifier.padding(end = 10.dp).size(34.dp).clip(RoundedCornerShape(9.dp)).background(colorResource(R.color.mujica_icon_background))) {
-                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-            }
+            Box(Modifier.padding(end = 10.dp)) { AppMark(34.dp) }
         }) {
             IconButton(onClick = { model.open(Screen.Settings) }) { Icon(MujicaIcons.Settings, "設定") }
         }

@@ -2,6 +2,7 @@ package com.hachiyumolab.mujica
 
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextRange
@@ -598,6 +599,10 @@ internal fun PlaylistPicker(model: AppModel, tracks: List<Track>, onDismiss: () 
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
 }
+
+// アプリのアイコン。背景を含む正方形のまま置く（角丸は原版と同じ 9/42）
+@Composable
+internal fun AppMark(size: Dp) = Image(painterResource(R.drawable.ic_mujica), null, Modifier.size(size).clip(RoundedCornerShape(size * 9 / 42)))
 
 @Composable
 internal fun Gap(height: Dp) = Spacer(Modifier.height(height))
