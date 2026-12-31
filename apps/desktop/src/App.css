@@ -210,50 +210,12 @@
   padding: 0 0 0 calc((var(--rail-content-w) - var(--icon-mark)) / 2);
   flex: none;
 }
-.brand .mark {
+/* アプリのアイコン。ブランドの決まりに合わせ、背景を含む正方形のまま、どの色合いでも同じ絵で置く */
+.app-mark {
   width: var(--icon-mark);
   height: var(--icon-mark);
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-/* 外枠なしのシンボルを、サイドバーのアイコンと同じ色で表示する。 */
-.brand .mark-symbol {
-  width: var(--icon-mark);
-  height: var(--icon-mark);
-  background-color: var(--text-muted);
-  -webkit-mask: url("./assets/mujica-symbol.svg") center / contain no-repeat;
-  mask: url("./assets/mujica-symbol.svg") center / contain no-repeat;
-}
-.brand-toggle:hover .mark-symbol {
-  background-color: var(--text);
-}
-/* 明るい色合い：人物は白で抜く前提の絵なので、黒く反転させない。
-   スキンのインク（文字の色）の角丸に、白い人物と金の音符で置く（スマホの見出しのマークと同じ。ブランドの「明るい地」の使い方） */
-:root:not([data-tone="dark"]) .brand .mark-symbol {
-  position: relative;
-  overflow: hidden;
-  border-radius: 7px; /* アプリのアイコンの角丸と同じ比率（1024 に対して 224） */
-  background: var(--brand-mark-bg);
-  -webkit-mask: none;
-  mask: none;
-}
-:root:not([data-tone="dark"]) .brand .mark-symbol::before,
-:root:not([data-tone="dark"]) .brand .mark-symbol::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-}
-:root:not([data-tone="dark"]) .brand .mark-symbol::before {
-  background-color: var(--brand-on-ink);
-  -webkit-mask: url("./assets/mujica-symbol-body.svg") center / contain no-repeat;
-  mask: url("./assets/mujica-symbol-body.svg") center / contain no-repeat;
-}
-:root:not([data-tone="dark"]) .brand .mark-symbol::after {
-  background-color: var(--gold);
-  -webkit-mask: url("./assets/mujica-symbol-note.svg") center / contain no-repeat;
-  mask: url("./assets/mujica-symbol-note.svg") center / contain no-repeat;
+  background: url("../pwa/icons/favicon.svg") center / contain no-repeat;
 }
 .brand .wordmark {
   flex: 1;

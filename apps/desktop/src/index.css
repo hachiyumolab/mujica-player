@@ -32,8 +32,6 @@
   --link: #245b9f;
   --link-hover: #18457e;
   --brand-purple: #a154e8;
-  --brand-ink: #161e29; /* ロゴの角丸の地（色合いに関係なく同じ）。白い人物を抜いて見せる */
-  --brand-on-ink: #ffffff; /* ロゴの角丸の上の人物 */
   --brand-pink: #e8549c;
   --brand-gradient: linear-gradient(135deg, #e8549c, #a154e8, #54a1e8);
   /* D.P.G.K.モードの演出の色（星雲・グリッター・レーザー）。標準はブランドの色。スキンごとに下で着せ替える */
@@ -219,18 +217,6 @@
 [data-tone="dark"] {
   --control-bg: color-mix(in oklab, var(--surface-raised), var(--text) 7%);
   --control-bg-hover: color-mix(in oklab, var(--surface-raised), var(--text) 13%);
-}
-
-/* --- ロゴのマークの地。人物は白で抜く前提の絵なので、明るい色合いは暗い角丸の上に白で置く。
-   角丸の色は、そのスキンの文字の色にする。ブランドのインクは「明るい地の上の文字の色」なので、スキンごとのインクに当たる
-   （標準のスキンの文字の色は、インクそのもの）。色の付いたスキンで、角丸だけ黒く浮かないようにする。
-   暗い色合いは地がもう暗いので、角丸を付けずに形だけを置く --- */
-:root,
-[data-tone="light"] {
-  --brand-mark-bg: var(--text);
-}
-[data-tone="dark"] {
-  --brand-mark-bg: transparent;
 }
 
 /* --- ラテ：ライトはミルクコーヒーと泡、ダークはエスプレッソと泡・カラメル --- */

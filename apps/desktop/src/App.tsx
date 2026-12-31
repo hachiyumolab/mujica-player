@@ -722,7 +722,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
                   }
                 }}
               >
-                <span className="mark" aria-hidden="true"><span className="mark-symbol" /></span>
+                <span className="app-mark" aria-hidden="true" />
                 {!railVisual && <><span className="wordmark">Muj¡c@</span><BackIcon className="brand-chevron" /></>}
               </button>
             </div>
