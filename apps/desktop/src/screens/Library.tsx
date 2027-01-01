@@ -711,6 +711,14 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   const menuTrack = menu ? (tracks.find((t) => t.id === menu.id) ?? null) : null;
   const shownSec = shown.reduce((sum, t) => sum + t.durationSec, 0);
 
+  // フックは、下の早い return より前で呼ぶ（画面を移ったときに呼ぶ数が変わると、画面が落ちる）
+  const artistFace = useMemo(() => {
+    if (artistKey === null) return undefined;
+    // 並べ替えや検索で絵が変わらないように、そのアーティストの全曲から選ぶ。歌った曲を優先する
+    const { tracks: all, composedFrom: sung } = artistPageTracks(tracks, artistKey, !!detail.artistAlbumOnly);
+    return artistCover(all.slice(0, sung ?? all.length), artistKey) ?? artistCover(all, artistKey);
+  }, [tracks, artistKey, detail.artistAlbumOnly]);
+
   if (source === "game") {
     return (
       <>
@@ -819,12 +827,6 @@ export function Library({ active, preview = false, browse, coverSeed, nowOpen, b
   );
   const albumArt = album?.coverTrackId ? artOf(album.coverTrackId, true) : null;
   const albumStack = album ? covers.albumHeadStack(album) : [];
-  const artistFace = useMemo(() => {
-    if (artistKey === null) return undefined;
-    // 並べ替えや検索で絵が変わらないように、そのアーティストの全曲から選ぶ。歌った曲を優先する
-    const { tracks: all, composedFrom: sung } = artistPageTracks(tracks, artistKey, !!detail.artistAlbumOnly);
-    return artistCover(all.slice(0, sung ?? all.length), artistKey) ?? artistCover(all, artistKey);
-  }, [tracks, artistKey, detail.artistAlbumOnly]);
   const artistArt = artistFace ? artOf(artistFace.id, true) : null;
   const seasonCover = seasonPage && seasonal ? playlistCover(seasonal.season.id, seasonal.tracks.map((track) => track.id)) : null; // 季節の曲のページの見出しの絵
   // 曲の行に出す評価。押すとこの一覧から曲が消えるものは出さない（押し間違いで、確認も無く外れるため。外すのは「…」のメニューから）
