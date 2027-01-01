@@ -57,11 +57,12 @@ export function QueuePanel({ onClose, notify }: Props) {
   );
 
   // 外側をクリック・Esc で閉じる（キューのボタンそのものは、ボタンの側で開閉する）。
-  // 曲のメニューや窓が開いているときは、そちらだけを閉じる。メニューが先に片付くと区別できないので、capture で先に受ける
+  // 曲のメニューや窓が開いているときは、そちらだけを閉じる。メニューが先に片付くと区別できないので、capture で先に受ける。
+  // 横に持ったスマホでは、キューの隣に曲の情報と操作が並ぶので、そこを押しても閉じない
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!hasModal() && el !== scrim.current && !ref.current?.contains(el) && !el.closest(".pl-queue-btn, .toast")) onClose();
+      if (!hasModal() && el !== scrim.current && !ref.current?.contains(el) && !el.closest(".pl-queue-btn, .toast, .phone-landscape .now-info")) onClose();
     };
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);

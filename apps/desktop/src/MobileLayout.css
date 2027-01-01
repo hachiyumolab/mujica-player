@@ -465,17 +465,18 @@
 
 /* ===== 全画面の再生画面 =====
    開いている間は、ミニプレーヤーを隠す（操作は、この画面の中に全部ある）。
-   PWA は、再生画面が画面全体にかぶさるので、消さずに置いたまま薄くする（player/NowPlaying.css） */
-:root:not([data-pwa]) .app.mobile.now-open .player {
+   PWA は、再生画面が画面全体にかぶさるので、消さずに置いたまま薄くする（player/NowPlaying.css）。
+   .app.now-open の指定は、横に持ったときも使う。横の並びは player/NowLandscape.css */
+:root:not([data-pwa]) .app.now-open .player {
   display: none;
 }
-:root:not([data-pwa]) .app.mobile.now-open {
+:root:not([data-pwa]) .app.now-open {
   --player-h: 0px;
 }
-:root:not([data-pwa]) .app.mobile.now-open .tabbar {
+:root:not([data-pwa]) .app.now-open .tabbar {
   display: none;
 }
-.app.mobile .now-close {
+.app.now-open .now-close {
   top: calc(var(--space-3) + env(safe-area-inset-top));
   left: var(--space-3);
   width: 44px;
@@ -493,7 +494,7 @@
    ジャケットのほうが縮んで、再生画面がスクロールしないようにする。
    ジャケットは、置き場所の幅と高さの短いほうに合わせた正方形（最大 360px）。
    置き場所は 88px より小さくしない（それでも収まらない小さな画面だけ、スクロールで見られる） */
-.app.mobile .now-art-slot {
+.app.now-open .now-art-slot {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -502,18 +503,18 @@
   min-height: 88px;
   container-type: size;
 }
-.app.mobile .now-main .now-art {
+.app.now-open .now-main .now-art {
   width: min(100cqw, 100cqh, 360px);
   margin: 0 auto;
 }
 /* D.P.G.K.モードは、ジャケットの周りに線の余白が要る。余白を含めた全体を置き場所に収める */
-.app.mobile .now-art-slot .now-art-stage:has(.dopa-spectrum) {
+.app.now-open .now-art-slot .now-art-stage:has(.dopa-spectrum) {
   --spectrum-bleed: min(18cqw, 18cqh, 72px);
 }
-.app.mobile .now-art-slot .now-art-stage:has(.dopa-spectrum) .now-art {
+.app.now-open .now-art-slot .now-art-stage:has(.dopa-spectrum) .now-art {
   width: min(64cqw, 64cqh, 230px);
 }
-.app.mobile .now-art-stage {
+.app.now-open .now-art-stage {
   align-self: center;
   max-width: 100%;
 }
@@ -529,7 +530,7 @@
 }
 
 /* 長い曲名と、大勢のアーティスト名は 2 行まで。全部は、曲の「…」→「曲の情報」で読める */
-.app.mobile :is(.now-title, .now-artist) {
+.app.now-open :is(.now-title, .now-artist) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -595,7 +596,7 @@
 }
 
 /* 再生キューは、下から出る窓にする */
-.app.mobile .now .queue {
+.app.now-open .now .queue {
   position: fixed;
   left: var(--space-2);
   right: var(--space-2);
@@ -606,20 +607,20 @@
   border-radius: 22px;
   background: var(--bg); /* 後ろの再生画面が透けて、文字が重ならないようにする */
 }
-.app.mobile .now .queue-scrim {
+.app.now-open .now .queue-scrim {
   display: block;
   z-index: 5;
 }
 /* 題を大きく見せ、曲のつなぎ方のボタンは、その下の段に置く */
-.app.mobile .now .queue-head {
+.app.now-open .now .queue-head {
   flex-wrap: wrap;
   padding-top: 0;
 }
-.app.mobile .now .queue-head h2 {
+.app.now-open .now .queue-head h2 {
   font-size: var(--text-xl);
   white-space: nowrap;
 }
-.app.mobile .now .queue-mix {
+.app.now-open .now .queue-mix {
   width: 100%;
 }
 

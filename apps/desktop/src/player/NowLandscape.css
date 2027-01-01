@@ -1,0 +1,188 @@
+/* スマホを横に持ったときの、再生画面の並び（要件 F36）。左にジャケットか歌詞かキュー、右に曲の情報と操作を置き、スクロールなしで 1 画面に収める。
+   出す条件は device.ts の phoneLandscape。シートとしての動きは、縦に持ったとき（.app.now-open）と同じものを使う。
+   画面の幅によって .mobile も .medium も付くので、どちらの並びの指定よりも強くなるように、いつも .phone-landscape.now-open から書く */
+.app.phone-landscape.now-open {
+  /* カメラの切り欠きとホームバーを避けた余白 */
+  --now-top: calc(var(--space-2) + env(safe-area-inset-top));
+  --now-left: calc(var(--space-4) + env(safe-area-inset-left));
+  --now-right: calc(var(--space-4) + env(safe-area-inset-right));
+  --now-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+}
+.app.phone-landscape.now-open .now {
+  container-type: size; /* 大きさを、この画面の高さ（cqh）からも決める */
+  z-index: 55; /* たたんだサイドバー（50）より手前 */
+}
+.app.phone-landscape.now-open .now-main {
+  --now-gap: var(--space-6);
+  --now-close-h: 52px; /* 閉じるボタンと、その下のすき間 */
+  /* 左の列は、閉じるボタンの下に置く正方形のジャケットと同じ幅。右の列には、評価と操作が並ぶ 320px を必ず残す */
+  --now-side: min(100cqh - var(--now-close-h) - var(--now-top) - var(--now-bottom), 100cqw - var(--now-left) - var(--now-right) - var(--now-gap) - 320px);
+  display: grid;
+  grid-template: minmax(0, 1fr) / var(--now-side) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 var(--now-gap);
+  padding: var(--now-top) var(--now-right) var(--now-bottom) var(--now-left);
+  overflow: hidden auto; /* ふだんは収まる。ブラウザーのバーなどで極端に低いときだけ、スクロールで下まで届く */
+  text-align: start;
+}
+.app.phone-landscape.now-open .now-close {
+  top: var(--now-top);
+  left: var(--now-left);
+}
+.app.phone-landscape.now-open .now-art-slot {
+  margin-top: var(--now-close-h);
+}
+/* ダブルタップの「+10」は、画面の左右の端ではなく、押した所に出す */
+.app.phone-landscape.now-open .now-skipped {
+  left: var(--skip-x);
+  right: auto;
+  translate: -50% -50%;
+}
+
+/* ===== 右の列：上に曲の情報、下に操作。両端のアイコンは、文字とバーの端にそろえる（ボタンの内側の余白の分だけ外へ出す） ===== */
+.app.phone-landscape.now-open .now-info {
+  height: 100%;
+  max-width: none;
+  align-items: stretch;
+  justify-content: space-between;
+}
+.app.phone-landscape.now-open .now-track-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1cqh 0;
+  line-height: 1.4;
+  text-align: start;
+}
+.app.phone-landscape.now-open .now-track-details > * {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+/* 再生中かどうかは、再生ボタンで分かる。つなぎ直しの知らせ（role が付く）だけを出す */
+.app.phone-landscape.now-open .now-kind:not([role]) {
+  display: none;
+}
+.app.phone-landscape.now-open .now-title {
+  font-size: clamp(20px, 6cqh, 26px);
+  line-height: 1.25;
+}
+.app.phone-landscape.now-open .now-artist {
+  font-size: var(--text-md);
+}
+/* 大勢の名前は、1 つの文章として 1 行に並べ、入りきらない後ろをまとめて「…」にする */
+.app.phone-landscape.now-open .now-track-details .track-artist-links {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.phone-landscape.now-open .track-artist-links :is(.track-metadata-value, .track-metadata-label) {
+  display: inline;
+}
+/* 評価とスターは 1 行に並べる */
+.app.phone-landscape.now-open .now-marks {
+  grid-column: 1;
+  gap: 0;
+  margin: 0 0 0 -8px;
+}
+.app.phone-landscape.now-open .now-stars {
+  grid-column: 2;
+  justify-self: stretch;
+  justify-content: flex-end;
+  margin-inline-end: -12px;
+}
+.app.phone-landscape.now-open .now-stars .star {
+  flex: 0 1 44px;
+  min-width: 0;
+}
+.app.phone-landscape.now-open .now-controls {
+  gap: var(--space-2);
+  margin-top: 0;
+}
+.app.phone-landscape.now-open .now-seek {
+  gap: 0;
+}
+.app.phone-landscape.now-open .now-seek .pl-range {
+  margin-block: -12px -16px; /* 時刻を、線のすぐ下に寄せる */
+}
+.app.phone-landscape.now-open :is(.now-transport, .now-extras) {
+  justify-content: space-between;
+  margin-inline: -14px;
+}
+.app.phone-landscape.now-open .now-transport .pl-btn {
+  flex: 0 1 52px;
+  min-width: 44px;
+}
+.app.phone-landscape.now-open .now-transport .pl-play {
+  flex: none;
+  width: clamp(56px, 16cqh, 64px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.app.phone-landscape.now-open .now-extras .pl-btn {
+  width: 44px;
+  height: 44px;
+}
+/* 再生できない知らせが出ている間は、作曲者の行を省いて、下の列が画面の外に出ないようにする */
+.app.phone-landscape.now-open .now-track-details:has(.now-playback-error) .now-composer {
+  display: none;
+}
+/* いちばん小さい画面と、ブラウザーのバーで低くなった画面：曲名は 1 行にして、作曲者を省く */
+@container now (max-height: 360px) {
+  .app.phone-landscape.now-open .now-title {
+    -webkit-line-clamp: 1;
+  }
+  .app.phone-landscape.now-open .now-composer {
+    display: none;
+  }
+}
+
+/* ===== 歌詞：左の列いっぱいに出し、曲名と閉じるボタンは右の列の上に置く ===== */
+.app.phone-landscape.now-open .now-main:is(.with-lyrics, :has(.queue)) {
+  --now-text-side: max(272px, var(--now-side)); /* 小さい画面でも、歌詞とキューの文字が並ぶ幅を残す */
+  grid-template-columns: var(--now-text-side) minmax(0, 1fr);
+}
+.app.phone-landscape.now-open .now-main.with-lyrics {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.app.phone-landscape.now-open .lyrics-card {
+  display: contents;
+}
+.app.phone-landscape.now-open .lyrics {
+  grid-area: 1 / 1 / -1 / 2;
+}
+.app.phone-landscape.now-open .lyrics-head {
+  grid-area: 1 / 2;
+  margin-inline-end: -11px;
+}
+.app.phone-landscape.now-open .with-lyrics .now-info {
+  grid-area: 2 / 2;
+  justify-content: flex-end;
+}
+@container now (max-width: 600px) {
+  .app.phone-landscape.now-open .lyrics-art {
+    display: none; /* 曲名の幅を残す */
+  }
+}
+
+/* ===== キュー：左の列に重ね、右の操作は使えるままにする ===== */
+.app.phone-landscape.now-open .now .queue {
+  top: var(--now-top);
+  right: auto;
+  bottom: var(--now-bottom);
+  left: var(--now-left);
+  width: var(--now-text-side);
+  max-height: none;
+  border-radius: var(--radius-lg); /* 後ろのジャケットと同じ丸みにして、角からジャケットがはみ出さないようにする */
+}
+/* キューを開いている間は、再生画面や歌詞を閉じるボタンを出さない（キューを閉じるボタンに見えるため） */
+.app.phone-landscape.now-open .now .queue-scrim,
+.app.phone-landscape.now-open .now:has(.queue) :is(.now-close, .lyrics-close) {
+  display: none;
+}
+
+/* 通知は、右の列の上に出す（ジャケット・キュー・歌詞と、よく押すボタンに重ねない） */
+.app.phone-landscape.now-open .toast {
+  top: var(--now-top);
+  right: var(--now-right);
+}

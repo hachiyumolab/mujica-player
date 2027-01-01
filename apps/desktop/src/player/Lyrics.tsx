@@ -59,8 +59,13 @@ export function LyricLines({ lines, active, scrolledAt, onPick }: {
   useEffect(() => {
     const line = list.current?.children[active];
     const box = list.current?.parentElement;
-    if (!line || !box || performance.now() - scrolledAt.current < FOLLOW_AGAIN_MS) return;
-    scrollToLine(box, line);
+    if (!line || !box) return;
+    // 見張り始めたときと、端末の持ち替えなどで枠の大きさが変わったときに呼ばれる
+    const observer = new ResizeObserver(() => {
+      if (performance.now() - scrolledAt.current >= FOLLOW_AGAIN_MS) scrollToLine(box, line);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [active, scrolledAt]);
   return (
     <ol ref={list} className="lyrics-text lyrics-lines">

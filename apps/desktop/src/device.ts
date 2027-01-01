@@ -3,6 +3,11 @@
 // 指で操作する端末か（マウスのように、指を浮かせて重ねる操作が無い）。スマホ・タブレット
 export const TOUCH = typeof window !== "undefined" && !!window.matchMedia?.("(hover: none)").matches;
 
+// スマホを横に持っているか。幅は 640px を超える機種が多いので、幅だけでは見分けられない。持ち替えると変わるので、使うたびに読む
+export function phoneLandscape(): boolean {
+  return TOUCH && window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches;
+}
+
 // iPhone・iPad では、ブラウザの履歴に戻る先があると、左端からの払いで OS が画面全体を動かす。ページの側からは止められない。
 // アプリの払いと同時に動くと画面が二重に見えるので、開き方ごとに、どちらか一方だけが受け持つ。
 // navigator.standalone は iPhone・iPad だけにある値（ホーム画面から開いたら true、ブラウザのタブなら false）

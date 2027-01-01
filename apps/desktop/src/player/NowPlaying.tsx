@@ -33,6 +33,7 @@ import { useQueueSwipeRemove } from "./useQueueSwipeRemove";
 import { useQueueScroll } from "./useQueueScroll";
 import { reducedMotion, TOUCH } from "../device";
 import { DOUBLE_TAP_SEEK_SEC, registerTap, sideOf, type TapMemory, type TapSide } from "./doubleTapSeek";
+import "./NowLandscape.css"; // ほかの部品の指定より後に読む
 
 // 「次に再生」は、キューの残り全部をスクロールして見られる。全曲を再生しているときは数千曲になるので、
 // はじめはこの数だけ描き、下の端に近づいたら同じ数ずつ足す
@@ -51,7 +52,8 @@ type Props = {
   startWithLyrics?: boolean; // 歌詞を出した状態で開く（歌詞の編集から戻ったとき）
   onEditLyrics: (trackId: string) => void; // 今の曲の歌詞の編集を開く
   edgeBack?: boolean; // 左端の払いで再生画面を閉じられるか
-  mobile?: boolean; // スマホ幅か（操作ボタンをこの画面の中に出す）
+  mobile?: boolean; // スマホか（縦も横も。操作ボタンをこの画面の中に出す）
+  canTimeLyrics?: boolean; // 歌詞の編集で、時刻を付けられる幅か
   wide?: boolean; // 広い幅か（曲の情報の下に、再生キューと歌詞を出す）
   theme: Theme; // 歌詞を出している間、この画面だけを同じスキンの暗い色合いにする
 };
@@ -118,7 +120,7 @@ function QueueList({ notify }: { notify: Props["notify"] }) {
   );
 }
 
-export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, wide, theme, edgeBack, playlistRequest, onPlaylistRequestHandled, startWithLyrics = false, onEditLyrics }: Props) {
+export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDetail, mobile, wide, canTimeLyrics, theme, edgeBack, playlistRequest, onPlaylistRequestHandled, startWithLyrics = false, onEditLyrics }: Props) {
   const p = usePlayer();
   const screenRef = useRef<HTMLElement>(null);
   const dragPreview = useRef<HTMLSpanElement>(null);
@@ -287,7 +289,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
     };
   }, [hasTrack, mobile, onClose]);
   // 指の端末：左側をダブルタップで 10 秒戻し、右側で 10 秒送り（ボタン・リンク・下の操作の上では反応しない）
-  const [skipped, setSkipped] = useState<{ side: TapSide; y: number; key: number } | null>(null);
+  const [skipped, setSkipped] = useState<{ side: TapSide; x: number; y: number; key: number } | null>(null);
   const seekBy = useRef(p.seekBy);
   seekBy.current = p.seekBy;
   useEffect(() => {
@@ -312,14 +314,16 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       const tapped = Math.hypot(touch.clientX - down.x, touch.clientY - down.y) <= TAP_SLOP_PX && e.timeStamp - down.at <= TAP_MAX_MS;
       down = null;
       const box = screen.getBoundingClientRect();
-      const result = registerTap(memory, tapped ? sideOf(touch.clientX - box.left, box.width) : null, e.timeStamp);
+      // ジャケットの上では、ジャケットの左右で決める（横に持つと、ジャケットは画面の左半分にある）
+      const area = (e.target as Element).closest(".now-art-slot")?.getBoundingClientRect() ?? box;
+      const result = registerTap(memory, tapped ? sideOf(touch.clientX - area.left, area.width) : null, e.timeStamp);
       memory = result.memory;
       if (!result.seek) return;
       e.preventDefault(); // 2 回目のタップで、画面の拡大や文字の選択が起きないように
       seekBy.current(result.seek === "back" ? -DOUBLE_TAP_SEEK_SEC : DOUBLE_TAP_SEEK_SEC);
-      setSkipped({ side: result.seek, y: touch.clientY - box.top, key: e.timeStamp });
-      // D.P.G.K. がオンなら、画面の中央から、「+10」の文字の下を通して、進む向きへ光の筋を走らせる（曲送りのボタンと同じ）
-      burstDopaGlitter({ kind: "press", press: result.seek === "back" ? "prev" : "next", x: box.left + box.width / 2, y: touch.clientY + SKIP_STREAK_BELOW_PX });
+      setSkipped({ side: result.seek, x: touch.clientX - box.left, y: touch.clientY - box.top, key: e.timeStamp });
+      // D.P.G.K. がオンなら、真ん中から、「+10」の文字の下を通して、進む向きへ光の筋を走らせる（曲送りのボタンと同じ）
+      burstDopaGlitter({ kind: "press", press: result.seek === "back" ? "prev" : "next", x: area.left + area.width / 2, y: touch.clientY + SKIP_STREAK_BELOW_PX });
     };
     screen.addEventListener("touchstart", onStart, { passive: true });
     screen.addEventListener("touchend", onEnd, { passive: false });
@@ -361,7 +365,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   // 歌詞の編集を開く鉛筆。スマホの幅では時刻を付けられないので、直せる時刻のある歌詞にだけ出す
   const entry = byId.get(track.id);
   const canEditLyrics = !demo && online && !!entry?.server && !entry.server.source_missing && !!lyrics && !lyrics.failed
-    && (!mobile || (!!lyrics.text && parseLrc(lyrics.text) !== null));
+    && (canTimeLyrics || (!!lyrics.text && parseLrc(lyrics.text) !== null));
   const editLyrics = canEditLyrics && (
     <button type="button" className={wide ? "pl-btn pl-mode now-lyrics-edit" : "lyrics-close"} aria-label={t("lyricsEdit.title")} title={t("lyricsEdit.title")}
       onClick={() => onEditLyrics(track.id)}><PencilIcon /></button>
@@ -388,7 +392,7 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
       </button>
 
       {skipped && (
-        <div key={skipped.key} className="now-skipped" data-side={skipped.side} role="status" style={{ "--skip-y": `${skipped.y}px` } as CSSProperties}
+        <div key={skipped.key} className="now-skipped" data-side={skipped.side} role="status" style={{ "--skip-x": `${skipped.x}px`, "--skip-y": `${skipped.y}px` } as CSSProperties}
           onAnimationEnd={(e) => { if (e.animationName === "now-skipped") setSkipped(null); }}>
           <span className="now-skipped-arrows" aria-hidden="true"><i /><i /><i /></span>
           <b>{skipped.side === "back" ? `−${DOUBLE_TAP_SEEK_SEC}` : `+${DOUBLE_TAP_SEEK_SEC}`}</b>

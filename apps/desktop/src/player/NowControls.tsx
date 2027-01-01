@@ -55,7 +55,8 @@ export function NowControls({ extra, notify }: { extra?: ReactNode; notify: Noti
         </button>
       </div>
 
-      <div className="now-extras">
+      {/* 横に持ったときは、キューを開いたままほかのボタンを押せる。歌詞はキューと同じ場所に出るので、押したらキューを閉じる */}
+      <div className="now-extras" onClick={(e) => { if (!(e.target as Element).closest(".pl-queue-btn")) closeQueue(); }}>
         <button type="button" className={queueOpen ? "pl-btn pl-mode pl-queue-btn on" : "pl-btn pl-mode pl-queue-btn"}
           onClick={() => setQueueOpen((v) => !v)} aria-expanded={queueOpen}
           aria-label={t("player.queue")} title={t("player.queue")}>
