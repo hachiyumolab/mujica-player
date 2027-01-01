@@ -29,7 +29,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useZoom } from "./useZoom";
 import { useUpdateWatch } from "./library/useUpdateWatch";
 import { canGoBack, canGoForward, currentOf, goBack, goForward, historyActionOf, newHistory, pushPage, removePages, replacePage } from "./navHistory";
-import { OS_BACK_SWIPE, TOUCH } from "./device";
+import { OS_BACK_SWIPE, phoneLandscape, TOUCH } from "./device";
 import { hasBackGuard, leaveGame, runBackGuard } from "./game/gamePage";
 import { useBrowseFold } from "./useBrowseFold";
 import { useMobileBack } from "./useMobileBack";
@@ -134,6 +134,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const consumePlaylistRequest = useCallback(() => setPlaylistRequest(false), []);
   const closeNow = useCallback(() => setNowOpen(false), []);
   const [width, setWidth] = useState<number>(() => window.innerWidth); // ウィンドウ幅
+  const [isPhoneLandscape, setPhoneLandscape] = useState(phoneLandscape); // スマホを横に持っているか（幅によって、isMobile のことも isMedium のこともある）
   const [themePref, setThemePref] = useState<ThemePref>(loadThemePref); // テーマの選び方
   const [artworkBackground, setArtworkBackground] = useState(loadPlayerArtworkBackground);
   const [playbackPreferences, setPlaybackPreferences] = useState(loadPlaybackPreferences);
@@ -185,9 +186,12 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     return () => window.clearTimeout(timer);
   }, [health, serverError, playlistsFailed, loading, reload]);
 
-  // ウィンドウ幅を監視（レスポンシブ判定）
+  // ウィンドウ幅を監視（レスポンシブ判定）。横に持っているかも一緒に読む（別々に変わると、持ち替えの途中で、再生画面の操作が作り直される）
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
+    const onResize = () => {
+      setWidth(window.innerWidth);
+      setPhoneLandscape(phoneLandscape());
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -195,6 +199,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
   const isMobile = width < 640;
   const isMedium = width >= 640 && width < 1024;
   const isWide = width >= 1024;
+  const nowSheet = isMobile || isPhoneLandscape; // 再生画面を、操作ごと全画面のシートで出すか
 
   // 段階が変わったら既定に戻す（広い=前回の開閉／中間=レール、オーバーレイは閉じる）
   useEffect(() => {
@@ -214,7 +219,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
     railCollapsed && sidebarPeek && "rail-peek",
     isMedium && "medium",
     isMobile && "mobile",
-    isMobile && nowOpen && "now-open",
+    isPhoneLandscape && "phone-landscape",
+    nowSheet && nowOpen && "now-open",
     isMobile && folded && "browse-folded",
     overlayOpen && "drawer-open",
     screen === "lyrics" && "lyrics-editing",
@@ -735,7 +741,7 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
           {renderPage(place, slots)}
 
           {/* 再生画面は、内容のパネルにかぶせる（プレーヤーは、パネルの外にある） */}
-          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!isMobile} mobile={isMobile} wide={isWide} theme={theme} edgeBack={touchBack}
+          {nowOpen && <NowPlaying onClose={closeNow} notify={notify} canDragToPlaylist={!nowSheet} mobile={nowSheet} wide={isWide && !nowSheet} canTimeLyrics={!isMobile} theme={theme} edgeBack={touchBack}
             playlistRequest={playlistRequest} onPlaylistRequestHandled={consumePlaylistRequest}
             startWithLyrics={nowLyrics} onEditLyrics={(id) => editLyrics(id, true)}
             onOpenTrackDetail={openTrackDetail} />}

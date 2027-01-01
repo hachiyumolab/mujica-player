@@ -338,8 +338,8 @@
   display: contents;
 }
 
-/* 指の端末（スマホの幅）の再生画面は、下から出るシート。開くときは下からせり上がる */
-.app.mobile .now {
+/* スマホの再生画面（.app.now-open。縦に持っても横に持っても付く）は、下から出るシート。開くときは下からせり上がる */
+.app.now-open .now {
   animation: now-sheet-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform;
 }
@@ -350,39 +350,39 @@
 }
 /* スマホの PWA の再生画面は、時計の裏からホームバーの下まで覆う
    （内容のパネルに収めたままだと、上下の安全領域に帯が残る。中身の余白は MobileLayout.css が安全領域の分を空ける） */
-:root[data-pwa] .app.mobile .now {
+:root[data-pwa] .app.now-open .now {
   position: fixed;
 }
 /* 指で下げている間は、上の角を丸めて影を付け、後ろの画面の上に乗ったシートに見せる */
-.app.mobile .now[data-sheet-dragging] {
+.app.now-open .now[data-sheet-dragging] {
   border-radius: 22px 22px 0 0;
   box-shadow: var(--shadow-md);
 }
 /* 中身が収まっているときに、スクロールの端でゴムのように伸ばさない */
-.app.mobile .now-main {
+.app.now-open .now-main {
   overscroll-behavior: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .app.mobile .now {
+  .app.now-open .now {
     animation: none;
   }
 }
 
 /* ===== シートの位置に合わせて、後ろを薄くする（スマホの PWA） =====
-   再生画面が上がるほど、後ろの見出し・中身・ミニプレーヤー・タブは薄くなり、下げるほど戻る。
+   再生画面が上がるほど、後ろの見出し・中身・プレーヤー・タブ・サイドバーは薄くなり、下げるほど戻る。
    --now-behind（0：開ききっている、1：下まで下げた）は、指の動きに合わせて NowPlaying が入れる。
    ミニプレーヤーとタブは、消さずに置いたままにして、シートがかぶさる */
 /* 再生画面を開いている間の通知は、上に出す（下には、一時停止や曲送りなど、よく押すボタンが並ぶ） */
-.app.mobile.now-open .toast {
+.app.now-open .toast {
   top: calc(64px + env(safe-area-inset-top));
   bottom: auto;
 }
 /* 下に浮かぶ一覧は、隠れているミニプレーヤーの分を空けない */
-:root[data-pwa] .app.mobile.now-open .dl-panel {
+:root[data-pwa] .app.now-open .dl-panel {
   --player-h: 0px;
 }
-:root[data-pwa] .app.mobile .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
-:root[data-pwa] .app.mobile.now-open > :is(.player, .tabbar) {
+:root[data-pwa] .app.now-open .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
+:root[data-pwa] .app.now-open > :is(.player, .tabbar, .side) {
   visibility: visible;
   opacity: var(--now-behind, 0);
   animation: now-behind 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -395,7 +395,7 @@
 }
 /* D.P.G.K. モード：再生画面は透けて宇宙が見えるが、動いている間はシートらしく地の色を持たせる（後ろの文字と重なって読めなくならないように）。
    少し（画面の 8 分の 1）下げた時点で地はしっかりし、開ききる直前に透ける */
-:root[data-pwa] .app.mobile:has(> .dopa-space) .now {
+:root[data-pwa] .app.now-open:has(> .dopa-space) .now {
   background: color-mix(in srgb, var(--bg) calc(min(1, var(--now-behind, 0) * 8) * 100%), transparent);
   animation: now-sheet-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), now-sheet-solid 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
   transition: background-color var(--now-settle, 0s) cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -407,9 +407,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-pwa] .app.mobile .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
-  :root[data-pwa] .app.mobile.now-open > :is(.player, .tabbar),
-  :root[data-pwa] .app.mobile:has(> .dopa-space) .now {
+  :root[data-pwa] .app.now-open .main:has(> .now) > :is(.topbar, .tab-head, .content, .content-head, .content-foot),
+  :root[data-pwa] .app.now-open > :is(.player, .tabbar, .side),
+  :root[data-pwa] .app.now-open:has(> .dopa-space) .now {
     animation: none;
   }
 }
@@ -494,6 +494,6 @@
   }
 }
 /* 指の端末：2 回続けて押しても、画面が拡大されないように */
-.app.mobile .now {
+.app.now-open .now {
   touch-action: manipulation;
 }

@@ -182,10 +182,10 @@
   background: color-mix(in srgb, var(--bg) var(--dopa-panel, 50%), transparent);
 }
 /* スマホの PWA では、本文の半透明の面を画面の端まで敷く（本文の枠に敷くと、時計の裏とホームバーに濃さの境目が出る） */
-:root[data-pwa] .app.mobile:has(> .dopa-space) > .main {
+:root[data-pwa] .app:is(.mobile, .now-open):has(> .dopa-space) > .main {
   background: transparent;
 }
-:root[data-pwa] .app.mobile:has(> .dopa-space)::after {
+:root[data-pwa] .app:is(.mobile, .now-open):has(> .dopa-space)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -392,12 +392,12 @@
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
-.app.mobile[data-dpgk="on"] :is(.selbar, .now-close) {
+.app:is(.mobile, .now-open)[data-dpgk="on"] :is(.selbar, .now-close) {
   background: color-mix(in srgb, var(--selbar-bg, var(--surface-raised)) 95%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }
-.app.mobile[data-dpgk="on"] .now .queue {
+.app.now-open[data-dpgk="on"] .now .queue {
   background: color-mix(in srgb, var(--surface) 96%, transparent);
   -webkit-backdrop-filter: blur(30px) saturate(1.4);
   backdrop-filter: blur(30px) saturate(1.4);

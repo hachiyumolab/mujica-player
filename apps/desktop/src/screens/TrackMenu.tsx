@@ -93,9 +93,10 @@ export function TrackMenu({ x, y, above = false, anchor = false, opener, pressed
       // 上下の広いほうに開き、入りきらない分はメニューの中でスクロールする
       const height = el.scrollHeight + el.offsetHeight - el.clientHeight;
       const end = above ? y : opener.getBoundingClientRect().top - GAP; // 上に開くときの下端
+      const inside = `min(${left}px, 100vw - ${r.width + EDGE}px - env(safe-area-inset-right))`; // 横に持ったスマホで、カメラの切り欠きに重ねない
       setPos(above || (height > below && end - EDGE > below)
-        ? { left, bottom: window.innerHeight - end, maxHeight: `calc(${end - EDGE}px - env(safe-area-inset-top))` }
-        : { left, top: y, maxHeight: `calc(${below}px - env(safe-area-inset-bottom))` });
+        ? { left: inside, bottom: window.innerHeight - end, maxHeight: `calc(${end - EDGE}px - env(safe-area-inset-top))` }
+        : { left: inside, top: y, maxHeight: `calc(${below}px - env(safe-area-inset-bottom))` });
       return;
     }
     setPos({ left, top: r.height > below ? Math.max(EDGE, y - r.height) : y });

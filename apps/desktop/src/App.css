@@ -1820,7 +1820,7 @@ a.track-metadata-link:hover {
   background: linear-gradient(var(--text-faint) 0 0) center / 36px 4px no-repeat;
 }
 .menu.sheet .sheet-grip,
-.app.mobile .now .queue .sheet-grip {
+.app.now-open .now .queue .sheet-grip {
   display: block;
 }
 /* メニューは全体がスクロールするので、つまみを上に残す */
@@ -1859,7 +1859,7 @@ a.track-metadata-link:hover {
 /* シートは、下からせり上がり、少しだけ行きすぎてから止まる。「視差効果を減らす」がオンなら、動かさない */
 @media (prefers-reduced-motion: no-preference) {
   .menu.sheet,
-  .app.mobile .now .queue,
+  .app.now-open .now .queue,
   .app.mobile .selbar {
     animation: sheet-up 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
   }
