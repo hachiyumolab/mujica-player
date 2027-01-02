@@ -189,26 +189,70 @@ function forest({ g, width, height, clock, yaw, pitch, bass, high, power, dark, 
   }
 }
 
-// カフェ：カップから立ちのぼる湯気の渦と、ゆっくり上がるミルクの泡
+// 湯気の筋。位置・高さ・広がりをそろえない（同じものが並ぶと、湯気に見えない）
+const PLUMES = [
+  { x: 0.2, reach: 0.72, spread: 0.13, seed: 1.3, strength: 0.8 },
+  { x: 0.47, reach: 0.98, spread: 0.19, seed: 4.1, strength: 1 },
+  { x: 0.86, reach: 0.58, spread: 0.11, seed: 8.6, strength: 0.7 },
+] as const;
+const STEAM_SCALE = 5; // 小さく描いて引き伸ばし、輪郭をぼかす
+const STRANDS = 16;
+const STEPS = 44;
+let steamCanvas: HTMLCanvasElement | undefined;
+
+// 湯気のゆらぎ。高さ u（0 が下）と時間の差で決まるので、形が上へ流れていく
+function waft(u: number, clock: number, seed: number) {
+  const rise = u - clock * 0.00013;
+  return 0.55 * Math.sin(rise * 5.3 + seed) + 0.3 * Math.sin(rise * 10.7 + seed * 2.3) + 0.15 * Math.sin(rise * 19 + seed * 4.7);
+}
+
+// カフェ：ねじれながら昇り、広がって消える湯気と、ゆっくり上がるミルクの泡
 function latte({ g, width, height, clock, yaw, bass, power, dark, colors, seeds }: Backdrop) {
-  for (let k = 0; k < 9; k += 1) {
-    const x0 = width * (0.08 + k * 0.11 + 0.02 * Math.sin(k * 3.1)) - yaw * 15;
-    const steam = g.createLinearGradient(0, height, 0, height * 0.15);
-    steam.addColorStop(0, colors[2]);
-    steam.addColorStop(1, "transparent");
-    g.strokeStyle = steam;
-    g.beginPath();
-    for (let y = height + 10; y >= height * 0.15; y -= 20) {
-      const rise = 1 - y / height;
-      const x = x0 + Math.sin(y / 90 + clock / (700 + k * 90) + k) * (14 + rise * 40) * (1 + bass * power * 0.7);
-      if (y === height + 10) g.moveTo(x, y);
-      else g.lineTo(x, y);
+  steamCanvas ??= document.createElement("canvas");
+  steamCanvas.width = Math.ceil(width / STEAM_SCALE); // 大きさを入れ直すと、前のコマも消える
+  steamCanvas.height = Math.ceil(height / STEAM_SCALE);
+  const s = steamCanvas.getContext("2d");
+  if (s) {
+    s.scale(1 / STEAM_SCALE, 1 / STEAM_SCALE);
+    s.lineWidth = 14;
+    for (const plume of PLUMES) {
+      const bottom = height * 1.04;
+      const tall = height * plume.reach;
+      const fade = s.createLinearGradient(0, bottom, 0, bottom - tall);
+      fade.addColorStop(0, "transparent");
+      fade.addColorStop(0.16, "black"); // ここでは濃さだけを決める。色は最後に塗る
+      fade.addColorStop(0.5, "rgba(0, 0, 0, 0.6)");
+      fade.addColorStop(1, "transparent");
+      s.strokeStyle = fade;
+      // 揺れ方の違う膜を重ねる。それぞれ、別々に揺れる 2 本の縁の間を薄い線で埋める
+      for (let sheet = 0; sheet < 3; sheet += 1) {
+        const seed = plume.seed + sheet * 2.7;
+        // 濃さもゆっくり変わり、薄れてはまた立ちのぼる
+        s.globalAlpha = (dark ? 0.032 : 0.07) * plume.strength * (0.65 + 0.35 * Math.sin(clock / 2600 + seed * 1.9));
+        for (let k = 0; k < STRANDS; k += 1) {
+          const across = k / (STRANDS - 1);
+          s.beginPath();
+          for (let n = 0; n <= STEPS; n += 1) {
+            const u = n / STEPS;
+            const open = (0.07 + 0.93 * u ** 1.3) * width * plume.spread * (1 + bass * power * 0.35); // 低音で、ふわっと広がる
+            const drift = waft(u * 0.6, clock, plume.seed) * 0.7; // 筋全体の曲がり
+            const left = waft(u, clock * 1.1, seed) * 0.5 - 0.3;
+            const right = waft(u * 0.9, clock * 1.25, seed + 2.1) * 0.5 + 0.2;
+            const x = width * plume.x - yaw * 15 + open * (drift + left + (right - left) * across);
+            if (n === 0) s.moveTo(x, bottom);
+            else s.lineTo(x, bottom - tall * u);
+          }
+          s.stroke();
+        }
+      }
     }
-    for (const [lineWidth, alpha] of [[14, dark ? 0.05 : 0.07], [2, dark ? 0.16 : 0.2]]) {
-      g.globalAlpha = alpha;
-      g.lineWidth = lineWidth;
-      g.stroke();
-    }
+    s.globalAlpha = 1;
+    s.globalCompositeOperation = "source-in";
+    s.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--skin-foam").trim();
+    s.fillRect(0, 0, width + STEAM_SCALE, height + STEAM_SCALE);
+    g.globalAlpha = 1;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(steamCanvas, 0, 0, steamCanvas.width * STEAM_SCALE, steamCanvas.height * STEAM_SCALE);
   }
   g.fillStyle = colors[2];
   for (let i = 0; i < Math.min(60, seeds.length); i += 1) {

@@ -294,6 +294,9 @@
 ):hover:not(:disabled) {
   background-color: var(--dpgk-control-hover);
 }
+.app[data-dpgk="on"] .set-panel .set-theme-card {
+  border-color: var(--border);
+}
 .app[data-dpgk="on"] .set-panel .set-theme input:checked + .set-theme-card {
   border-color: var(--accent);
 }
