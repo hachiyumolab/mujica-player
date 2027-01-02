@@ -150,8 +150,7 @@ internal fun WelcomeScreen(model: AppModel, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppMark(96.dp)
-        Text("Muj¡c@", style = MaterialTheme.typography.headlineMedium)
+        AppLogoVertical(96.dp)
         Text(
             "自宅サーバーの曲も、\nこの端末の曲も再生できます。",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

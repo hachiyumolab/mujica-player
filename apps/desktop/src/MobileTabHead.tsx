@@ -43,10 +43,7 @@ export function MobileTabHead({ kind, current, locked, onChoose, action }: Props
     <div className="tab-head">
       <div className="tab-head-row">
         {kind === "home" ? (
-          <div className="tab-head-brand">
-            <span className="app-mark" aria-hidden="true" />
-            <span className="tab-head-wordmark">Muj¡c@</span>
-          </div>
+          <span className="app-logo" role="img" aria-label="Muj¡c@" />
         ) : (
           <div className="tab-head-title">{!locked && t("nav.library")}</div>
         )}

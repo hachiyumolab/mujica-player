@@ -1,14 +1,15 @@
 // ブランド資料の原版から、アプリのアイコンを作る。使い方（apps/desktop で）: node scripts/icons.mjs
 // Windows・Mac・PNG は資料の書き出しをそのまま使い、資料に無い Android・ホーム画面・iOS の分だけを原版の SVG から描く
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = new URL("../../..", import.meta.url).pathname;
-const brand = join(root, "docs/Mujica_Brand_Assets_v3.1.0");
+const brand = join(root, "docs/Mujica_Brand_Assets_v3.2.0");
 const tauri = join(root, "apps/desktop/src-tauri/icons");
 const pwa = join(root, "apps/desktop/pwa/icons");
+const assets = join(root, "apps/desktop/src/assets");
 const res = join(root, "apps/android/app/src/main/res");
 const tmp = mkdtempSync(join(tmpdir(), "mujica-icons-"));
 
@@ -16,6 +17,10 @@ const master = readFileSync(join(brand, "01_Master/Mujica_Icon.svg"), "utf8");
 const [, INK] = master.match(/<rect [^>]*fill="(#\w+)"/);
 const art = master.slice(master.indexOf("/>") + 2, master.indexOf("</svg>"));
 const path = Object.fromEntries([...art.matchAll(/<path id="(\w+)" fill="(#\w+)" d="([^"]+)"/g)].map(([, id, fill, d]) => [id, { fill, d }]));
+
+// ロゴの文字の色（明るい背景用と暗い背景用）
+const wordmarkOf = (ground) => readFileSync(join(brand, `01_Master/Wordmark/Mujica_Wordmark_on_${ground}.svg`), "utf8");
+const inkOf = (ground) => wordmarkOf(ground).match(/<g fill="(#\w+)"/)[1];
 
 // 描く範囲（原版の単位）。原版は 42 四方で、中心は (-9.5, -6)
 const square = { x: -30.5, y: -27, size: 42 };
@@ -54,6 +59,10 @@ copyFileSync(join(brand, "02_Icons/macOS/Mujica.icns"), join(tauri, "icon.icns")
 for (const size of [192, 512]) copyFileSync(exported(size), join(pwa, `icon-${size}.png`));
 copyFileSync(join(brand, "01_Master/Mujica_Icon.svg"), join(pwa, "favicon.svg"));
 
+// 画面の中の横組みロゴ（明るい背景用と暗い背景用）
+mkdirSync(assets, { recursive: true });
+for (const ground of ["light", "dark"]) copyFileSync(join(brand, `01_Master/Lockups/Mujica_Horizontal_on_${ground}.svg`), join(assets, `logo-on-${ground}.svg`));
+
 // ホーム画面（角は端末が丸める）と、丸く切り抜かれるもの
 png(svg(square, fill(square)), { 180: join(pwa, "apple-touch-icon.png") });
 png(svg(MASKABLE, fill(MASKABLE)), { 192: join(pwa, "icon-maskable-192.png"), 512: join(pwa, "icon-maskable-512.png") });
@@ -77,10 +86,15 @@ for (const base of [res, join(tauri, "android")]) {
 }
 redraw(svg(ADAPTIVE, ""), join(tauri, "android"), densities.map((d) => `mipmap-${d}/ic_launcher_foreground.png`));
 writeFileSync(join(tauri, "android/values/ic_launcher_background.xml"), `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <color name="ic_launcher_background">${INK}</color>\n</resources>\n`);
-writeFileSync(join(res, "values/mujica_icon_colors.xml"), `<resources><color name="mujica_icon_background">${INK}</color></resources>\n`);
+writeFileSync(join(res, "values/mujica_icon_colors.xml"), `<resources><color name="mujica_icon_background">${INK}</color><color name="mujica_wordmark_on_light">${inkOf("light")}</color><color name="mujica_wordmark_on_dark">${inkOf("dark")}</color></resources>\n`);
 writeFileSync(join(res, "drawable/ic_launcher_foreground.xml"), vector(ADAPTIVE, 108));
 writeFileSync(join(res, "drawable/ic_launcher_monochrome.xml"), vector(ADAPTIVE, 108, { mono: true }));
 writeFileSync(join(res, "drawable/ic_notification.xml"), vector(NOTIFICATION, 24, { mono: true }));
 // 画面の中のロゴ（角は表示する側で丸める）
 writeFileSync(join(res, "drawable/ic_mujica.xml"), vector(square, 96, { ground: `<path android:fillColor="${INK}" android:pathData="M0,0H42V42H0Z"/>` }));
+// ロゴの文字。横組みロゴの中と同じ範囲（余白 40 を除いた 640×180）を切り出す。色は表示する側で付ける
+const wordmark = wordmarkOf("dark");
+const [, tx, ty, sx, sy] = wordmark.match(/<g fill="#\w+" transform="translate\((\S+) (\S+)\) scale\((\S+) (\S+)\)"/);
+const letters = [...wordmark.matchAll(/<path transform="translate\((\S+) 0\)" d="([^"]+)"/g)].map(([, x, d]) => `<group android:translateX="${x}"><path android:fillColor="#FFFFFF" android:pathData="${d}"/></group>`);
+writeFileSync(join(res, "drawable/ic_mujica_wordmark.xml"), `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="27dp" android:viewportWidth="640" android:viewportHeight="180"><group android:translateX="${tx - 40}" android:translateY="${ty - 40}" android:scaleX="${sx}" android:scaleY="${sy}">${letters.join("")}</group></vector>\n`);
 rmSync(tmp, { recursive: true });

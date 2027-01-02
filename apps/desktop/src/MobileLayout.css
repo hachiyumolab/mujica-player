@@ -167,18 +167,8 @@
 .page-tools .lib-head-more.btn:active {
   background: var(--hover);
 }
-.tab-head-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.tab-head-wordmark {
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  white-space: nowrap;
+.tab-head .app-logo {
+  height: 48px; /* 幅 161px。横組みロゴの推奨の下限は 160px */
 }
 .tab-head-title {
   min-width: 0;

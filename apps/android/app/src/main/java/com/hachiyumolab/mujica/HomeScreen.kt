@@ -40,9 +40,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HomeScreen(model: AppModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
-        ScreenHeader("Muj¡c@", leading = {
-            Box(Modifier.padding(end = 10.dp)) { AppMark(34.dp) }
-        }) {
+        ScreenHeader("", leading = { AppLogo(48.dp) }) {
             IconButton(onClick = { model.open(Screen.Settings) }) { Icon(MujicaIcons.Settings, "設定") }
         }
         Chips(HomeTab.entries, model.homeTab, { it.label }, Modifier.padding(bottom = 8.dp)) { model.homeTab = it }

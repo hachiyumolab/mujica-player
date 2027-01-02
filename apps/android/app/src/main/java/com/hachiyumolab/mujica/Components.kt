@@ -2,6 +2,7 @@ package com.hachiyumolab.mujica
 
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.ImeAction
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -603,6 +605,29 @@ internal fun PlaylistPicker(model: AppModel, tracks: List<Track>, onDismiss: () 
 // アプリのアイコン。背景を含む正方形のまま置く（角丸は原版と同じ 9/42）
 @Composable
 internal fun AppMark(size: Dp) = Image(painterResource(R.drawable.ic_mujica), null, Modifier.size(size).clip(RoundedCornerShape(size * 9 / 42)))
+
+// アイコンと名前の横組みロゴ。文字の高さとすき間は、アイコンの一辺 224 に対して 135 と 48
+@Composable
+internal fun AppLogo(height: Dp) = Row(verticalAlignment = Alignment.CenterVertically) {
+    AppMark(height)
+    Spacer(Modifier.width(height * 48 / 224))
+    Wordmark(height * 135 / 224)
+}
+
+// 縦組みロゴ。文字の高さとすき間は、アイコンの一辺 260 に対して 110 と 40
+@Composable
+internal fun AppLogoVertical(mark: Dp) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    AppMark(mark)
+    Gap(mark * 40 / 260)
+    Wordmark(mark * 110 / 260)
+}
+
+// 名前のロゴ。色は背景の明暗だけで決まり、スキンでは変えない
+@Composable
+private fun Wordmark(height: Dp) = Image(
+    painterResource(R.drawable.ic_mujica_wordmark), "Muj¡c@", Modifier.size(height * 640 / 180, height),
+    colorFilter = ColorFilter.tint(colorResource(if (LocalSkinDark.current) R.color.mujica_wordmark_on_dark else R.color.mujica_wordmark_on_light)),
+)
 
 @Composable
 internal fun Gap(height: Dp) = Spacer(Modifier.height(height))

@@ -69,7 +69,7 @@ internal data class MarkColors(val like: Color, val dislike: Color, val star: Co
     }
 }
 internal val LocalMarkColors = staticCompositionLocalOf { MarkColors(Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified) }
-private val LocalSkinDark = staticCompositionLocalOf { false }
+internal val LocalSkinDark = staticCompositionLocalOf { false }
 private val LocalSkin = staticCompositionLocalOf { MujicaSkin.STANDARD }
 private val LocalSkinSignature = staticCompositionLocalOf { Pair(Color.Transparent, Color.Transparent) }
 
