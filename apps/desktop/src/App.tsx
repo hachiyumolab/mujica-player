@@ -728,8 +728,8 @@ function Shell({ baseUrl, onBaseUrl }: { baseUrl: string; onBaseUrl: (value: str
                   }
                 }}
               >
-                <span className="app-mark" aria-hidden="true" />
-                {!railVisual && <><span className="wordmark">Muj¡c@</span><BackIcon className="brand-chevron" /></>}
+                <span className="app-logo" aria-hidden="true" />
+                {!railVisual && <BackIcon className="brand-chevron" />}
               </button>
             </div>
           }

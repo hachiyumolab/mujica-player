@@ -1,4 +1,9 @@
-# Muj¡c@
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/Mujica_Brand_Assets_v3.2.0/01_Master/Lockups/Mujica_Horizontal_on_dark.svg">
+    <img src="docs/Mujica_Brand_Assets_v3.2.0/01_Master/Lockups/Mujica_Horizontal_on_light.svg" width="300" alt="Muj¡c@">
+  </picture>
+</h1>
 
 自分のサーバーに保存した音楽を、パソコンとスマートフォンで再生する音楽アプリです。
 音声ファイルはサーバーのフォルダに保存したまま、アプリから参照して再生します。
@@ -102,3 +107,7 @@ npm test            # テストの実行
 ```
 
 開発環境の要件は、Tauri の [Prerequisites](https://tauri.app/start/prerequisites/) を参照してください。
+
+## ライセンス
+
+ソースコードは [MIT ライセンス](LICENSE)で公開しています。名称・アイコン・ロゴなどのブランド素材は対象外で、[ブランド素材の利用方針](docs/Mujica_Brand_Assets_v3.2.0/BRAND_LICENSE.md)に従います。

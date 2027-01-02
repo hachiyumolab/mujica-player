@@ -33,3 +33,12 @@ Bash、FFmpeg、Noto Sans CJK JP が必要です。上記の npm install 後に�
 Install FFmpeg and Noto Sans CJK JP. The script renders two MP4 files from the supplied paths and captions. Updating the SVG does not update these paths.
 
 Motion/cuts.txt の各行は、秒数、工程番号、見出し、説明文の順です。工程番号は seq.json の先頭を 1 とし、カンマで結ぶと同時に、空白で区切ると順に描画します。
+
+## 組み合わせロゴ / Lockups
+
+上記の staging/01_Master に Wordmark をコピーして実行します。横組みと縦組みの明暗各版、黒地用シンボルを生成します。
+
+    cp -r ../01_Master/Wordmark staging/01_Master/
+    python lockups.py staging/01_Master
+
+The script reads the master icon and outlined wordmarks. It writes four lockups and the transparent symbol into the staging directory.

@@ -47,5 +47,6 @@
 | [画面と操作の監査](ux-audit.md) | 2026 年 12 月に見つけた使いにくい所と、直し方の一覧（写真つき） |
 | [固定見出しの不具合](issue/sticky-header-gap.md) | 調査と修正の記録 |
 | [プロダクトビジョン](product-vision.md) | 目指す姿と、大事にすること |
-| [アイコン仕様書](Mujica_Brand_Assets_v3.1.0/Mujica_Icon_Guidelines.pdf) | アイコンの配色・寸法と、名称の表記（[素材一式](Mujica_Brand_Assets_v3.1.0/README.md)） |
+| [ブランドガイドライン](Mujica_Brand_Assets_v3.2.0/Mujica_Brand_Guidelines_v3.2.0.pdf) | ロゴの選び方、余白、最小サイズ、配色、名称の表記（[素材一式](Mujica_Brand_Assets_v3.2.0/README.md)、[利用条件](Mujica_Brand_Assets_v3.2.0/BRAND_LICENSE.md)） |
+| [アイコン仕様書](Mujica_Brand_Assets_v3.2.0/04_Construction/Mujica_Icon_Specification_v3.1.0.pdf) | アイコンの作図と寸法 |
 | [変更履歴](../CHANGELOG.md) | バージョンごとの変更内容 |

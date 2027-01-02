@@ -210,21 +210,19 @@
   padding: 0 0 0 calc((var(--rail-content-w) - var(--icon-mark)) / 2);
   flex: none;
 }
-/* アプリのアイコン。ブランドの決まりに合わせ、背景を含む正方形のまま、どの色合いでも同じ絵で置く */
-.app-mark {
-  width: var(--icon-mark);
+/* アイコンと名前の横組みロゴ。アイコンはどの色合いでも同じ絵で、名前の色だけを背景の明暗に合わせる */
+.app-logo {
   height: var(--icon-mark);
+  aspect-ratio: 752 / 224;
   flex: none;
-  background: url("../pwa/icons/favicon.svg") center / contain no-repeat;
+  background: url("./assets/logo-on-light.svg") left / auto 100% no-repeat;
 }
-.brand .wordmark {
-  flex: 1;
-  font-size: var(--text-md);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  /* 行の高さをマークより低く保つ。 */
-  line-height: 1;
+[data-tone="dark"] .app-logo {
+  background-image: url("./assets/logo-on-dark.svg");
+}
+/* レールでは、左端のアイコンだけを見せる（別の画像にすると、たたんだときに読み込みを待つ） */
+.app.collapsed .brand .app-logo {
+  aspect-ratio: 1;
 }
 /* ロゴ、名前、開閉の印をひとつの操作にする。展開してもロゴの位置は同じ。 */
 .brand-toggle {
@@ -245,6 +243,7 @@
   background: var(--field);
 }
 .brand-chevron {
+  margin-inline-start: auto;
   width: 14px;
   height: 14px;
   flex: none;
