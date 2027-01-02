@@ -66,6 +66,7 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
   const { elapsed, duration, volume } = usePlayerLive();
   // 再生位置のバーを動かしている間の位置
   const { dragAt, props: seekProps } = useSeekDrag(p.seek);
+  const volumeText = `${Math.round(volume * 100)}%`;
   const [lastVolume, setLastVolume] = useState(0.7); // ミュートを戻すときの音量
   const [queueOpen, setQueueOpen] = useState(false); // 再生キューの一覧を開いているか
   const closeQueue = useCallback(() => setQueueOpen(false), []);
@@ -229,7 +230,9 @@ export function PlayerBar({ onReveal, nowOpen, onToggleNow, artworkBackground, o
               style={{ "--pct": `${volume * 100}%` } as CSSProperties}
               onChange={(e) => p.setVolume(Number(e.target.value))}
               aria-label={t("player.volume")}
+              aria-valuetext={volumeText}
             />
+            <span className="pl-volume-text" aria-hidden="true">{volumeText}</span>
           </div>
         )}
       </div>

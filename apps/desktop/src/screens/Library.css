@@ -567,7 +567,7 @@
   padding: calc(var(--thumb, 32px) * 0.25);
   box-sizing: border-box;
   display: none;
-  background: var(--scrim);
+  background: var(--scrim-on-art);
   color: var(--text-on-accent);
 }
 .row-art:focus-visible .art-play {
@@ -810,8 +810,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
@@ -824,8 +824,8 @@
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 .lib-album-play svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 .lib-album:hover .lib-album-play,
 .lib-album-play:focus-visible {
@@ -859,7 +859,24 @@
 .lib-album .lib-card-actions .lib-album-play {
   position: static;
   opacity: 1;
+  transform: scale(0.8);
+}
+/* ジャケットに乗せると弾んで現れ、ボタンに乗せるともう一段大きくなる */
+.lib-album:is(:hover, :focus-within) .lib-card-actions .lib-album-play {
   transform: none;
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+.lib-album .lib-card-actions .lib-album-play:hover {
+  transform: scale(1.1);
+}
+.lib-album .lib-card-actions .lib-album-play:active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-album .lib-card-actions .lib-album-play.lib-album-play {
+    transform: none;
+    transition: none;
+  }
 }
 /* 全曲を端末に保存済み（または保存中）の印。ジャケットの右上に、ホバーしなくても常に出す（状態なので、隠さない） */
 .lib-card-saved {
@@ -1454,7 +1471,7 @@
   padding: calc(var(--thumb, 48px) * 0.3);
   box-sizing: border-box;
   display: none;
-  background: var(--scrim);
+  background: var(--scrim-on-art);
   color: var(--text-on-accent);
 }
 .lib-group-table tbody tr:hover .group-thumb .art-play {

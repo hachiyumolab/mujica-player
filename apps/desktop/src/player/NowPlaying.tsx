@@ -170,6 +170,8 @@ export function NowPlaying({ onClose, notify, canDragToPlaylist, onOpenTrackDeta
   }, [playlistRequest, onPlaylistRequestHandled, desktopLyrics, setDesktopLyrics]);
 
   useEscape(onClose, { modal: false }); // 再生画面は窓ではない（下の画面のキー操作は止めない）
+  // 広い画面の歌詞は、Esc で先にキューの表示へ戻す（再生画面より後に積むので、こちらが先に閉じる）
+  useEscape(() => setDesktopLyrics(false), { active: desktopLyrics, modal: false });
 
   // 指の端末：再生画面を、下から出るシートとして扱う。
   //   ・縦に動かすと、画面そのものが指に付いて下がる（スクロールの途中や、一覧・バーの上からは始めない）

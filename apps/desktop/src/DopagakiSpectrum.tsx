@@ -6,6 +6,8 @@ import { useDopagaki, useDopagakiActive } from "./Dopagaki";
 import { intensityRatio, MAX_DOPAGAKI_INTENSITY } from "./dopagakiSpace";
 
 const PULSE_MS = 620; // パルスが下から上まで走る時間
+const FADE_MS = 180; // 止めたとき、線の強さがおよそ 3 分の 1 になるまでの時間（約 1 秒で短い輪に落ち着く）
+const SETTLED = 0.002; // 線の強さがこれより小さければ、落ち着いたとみなす
 // 線の本数（片側）。帯域（SPECTRUM_BANDS）より多く引き、あいだの値は隣の帯域からなめらかにつなぐ。
 // 細い線をたくさん並べると、太い線を少し並べるより、きめ細かく派手に見える
 const SPOKES_PER_SIDE = 90;
@@ -36,6 +38,8 @@ export function DopagakiSpectrum() {
     const shown = silentFrame(0).bands; // 画面に出している、その瞬間の強さ（上がるときはすぐ、下がるときは少しゆっくり）
     const usual = silentFrame(0).bands; // 帯域ごとの「いつもの音量」（ゆっくり追いかける平均）
     let lastFrame = silentFrame(performance.now());
+    let fading = 0; // 止めたあとの、線を縮める描画の予約（縮めていなければ 0）
+    let fadedAt = 0;
 
     function draw(frame: DopaFrame, sample = true) {
       if (!canvas || !context) return;
@@ -69,11 +73,6 @@ export function DopagakiSpectrum() {
 
       context.beginPath();
       const count = shown.length;
-      if (frame.stopped) {
-        shown.fill(0);
-        pulses = [];
-        thump = 0;
-      }
       if (sample) {
         for (let i = 0; i < count; i += 1) {
           // 「いつもの音量」を超えた分（その瞬間に急に大きくなった分）を強く出す。同じ音量が続くあいだは短く落ち着かせ、
@@ -91,6 +90,7 @@ export function DopagakiSpectrum() {
       if (sample) thump *= 0.78; // 約 0.2 秒で戻る
       // 感度：音の強さを、強さのスライダーに合わせて増やしてから長さにする（35 で 1.3 倍、100 で 3 倍、限界突破で 3.6 倍）
       const gain = 1.3 + 1.7 * power + (limit ? 0.6 : 0);
+      const rest = Math.max(2.5, art * 0.014); // 音が無いときも残す、ごく短い線（360px のジャケットで約 5px）
       const jump = 1 + thump * (1 + 1.2 * power); // 拍の瞬間に、線全体をぐっと伸ばす（強さ 100 で約 3.2 倍まで）
       for (let j = 0; j < SPOKES_PER_SIDE; j += 1) {
         // この線の位置にあたる帯域の値（隣の 2 つの帯域のあいだを、なめらかにつなぐ）
@@ -101,10 +101,8 @@ export function DopagakiSpectrum() {
         const value = Math.min(1, (shown[below] * (1 - t) + shown[above] * t) * gain);
         // 控えめな音でも線がよく伸びるよう、弱い音ほど持ち上げる（0.5 乗：音の強さ 0.25 で、長さは半分まで伸びる）
         const response = Math.min(1, value) ** 0.5;
-        if (value === 0) continue; // 音が出ていないところには、線を出さない
-        // 消えぎわは短くしていき、最後に点が残らないようにする
-        const length = Math.min(room, 2 + reach * (0.035 + 0.965 * response) * jitter[j] * jump) * Math.min(1, value * 8);
-        if (length < 0.5) continue;
+        // 消えぎわは短くしていき、最後は短い線だけの静かな輪にする
+        const length = Math.max(rest, Math.min(room, 2 + reach * (0.035 + 0.965 * response) * jitter[j] * jump) * Math.min(1, value * 8));
         for (const side of [1, -1]) {
           const angle = Math.PI / 2 + side * ((j + 0.5) / SPOKES_PER_SIDE) * Math.PI; // 下から左右に分かれて上へ
           context.moveTo(center + Math.cos(angle) * radius, center + Math.sin(angle) * radius);
@@ -147,14 +145,32 @@ export function DopagakiSpectrum() {
     const repaint = () => draw({ ...lastFrame, time: performance.now() }, false);
     redraw.current = repaint;
     repaint();
+    // 止めたら、線・拍の跳ね・波紋をその場で消さず、短い輪になるまでなめらかに縮める
+    function fade(time: number) {
+      const keep = Math.exp(-Math.max(0, time - fadedAt) / FADE_MS);
+      fadedAt = time;
+      for (let i = 0; i < shown.length; i += 1) shown[i] = shown[i] * keep < SETTLED ? 0 : shown[i] * keep;
+      thump *= keep;
+      draw({ ...lastFrame, time }, false);
+      fading = pulses.length > 0 || shown.some((value) => value > 0) ? window.requestAnimationFrame(fade) : 0;
+    }
     const unsubscribe = subscribeDopaFrames((frame) => {
       lastFrame = frame;
+      if (frame.stopped) {
+        if (fading) return;
+        fadedAt = frame.time;
+        fading = window.requestAnimationFrame(fade);
+        return;
+      }
+      window.cancelAnimationFrame(fading);
+      fading = 0;
       draw(frame);
     });
     const observer = new ResizeObserver(repaint);
     observer.observe(canvas);
     return () => {
       unsubscribe();
+      window.cancelAnimationFrame(fading);
       observer.disconnect();
       redraw.current = () => {};
     };
