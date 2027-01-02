@@ -11,7 +11,7 @@ export type DopaFrame = {
   drive: number; // 鳴っている曲のノリ（0〜1。ドンシャン系ほど大きい）
   impact: number; // この瞬間に盛り上がりの入り（サビ入り・ドロップ）が来た強さ（0〜1。来ていなければ 0）
   charge: number; // 盛り上がりの入りが近づいている度合い（0〜1。直前に溜めを作るため）
-  stopped?: boolean; // 再生が止まった（線をすぐに消す）
+  stopped?: boolean; // 再生が止まった（線を短い輪まで縮める）
 };
 
 export const silentFrame = (time: number): DopaFrame => ({ time, bands: new Float32Array(SPECTRUM_BANDS), beat: false, kick: 0, drive: 0, impact: 0, charge: 0 });

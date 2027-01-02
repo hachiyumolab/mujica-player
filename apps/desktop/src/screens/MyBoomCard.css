@@ -147,7 +147,7 @@
   padding: 8px;
   box-sizing: border-box;
   display: none;
-  background: var(--scrim);
+  background: var(--scrim-on-art);
   color: var(--text-on-accent);
 }
 .myboom-song:hover:not(:disabled) .art-play {
