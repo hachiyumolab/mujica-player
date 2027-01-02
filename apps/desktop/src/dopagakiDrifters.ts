@@ -2,7 +2,7 @@
 // 曲や再生の有無とは関係なく、いつも出る。数と間隔は、D.P.G.K. の強さのゲージに合わせて増える。
 import { DEFAULT_DOPAGAKI_INTENSITY, MAX_DOPAGAKI_INTENSITY, intensityRatio } from "./dopagakiSpace";
 
-export type DrifterKind = "fish" | "bird" | "leaf" | "rocket" | "ufo" | "meteor" | "quarter" | "eighth" | "beamed" | "clef" | "bean" | "biscuit" | "heart" | "steam" | "jellyfish" | "brace" | "tilde" | "prompt" | "ribbon" | "tiara" | "slipper";
+export type DrifterKind = "fish" | "bird" | "leaf" | "rocket" | "ufo" | "meteor" | "quarter" | "eighth" | "beamed" | "clef" | "bean" | "biscuit" | "heart" | "cup" | "jellyfish" | "brace" | "tilde" | "prompt" | "ribbon" | "tiara" | "slipper";
 export type Drifter = {
   kind: DrifterKind;
   start: number;
@@ -19,16 +19,16 @@ const KINDS = {
   ocean: ["fish", "jellyfish"],
   forest: ["bird", "leaf"],
   terminal: ["brace", "tilde", "prompt"], // 波括弧・チルダ・プロンプト（>_）
-  latte: ["bean", "biscuit", "heart", "steam"], // コーヒー豆・ビスケット・ラテアートのハート・湯気
+  latte: ["bean", "biscuit", "heart", "cup"], // コーヒー豆・ビスケット・ラテアートのハート・カップ
   princess: ["heart", "ribbon", "tiara", "slipper"], // ハート・リボン・ティアラ・ガラスの靴
   nebula: ["rocket", "meteor", "ufo", "meteor"], // ロケットは UFO と半分ずつ。流れ星は、これまでどおりの頻度
 } as const;
 const DURATION: Record<DrifterKind, number> = {
   fish: 5200, bird: 3600, leaf: 4800, rocket: 4000, ufo: 5200, meteor: 1700,
-  quarter: 4600, eighth: 4600, beamed: 4800, clef: 5200, bean: 4800, biscuit: 5000, heart: 5000, steam: 5400, jellyfish: 6200, brace: 4800, tilde: 5000, prompt: 5200, ribbon: 5000, tiara: 5200, slipper: 5200,
+  quarter: 4600, eighth: 4600, beamed: 4800, clef: 5200, bean: 4800, biscuit: 5000, heart: 5000, cup: 5400, jellyfish: 6200, brace: 4800, tilde: 5000, prompt: 5200, ribbon: 5000, tiara: 5200, slipper: 5200,
 };
 // 下からふわっと昇りながら揺れて消えるもの（音符・ラテのもの・クラゲ・ターミナルのもの・プリンセスのもの）
-const FLOATING: readonly DrifterKind[] = ["quarter", "eighth", "beamed", "clef", "bean", "biscuit", "heart", "steam", "jellyfish", "brace", "tilde", "prompt", "ribbon", "tiara", "slipper"];
+const FLOATING: readonly DrifterKind[] = ["quarter", "eighth", "beamed", "clef", "bean", "biscuit", "heart", "cup", "jellyfish", "brace", "tilde", "prompt", "ribbon", "tiara", "slipper"];
 
 // ゲージに合わせた出方。強いほど、同時に出る数が増え、次が出るまでの間が短くなる。
 // 35 で 1 つずつ約 2.6 秒おき、100 で 4 つまで約 0.65 秒おき、限界突破で 6 つまで約 0.4 秒おき。
@@ -309,13 +309,24 @@ function drawNote(
       g.restore();
       break;
     }
-    case "steam": {
-      // 湯気：S 字にくねる 2 本の曲線
-      for (const dx of [-0.16, 0.16]) {
+    case "cup": {
+      // コーヒーカップ：丸いカップと取っ手、受け皿。上で湯気が揺れる
+      g.beginPath();
+      g.ellipse(-0.08, -0.1, 0.56, 0.12, 0, 0, Math.PI * 2);
+      g.moveTo(-0.64, -0.1);
+      g.bezierCurveTo(-0.62, 0.45, -0.36, 0.6, -0.08, 0.6);
+      g.bezierCurveTo(0.2, 0.6, 0.46, 0.45, 0.48, -0.1);
+      g.moveTo(0.46, 0.06);
+      g.bezierCurveTo(0.86, -0.02, 0.82, 0.42, 0.34, 0.4);
+      g.moveTo(-0.72, 0.66);
+      g.quadraticCurveTo(-0.08, 0.86, 0.56, 0.66);
+      g.stroke();
+      g.globalAlpha *= 0.7;
+      for (const [x0, tall] of [[-0.26, 0.5], [-0.04, 0.72], [0.16, 0.42]]) {
+        const bend = 0.13 * Math.sin(time / 620 + x0 * 9);
         g.beginPath();
-        g.moveTo(dx, 0.9);
-        g.bezierCurveTo(dx - 0.45, 0.5, dx + 0.45, 0.1, dx, -0.3);
-        g.bezierCurveTo(dx - 0.4, -0.7, dx + 0.3, -0.9, dx + 0.05, -1.2);
+        g.moveTo(x0, -0.32);
+        g.bezierCurveTo(x0 + bend, -0.32 - tall * 0.35, x0 - bend, -0.32 - tall * 0.65, x0 + bend * 0.6, -0.32 - tall);
         g.stroke();
       }
       break;

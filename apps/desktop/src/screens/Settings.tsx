@@ -7,7 +7,7 @@ import "./Settings.css";
 import { saveDopagaki, useDopagaki } from "../Dopagaki";
 import { DopagakiSlider } from "../DopagakiSlider";
 import { THEME_CHOICES, type Theme, type ThemeAppearance, type ThemePref, type ThemeTone } from "../themes";
-import { CheckIcon, ChevronRightIcon, PlayIcon } from "../icons";
+import { CheckIcon, PlayIcon } from "../icons";
 import { MIX_MODES, mixModeDescription, mixModeLabel, mixModeOf, withMixMode, type PlaybackPreferences } from "../player/playbackPreferences";
 import { LANGUAGES, resolveLocale, setLanguagePreference, t, useI18n, type LanguagePreference } from "../i18n";
 import type { MessageKey } from "../i18n/messages";
@@ -314,8 +314,6 @@ function DisplaySettings({
 }: Pick<Props, "themePref" | "themeTone" | "onChooseTheme" | "artworkBackground" | "onChooseArtworkBackground">) {
   const [zoom, setZoom] = useState(loadZoom()); // 表示の大きさ（1 が 100%）
   const themeRadioName = useId();
-  const themeListId = useId();
-  const [themesOpen, setThemesOpen] = useState(false);
 
   // 表示の大きさを変える（保存して、アプリに反映する）
   function changeZoom(next: number) {
@@ -328,37 +326,26 @@ function DisplaySettings({
     <div className="set-stack">
       <section className="set-section">
         <h2>{t("settings.appearance")}</h2>
-        <div className="set-themes">
-          <button type="button" className="set-theme-card set-theme-trigger"
-            aria-expanded={themesOpen} aria-controls={themeListId} onClick={() => setThemesOpen((open) => !open)}>
-            <ThemePreview theme={themePref.theme} tone={themeTone} />
-            <span className="set-switch-copy">
-              <span className="set-note">{t("settings.theme")}</span>
-              <span className="set-label">{t(`theme.${themePref.theme}`)}</span>
-            </span>
-            <ChevronRightIcon className="set-theme-chevron" aria-hidden="true" />
-          </button>
-          <fieldset className="set-theme-list" id={themeListId} hidden={!themesOpen} aria-label={t("settings.theme")}>
-            {THEME_CHOICES.map((key) => (
-              <label className="set-theme" key={key}>
-                <input type="radio" name={themeRadioName} value={key} checked={themePref.theme === key}
-                  onChange={() => onChooseTheme({ ...themePref, theme: key })} />
-                <span className="set-theme-card">
-                  <ThemePreview theme={key} tone={themeTone} />
-                  <span className="set-switch-copy">
-                    <span className="set-label">{t(`theme.${key}`)}</span>
-                    <span className="set-note">{t(`theme.${key}.description`)}</span>
-                  </span>
-                  {themePref.theme === key && (
-                    <span className="set-theme-status" aria-hidden="true">
-                      <CheckIcon className="set-theme-check" />{t("settings.themeActive")}
-                    </span>
-                  )}
+        <fieldset className="set-theme-list" aria-label={t("settings.theme")}>
+          {THEME_CHOICES.map((key) => (
+            <label className="set-theme" key={key}>
+              <input type="radio" name={themeRadioName} value={key} checked={themePref.theme === key}
+                onChange={() => onChooseTheme({ ...themePref, theme: key })} />
+              <span className="set-theme-card">
+                <ThemePreview theme={key} tone={themeTone} />
+                <span className="set-switch-copy">
+                  <span className="set-label">{t(`theme.${key}`)}</span>
+                  <span className="set-note">{t(`theme.${key}.description`)}</span>
                 </span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
+                {themePref.theme === key && (
+                  <span className="set-theme-status" aria-hidden="true">
+                    <CheckIcon className="set-theme-check" />{t("settings.themeActive")}
+                  </span>
+                )}
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <div className="set-pref-list">
           <div className="set-pref-row">
             <span className="set-label">{t("settings.brightness")}</span>
